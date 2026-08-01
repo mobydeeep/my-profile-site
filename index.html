@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ian Lim - Frontend Developer & Public Official</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                Ian Lim
+            </div>
+            <!-- Desktop Menu -->
+            <div class="hidden md:flex space-x-8">
+                <a href="#hero" class="text-slate-600 hover:text-indigo-600 transition">Home</a>
+                <a href="#projects" class="text-slate-600 hover:text-indigo-600 transition">Projects</a>
+                <a href="#contact" class="text-slate-600 hover:text-indigo-600 transition">Contact</a>
+            </div>
+            <!-- Mobile Menu Button -->
+            <button id="menu-btn" class="md:hidden text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-slate-100">
+            <div class="max-w-7xl mx-auto px-6 py-4 space-y-4">
+                <a href="#hero" class="block text-slate-600 hover:text-indigo-600 transition">Home</a>
+                <a href="#projects" class="block text-slate-600 hover:text-indigo-600 transition">Projects</a>
+                <a href="#contact" class="block text-slate-600 hover:text-indigo-600 transition">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="hero" class="hero-section relative overflow-hidden py-16 bg-gradient-to-br from-indigo-100 via-purple-50 to-white">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-8">
+                <!-- Left: Avatar -->
+                <div class="flex justify-center md:justify-start">
+                    <div class="avatar w-40 h-40 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-full flex items-center justify-center text-white text-5xl font-bold shadow-xl">
+                        IL
+                    </div>
+                </div>
+
+                <!-- Right: Info and Buttons -->
+                <div class="text-center md:text-left flex-1">
+                    <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-2">Ian Lim</h1>
+                    <p class="text-slate-600 text-lg mb-4">더 나은 미래를 찾습니다</p>
+
+                    <!-- CTA Buttons -->
+                    <div class="flex flex-col sm:flex-row gap-3 mb-6 justify-center md:justify-start">
+                        <a href="#contact" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-semibold text-sm">
+                            Contact
+                        </a>
+                        <a href="#" class="px-6 py-2 border-2 border-slate-300 text-slate-600 rounded-lg hover:bg-slate-100 transition font-semibold text-sm">
+                            Follow
+                        </a>
+                    </div>
+
+                    <!-- Social Icons -->
+                    <div class="flex justify-center md:justify-start gap-4">
+                        <a href="https://github.com/username" target="_blank" class="text-slate-600 hover:text-indigo-600 transition" title="GitHub">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v 3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                            </svg>
+                        </a>
+                        <a href="https://twitter.com/username" target="_blank" class="text-slate-600 hover:text-indigo-600 transition" title="Twitter">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2s9 5 20 5a9.5 9.5 0 00-9-5.5c4.75 2.25 7-7 7-7s1.1 5 5 5v-2a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z"/>
+                            </svg>
+                        </a>
+                        <a href="https://instagram.com/username" target="_blank" class="text-slate-600 hover:text-indigo-600 transition" title="Instagram">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" fill="none" stroke="currentColor" stroke-width="2"/>
+                                <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" fill="none" stroke="currentColor" stroke-width="2"/>
+                                <circle cx="17.5" cy="6.5" r="1.5" fill="currentColor"/>
+                            </svg>
+                        </a>
+                        <a href="https://linkedin.com/in/username" target="_blank" class="text-slate-600 hover:text-indigo-600 transition" title="LinkedIn">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/>
+                                <circle cx="4" cy="4" r="2"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content: Two Column Layout -->
+    <section id="main-content" class="py-12 bg-white">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                <!-- Left Sidebar -->
+                <aside class="lg:col-span-1 lg:border-r lg:border-slate-200 lg:pr-8">
+                    <!-- Profile Summary -->
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-slate-900 mb-2">Ian Lim</h2>
+                        <p class="text-indigo-600 font-semibold text-sm mb-4">프론트엔드 개발자 · 공공기관 직원</p>
+                        <p class="text-slate-600 text-sm leading-relaxed">
+                            프론트엔드 개발, 영상편집, 게임개발, 철학에 관심 있는 크리에이터입니다. 더 나은 미래를 만들고 싶습니다.
+                        </p>
+                    </div>
+
+                    <!-- Experience Section -->
+                    <div class="mb-8">
+                        <h3 class="text-lg font-bold text-slate-900 mb-4">경력</h3>
+                        <div class="space-y-4">
+                            <div class="flex gap-3">
+                                <div class="w-2 h-2 bg-indigo-600 rounded-full mt-2 flex-shrink-0"></div>
+                                <div>
+                                    <p class="font-semibold text-slate-900">프론트엔드 개발자</p>
+                                    <p class="text-xs text-slate-500">2023 - 현재</p>
+                                    <p class="text-sm text-slate-600 mt-1">웹 애플리케이션 개발 및 UI/UX 구현</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-3">
+                                <div class="w-2 h-2 bg-indigo-600 rounded-full mt-2 flex-shrink-0"></div>
+                                <div>
+                                    <p class="font-semibold text-slate-900">공공기관 직원</p>
+                                    <p class="text-xs text-slate-500">2022 - 현재</p>
+                                    <p class="text-sm text-slate-600 mt-1">디지털 정책 및 행정 지원</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-3">
+                                <div class="w-2 h-2 bg-indigo-600 rounded-full mt-2 flex-shrink-0"></div>
+                                <div>
+                                    <p class="font-semibold text-slate-900">영상편집자 · 게임개발자</p>
+                                    <p class="text-xs text-slate-500">프리랜서</p>
+                                    <p class="text-sm text-slate-600 mt-1">콘텐츠 제작 및 창작 활동</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Skills Badge -->
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 mb-3">기술 스택</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-xs font-semibold">HTML</span>
+                            <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">CSS</span>
+                            <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-semibold">JavaScript</span>
+                            <span class="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-semibold">Tailwind</span>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Right Content: Projects Grid -->
+                <main class="lg:col-span-3">
+                    <!-- Roles Section -->
+                    <div class="mb-8">
+                        <h3 class="text-sm font-semibold text-slate-500 uppercase mb-3">역할</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-full text-sm font-semibold">프론트엔드 개발자</span>
+                            <span class="px-4 py-2 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">공공기관 직원</span>
+                            <span class="px-4 py-2 bg-pink-100 text-pink-700 rounded-full text-sm font-semibold">영상편집자</span>
+                            <span class="px-4 py-2 bg-yellow-100 text-yellow-700 rounded-full text-sm font-semibold">게임개발자</span>
+                            <span class="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-full text-sm font-semibold">철학자</span>
+                        </div>
+                    </div>
+
+                    <!-- Projects Grid -->
+                    <div id="projects">
+                        <h3 class="text-sm font-semibold text-slate-500 uppercase mb-6">프로젝트</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <!-- Project 1 -->
+                            <div class="project-card bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
+                                <div class="h-40 bg-gradient-to-br from-indigo-400 to-indigo-600"></div>
+                                <div class="p-4">
+                                    <h4 class="font-bold text-slate-900 mb-2">모던 포트폴리오</h4>
+                                    <p class="text-sm text-slate-600 mb-3">개인 포트폴리오 웹사이트를 만들어 프로젝트와 경력을 효과적으로 표현했습니다.</p>
+                                    <div class="flex flex-wrap gap-1 mb-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">HTML</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Tailwind</span>
+                                    </div>
+                                    <a href="#" class="text-indigo-600 text-sm font-semibold hover:text-purple-600 transition">자세히 보기</a>
+                                </div>
+                            </div>
+
+                            <!-- Project 2 -->
+                            <div class="project-card bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
+                                <div class="h-40 bg-gradient-to-br from-purple-400 to-purple-600"></div>
+                                <div class="p-4">
+                                    <h4 class="font-bold text-slate-900 mb-2">반응형 웹앱</h4>
+                                    <p class="text-sm text-slate-600 mb-3">모바일부터 데스크톱까지 모든 기기에 최적화된 웹 애플리케이션을 개발했습니다.</p>
+                                    <div class="flex flex-wrap gap-1 mb-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">CSS</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">JavaScript</span>
+                                    </div>
+                                    <a href="#" class="text-indigo-600 text-sm font-semibold hover:text-purple-600 transition">자세히 보기</a>
+                                </div>
+                            </div>
+
+                            <!-- Project 3 -->
+                            <div class="project-card bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
+                                <div class="h-40 bg-gradient-to-br from-pink-400 to-pink-600"></div>
+                                <div class="p-4">
+                                    <h4 class="font-bold text-slate-900 mb-2">인터랙티브 대시보드</h4>
+                                    <p class="text-sm text-slate-600 mb-3">실시간 데이터를 시각화하고 사용자와 상호작용하는 대시보드를 구현했습니다.</p>
+                                    <div class="flex flex-wrap gap-1 mb-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">JavaScript</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Data Viz</span>
+                                    </div>
+                                    <a href="#" class="text-indigo-600 text-sm font-semibold hover:text-purple-600 transition">자세히 보기</a>
+                                </div>
+                            </div>
+
+                            <!-- Project 4 -->
+                            <div class="project-card bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
+                                <div class="h-40 bg-gradient-to-br from-green-400 to-green-600"></div>
+                                <div class="p-4">
+                                    <h4 class="font-bold text-slate-900 mb-2">브랜드 아이덴티티</h4>
+                                    <p class="text-sm text-slate-600 mb-3">완전한 브랜드 아이덴티티 및 워크스페이스 디자인을 개발했습니다.</p>
+                                    <div class="flex flex-wrap gap-1 mb-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Design</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Branding</span>
+                                    </div>
+                                    <a href="#" class="text-indigo-600 text-sm font-semibold hover:text-purple-600 transition">자세히 보기</a>
+                                </div>
+                            </div>
+
+                            <!-- Project 5 -->
+                            <div class="project-card bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
+                                <div class="h-40 bg-gradient-to-br from-orange-400 to-orange-600"></div>
+                                <div class="p-4">
+                                    <h4 class="font-bold text-slate-900 mb-2">모바일 앱 디자인</h4>
+                                    <p class="text-sm text-slate-600 mb-3">건축 랜드마크를 탐색하는 모바일 앱 디자인을 완성했습니다.</p>
+                                    <div class="flex flex-wrap gap-1 mb-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Mobile</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">UX Design</span>
+                                    </div>
+                                    <a href="#" class="text-indigo-600 text-sm font-semibold hover:text-purple-600 transition">자세히 보기</a>
+                                </div>
+                            </div>
+
+                            <!-- Project 6 -->
+                            <div class="project-card bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
+                                <div class="h-40 bg-gradient-to-br from-cyan-400 to-cyan-600"></div>
+                                <div class="p-4">
+                                    <h4 class="font-bold text-slate-900 mb-2">E-commerce 플랫폼</h4>
+                                    <p class="text-sm text-slate-600 mb-3">지속 가능한 패션 브랜드를 위한 전자상거래 경험을 구축했습니다.</p>
+                                    <div class="flex flex-wrap gap-1 mb-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Frontend</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Commerce</span>
+                                    </div>
+                                    <a href="#" class="text-indigo-600 text-sm font-semibold hover:text-purple-600 transition">자세히 보기</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="py-16 bg-gradient-to-br from-indigo-600 to-purple-600 text-white">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <h2 class="text-4xl font-bold mb-6">연락처</h2>
+            <p class="text-lg mb-8 opacity-90">다음 채널을 통해 저를 찾아보세요</p>
+
+            <div class="flex flex-wrap justify-center gap-4">
+                <a href="https://github.com/username" target="_blank" class="px-6 py-3 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-slate-100 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v 3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                    </svg>
+                    GitHub
+                </a>
+                <a href="https://instagram.com/username" target="_blank" class="px-6 py-3 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-slate-100 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5" fill="none" stroke="currentColor" stroke-width="2"/>
+                        <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" fill="none" stroke="currentColor" stroke-width="2"/>
+                        <circle cx="17.5" cy="6.5" r="1.5" fill="currentColor"/>
+                    </svg>
+                    Instagram
+                </a>
+                <a href="https://linkedin.com/in/username" target="_blank" class="px-6 py-3 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-slate-100 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/>
+                        <circle cx="4" cy="4" r="2"/>
+                    </svg>
+                    LinkedIn
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 py-8">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <p>&copy; 2024 Ian Lim. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
