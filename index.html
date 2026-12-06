@@ -108,7 +108,7 @@
             <div class="category" data-cat="film" id="screenplays">
                 <div class="cat-head reveal">
                     <span class="cat-no">05</span>
-                    <div><h3>영화 시나리오</h3><p>시간과 기억, 그리고 삶의 의미를 탐구하는 두 시나리오. 공통 소재가 있지만 각 버전의 서사와 결말을 구분해 소개합니다.</p></div>
+                    <div><h3>영화 시나리오</h3><p>시간과 기억, 삶의 의미를 탐구하는 오리지널 시나리오. 20막을 40장의 소설형 카드로 풀어낸 읽기 에디션입니다.</p></div>
                 </div>
                 <div class="cards cards-2">
                     <article class="card story reveal tilt" data-story="rewind">
@@ -123,38 +123,18 @@
                             </div>
                         </div>
                         <div class="story-body">
-                            <div class="story-meta"><span class="badge">SF · 심리 스릴러</span><em>2025.04 · 20막 구성</em></div>
+                            <div class="story-meta"><span class="badge">SF · 심리 스릴러</span><em>2025.04 원안 · 20막 / 40장</em></div>
                             <b>시놉시스</b>
                             <p>평범한 직장인 이주한은 반복되는 일상 속에서 설명할 수 없는 데자뷔와 예지몽을 경험한다. 생각했던 말과 사건이 현실에서 되풀이되고, 현실은 그대로 이어지지만 그가 느끼는 괴리감은 점차 깊어진다. 상담과 약물에 의지하던 그는 자신이 살아온 시간과 기억의 진실을 의심하기 시작한다.</p>
                             <b>작품의 질문</b>
                             <p>기억을 믿을 수 없다면, 우리는 무엇으로 자신을 정의할 수 있을까?</p>
                             <div class="tags"><span>기억</span><span>현실과 환각</span><span>자아와 시간</span></div>
-                            <button type="button" class="read-btn" data-open-story="rewind" aria-haspopup="dialog">줄거리 읽기 <i aria-hidden="true">→</i></button>
+                            <button type="button" class="read-btn" data-open-story="rewind" aria-haspopup="dialog">소설처럼 읽기 · 40장 <i aria-hidden="true">→</i></button>
                         </div>
                     </article>
-                    <article class="card story reveal tilt" data-story="echos">
-                        <div class="poster poster-echos">
-                            <svg aria-hidden="true" viewBox="0 0 240 200" fill="none"><rect x="90" y="20" width="120" height="160" rx="60" stroke="#fff"/><path d="M150 21v159M90 100h120" stroke="#fff"/><path d="M169 180c-5-29-2-56 12-82m-12 58c-25-4-36-16-40-35 19 0 36 9 40 35Zm3-23c23-8 32-23 31-38-20 5-29 19-31 38Z" stroke="#fff" stroke-width="1.5"/></svg>
-                            <span class="poster-no">Original Screenplay · 02</span>
-                            <div>
-                                <span class="poster-genre">PHILOSOPHICAL DRAMA</span>
-                                <h4>다시</h4>
-                                <span class="poster-en">ECHOS</span>
-                                <p class="poster-line">모든 것을 잃고 나서야,<br>삶이 무엇인지 묻기 시작했다.</p>
-                            </div>
-                        </div>
-                        <div class="story-body">
-                            <div class="story-meta"><span class="badge">SF · 철학 드라마</span><em>2025.04 · 20막 구성</em></div>
-                            <b>시놉시스</b>
-                            <p>약혼자 수진과 부모를 잃은 한주한. 반복되는 우연과 시간의 이상을 마주하며 그는 상실의 의미를 되묻는다. 사랑했던 사람들과 다시 함께할 수 있다면, 같은 고통을 겪더라도 그 삶을 선택할 수 있을까?</p>
-                            <b>작품의 질문</b>
-                            <p>삶을 다시 선택할 수 있다면, 우리는 무엇을 바꾸고 무엇을 받아들일까?</p>
-                            <div class="tags"><span>상실과 회복</span><span>선택과 후회</span><span>삶의 의미</span></div>
-                            <button type="button" class="read-btn" data-open-story="echos" aria-haspopup="dialog">줄거리 읽기 <i aria-hidden="true">→</i></button>
-                        </div>
-                    </article>
+                    <!-- ECHOS omitted from public selection; earlier version remains in Git history. -->
                 </div>
-                <p class="story-note reveal">창작 시나리오 · 미영상화 작품 · 장면별 줄거리 요약 (후반 카드에 결말 및 반전 포함)</p>
+                <p class="story-note reveal">창작 시나리오 · 미영상화 작품 · 소설형 각색본 (마지막 장면에 결말 포함)</p>
             </div>
         </div>
     </section>
@@ -190,21 +170,25 @@
     <style>
       #story-reader{width:min(94vw,580px);max-height:90vh;max-height:90dvh;padding:0;border:0;border-radius:20px;background:#101827;color:#f8fafc;box-shadow:0 24px 80px #0007;overflow:auto}
       #story-reader::backdrop{background:#020617b8;backdrop-filter:blur(5px)}
-      #story-reader .sr-top{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid #ffffff18;gap:12px}
+      #story-reader[open]{display:flex;flex-direction:column;height:min(860px,94dvh);max-height:94dvh;max-width:94vw;margin:auto;overflow:hidden}
+      #story-reader .sr-top{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid #ffffff18;gap:12px}
       #story-reader .sr-title{font-size:17px;font-weight:700}
       #story-reader .sr-sub{font-size:10px;letter-spacing:.2em;color:#a5b4fc}
       #story-reader[data-theme="echos"] .sr-sub{color:#a7f3d0}
       #story-reader button{cursor:pointer;border:1px solid #ffffff30;color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;background:#ffffff0d}
       #story-reader button:focus-visible{outline:2px solid #a5b4fc;outline-offset:3px}
       #story-reader button:disabled{opacity:.3;cursor:default}
-      #story-reader .sr-stage{padding:24px;overflow:hidden;touch-action:pan-y}
-      #story-reader .sr-page{border:1px solid #ffffff22;border-radius:16px;padding:clamp(22px,5vw,38px);min-height:300px;background:radial-gradient(ellipse at top right,#334155,#151e30 72%);display:flex;flex-direction:column;justify-content:center;overflow-wrap:break-word}
+      #story-reader .sr-stage{padding:24px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;flex:1;min-height:0;overscroll-behavior:contain}
+      #story-reader .sr-page{border:1px solid #ffffff22;border-radius:16px;padding:clamp(22px,5vw,38px);min-height:100%;background:radial-gradient(ellipse at top right,#334155,#151e30 72%);display:flex;flex-direction:column;justify-content:flex-start;overflow-wrap:break-word}
       #story-reader[data-theme="echos"] .sr-page{background:radial-gradient(ellipse at top right,#4b654b,#142d2a 72%)}
       #story-reader .sr-kicker{font-size:12px;letter-spacing:.12em;color:#c7d2fe;margin:0 0 18px}
       #story-reader[data-theme="echos"] .sr-kicker{color:#bbf7d0}
       #story-reader .sr-heading{font-size:clamp(23px,5vw,30px);font-weight:700;line-height:1.35;margin:0 0 22px}
-      #story-reader .sr-body{font-size:16px;line-height:1.85;color:#e2e8f0;word-break:keep-all;overflow-wrap:break-word;white-space:pre-line;margin:0}
-      #story-reader .sr-footer{padding:0 24px 20px}
+      #story-reader .sr-body{font-family:"Noto Serif KR","Batang",Georgia,serif;font-size:17px;line-height:1.95;color:#e2e8f0;word-break:keep-all;overflow-wrap:break-word;white-space:pre-wrap;margin:0}
+      #story-reader .sr-footer{padding:12px 24px 18px;flex-shrink:0;border-top:1px solid #ffffff18;background:#101827}
+      #story-reader .sr-jump{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:#a7b4c6}
+      #story-reader .sr-jump select{min-width:0;flex:1;border:1px solid #ffffff30;border-radius:8px;background:#182337;color:#f8fafc;padding:8px;font:inherit}
+      #story-reader .sr-jump button{font-size:12px;padding:8px;white-space:nowrap}
       #story-reader .sr-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
       #story-reader .sr-dots{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
       #story-reader .sr-dot{border:0;background:#64748b;width:24px;height:24px;padding:0;display:grid;place-items:center;background:transparent}
@@ -214,7 +198,7 @@
       #story-reader .sr-progress div{height:100%;background:#a5b4fc;transition:width .2s}
       #story-reader[data-theme="echos"] .sr-progress div{background:#a7f3d0}
       #story-reader .sr-hint{font-size:11px;text-align:center;color:#a7b4c6;line-height:1.5;margin-top:14px}
-      @media(max-width:480px){#story-reader .sr-stage{padding:14px}#story-reader .sr-footer{padding:0 14px 16px}#story-reader .sr-page{min-height:280px}#story-reader .sr-body{font-size:15px}}
+      @media(max-width:480px){#story-reader .sr-stage{padding:14px}#story-reader .sr-footer{padding:0 14px 16px}#story-reader .sr-page{min-height:100%}#story-reader .sr-body{font-size:16px}#story-reader .sr-top{padding:10px 14px}#story-reader .sr-footer{padding-top:10px}}
       @media(prefers-reduced-motion:reduce){#story-reader .sr-progress div{transition:none}}
     </style>
     <dialog id="story-reader" aria-labelledby="sr-title">
@@ -225,13 +209,13 @@
       <div class="sr-footer">
         <div class="sr-progress" aria-hidden="true"><div id="sr-progress"></div></div>
         <div class="sr-nav"><button type="button" id="sr-prev">← 이전</button><span id="sr-count" aria-live="polite"></span><button type="button" id="sr-next">다음 →</button></div>
-        <div class="sr-dots" id="sr-dots" aria-label="장면 선택"></div>
-        <p class="sr-hint">좌우로 밀거나 방향키로 넘기세요 · 후반 카드에 스포일러 포함<br>원래 시나리오를 바탕으로 재구성한 줄거리 요약</p>
+        <div class="sr-jump"><label for="sr-chapter">막 이동</label><select id="sr-chapter" aria-label="막 이동"></select><button type="button" id="sr-restart">처음부터</button></div>
+        <p class="sr-hint">좌우로 밀거나 방향키로 넘기세요 · 마지막 장면에 결말 포함<br>원안을 바탕으로 장면과 대사를 확장한 소설형 각색본</p>
       </div>
     </dialog>
     <script>
     (() => {
-      const stories = {"rewind":{"title":"리와인드","english":"RE:LIVE","theme":"rewind","pages":[["01 · 발단","평범한 하루","직장인 이주한은 일상의 갈등과 반복되는 스트레스로 지쳐 간다. 삶은 겉으로 평범하지만 자신이 느끼는 불안은 좀처럼 사라지지 않는다."],["02 · 불안","현실과 어긋나는 감각","상담을 받고 약을 처방받은 주한은 설명하기 어려운 데자뷔와 예지몽을 경험한다. 처음에는 스트레스나 우연의 결과라고 생각하지만, 비슷한 일이 거듭되자 의문을 품는다."],["03 · 전개","이미 알고 있었던 순간","머릿속에 떠오른 말과 사건이 현실에서 일어나는 듯하다. 주한에게 낯익은 순간은 점점 늘어간다. 세상이 실제로 무너지는 것이 아니라, 그가 현실을 받아들이는 방식이 흔들린다."],["04 · 의심","이 삶은 처음인가","주한은 자신이 지금의 삶을 이미 살아본 것은 아닌지 생각한다. 모든 경험이 정신적 피로에서 비롯된 것인지, 아니면 자신이 잊고 있는 삶의 흔적인지 확신할 수 없다."],["05 · 결말 · 스포일러","미소와 약통","뉴스 화면에 ‘의식이식기술 상용화 이르면 20년 내 가능’이라는 헤드라인이 등장한다. 주한은 그것을 바라보며 미소 짓는다. 뒤편에서 약들이 우르르 떨어진다. 노년의 주한이 의식을 이식해 다시 살고 있을 가능성과 약물 과복용에 따른 환각 가능성이 동시에 남는다. 어느 쪽도 확정되지 않는다."]]},"echos":{"title":"다시","english":"ECHOS","theme":"echos","pages":[["01 · 발단","함께했던 사람들","한주한에게는 약혼자 수진과 부모가 있다. 그들과 함께하는 기억은 그의 삶에서 소중한 부분이다. 그러나 사랑하는 사람들의 죽음으로 그는 돌이킬 수 없는 상실을 마주한다."],["02 · 상실","돌아갈 수 없는 시간","수진과 부모를 잃은 주한은 함께했던 순간을 떠올린다. 잃어버린 일상과 다시는 만날 수 없다는 사실 앞에서, 지나온 삶과 선택의 의미가 달라지기 시작한다."],["03 · 전개","시간의 이상","시간이 거꾸로 흐르는 듯한 현상, 미리 알게 되는 단어, 반복되는 사건과 환각이 나타난다. 거울과 시계, 일기 등 일상 속 단서들이 그의 경험에 의문을 더한다."],["04 · 선택","다시 만나기 위해","주한이 원하는 것은 고통 없는 새로운 삶이 아니다. 수진과 부모를 다시 만나 함께했던 순간을 되찾는 것이다. 같은 이별과 슬픔을 겪더라도 그 기억을 다시 살고 싶다는 선택이 이야기의 중심에 놓인다."],["05 · 결말 · 스포일러","다시 산다면","식물가게의 소박한 일상에서 주한은 삶의 의미를 되새긴다. ‘다시 산다면 똑같이.’ 의식이식 기술의 상용화 가능성을 전하는 뉴스와 떨어지는 약들이 다시 살아가는 삶에 대한 의문을 남긴다. 이후 이어지는 미래의 에필로그가 이 버전의 특징이다."],["06 · 에필로그 · 스포일러","5세대 ECHOS","한주한의 의식이식 기록이 제시된다. 이식 시작: 2083-09-17 03:59. 시스템은 활성화 상태다. 미래의 뉴스는 5세대 ECHOS에서 나타난 감정 단절, 기억 왜곡, 자아 인식 혼란 등의 오류가 개선되고 있음을 전한다. 앞서 나타났던 괴리 현상을 새로운 관점에서 바라보게 하는 에필로그다. 주한은 고통을 감수하고도 사랑했던 사람들을 다시 만나기 위해 이 삶을 선택했다."]]}};
+      const stories = {"rewind":{"title":"리와인드","english":"RE:LIVE","theme":"rewind","pages":[["01막 · 평범한 하루","06:40","알람이 세 번 울렸다. 이주한은 이불 밖으로 손을 뻗어 휴대전화를 뒤집었다. 화면에는 06:40이라는 숫자가 떠 있었다. 창밖의 아파트는 아직 회색이었다.\n\n싱크대에는 어젯밤 물에 담가 둔 컵 하나가 놓여 있었다. 주한은 식은 빵을 입에 물고 넥타이를 맸다.\n\n“다녀오겠습니다.”\n\n아무도 없는 집에서 습관처럼 내뱉은 말이었다."],["01막 · 평범한 하루","지하철","문이 열리자 사람들의 몸이 한꺼번에 앞으로 기울었다. 주한은 손잡이를 잡고 창문에 비친 자신의 얼굴을 보았다.\n\n맞은편에 선 아이가 아버지의 손을 잡고 웃었다. 아버지도 웃었다. 주한은 자신이 마지막으로 그렇게 웃은 것이 언제인지 생각해 보았다.\n\n안내방송이 울렸다. 그는 눈을 감았다. 특별할 것 없는 월요일이었다."],["02막 · 마모되는 일상","최종_수정","부장이 보고서를 책상 위로 밀었다.\n\n“이 부분 지난주에도 얘기했잖아요.”\n“말씀하신 내용은 반영했습니다.”\n“설명이 아니라 결과를 가져오라는 겁니다.”\n\n주한은 더 말하지 않았다. 자리에 돌아와 파일 이름 뒤에 ‘최종_수정’을 붙였다. 이미 비슷한 이름의 파일이 네 개 있었다. 커피는 다 식어 있었다."],["02막 · 마모되는 일상","다음 주에","퇴근 무렵 어머니에게 전화가 왔다.\n\n“밥은 먹고 다니니? 주말에 한번 와. 아버지가 네 얘기 하더라.”\n“요즘 좀 바빠서요. 다음 주에 갈게요.”\n\n주한은 전화를 끊고 화면을 내려다보았다. 처리할 메일이 일곱 통 남아 있었다. 다음 주라면 얼마든지 있을 것 같았다."],["03막 · 균열","빗속의 정류장","우산을 가져오지 않은 날이었다. 지나가던 버스가 웅덩이를 밟아 주한의 바짓단을 적셨다. 옆에 서 있던 사람이 중얼거렸다.\n\n“오늘 참 되는 일이 없네요.”\n\n주한도 웃으며 고개를 끄덕였다. 그런데 집에 돌아와 젖은 양말을 벗는 순간, 이유 없이 눈물이 났다. 그는 한참 동안 양말 한 짝을 손에 쥔 채 앉아 있었다."],["03막 · 균열","새벽 두 시","불을 끈 지 한 시간이 지났다. 주한은 회의실에서 하지 못했던 말을 머릿속에서 반복했다.\n\n‘그때 그렇게 말했어야 했는데.’\n\n눈을 감으면 책상 위 서류가 떠올랐고 눈을 뜨면 천장의 얼룩이 보였다. 새벽 두 시가 넘어 그는 검색창에 ‘잠이 안 올 때’를 입력했다. 한참 뒤 검색어를 바꾸었다.\n\n‘사는 게 아무 의미 없게 느껴질 때.’"],["04막 · 진료실","같은 하루","진료실 창가에 작은 화분이 있었다. 의사는 주한이 떨고 있는 다리를 보고 물었다.\n\n“요즘 가장 힘든 게 무엇인가요?”\n“그냥… 계속 같은 하루를 사는 것 같습니다.”\n“같다는 건 어떤 뜻일까요?”\n“일어나고, 출근하고, 혼나고, 돌아오고. 내일도 별로 다르지 않을 것 같아서요.”\n\n의사는 서둘러 말을 끊지 않았다. 그 침묵이 조금 편했다."],["04막 · 진료실","흰 봉투","약국에서 주한의 이름을 불렀다. 약사는 처방된 용법대로 복용하고 불편한 증상이 있으면 병원에 연락하라고 설명했다.\n\n주한은 흰 봉투를 받아 코트 주머니에 넣었다. 바깥은 눈부셨다. 집에 돌아와 봉투를 식탁에 올렸다. 옆에는 밀린 고지서와 유통기한이 지난 우유가 있었다.\n\n그는 우유를 버리고 물을 한 잔 따랐다. 무엇이든 조금은 나아졌으면 했다."],["05막 · 첫 번째 기시감","파란 컵","탕비실에서 동료 민석이 커피를 내리고 있었다.\n\n“형, 커피 드실래요?”\n\n민석의 손에 든 파란 컵, 손잡이에 맺힌 빛, 커피머신의 낮은 진동음. 순간 그 모든 것이 이상하리만큼 익숙하게 느껴졌다.\n\n“오늘따라 왜 이렇게 조용해요?”\n\n주한은 대답하지 못했다. 그 말을 이미 들은 듯한 감각이 너무 선명했다."],["05막 · 첫 번째 기시감","흔한 일","“형?”\n\n민석이 손을 흔들었다. 주한은 정신을 차리고 웃었다.\n\n“아냐. 잠을 좀 못 자서.”\n“쉬엄쉬엄 해요. 얼굴 안 좋네.”\n\n자리에 돌아온 주한은 데자뷔에 대해 검색했다. 피로와 수면 부족이 관련될 수 있다는 설명이 눈에 들어왔다. 그는 화면을 닫았다. 설명이 있다는 사실만으로 안심하고 싶었다."],["06막 · 꿈의 잔향","젖은 종이","꿈속에서 주한은 사무실 복도에 서 있었다. 천장 조명이 깜빡였고 바닥에 젖은 종이가 떨어져 있었다. 누군가 등 뒤에서 말했다.\n\n“그거 제가 찾던 건데요.”\n\n돌아보려는 순간 알람이 울렸다. 주한은 꿈을 잊기 전에 휴대전화 메모장에 적었다.\n\n‘복도. 젖은 종이. 찾던 것.’\n\n왜 적어야 하는지는 알 수 없었다."],["06막 · 꿈의 잔향","오후 세 시","정수기 옆 바닥에 종이가 떨어져 있었다. 물이 조금 새어 나온 모양이었다. 주한은 몸을 굽혀 종이를 집었다.\n\n“그거 제가 찾던 건데요.”\n\n옆 부서 직원이 종이를 받아 가며 웃었다. 주한은 한동안 움직이지 못했다. 자리로 돌아와 아침에 쓴 메모를 열었다. 작성 시간은 06:43이었다. 그는 그 숫자 위에 손가락을 올려놓고도 아무것도 누르지 못했다."],["07막 · 우연을 세는 사람","검은 수첩","주한은 문구점에서 검은 수첩을 샀다. 날짜와 시간을 적고 꿈과 현실을 구분해 기록했다.\n\n맞지 않은 꿈도 많았다. 엘리베이터가 멈출 것 같았지만 정상적으로 움직였고, 점심에 전화가 올 것 같았지만 아무도 연락하지 않았다.\n\n그는 틀린 예측 옆에 엑스를 그렸다.\n\n‘틀린 것도 기록할 것.’\n\n적어도 자신에게 거짓말을 하고 싶지는 않았다."],["07막 · 우연을 세는 사람","유리온실","점심을 먹다가 문득 ‘유리온실’이라는 단어가 떠올랐다. 주한은 수첩 여백에 그 단어를 썼다. 오후에 민석이 휴가 사진을 보여 주었다.\n\n“여기 유리온실이 진짜 예쁘더라고요.”\n“지금 뭐라고 했어?”\n“유리온실이요. 왜요?”\n\n주한은 수첩을 펼쳐 보여 줄까 하다가 그만두었다. 자신이 왜 그토록 놀랐는지 설명하기 어려웠다."],["08막 · 기억의 방향","두 번째 상담","“꿈에서 본 일이 현실에서 일어나는 것 같습니다.”\n\n의사는 수첩을 넘기며 맞은 기록과 틀린 기록을 함께 살폈다.\n\n“그 경험이 많이 불안하신가요?”\n“제가 미리 알고 있었다는 게 이상해서요.”\n“기억과 새로운 경험이 혼동되는 경우도 있습니다. 일단 수면과 증상을 같이 살펴봅시다.”\n\n주한은 고개를 끄덕였다. 다른 답을 가지고 온 것도 아니었다."],["08막 · 기억의 방향","왜 나인가","“선생님도 데자뷔를 겪으세요?”\n“가끔 있죠. 보통은 금방 지나갑니다.”\n“그런데 지나가지 않는다면요?”\n“그 느낌 때문에 생활이 얼마나 힘들어졌는지가 중요합니다.”\n\n돌아오는 길에 주한은 자신이 정말 묻고 싶은 것이 무엇인지 생각했다. ‘왜 일어나는가’보다 더 중요한 질문이 있었다.\n\n‘왜 하필 나에게 일어나는가.’"],["09막 · 낯익은 세계","또 뵙네요","카페에서 커피를 기다리던 주한에게 낯선 남자가 말을 걸었다.\n\n“또 뵙네요.”\n“저를 아세요?”\n“아, 어제도 여기 오시지 않았나요? 다른 분이었나 봐요. 죄송합니다.”\n\n남자는 머쓱하게 웃고 자리를 떠났다. 별일 아니었다. 하지만 주한은 커피를 들고 나오면서도 그 말을 곱씹었다.\n\n또. 그 짧은 글자가 마음에 남았다."],["09막 · 낯익은 세계","7층","엘리베이터에서 주한은 7층에 누군가 탈 것 같다고 생각했다. 숫자가 하나씩 올라갔다. 5, 6, 7. 문이 열렸다.\n\n아무도 없었다.\n\n그는 자신도 모르게 웃었다. 문이 닫히고 다시 올라갔다. 8층에서 이웃이 탔다. 손에는 검은 비닐봉지가 들려 있었다. 그런데 그 장면마저 이미 본 것처럼 느껴졌다. 그는 수첩에 무엇을 적어야 할지 몰랐다."],["10막 · 흔들리는 관계","말을 끝내기 전에","민석과 저녁을 먹으며 주한은 자꾸 대화의 다음 문장을 예상했다.\n\n“형, 주말에 뭐 해요?”\n“아마 집에 있을걸.”\n“그럼 같이…”\n“영화 보러 가자고?”\n“아뇨. 등산 가려고 했는데요.”\n\n주한이 어색하게 웃었다. 민석은 잠시 그를 바라보았다.\n\n“요즘 무슨 일 있어요? 자꾸 제 말 끝나기 전에 대답하잖아요.”"],["10막 · 흔들리는 관계","닫힌 서랍","“미안. 그냥 머리가 좀 복잡해서.”\n\n민석은 잔을 내려놓았다.\n\n“형, 힘들면 힘들다고 해도 돼요.”\n\n주한은 아무 대답도 하지 못했다. 걱정이 고마웠지만 자신이 점점 이상한 사람이 되는 것 같았다. 그날 집에 돌아와 수첩을 서랍에 넣었다. 내일부터는 기록하지 않기로 했다.\n\n그런데 밤이 되자 다시 서랍을 열었다."],["11막 · 낡은 영상","VHS","주말에 부모님 집을 찾았다. 어머니는 현관문을 열어 주었고 아버지는 거실에서 리모컨을 찾고 있었다. 장롱을 정리하던 주한은 ‘가족 여행’이라고 쓰인 VHS 테이프를 발견했다.\n\n낡은 재생기를 연결하자 화면 위로 흰 줄이 지나갔다. 잠시 뒤 해변과 모래, 파도 소리가 나타났다.\n\n“이거 아직도 되는구나.”\n\n어머니가 놀란 듯 웃었다."],["11막 · 낡은 영상","화면 밖의 목소리","영상 속에서 아버지가 카메라를 들고 어머니를 불렀다. 화면 밖에서는 바람 소리와 웃음이 들렸다. 주한은 재생을 멈췄다. 정지된 화면은 햇빛을 받은 바다였다.\n\n그날의 냄새와 모래의 감촉까지 아는 것 같았다. 실제로 기억하는 것인지, 지금 영상이 기억을 만들어 낸 것인지 알 수 없었다.\n\n“왜 그래?”\n“그냥… 오래된 일인데 이상하게 선명해서요.”"],["12막 · 기억의 빈자리","사진 뒷면","오래된 사진의 뒷면에는 날짜가 적혀 있었다. 주한은 그날 가족이 어느 식당에서 밥을 먹었다고 말했다.\n\n“그날은 집에서 먹었지. 다른 날일 거야.”\n\n어머니는 확신에 찬 목소리였다. 주한에게는 식당의 조명까지 선명했는데 어머니는 기억하지 못했다. 누구의 기억이 맞는 것일까.\n\n그는 사진을 다시 보았다. 기억은 사진만큼 확실한 것이 아니었다."],["12막 · 기억의 빈자리","다음 토요일","어머니가 반찬을 가방에 넣어 주었다.\n\n“다음엔 좀 일찍 와. 밥 같이 먹게.”\n\n주한은 습관처럼 대답하려다 멈췄다.\n\n“이번 주 토요일에 올게요.”\n“무리하진 말고.” 아버지가 말했다.\n\n지하철에 앉은 주한은 가방 안의 따뜻한 반찬통을 만졌다. 오늘의 이 순간을 나중에 어떤 모습으로 기억하게 될지 궁금했다."],["13막 · 나를 믿을 수 없다","거울","새벽에 화장실 불을 켰다. 거울 속 얼굴에는 수염이 자라 있었고 눈 밑은 어두웠다. 그런데 잠시 거울 속 인물이 자신과 낯선 사람 사이 어딘가에 있는 듯한 느낌이 들었다.\n\n주한은 눈을 세게 감았다 떴다. 다시 평소의 얼굴이었다.\n\n“이주한.”\n\n그는 자신의 이름을 소리 내어 말했다. 그 익숙한 이름마저 낯설게 느껴졌다."],["13막 · 나를 믿을 수 없다","기록된 방","주한은 휴대전화 카메라로 방을 찍어 보았다. 화면에는 침대와 책상, 옷걸이만 있었다. 아무런 이상도 없었다.\n\n그는 녹화를 끄고 손바닥을 바라보았다. 그 주름은 오래전부터 거기에 있었을 것이다.\n\n‘내가 기억하는 내가 진짜 나인가?’\n\n수첩에 질문을 적었다. 그리고 한 줄 더 썼다.\n\n‘기억이 틀릴 수 있다면, 확신도 틀릴 수 있다.’"],["14막 · 증거","봉인된 봉투","다음 날 일어날 것 같은 일들을 종이에 적어 봉투에 넣었다. 비가 올 것. 점심에 누군가 우동을 먹자고 할 것. 엘리베이터에서 전화벨이 울릴 것.\n\n다음 날 비는 오지 않았다. 점심은 김치찌개였다. 전화벨도 듣지 못했다.\n\n주한은 봉투를 찢지 않았다. 틀렸다는 사실도 자신이 알아야 할 일이었다."],["14막 · 증거","빗나간 예감","퇴근 직전, 복도에서 누군가 종이컵을 떨어뜨렸다. 순간 주한은 컵이 바닥에 닿기 전부터 그 소리를 알고 있었다는 듯한 기분을 느꼈다.\n\n봉투에 적어 둔 일은 아니었다. 예상하려 하면 빗나가고 예상하지 못한 장면에서는 이미 경험한 듯한 감각이 밀려왔다.\n\n증거를 찾으려 할수록 무엇을 증거로 삼는지조차 모호해졌다."],["15막 · 바깥은 그대로","횡단보도","퇴근길 횡단보도 앞에서 주한은 사람들을 둘러보았다. 이어폰을 낀 학생, 장바구니를 든 노인, 아이를 업은 부부. 신호등은 정해진 순서대로 바뀌었고 차들은 멈췄다.\n\n그의 세계에만 무언가 어긋난 것 같았다. 어쩌면 세상은 처음부터 아무것도 변하지 않았는지도 몰랐다.\n\n그는 초록불이 깜빡일 때까지 그 자리에 있었다."],["15막 · 바깥은 그대로","느낌과 사실","“제가 겪는 게 사실이 아니라면 왜 이렇게 진짜처럼 느껴지는 걸까요?”\n\n의사가 말했다.\n\n“느낌은 실제로 겪고 계신 겁니다. 다만 그 느낌이 가리키는 원인이 무엇인지는 별개의 문제죠.”\n\n주한은 진료 일정을 확인하고 병원을 나왔다. 빗방울이 떨어졌다. 그는 우산을 폈다.\n\n내일은 내일이다. 그렇게 믿어 보기로 했다."],["16막 · 이미 살아본 인생","같은 책","책장에는 오래전에 읽었던 소설이 꽂혀 있었다. 주한은 아무 페이지나 펼쳤다. 결말은 기억나지 않았지만 몇몇 문장이 이상하게 익숙했다.\n\n읽었다는 사실은 알지만 내용을 전부 기억하지 못한다.\n\n만약 인생도 그렇다면 어떨까. 한 번 살아본 삶을 다시 살아도 모든 순간을 기억하지는 못할 수 있지 않을까. 근거 없는 상상이었다. 그런데 쉽게 떨쳐낼 수 없었다."],["16막 · 이미 살아본 인생","첫 번째 삶","주한은 수첩에 적었다.\n\n‘나는 정말 이 삶을 처음 살고 있는가?’\n\n그는 밑줄을 지웠다. 익숙한 장면이 이전 삶의 기억이라는 증거는 아니었다. 대답할 방법도 없었다.\n\n잠시 뒤 다른 질문을 적었다.\n\n‘만약 처음이 아니라면, 나는 왜 다시 이 삶을 살고 있을까?’\n\n그 질문은 두려움보다 더 큰 침묵을 가져왔다."],["17막 · 선택","고통까지","잘못한 말들, 모욕감을 느꼈던 회의, 홀로 잠들지 못했던 밤. 주한은 그 모든 것을 다시 겪고 싶지 않았다.\n\n그런데 어머니가 반찬을 담아 주던 손, 민석이 건넨 말, 비가 그친 뒤 창문에 들어오던 빛도 떠올랐다.\n\n한 가지씩 골라 다시 살 수 없다면 어떨까. 좋은 순간만 가져갈 수 없다면, 그는 무엇을 선택할 수 있을까."],["17막 · 선택","대답하지 못한 질문","점심시간에 민석이 불쑥 물었다.\n\n“형은 다시 태어나도 지금처럼 살 거예요?”\n“왜 그런 걸 물어?”\n“그냥요. 어제 그런 영상 봐서.”\n\n민석은 자신이라면 복권 번호부터 외울 거라며 웃었다. 주한도 웃었다. 하지만 무엇을 바꿀지 생각하는 동안, 바꾸면 다시 만나지 못할 사람도 있을 것 같았다. 그는 끝내 답하지 않았다."],["18막 · 지금 할 수 있는 일","토요일","토요일 오전, 주한은 부모님 집 초인종을 눌렀다. 앞치마를 두른 어머니가 나왔다.\n\n“웬일로 이렇게 일찍 왔어?”\n“밥 먹으러 왔죠.”\n\n아버지는 신문을 접었다. 세 사람은 국을 나눠 먹고 사소한 이야기를 했다. 허리 이야기, 옆집 공사 소음, 이번 주 날씨.\n\n주한은 모든 대화를 기억하려 애쓰지 않았다. 그저 그 자리에 있고 싶었다."],["18막 · 지금 할 수 있는 일","늦은 산책","저녁에 동네를 걸었다. 골목의 빵집은 문을 닫고 있었고 공원 벤치에는 젊은 연인이 앉아 있었다. 주한은 휴대전화를 주머니에 넣었다. 수첩도 가져오지 않았다.\n\n어떤 장면이 익숙하다는 느낌이 들었다. 이번에는 기록하지 않았다. 한 번 겪었든 처음 겪었든 눈앞의 풍경은 달라지지 않았다.\n\n바람이 불었다. 주한은 조금 더 걸었다."],["19막 · 끝나지 않은 의문","선반","식탁 한쪽에는 처방약 봉투들이 쌓여 있었다. 주한은 방을 정리하며 약통과 봉투를 서랍 위 선반으로 옮겼다. 잠을 자는 날도 있었고 여전히 밤을 새우는 날도 있었다. 자신이 나아지는 중인지 확신할 수 없었다.\n\n그럼에도 모든 기시감의 이유를 찾아야 한다고 생각하지 않게 되었다. 다만 하나의 질문은 여전히 그를 따라다녔다.\n\n‘왜 이 삶인가.’"],["19막 · 끝나지 않은 의문","마지막 줄","검은 수첩의 마지막 페이지를 펼쳤다. 주한은 오래 생각하다가 한 문장을 썼다.\n\n‘이 삶이 처음인지 아닌지는 모르겠다. 하지만 지금 내가 할 수 있는 일은 이 삶을 사는 것뿐이다.’\n\n펜을 내려놓았다. 방 안에는 냉장고가 돌아가는 소리와 멀리서 들려오는 자동차 소리만 있었다. 텔레비전을 켰다. 저녁 뉴스가 시작되고 있었다."],["20막 · 리와인드","저녁 뉴스","앵커가 평소와 같은 목소리로 다음 소식을 전했다. 화면 아래로 자막이 흘렀다. 주한은 별다른 생각 없이 소파에 기대어 있었다.\n\n그러다 한 문장에서 시선이 멈췄다.\n\n「의식이식기술 상용화, 이르면 20년 내 가능」\n\n아직 연구 중인 기술에 대한 전망이 이어졌다. 주한은 몸을 일으켰다. 뉴스의 음성은 점점 멀게 들렸다. 그는 아무 말도 하지 않았다."],["20막 · 리와인드","미소","주한은 화면을 바라보며 아주 천천히 미소 지었다.\n\n모든 의문에 대한 답을 찾은 사람의 미소였을까. 아니면 더 이상 답을 찾지 않아도 된다고 생각한 사람의 미소였을까.\n\n카메라가 그의 얼굴에서 물러난다. 뒤편 선반에서 무언가 툭 떨어진다. 이어 여러 개의 약통과 약들이 바닥으로 우르르 쏟아진다. 텔레비전의 불빛이 흩어진 약 위로 내려앉는다.\n\n주한의 미소가 사라지기 전에 화면이 어두워진다.\n\nRE:LIVE\n— 끝 —"]]}};
       const byId = id => document.getElementById(id);
       const dialog = byId('story-reader'), stage = byId('sr-stage'), page = byId('sr-page');
       let active = null, index = 0, opener = null, touch = null, prevOverflow = '';
@@ -246,14 +230,14 @@
         byId('sr-prev').disabled = index === 0;
         byId('sr-next').textContent = index === active.pages.length-1 ? '닫기 ✓' : '다음 →';
         byId('sr-progress').style.width = ((index+1)/active.pages.length*100) + '%';
-        [...byId('sr-dots').children].forEach((dot,i) => {if(i===index)dot.setAttribute('aria-current','step');else dot.removeAttribute('aria-current')});
+        byId('sr-chapter').value=String(Math.floor(index/2)*2);stage.scrollTop=0;try{localStorage.setItem('mobydeeep.relive.page',String(index))}catch{}
         if(direction && !matchMedia('(prefers-reduced-motion: reduce)').matches && page.animate){page.getAnimations().forEach(a=>a.cancel());page.animate([{opacity:.45,transform:'translateX('+ (direction*36) +'px) scale(.98)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:240,easing:'ease-out'});}
       };
       const go = n => {if(!active || n<0 || n>=active.pages.length || n===index)return;const direction=Math.sign(n-index);index=n;render(direction);};
       const open = (key,button) => {
         if(!stories[key] || dialog.open)return;
-        active=stories[key];index=0;opener=button;dialog.dataset.theme=active.theme;
-        byId('sr-dots').replaceChildren(...active.pages.map((_,i)=>{const b=document.createElement('button');b.type='button';b.className='sr-dot';b.setAttribute('aria-label',(i+1)+'번째 카드');b.addEventListener('click',()=>go(i));return b;}));
+        active=stories[key];index=0;try{const saved=Number(localStorage.getItem('mobydeeep.relive.page'));if(Number.isInteger(saved)&&saved>=0&&saved<active.pages.length)index=saved}catch{} opener=button;dialog.dataset.theme=active.theme;
+        byId('sr-chapter').replaceChildren(...active.pages.flatMap((p,i)=>{if(i%2)return [];const opt=document.createElement('option');opt.value=String(i);opt.textContent=p[0];return [opt];}));
         render();prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.showModal();byId('sr-close').focus();
       };
       document.querySelectorAll('[data-story]').forEach(card=>{
@@ -261,11 +245,13 @@
         card.addEventListener('click',()=>open(card.dataset.story,button));
       });
       byId('sr-close').addEventListener('click',()=>dialog.close());
+      byId('sr-chapter').addEventListener('change',e=>go(Number(e.target.value)));
+      byId('sr-restart').addEventListener('click',()=>go(0));
       byId('sr-prev').addEventListener('click',()=>go(index-1));
       byId('sr-next').addEventListener('click',()=>{if(index===active.pages.length-1)dialog.close();else go(index+1)});
       dialog.addEventListener('close',()=>{document.body.style.overflow=prevOverflow;touch=null;opener?.focus();active=null;});
       dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
-      dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1))}});
+      dialog.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1))}});
       stage.addEventListener('touchstart',e=>{if(e.touches.length===1)touch={x:e.touches[0].clientX,y:e.touches[0].clientY};else touch=null},{passive:true});
       stage.addEventListener('touchend',e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y;touch=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4)go(index+(dx<0?1:-1))},{passive:true});
       stage.addEventListener('touchcancel',()=>{touch=null},{passive:true});
