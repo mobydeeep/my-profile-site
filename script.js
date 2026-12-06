@@ -142,10 +142,10 @@
     }
 
     // ----- Hero parallax -----
-    const orbs = document.querySelectorAll('.orb');
+    const clouds = document.querySelectorAll('.cloud');
     window.addEventListener('scroll', () => {
         const y = window.scrollY;
         if (y > innerHeight) return;
-        orbs.forEach((o, i) => { o.style.translate = `0 ${y * (0.15 + i * 0.1)}px`; });
+        clouds.forEach((c, i) => { c.style.translate = `0 ${y * (0.2 + i * 0.1)}px`; });
     }, { passive: true });
 })();

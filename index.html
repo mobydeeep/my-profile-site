@@ -3,11 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
-    <meta name="description" content="Ian Lim — 철도 현장의 일을 게임과 업무 도구로 만드는 메이커">
-    <title>Ian Lim - Frontend Developer & Public Official</title>
+    <meta name="theme-color" content="#f4f8fd">
+    <meta name="description" content="MOBYDEEEP — Ian Lim. 철도 현장의 일을 게임과 업무 도구로 만드는 메이커. GO DEEEP.">
+    <link rel="icon" href="assets/tail.png">
+    <title>MOBYDEEEP · Ian Lim</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/500.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/600.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,7 +20,7 @@
     <!-- Navigation -->
     <header class="nav" id="nav">
         <div class="nav-inner">
-            <a href="#hero" class="logo"><span class="logo-mark">IL</span>Ian Lim</a>
+            <a href="#hero" class="logo" aria-label="MOBYDEEEP 홈"><img src="assets/tail.png" alt="" class="logo-tail"><span class="wordmark">MOBY<b>DEEE</b>P</span></a>
             <nav class="nav-links" id="nav-links">
                 <a href="#about">About</a>
                 <a href="#works">Works</a>
@@ -32,23 +35,19 @@
 
     <!-- Hero -->
     <section class="hero" id="hero">
-        <div class="hero-bg" aria-hidden="true">
-            <div class="orb orb-red"></div>
-            <div class="orb orb-navy"></div>
-            <div class="orb orb-mix"></div>
-            <div class="grid-lines"></div>
-            <svg class="rails" viewBox="0 0 1200 300" preserveAspectRatio="none">
-                <path d="M-20 260 C 300 260, 500 120, 1220 110" />
-                <path d="M-20 290 C 320 290, 520 150, 1220 140" />
-            </svg>
-        </div>
+        <div class="hero-sky" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c2"></div></div>
+
+        <p class="corner tl reveal">SAME OCEAN<br>A DEEPER YOU</p>
+        <p class="corner tr reveal">EXPLORE<br>CREATE<br>DEVELOP<br>BEYOND</p>
+        <p class="corner bl reveal">IDEAS<br>GAMES<br>TECH<br>LIFE</p>
+        <p class="corner br reveal">MOBYDEEEP<br>EST. 2024</p>
+
         <div class="hero-inner">
-            <p class="eyebrow reveal">Frontend · Game Dev · Public Service</p>
-            <h1 class="hero-title reveal">
-                현장의 일을<br>
-                <span class="grad-text">움직이는 화면</span>으로
-            </h1>
-            <p class="hero-sub reveal">철도 현장에서 배운 것을 교육용 게임과 업무 도구로 만듭니다.<br class="br-pc"> 더 나은 미래를 찾는 Ian Lim입니다.</p>
+            <img src="assets/tail.png" alt="" class="hero-tail reveal">
+            <h1 class="hero-word reveal" aria-label="MOBYDEEEP">MOBY<b>DEEE</b>P</h1>
+            <img src="assets/ripple.png" alt="" class="hero-ripple reveal">
+            <p class="hero-motto reveal">GO DEEEP.</p>
+            <p class="hero-sub reveal">철도 현장에서 배운 것을 교육용 게임과 업무 도구로 만드는<br class="br-pc"> Ian Lim의 작업실입니다.</p>
             <div class="hero-cta reveal">
                 <a href="#works" class="btn btn-primary">작업물 보기 <span aria-hidden="true">↓</span></a>
                 <a href="https://github.com/mobydeeep" target="_blank" rel="noopener" class="btn btn-ghost">GitHub</a>
@@ -59,14 +58,14 @@
                 <div><dt class="count" data-to="5">0</dt><dd>분야</dd></div>
             </dl>
         </div>
-        <a href="#about" class="scroll-hint" aria-label="아래로"><span></span></a>
+        <div class="hero-sea" aria-hidden="true"><img src="assets/waves.jpg" alt=""></div>
     </section>
 
     <!-- About -->
     <section class="about" id="about">
         <div class="wrap about-grid">
             <div class="about-card reveal tilt">
-                <div class="avatar">IL</div>
+                <div class="avatar"><img src="assets/tail.png" alt=""></div>
                 <h2>Ian Lim</h2>
                 <p class="role">프론트엔드 개발자 · 공공기관 직원</p>
                 <div class="chips">
@@ -75,7 +74,7 @@
             </div>
             <div class="about-text">
                 <p class="section-label reveal">About</p>
-                <h2 class="section-title reveal">직접 쓰려고 만들고,<br>쓰이는 걸 보며 고칩니다.</h2>
+                <h2 class="section-title reveal">같은 바다,<br>조금 더 깊이.</h2>
                 <p class="reveal">철도 현장 업무를 웹 게임과 업무 도구로 만드는 크리에이터입니다. 신입 직원 교육에 실제로 쓰이는 입환 게임, 서무 업무를 정리한 카드 시스템처럼 현장의 문제에서 출발한 작업을 주로 합니다.</p>
                 <div class="skills reveal">
                     <span>HTML</span><span>CSS</span><span>JavaScript</span><span>Three.js</span><span>Node.js</span><span>Firebase</span><span>PWA</span><span>Claude Code</span>
@@ -279,18 +278,30 @@
 
     <!-- Contact -->
     <section class="contact" id="contact">
-        <div class="wrap">
-            <p class="section-label light reveal">Contact</p>
-            <h2 class="contact-title reveal">함께 만들 것이<br>있다면 연락 주세요.</h2>
-            <a href="https://github.com/mobydeeep" target="_blank" rel="noopener" class="btn btn-white reveal magnetic">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                github.com/mobydeeep
-            </a>
+        <div class="contact-sea" aria-hidden="true"><img src="assets/waves.jpg" alt=""></div>
+        <div class="wrap contact-grid">
+            <div>
+                <p class="section-label light reveal">Contact</p>
+                <h2 class="contact-title reveal">Code for a<br>deeper tomorrow.</h2>
+                <ul class="contact-list reveal">
+                    <li><span>🎮</span>Game Development</li>
+                    <li><span>💻</span>Web &amp; App Development</li>
+                    <li><span>💡</span>Ideas &amp; Projects</li>
+                </ul>
+                <a href="https://github.com/mobydeeep" target="_blank" rel="noopener" class="btn btn-white reveal magnetic">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                    github.com/mobydeeep
+                </a>
+            </div>
+            <figure class="qr reveal tilt">
+                <img src="assets/qr-github.png" alt="github.com/mobydeeep QR 코드">
+                <figcaption>EXPLORE · CONNECT · BUILD</figcaption>
+            </figure>
         </div>
     </section>
 
     <footer class="footer">
-        <div class="wrap"><span>&copy; 2026 Ian Lim</span><a href="#hero">맨 위로 ↑</a></div>
+        <div class="wrap"><span class="foot-brand">MOBY<b>DEEE</b>P <em>EST. 2024</em></span><span>&copy; 2026 Ian Lim</span><a href="#hero">맨 위로 ↑</a></div>
     </footer>
 
     <style>
