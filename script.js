@@ -141,6 +141,88 @@
         });
     }
 
+    // ===== Touch devices: make the page react without a mouse =====
+    if (!canHover) {
+        document.documentElement.classList.add('touch');
+
+        // Tap ripple on cards and buttons
+        document.querySelectorAll('.card, .btn, .read-btn, .filter, .qr').forEach(el => {
+            el.addEventListener('pointerdown', (e) => {
+                const r = el.getBoundingClientRect();
+                const dot = document.createElement('span');
+                dot.className = 'tap-ripple';
+                dot.style.left = (e.clientX - r.left) + 'px';
+                dot.style.top = (e.clientY - r.top) + 'px';
+                if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+                el.style.overflow = 'hidden';
+                el.appendChild(dot);
+                setTimeout(() => dot.remove(), 700);
+            });
+        });
+
+        // Glow follows the finger while it moves
+        const glow = document.querySelector('.cursor-glow');
+        window.addEventListener('touchmove', (e) => {
+            const t = e.touches[0];
+            glow.classList.add('on');
+            glow.style.transform = `translate3d(${t.clientX - 150}px, ${t.clientY - 150}px, 0)`;
+        }, { passive: true });
+        window.addEventListener('touchend', () => glow.classList.remove('on'), { passive: true });
+
+        // Cards tilt and light up as they scroll through the screen
+        const tiltEls = [...document.querySelectorAll('.card, .about-card, .qr')];
+        let tilt = { x: 0, y: 0 };
+        const update = () => {
+            const vh = innerHeight;
+            tiltEls.forEach(el => {
+                const r = el.getBoundingClientRect();
+                if (r.bottom < 0 || r.top > vh || !el.classList.contains('visible') && el.classList.contains('reveal')) return;
+                const p = (r.top + r.height / 2) / vh;          // 0 top .. 1 bottom
+                const rx = (0.5 - p) * 14 + tilt.y * 6;
+                const ry = tilt.x * 8;
+                el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+                el.style.setProperty('--my', `${Math.min(Math.max((1 - p) * 100, 0), 100)}%`);
+                el.style.setProperty('--mx', `${50 + tilt.x * 40}%`);
+                el.classList.toggle('in-focus', p > 0.28 && p < 0.62);
+            });
+        };
+        let queued = false;
+        const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); heroTouch(); }); } };
+        window.addEventListener('scroll', queue, { passive: true });
+        window.addEventListener('resize', queue);
+
+        // Hero logo drifts with the finger and with scroll
+        const hero = document.getElementById('hero');
+        const tail = document.querySelector('.hero-tail');
+        const word = document.querySelector('.hero-word');
+        const ripple = document.querySelector('.hero-ripple');
+        let finger = { x: 0, y: 0 };
+        hero.addEventListener('touchmove', (e) => {
+            const t = e.touches[0];
+            finger.x = (t.clientX / innerWidth - 0.5) * 2;
+            finger.y = (t.clientY / innerHeight - 0.5) * 2;
+            queue();
+        }, { passive: true });
+        hero.addEventListener('touchend', () => { finger = { x: 0, y: 0 }; queue(); }, { passive: true });
+        const heroTouch = () => {
+            const y = Math.min(window.scrollY, innerHeight);
+            const fx = finger.x + tilt.x, fy = finger.y + tilt.y;
+            tail.style.transform = `translate(${fx * 16}px, ${fy * 10 - y * 0.25}px) rotate(${fx * 6}deg)`;
+            word.style.transform = `translate(${fx * -8}px, ${-y * 0.12}px)`;
+            ripple.style.transform = `translateX(${fx * 10}px) scaleX(${1 + Math.abs(fx) * 0.15})`;
+        };
+
+        // Tilting the phone moves things too (where the browser allows it without asking)
+        window.addEventListener('deviceorientation', (e) => {
+            if (e.gamma == null) return;
+            tilt.x = Math.max(-1, Math.min(1, e.gamma / 30));
+            tilt.y = Math.max(-1, Math.min(1, (e.beta - 45) / 30));
+            queue();
+        });
+
+        setTimeout(update, 600);
+    }
+
     // ----- Hero parallax -----
     const clouds = document.querySelectorAll('.cloud');
     window.addEventListener('scroll', () => {
