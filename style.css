@@ -518,10 +518,35 @@ section { position: relative; }
     background: var(--mist); color: var(--navy); touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .deep[hidden] { display: none; }
-.deep.in { animation: deepIn .7s var(--ease) both; }
-@keyframes deepIn {
-    from { clip-path: circle(0 at var(--ox, 50%) var(--oy, 40%)); }
-    to { clip-path: circle(150% at var(--ox, 50%) var(--oy, 40%)); }
+.deep { transition: opacity .7s var(--ease); }
+.deep.out { opacity: 0; pointer-events: none; }
+/* the sea opens from the ripple with a soft, feathered edge */
+@property --deep-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.deep.in {
+    animation: deepIn 1.5s cubic-bezier(.55,0,.2,1) both;
+    -webkit-mask-image: radial-gradient(circle at var(--ox, 50%) var(--oy, 55%), #000 calc(var(--deep-r) - 140px), transparent var(--deep-r));
+    mask-image: radial-gradient(circle at var(--ox, 50%) var(--oy, 55%), #000 calc(var(--deep-r) - 140px), transparent var(--deep-r));
+}
+@keyframes deepIn { from { --deep-r: 0px; opacity: .2; } 30% { opacity: 1; } to { --deep-r: 200vmax; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .deep.in { -webkit-mask-image: none; mask-image: none; } }
+.deep .deep-hud, .deep .deep-x { transition: opacity 1s var(--ease), color .6s; }
+.deep.intro .deep-hud, .deep.intro .deep-x { opacity: 0; pointer-events: none; }
+
+/* hero holds its breath while the tail dives */
+.hero .corner, .hero .hero-word, .hero .hero-motto, .hero .hero-sub, .hero .hero-cta, .hero .stats {
+    transition: opacity .9s var(--ease), transform .8s var(--ease), filter 1s var(--ease);
+}
+.hero.diving .corner, .hero.diving .hero-word, .hero.diving .hero-motto, .hero.diving .hero-sub, .hero.diving .hero-cta, .hero.diving .stats {
+    opacity: 0 !important; filter: blur(8px);
+}
+.hero.diving .hero-motto { transition-delay: .15s; }
+.hero.diving .hero-sub, .hero.diving .hero-cta { transition-delay: .05s; }
+.nav { transition: background .35s, box-shadow .35s, backdrop-filter .35s, opacity .8s var(--ease); }
+.deep-diving .nav { opacity: 0; pointer-events: none; }
+.hero.diving .hero-tail { animation-play-state: paused; }
+.deep-ring {
+    position: fixed; z-index: 290; pointer-events: none; border-radius: 50%;
+    border: 1.5px solid rgba(47,111,196,.55); box-shadow: 0 0 18px rgba(141,188,240,.45), inset 0 0 12px rgba(141,188,240,.35);
 }
 .deep-canvas { position: absolute; inset: 0; display: block; }
 
@@ -566,17 +591,7 @@ section { position: relative; }
 }
 .deep-panel[hidden] { display: none; }
 @keyframes deepPanel { from { opacity: 0; transform: translate(-50%, -40%); } }
-.deep-tail { width: 92px; height: auto; animation: bob 4s ease-in-out infinite; }
 .deep-kicker { font-family: var(--wide); font-size: .68rem; letter-spacing: .35em; padding-left: .35em; color: var(--red); margin-top: 6px; }
-.deep-title { font-family: var(--wide); font-weight: 600; font-size: 1.7rem; letter-spacing: .32em; padding-left: .32em; margin: 8px 0 6px; color: var(--navy); }
-.deep-title b { font-weight: 600; background: var(--grad-light); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.deep-ripple { width: 78px; height: auto; animation: ripple 3.6s ease-in-out infinite; }
-.deep-how { list-style: none; display: grid; gap: 8px; margin: 14px 0 16px; font-size: .88rem; color: var(--gray); text-align: left; }
-.deep-how li { display: flex; align-items: center; gap: 10px; }
-.deep-how kbd { font-family: var(--wide); font-size: .7rem; padding: 3px 7px; border-radius: 7px; border: 1px solid var(--line); background: #fff; color: var(--navy); }
-.deep-bub, .deep-jel { flex: none; width: 18px; height: 18px; border-radius: 50%; margin: 0 6px 0 4px; }
-.deep-bub { border: 1.6px solid var(--sky); background: radial-gradient(circle at 32% 32%, #fff 0 18%, rgba(141,188,240,.18) 22%); }
-.deep-jel { border-radius: 50% 50% 22% 22% / 70% 70% 30% 30%; height: 14px; background: radial-gradient(circle at 50% 20%, #fff, rgba(47,111,196,.6)); }
 .deep-best { font-size: .82rem; color: var(--gray); margin-bottom: 16px; }
 .deep-best b { font-family: var(--wide); font-weight: 600; color: var(--navy); }
 .deep-panel .btn { width: 100%; justify-content: center; }

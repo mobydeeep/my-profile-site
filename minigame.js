@@ -1,5 +1,6 @@
 /* MOBYDEEEP secret mini game — "GO DEEEP." dive.
  * Secret entry: tap the big whale tail in the hero 3 times quickly, or type d-i-v-e on a keyboard.
+ * The tail dives into the ripple, the ocean opens from there and the dive starts on its own.
  * Steer the tail down through the ocean zones, collect air bubbles, dodge the jellyfish.
  */
 (() => {
@@ -53,19 +54,6 @@
         </div>
         <button type="button" class="deep-x" aria-label="게임 닫기">×</button>
         <p class="deep-toast" aria-live="polite"></p>
-        <div class="deep-panel deep-start">
-            <img src="assets/tail.png" alt="" class="deep-tail">
-            <p class="deep-kicker">SECRET DIVE</p>
-            <h2 class="deep-title">GO <b>DEEE</b>P.</h2>
-            <img src="assets/ripple.png" alt="" class="deep-ripple">
-            <ul class="deep-how">
-                <li><kbd>← →</kbd> 키나 손가락으로 좌우 이동</li>
-                <li><span class="deep-bub"></span> 공기방울로 숨 채우기</li>
-                <li><span class="deep-jel"></span> 해파리는 피하기</li>
-            </ul>
-            <p class="deep-best">최고 기록 <b>0</b> m</p>
-            <button type="button" class="btn btn-primary deep-go">잠수 시작 <span aria-hidden="true">↓</span></button>
-        </div>
         <div class="deep-panel deep-over" hidden>
             <p class="deep-kicker">RESURFACED</p>
             <p class="deep-final"><b>0</b><span>m</span></p>
@@ -83,14 +71,14 @@
     const $ = (s) => root.querySelector(s);
     const canvas = $('.deep-canvas'), ctx = canvas.getContext('2d');
     const hud = { depth: $('.deep-depth b'), zone: $('.deep-zone'), air: $('.deep-air-bar i'), wrap: $('.deep-hud') };
-    const startPanel = $('.deep-start'), overPanel = $('.deep-over'), toast = $('.deep-toast');
+    const overPanel = $('.deep-over'), toast = $('.deep-toast');
 
     const tailImg = new Image(); tailImg.src = 'assets/tail.png';
     const seaImg = new Image(); seaImg.src = 'assets/waves.jpg';
 
     // ----- State -----
     let W = 0, H = 0, unit = 1, dpr = 1;
-    let state = 'idle';          // idle | ready | play | over
+    let state = 'idle';          // idle | play | over
     let raf = 0, last = 0, opener = null, prevOverflow = '';
     let g = null;                // current run
     const keys = { left: false, right: false };
@@ -106,14 +94,20 @@
         if (g) { g.x = Math.min(Math.max(g.x, 30), W - 30); g.tx = g.x; }
     }
 
-    function newRun() {
+    // intro: where the tail re-appears underwater (screen px) before it settles into place
+    function newRun(from, dur) {
         const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7, r: Math.random() }));
         g = {
             m: 0, px: 0, x: W / 2, tx: W / 2, vx: 0, air: 100, hurt: 0, t: 0,
             jellies: [], bubbles: [], trail: [], pops: [], snow,
-            nextJelly: 360 * unit, nextBubble: 220 * unit, zone: ZONES[0], flash: 0
+            nextJelly: H * 0.95, nextBubble: H * 0.45, zone: ZONES[0], flash: 0,
+            ramp: 0, moved: false,
+            intro: { t: 0, dur, x: from.x, y: from.y, w: from.w }
         };
+        g.tx = g.x;
     }
+    const ease = (k) => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const introK = () => g.intro.dur ? Math.min(1, g.intro.t / g.intro.dur) : 1;
 
     const pxPerM = () => 7 * unit;
     const playerY = () => H * 0.34;
@@ -136,21 +130,24 @@
     function update(dt) {
         g.t += dt;
         const d = difficulty();
-        const mps = Math.min(100, 18 + 1.1 * Math.sqrt(g.m));         // metres per second
+        const intro = g.intro.t < g.intro.dur;
+        if (intro) { g.intro.t += dt; if (g.intro.t >= g.intro.dur) root.classList.remove('intro'); }
+        g.ramp = Math.min(1, g.ramp + dt / 2.2);                         // start slow, glide up to speed
+        const mps = Math.min(100, 18 + 1.1 * Math.sqrt(g.m)) * (0.15 + 0.85 * ease(g.ramp)); // metres per second
         const dy = mps * pxPerM() * dt;                                   // world scroll in px
         g.m += mps * dt; g.px += dy;
 
         // steering
         const keyDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-        if (keyDir) g.tx += keyDir * 520 * unit * dt;
-        if (pointer) g.tx = pointer.x;
+        if (keyDir && !intro) { g.tx += keyDir * 520 * unit * dt; g.moved = true; }
+        if (pointer && !intro) { g.tx = pointer.x; g.moved = true; }
         const pw = playerW();
         g.tx = Math.min(Math.max(g.tx, pw * 0.4), W - pw * 0.4);
         const nx = g.x + (g.tx - g.x) * Math.min(1, dt * 9);
         g.vx = (nx - g.x) / Math.max(dt, 0.001); g.x = nx;
 
         // air
-        g.air -= (6 + 4 * d) * dt;
+        if (!intro) g.air -= (6 + 4 * d) * dt;
         if (g.hurt > 0) g.hurt -= dt;
         if (g.flash > 0) g.flash -= dt;
 
@@ -172,7 +169,7 @@
             j.ph += dt * 1.6;
             j.y -= dy - Math.sin(j.ph) * 14 * unit * dt;              // pulse slightly against the flow
             j.x = j.base + Math.sin(j.ph * 0.55) * j.sway;
-            if (g.hurt <= 0) {
+            if (g.hurt <= 0 && !intro) {
                 const dx = j.x - g.x, dyy = (j.y - j.r * 0.1) - py;
                 if (dx * dx + dyy * dyy < Math.pow(j.r * 0.85 + pr, 2)) {
                     g.air -= 28; g.hurt = 1.2; g.flash = 0.35;
@@ -187,7 +184,7 @@
             b.ph += dt * 3;
             b.y -= dy + 24 * unit * dt;
             const dx = b.x + Math.sin(b.ph) * 4 - g.x, dyy = b.y - py;
-            if (!b.got && dx * dx + dyy * dyy < Math.pow(b.r + pr * 1.15, 2)) {
+            if (!b.got && !intro && dx * dx + dyy * dyy < Math.pow(b.r + pr * 1.15, 2)) {
                 b.got = true; g.air = Math.min(100, g.air + 20);
                 g.pops.push({ x: b.x, y: b.y, t: 0 });
             }
@@ -197,7 +194,8 @@
         g.pops = g.pops.filter(p => p.t < 0.45);
 
         // trail of little bubbles rising from the tail
-        if (Math.random() < 0.55) g.trail.push({ x: g.x + (Math.random() - 0.5) * pw * 0.5, y: py - pw * 0.12, r: (1.5 + Math.random() * 2.5) * unit, t: 0 });
+        const tp = tailPose();
+        if (Math.random() < 0.55) g.trail.push({ x: tp.x + (Math.random() - 0.5) * tp.w * 0.5, y: tp.y - tp.w * 0.12, r: (1.5 + Math.random() * 2.5) * unit, t: 0 });
         for (const s of g.trail) { s.t += dt; s.y -= dy * 0.55 + 30 * unit * dt; s.x += Math.sin(s.t * 6 + s.r) * 0.3; }
         g.trail = g.trail.filter(s => s.t < 1.4 && s.y > -10);
 
@@ -219,8 +217,14 @@
         if (g.air <= 0) gameOver();
     }
 
-    function showToast(z) {
-        toast.innerHTML = `<b>${z.name}</b><span>${fmt(z.m)} m · ${z.ko}</span>`;
+    // where the tail is drawn: glides from the intro point into its place
+    function tailPose() {
+        const k = ease(introK()), pw = playerW(), py = playerY();
+        return { x: g.intro.x + (g.x - g.intro.x) * k, y: g.intro.y + (py - g.intro.y) * k, w: g.intro.w + (pw - g.intro.w) * k, k };
+    }
+
+    function showToast(z, line) {
+        toast.innerHTML = line ? `<b>${z}</b><span>${line}</span>` : `<b>${z.name}</b><span>${fmt(z.m)} m · ${z.ko}</span>`;
         toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show');
     }
 
@@ -310,20 +314,36 @@
         }
 
         // the tail (player)
-        const pw = playerW(), ph = pw * 152 / 349;
+        const tp = tailPose(), pw = tp.w, ph = pw * 152 / 349;
         const blink = g.hurt > 0 && Math.floor(g.hurt * 12) % 2 === 0;
         if (tailImg.complete && !blink) {
-            const halo = Math.min(1, Math.max(0, (m - 120) / 400));
-            if (halo > 0) {                                     // soft light so the navy tail stays visible in dark water
-                const hg = ctx.createRadialGradient(g.x, py, 0, g.x, py, pw * 0.9);
-                hg.addColorStop(0, `rgba(220,236,255,${0.42 * halo})`); hg.addColorStop(1, 'rgba(220,236,255,0)');
-                ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(g.x, py, pw * 0.9, 0, 6.283); ctx.fill();
+            const halo = Math.max(Math.min(1, Math.max(0, (m - 120) / 400)), (1 - tp.k) * 0.9);
+            if (halo > 0) {                                     // soft light: the arrival glow, and visibility in dark water
+                const hg = ctx.createRadialGradient(tp.x, tp.y, 0, tp.x, tp.y, pw * 0.9);
+                hg.addColorStop(0, `rgba(220,236,255,${0.45 * halo})`); hg.addColorStop(1, 'rgba(220,236,255,0)');
+                ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(tp.x, tp.y, pw * 0.9, 0, 6.283); ctx.fill();
             }
             ctx.save();
-            ctx.translate(g.x, py);
+            ctx.globalAlpha = Math.min(1, 0.15 + tp.k * 2);
+            ctx.translate(tp.x, tp.y);
             ctx.rotate(Math.max(-0.45, Math.min(0.45, g.vx / (900 * unit))) + Math.sin(g.t * 5) * 0.05);
             if (dark > 0) { ctx.shadowColor = 'rgba(141,188,240,.8)'; ctx.shadowBlur = 18 * dark; }
             ctx.drawImage(tailImg, -pw / 2, -ph / 2, pw, ph);
+            ctx.restore();
+        }
+
+        // silent steering cue: two soft chevrons until the first move
+        const since = g.t - g.intro.dur;
+        if (!g.moved && state === 'play' && since > 0.3 && since < 6) {
+            const a = Math.min(1, (since - 0.3) * 2, (6 - since)) * (0.35 + 0.35 * Math.sin(since * 4));
+            ctx.save();
+            ctx.strokeStyle = m > 110 ? `rgba(255,255,255,${a})` : `rgba(11,29,58,${a})`;
+            ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            const off = pw * 0.85 + Math.sin(since * 4) * 4, sz = 7 * unit;
+            for (const dir of [-1, 1]) {
+                const cx = tp.x + dir * off;
+                ctx.beginPath(); ctx.moveTo(cx - dir * sz * 0.6, tp.y - sz); ctx.lineTo(cx + dir * sz * 0.4, tp.y); ctx.lineTo(cx - dir * sz * 0.6, tp.y + sz); ctx.stroke();
+            }
             ctx.restore();
         }
 
@@ -369,41 +389,52 @@
     // ----- Loop -----
     function frame(t) {
         raf = requestAnimationFrame(frame);
-        const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+        const dt = Math.max(0, Math.min(0.05, (t - last) / 1000 || 0)); last = t;
         if (state === 'play') update(dt);
         else if (g) { g.t += dt; for (const s of g.snow) { s.y -= dt * 0.01 * s.z; if (s.y < -0.02) s.y += 1.04; } }
         draw();
     }
 
     // ----- Flow -----
-    function open() {
+    function open(from) {
         if (!root.hidden) return;
         opener = document.activeElement;
         prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         root.hidden = false;
-        resize(); newRun(); state = 'ready';
-        root.classList.remove('dark'); hud.wrap.classList.remove('dark');
-        startPanel.hidden = false; overPanel.hidden = true;
-        startPanel.querySelector('.deep-best b').textContent = fmt(store.get());
+        root.classList.remove('out', 'dark');
+        hud.wrap.classList.remove('dark');
+        resize();
+        from = from || { x: W / 2, y: H * 0.55, w: playerW() * 0.5 };
+        root.style.setProperty('--ox', from.x + 'px');
+        root.style.setProperty('--oy', from.y + 'px');
+        root.classList.add('in', 'intro');
+        overPanel.hidden = true;
         hud.depth.textContent = '0'; hud.zone.textContent = 'SURFACE'; hud.air.style.transform = 'scaleX(1)';
-        root.classList.add('in');
+        newRun(from, reduce ? 0.4 : 1.8); state = 'play';
+        setTimeout(() => { if (state === 'play' && g && g.m < 150) showToast('GO DEEEP.', '같은 바다, 조금 더 깊이.'); }, reduce ? 0 : 700);
         last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
-        setTimeout(() => $('.deep-go').focus(), 50);
+        root.focus({ preventScroll: true });
     }
     function close() {
-        if (root.hidden) return;
-        state = 'idle'; cancelAnimationFrame(raf);
-        root.classList.remove('in');
-        root.hidden = true; g = null; pointer = null; keys.left = keys.right = false;
-        document.body.style.overflow = prevOverflow;
-        resetHeroTail();
-        opener && opener.focus && opener.focus();
+        if (root.hidden || root.classList.contains('out')) return;
+        state = 'idle'; pointer = null; keys.left = keys.right = false;
+        root.classList.add('out');
+        surfaceHero();
+        setTimeout(() => {
+            cancelAnimationFrame(raf);
+            root.hidden = true; root.classList.remove('in', 'out', 'intro'); g = null;
+            toast.classList.remove('show');
+            document.body.style.overflow = prevOverflow;
+            opener && opener.focus && opener.focus({ preventScroll: true });
+        }, reduce ? 0 : 700);
     }
-    function start() {
-        newRun(); state = 'play';
-        startPanel.hidden = true; overPanel.hidden = true;
-        root.focus();
+    function start() {                                    // dive again from where the tail is
+        newRun({ x: g ? g.x : W / 2, y: playerY() - 40 * unit, w: playerW() }, 0.6);
+        root.classList.remove('dark'); hud.wrap.classList.remove('dark');
+        state = 'play';
+        overPanel.hidden = true;
+        root.focus({ preventScroll: true });
     }
     function gameOver() {
         state = 'over';
@@ -418,11 +449,11 @@
         setTimeout(() => $('.deep-again').focus(), 50);
     }
 
-    $('.deep-go').addEventListener('click', start);
     $('.deep-again').addEventListener('click', start);
     $('.deep-quit').addEventListener('click', close);
     $('.deep-x').addEventListener('click', close);
     root.tabIndex = -1;
+    root.addEventListener('animationend', (e) => { if (e.target === root && e.animationName === 'deepIn') root.classList.remove('in'); });
 
     // steering: drag anywhere (touch) or move the mouse
     const local = (e) => e.clientX - root.getBoundingClientRect().left;
@@ -430,7 +461,7 @@
     canvas.addEventListener('pointermove', (e) => {
         if (state !== 'play') return;
         if (pointer && pointer.id === e.pointerId) pointer.x = local(e);
-        else if (e.pointerType === 'mouse') g.tx = local(e);
+        else if (e.pointerType === 'mouse' && g.intro.t >= g.intro.dur) { g.tx = local(e); g.moved = true; }
     });
     const release = (e) => { if (pointer && pointer.id === e.pointerId) pointer = null; };
     canvas.addEventListener('pointerup', release);
@@ -441,7 +472,7 @@
         if (e.key === 'Escape') { e.preventDefault(); close(); return; }
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keys.left = true; e.preventDefault(); }
         if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; e.preventDefault(); }
-        if ((e.key === ' ' || e.key === 'Enter') && state !== 'play' && !e.target.closest('button')) { e.preventDefault(); start(); }
+        if ((e.key === ' ' || e.key === 'Enter') && state === 'over' && !e.target.closest('button')) { e.preventDefault(); start(); }
     });
     window.addEventListener('keyup', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
@@ -454,25 +485,65 @@
         else { last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
     });
 
-    // ----- Secret entry -----
+    // ----- Secret entry: the tail breathes in, dives into the ripple, and the sea opens from there -----
+    const hero = document.getElementById('hero');
     const heroTail = document.querySelector('.hero-tail');
-    let taps = [], diving = false, wiggle = null, diveAnim = null;
-    function resetHeroTail() {
-        diving = false;
-        diveAnim && diveAnim.cancel(); diveAnim = null;
+    const heroRipple = document.querySelector('.hero-ripple');
+    let taps = [], diving = false, wiggle = null, anims = [], sink = 0;
+
+    function rings(x, y, w) {
+        for (let i = 0; i < 3; i++) {
+            const r = document.createElement('span');
+            r.className = 'deep-ring';
+            r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.width = w + 'px'; r.style.height = w * 0.34 + 'px';
+            document.body.appendChild(r);
+            const a = r.animate([
+                { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 },
+                { transform: 'translate(-50%,-50%) scale(1.2)', opacity: .9, offset: .15 },
+                { transform: `translate(-50%,-50%) scale(${7 + i * 2})`, opacity: 0 }
+            ], { duration: 1900, delay: i * 260, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+            a.onfinish = () => r.remove();
+        }
     }
     function dive() {
-        if (diving) return; diving = true;
-        const r = heroTail.getBoundingClientRect();
-        root.style.setProperty('--ox', `${r.left + r.width / 2}px`);
-        root.style.setProperty('--oy', `${r.top + r.height / 2}px`);
-        if (reduce || !heroTail.animate) { open(); return; }
-        diveAnim = heroTail.animate([
-            { transform: 'translateY(0) rotate(0) scale(1)', opacity: 1 },
-            { transform: 'translateY(-26px) rotate(-4deg) scale(1.04)', opacity: 1, offset: 0.3 },
-            { transform: 'translateY(110px) rotate(0) scale(.35)', opacity: 0 }
-        ], { duration: 750, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
-        setTimeout(open, 560);
+        if (diving || !root.hidden) return; diving = true;
+        const tr = heroTail.getBoundingClientRect(), rr = heroRipple.getBoundingClientRect();
+        const cx = rr.left + rr.width / 2, cy = rr.top + rr.height * 0.32;
+        const from = { x: cx, y: cy, w: tr.width * 0.42 };
+        if (reduce || !heroTail.animate) { open(from); return; }
+        wiggle && wiggle.cancel();
+        sink = cy - (tr.top + tr.height / 2);
+        hero.classList.add('diving'); document.body.classList.add('deep-diving');
+        anims = [
+            heroTail.animate([
+                { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 0 rgba(141,188,240,0))', opacity: 1 },
+                { transform: 'translateY(-22px) scale(1.06) rotate(-3deg)', filter: 'drop-shadow(0 0 22px rgba(141,188,240,.95))', opacity: 1, offset: .38 },
+                { transform: `translateY(${sink * 0.55}px) scale(.7)`, filter: 'drop-shadow(0 0 26px rgba(141,188,240,1))', opacity: .9, offset: .72 },
+                { transform: `translateY(${sink}px) scale(.42)`, filter: 'drop-shadow(0 0 30px rgba(220,236,255,1))', opacity: 0 }
+            ], { duration: 1500, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }),
+            heroRipple.animate([
+                { transform: 'scaleX(1)', opacity: 1 },
+                { transform: 'scaleX(1)', opacity: 1, offset: .5 },
+                { transform: 'scaleX(1.35)', opacity: 1, offset: .7 },
+                { transform: 'scaleX(1.9)', opacity: 0 }
+            ], { duration: 1900, easing: 'ease-out', fill: 'forwards' })
+        ];
+        setTimeout(() => rings(cx, cy, rr.width * 1.1), 1050);
+        setTimeout(() => open(from), 1350);
+    }
+    // coming back: the tail rises out of the ripple and the hero fades back in
+    function surfaceHero() {
+        if (!diving) return;
+        diving = false;
+        anims.forEach(a => a.cancel()); anims = [];
+        hero.classList.remove('diving'); document.body.classList.remove('deep-diving');
+        if (reduce || !heroTail.animate) return;
+        heroTail.animate([
+            { transform: `translateY(${sink}px) scale(.42)`, opacity: 0 },
+            { transform: 'translateY(-10px) scale(1.02)', opacity: 1, offset: .75 },
+            { transform: 'none', opacity: 1 }
+        ], { duration: 1300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        heroRipple.animate([{ transform: 'scaleX(1.6)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], { duration: 1100, easing: 'ease-out' });
     }
     if (heroTail) {
         heroTail.draggable = false;
@@ -490,7 +561,7 @@
     window.addEventListener('keydown', (e) => {
         if (!root.hidden || e.target.closest('input, textarea, select') || document.querySelector('dialog[open]')) return;
         buf = (buf + (e.key || '').toLowerCase()).slice(-4);
-        if (buf === 'dive') { buf = ''; if (heroTail && heroTail.getBoundingClientRect().bottom > 0) dive(); else open(); }
+        if (buf === 'dive') { buf = ''; if (heroTail && heroTail.getBoundingClientRect().bottom > 40) dive(); else open(); }
     });
 
     console.log('%c🐋 GO DEEEP.', 'font:600 14px Montserrat,sans-serif;letter-spacing:.3em;color:#2f6fc4', '\n꼬리를 세 번 두드려 보세요.');
