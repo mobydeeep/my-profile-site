@@ -3,322 +3,295 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="Ian Lim — 철도 현장의 일을 게임과 업무 도구로 만드는 메이커">
     <title>Ian Lim - Frontend Developer & Public Official</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-slate-50">
+<body>
+    <div class="cursor-glow" aria-hidden="true"></div>
+    <div class="progress" aria-hidden="true"></div>
+
     <!-- Navigation -->
-    <nav class="sticky top-0 z-50 bg-white shadow-sm">
-        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-            <div class="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                Ian Lim
-            </div>
-            <!-- Desktop Menu -->
-            <div class="hidden md:flex space-x-8">
-                <a href="#hero" class="text-slate-600 hover:text-indigo-600 transition">Home</a>
-                <a href="#projects" class="text-slate-600 hover:text-indigo-600 transition">Projects</a>
-                <a href="#screenplays" class="text-slate-600 hover:text-indigo-600 transition">Screenplays</a>
-                <a href="#contact" class="text-slate-600 hover:text-indigo-600 transition">Contact</a>
-            </div>
-            <!-- Mobile Menu Button -->
-            <button id="menu-btn" class="md:hidden text-slate-600">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                </svg>
+    <header class="nav" id="nav">
+        <div class="nav-inner">
+            <a href="#hero" class="logo"><span class="logo-mark">IL</span>Ian Lim</a>
+            <nav class="nav-links" id="nav-links">
+                <a href="#about">About</a>
+                <a href="#works">Works</a>
+                <a href="#screenplays">Screenplays</a>
+                <a href="#contact">Contact</a>
+            </nav>
+            <button class="menu-btn" id="menu-btn" aria-label="메뉴 열기" aria-expanded="false">
+                <span></span><span></span>
             </button>
         </div>
-        <!-- Mobile Menu -->
-        <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-slate-100">
-            <div class="max-w-7xl mx-auto px-6 py-4 space-y-4">
-                <a href="#hero" class="block text-slate-600 hover:text-indigo-600 transition">Home</a>
-                <a href="#projects" class="block text-slate-600 hover:text-indigo-600 transition">Projects</a>
-                <a href="#screenplays" class="block text-slate-600 hover:text-indigo-600 transition">Screenplays</a>
-                <a href="#contact" class="block text-slate-600 hover:text-indigo-600 transition">Contact</a>
-            </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero" id="hero">
+        <div class="hero-bg" aria-hidden="true">
+            <div class="orb orb-red"></div>
+            <div class="orb orb-navy"></div>
+            <div class="orb orb-mix"></div>
+            <div class="grid-lines"></div>
+            <svg class="rails" viewBox="0 0 1200 300" preserveAspectRatio="none">
+                <path d="M-20 260 C 300 260, 500 120, 1220 110" />
+                <path d="M-20 290 C 320 290, 520 150, 1220 140" />
+            </svg>
         </div>
-    </nav>
+        <div class="hero-inner">
+            <p class="eyebrow reveal">Frontend · Game Dev · Public Service</p>
+            <h1 class="hero-title reveal">
+                현장의 일을<br>
+                <span class="grad-text">움직이는 화면</span>으로
+            </h1>
+            <p class="hero-sub reveal">철도 현장에서 배운 것을 교육용 게임과 업무 도구로 만듭니다.<br class="br-pc"> 더 나은 미래를 찾는 Ian Lim입니다.</p>
+            <div class="hero-cta reveal">
+                <a href="#works" class="btn btn-primary">작업물 보기 <span aria-hidden="true">↓</span></a>
+                <a href="https://github.com/mobydeeep" target="_blank" rel="noopener" class="btn btn-ghost">GitHub</a>
+            </div>
+            <dl class="stats reveal">
+                <div><dt class="count" data-to="12">0</dt><dd>작업물</dd></div>
+                <div><dt class="count" data-to="5">0</dt><dd>공개 사이트</dd></div>
+                <div><dt class="count" data-to="5">0</dt><dd>분야</dd></div>
+            </dl>
+        </div>
+        <a href="#about" class="scroll-hint" aria-label="아래로"><span></span></a>
+    </section>
 
-    <!-- Hero Section -->
-    <section id="hero" class="hero-section relative overflow-hidden py-16 bg-gradient-to-br from-indigo-100 via-purple-50 to-white">
-        <div class="max-w-7xl mx-auto px-6">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-8">
-                <!-- Left: Avatar -->
-                <div class="flex justify-center md:justify-start">
-                    <div class="avatar w-40 h-40 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-full flex items-center justify-center text-white text-5xl font-bold shadow-xl">
-                        IL
-                    </div>
-                </div>
-
-                <!-- Right: Info and Buttons -->
-                <div class="text-center md:text-left flex-1">
-                    <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-2">Ian Lim</h1>
-                    <p class="text-slate-600 text-lg mb-4">더 나은 미래를 찾습니다</p>
-
-                    <!-- CTA Buttons -->
-                    <div class="flex flex-col sm:flex-row gap-3 mb-6 justify-center md:justify-start">
-                        <a href="#projects" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-semibold text-sm">
-                            작업물 보기
-                        </a>
-                        <a href="https://github.com/mobydeeep" target="_blank" class="px-6 py-2 border-2 border-slate-300 text-slate-600 rounded-lg hover:bg-slate-100 transition font-semibold text-sm">
-                            GitHub
-                        </a>
-                    </div>
-
-                    <!-- Social Icons -->
-                    <div class="flex justify-center md:justify-start gap-4">
-                        <a href="https://github.com/mobydeeep" target="_blank" class="text-slate-600 hover:text-indigo-600 transition" title="GitHub">
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v 3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
-                            </svg>
-                        </a>
-                    </div>
+    <!-- About -->
+    <section class="about" id="about">
+        <div class="wrap about-grid">
+            <div class="about-card reveal tilt">
+                <div class="avatar">IL</div>
+                <h2>Ian Lim</h2>
+                <p class="role">프론트엔드 개발자 · 공공기관 직원</p>
+                <div class="chips">
+                    <span>프론트엔드</span><span>게임개발</span><span>영상편집</span><span>시나리오</span><span>철학</span>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <!-- Main Content: Two Column Layout -->
-    <section id="main-content" class="py-12 bg-white">
-        <div class="max-w-7xl mx-auto px-6">
-            <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
-                <!-- Left Sidebar -->
-                <aside class="lg:col-span-1 lg:border-r lg:border-slate-200 lg:pr-8">
-                    <!-- Profile Summary -->
-                    <div class="mb-8">
-                        <h2 class="text-2xl font-bold text-slate-900 mb-2">Ian Lim</h2>
-                        <p class="text-indigo-600 font-semibold text-sm mb-4">프론트엔드 개발자 · 공공기관 직원</p>
-                        <p class="text-slate-600 text-sm leading-relaxed">
-                            철도 현장 업무를 웹 게임과 업무 도구로 만드는 크리에이터입니다. 프론트엔드 개발, 영상편집, 게임개발, 철학에 관심이 있습니다.
-                        </p>
-                    </div>
-
-                    <!-- Experience Section -->
-                    <div class="mb-8">
-                        <h3 class="text-lg font-bold text-slate-900 mb-4">경력</h3>
-                        <div class="space-y-4">
-                            <div class="flex gap-3">
-                                <div class="w-2 h-2 bg-indigo-600 rounded-full mt-2 flex-shrink-0"></div>
-                                <div>
-                                    <p class="font-semibold text-slate-900">프론트엔드 개발자</p>
-                                    <p class="text-xs text-slate-500">2023 - 현재</p>
-                                    <p class="text-sm text-slate-600 mt-1">웹 애플리케이션 개발 및 UI/UX 구현</p>
-                                </div>
-                            </div>
-                            <div class="flex gap-3">
-                                <div class="w-2 h-2 bg-indigo-600 rounded-full mt-2 flex-shrink-0"></div>
-                                <div>
-                                    <p class="font-semibold text-slate-900">공공기관 직원</p>
-                                    <p class="text-xs text-slate-500">2022 - 현재</p>
-                                    <p class="text-sm text-slate-600 mt-1">디지털 정책 및 행정 지원</p>
-                                </div>
-                            </div>
-                            <div class="flex gap-3">
-                                <div class="w-2 h-2 bg-indigo-600 rounded-full mt-2 flex-shrink-0"></div>
-                                <div>
-                                    <p class="font-semibold text-slate-900">영상편집자 · 게임개발자</p>
-                                    <p class="text-xs text-slate-500">프리랜서</p>
-                                    <p class="text-sm text-slate-600 mt-1">콘텐츠 제작 및 창작 활동</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Skills Badge -->
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-900 mb-3">기술 스택</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <span class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-xs font-semibold">HTML</span>
-                            <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">CSS</span>
-                            <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-semibold">JavaScript</span>
-                            <span class="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-semibold">Tailwind</span>
-                            <span class="px-3 py-1 bg-slate-200 text-slate-700 rounded-full text-xs font-semibold">Three.js</span>
-                            <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold">Node.js</span>
-                            <span class="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-semibold">Firebase</span>
-                            <span class="px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold">Claude Code</span>
-                        </div>
-                    </div>
-                </aside>
-
-                <!-- Right Content: Projects Grid -->
-                <main class="lg:col-span-3">
-                    <!-- Roles Section -->
-                    <div class="mb-8">
-                        <h3 class="text-sm font-semibold text-slate-500 uppercase mb-3">역할</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <span class="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-full text-sm font-semibold">프론트엔드 개발자</span>
-                            <span class="px-4 py-2 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">공공기관 직원</span>
-                            <span class="px-4 py-2 bg-pink-100 text-pink-700 rounded-full text-sm font-semibold">영상편집자</span>
-                            <span class="px-4 py-2 bg-yellow-100 text-yellow-700 rounded-full text-sm font-semibold">게임개발자</span>
-                            <span class="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-full text-sm font-semibold">철학자</span>
-                        </div>
-                    </div>
-
-                    <!-- Projects Grid -->
-                    <div id="projects">
-                        <h3 class="text-sm font-semibold text-slate-500 uppercase mb-6">프로젝트</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                            <a href="https://mobydeeep.github.io/Obong-Shunting-Game/" target="_blank" rel="noopener" class="project-card block bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
-                                <div class="h-32 bg-gradient-to-br from-indigo-500 to-blue-700 flex items-center justify-center text-5xl">🚂</div>
-                                <div class="p-4">
-                                    <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-slate-900">오봉역 양회기지 입환게임</h4><span class="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-xs font-semibold">교육용 게임</span></div>
-                                    <p class="text-sm text-slate-600 mb-3">실제 오봉역 양회기지 배선(작업선 11개, 분기기 20여 개)을 그대로 옮긴 입환 시뮬레이션입니다. 신규 직원 교육에 실제로 쓰였고, 두 역 전 직원에게 배포했습니다.</p>
-                                    <div class="flex flex-wrap gap-1 mb-3"><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">HTML5</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">SVG</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Web Audio</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Firebase</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">PWA</span></div>
-                                    <span class="text-indigo-600 text-sm font-semibold">게임 시작 →</span>
-                                </div>
-                            </a>
-                            <a href="https://mobydeeep.github.io/korail-shunting/" target="_blank" rel="noopener" class="project-card block bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
-                                <div class="h-32 bg-gradient-to-br from-slate-500 to-slate-800 flex items-center justify-center text-5xl">🛤️</div>
-                                <div class="p-4">
-                                    <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-slate-900">3D 입환작업</h4><span class="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-xs font-semibold">3D 게임</span></div>
-                                    <p class="text-sm text-slate-600 mb-3">작업자를 직접 움직여 3D 작업장에서 화차를 연결하고 분리해 보는 입환작업 게임입니다.</p>
-                                    <div class="flex flex-wrap gap-1 mb-3"><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">JavaScript</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">3D</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">WebGL</span></div>
-                                    <span class="text-indigo-600 text-sm font-semibold">게임 시작 →</span>
-                                </div>
-                            </a>
-                            <a href="https://night-flight.onrender.com" target="_blank" rel="noopener" class="project-card block bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
-                                <div class="h-32 bg-gradient-to-br from-indigo-900 to-slate-900 flex items-center justify-center text-5xl">✈️</div>
-                                <div class="p-4">
-                                    <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-slate-900">야간비행</h4><span class="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-xs font-semibold">개발 중</span></div>
-                                    <p class="text-sm text-slate-600 mb-3">지금 실제로 날고 있는 항공편에 승객으로 가상 탑승해 창밖 풍경을 감상하는 힐링 게임입니다. 실시간 항공기 위치, 기상, 별과 달, 도시 불빛을 반영합니다.</p>
-                                    <div class="flex flex-wrap gap-1 mb-3"><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Three.js</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Node.js</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">OpenSky</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">SunCalc</span></div>
-                                    <span class="text-indigo-600 text-sm font-semibold">탑승하기 →</span>
-                                </div>
-                            </a>
-                            <a href="https://mobydeeep.github.io/SmartJobCard/" target="_blank" rel="noopener" class="project-card block bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
-                                <div class="h-32 bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-5xl">🗂️</div>
-                                <div class="p-4">
-                                    <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-slate-900">Oscar System</h4><span class="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-xs font-semibold">업무 도구</span></div>
-                                    <p class="text-sm text-slate-600 mb-3">오봉관리역 서무 업무를 카드로 정리하고 관련 법령·사규를 함께 볼 수 있는 스마트잡 카드입니다. 오프라인 HTML과 온라인 사이트를 동기화 파일로 이어 씁니다.</p>
-                                    <div class="flex flex-wrap gap-1 mb-3"><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">HTML</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Firebase</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Google 로그인</span></div>
-                                    <span class="text-indigo-600 text-sm font-semibold">열어보기 →</span>
-                                </div>
-                            </a>
-                            <a href="https://mobydeeep.github.io/mwohae/" target="_blank" rel="noopener" class="project-card block bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
-                                <div class="h-32 bg-gradient-to-br from-pink-400 to-orange-400 flex items-center justify-center text-5xl">🎲</div>
-                                <div class="p-4">
-                                    <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-slate-900">뭐하지?</h4><span class="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-xs font-semibold">웹앱</span></div>
-                                    <p class="text-sm text-slate-600 mb-3">뭘 할지 못 정할 때 시간, 예산, 장소, 기분에 맞춰 지금 할 만한 일을 추천해 줍니다. 오프라인 활동 168개와 AI 추천을 함께 씁니다.</p>
-                                    <div class="flex flex-wrap gap-1 mb-3"><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">HTML</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">JavaScript</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Gemini</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Claude</span></div>
-                                    <span class="text-indigo-600 text-sm font-semibold">열어보기 →</span>
-                                </div>
-                            </a>
-                            <a href="https://github.com/mobydeeep" target="_blank" rel="noopener" class="project-card block bg-white rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-300 transition">
-                                <div class="h-32 bg-gradient-to-br from-slate-700 to-black flex items-center justify-center text-5xl">🐙</div>
-                                <div class="p-4">
-                                    <div class="flex items-center gap-2 mb-2"><h4 class="font-bold text-slate-900">GitHub</h4><span class="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-xs font-semibold">저장소</span></div>
-                                    <p class="text-sm text-slate-600 mb-3">위 프로젝트들의 소스 코드와 그 밖의 작업물을 모아 둔 곳입니다.</p>
-                                    <div class="flex flex-wrap gap-1 mb-3"><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">GitHub Pages</span><span class="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-semibold">Claude Code</span></div>
-                                    <span class="text-indigo-600 text-sm font-semibold">둘러보기 →</span>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Original Screenplays -->
-                    <section id="screenplays" class="mt-12 scroll-mt-24" aria-labelledby="screenplays-heading">
-                        <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Creative Writing / Film</p>
-                        <h3 id="screenplays-heading" class="text-2xl font-bold text-slate-900 mb-2">영화 시나리오</h3>
-                        <p class="text-sm text-slate-600 leading-relaxed mb-6">시간과 기억, 그리고 삶의 의미를 탐구하는 두 시나리오입니다. 공통 소재가 있지만 각 버전의 서사와 결말을 구분하여 소개합니다.</p>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <article data-story="rewind" class="project-card flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:border-indigo-300">
-                                <div class="relative overflow-hidden bg-slate-950 text-white p-6 min-h-[220px] flex flex-col justify-between" style="background:radial-gradient(ellipse at 75% 35%,#334155 0%,#111827 42%,#020617 85%);">
-                                    <svg aria-hidden="true" viewBox="0 0 240 200" class="absolute right-0 top-0 h-full w-2/3 opacity-30 pointer-events-none" fill="none">
-                                        <circle cx="138" cy="100" r="79" stroke="#94a3b8" stroke-width="1"/>
-                                        <circle cx="138" cy="100" r="60" stroke="#94a3b8" stroke-dasharray="2 7"/>
-                                        <circle cx="138" cy="100" r="40" stroke="#94a3b8"/>
-                                        <path d="M138 43v57l-36 21" stroke="#cbd5e1" stroke-width="2"/>
-                                        <path d="M9 145h220M9 151h220M9 164h220" stroke="#64748b" opacity=".55"/>
-                                    </svg>
-                                    <div class="relative text-xs tracking-widest uppercase text-slate-300 font-medium">Original Screenplay &middot; 01</div>
-                                    <div class="relative">
-                                        <p class="text-xs tracking-[0.25em] text-slate-300 mb-2">PSYCHOLOGICAL SCI-FI</p>
-                                        <h4 class="text-4xl font-bold tracking-tight mb-3">리와인드</h4>
-                                        <p class="text-xs tracking-widest text-slate-300 mb-2">RE:LIVE</p>
-                                        <p class="text-sm text-slate-200 leading-relaxed">내가 처음 살아가는 삶이라면,<br>왜 모든 것이 낯익은가.</p>
-                                    </div>
-                                </div>
-                                <div class="p-5 flex-1">
-                                    <div class="flex flex-wrap gap-2 items-center mb-4 text-xs">
-                                        <span class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded font-semibold">SF · 심리 스릴러</span>
-                                        <span class="text-slate-500">2025.04 · 20막 구성</span>
-                                    </div>
-                                    <p class="text-sm font-semibold text-slate-900 mb-2">시놉시스</p>
-                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">평범한 직장인 이주한은 반복되는 일상 속에서 설명할 수 없는 데자뷔와 예지몽을 경험한다. 생각했던 말과 사건이 현실에서 되풀이되고, 현실은 그대로 이어지지만 그가 느끼는 괴리감은 점차 깊어진다. 상담과 약물에 의지하던 그는 자신이 살아온 시간과 기억의 진실을 의심하기 시작한다.</p>
-                                    <p class="text-sm font-semibold text-slate-900 mb-2">작품의 질문</p>
-                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">기억을 믿을 수 없다면, 우리는 무엇으로 자신을 정의할 수 있을까?</p>
-                                    <div class="flex flex-wrap gap-2">
-                                        <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">기억</span>
-                                        <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">현실과 환각</span>
-                                        <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">자아와 시간</span>
-                                    </div>
-                                    <button type="button" data-open-story="rewind" class="mt-5 w-full rounded-lg bg-slate-900 text-white px-4 py-3 text-sm font-semibold hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600" aria-haspopup="dialog">줄거리 읽기 <span aria-hidden="true">→</span></button>
-                                </div>
-                            </article>
-                            <article data-story="echos" class="project-card flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:border-indigo-300">
-                                <div class="relative overflow-hidden text-white p-6 min-h-[220px] flex flex-col justify-between" style="background:radial-gradient(ellipse at 80% 20%,#a16207 0%,#36554b 45%,#142e2b 85%);">
-                                    <svg aria-hidden="true" viewBox="0 0 240 200" class="absolute right-0 top-0 h-full w-2/3 opacity-40 pointer-events-none" fill="none">
-                                        <rect x="90" y="20" width="120" height="160" rx="60" stroke="#fde68a"/>
-                                        <path d="M150 21v159M90 100h120" stroke="#fde68a"/>
-                                        <path d="M169 180c-5-29-2-56 12-82m-12 58c-25-4-36-16-40-35 19 0 36 9 40 35Zm3-23c23-8 32-23 31-38-20 5-29 19-31 38Z" stroke="#d9f99d" stroke-width="1.5"/>
-                                    </svg>
-                                    <div class="relative text-xs tracking-widest uppercase text-emerald-100 font-medium">Original Screenplay &middot; 02</div>
-                                    <div class="relative">
-                                        <p class="text-xs tracking-[0.25em] text-emerald-100 mb-2">PHILOSOPHICAL DRAMA</p>
-                                        <h4 class="text-4xl font-bold tracking-tight mb-3">다시</h4>
-                                        <p class="text-xs tracking-widest text-emerald-100 mb-2">ECHOS</p>
-                                        <p class="text-sm text-emerald-50 leading-relaxed">모든 것을 잃고 나서야,<br>삶이 무엇인지 묻기 시작했다.</p>
-                                    </div>
-                                </div>
-                                <div class="p-5 flex-1">
-                                    <div class="flex flex-wrap gap-2 items-center mb-4 text-xs">
-                                        <span class="px-2 py-1 bg-emerald-50 text-emerald-800 rounded font-semibold">SF · 철학 드라마</span>
-                                        <span class="text-slate-500">2025.04 · 20막 구성</span>
-                                    </div>
-                                    <p class="text-sm font-semibold text-slate-900 mb-2">시놉시스</p>
-                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">약혼자 수진과 부모를 잃은 한주한. 반복되는 우연과 시간의 이상을 마주하며 그는 상실의 의미를 되묻는다. 사랑했던 사람들과 다시 함께할 수 있다면, 같은 고통을 겪더라도 그 삶을 선택할 수 있을까?</p>
-                                    <p class="text-sm font-semibold text-slate-900 mb-2">작품의 질문</p>
-                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">삶을 다시 선택할 수 있다면, 우리는 무엇을 바꾸고 무엇을 받아들일까?</p>
-                                    <div class="flex flex-wrap gap-2">
-                                        <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">상실과 회복</span>
-                                        <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">선택과 후회</span>
-                                        <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">삶의 의미</span>
-                                    </div>
-                                    <button type="button" data-open-story="echos" class="mt-5 w-full rounded-lg bg-slate-900 text-white px-4 py-3 text-sm font-semibold hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600" aria-haspopup="dialog">줄거리 읽기 <span aria-hidden="true">→</span></button>
-                                </div>
-                            </article>
-                        </div>
-                        <p class="mt-4 text-xs text-slate-500">창작 시나리오 · 미영상화 작품 · 장면별 줄거리 요약 (후반 카드에 결말 및 반전 포함)</p>
-                    </section>
-                </main>
+            <div class="about-text">
+                <p class="section-label reveal">About</p>
+                <h2 class="section-title reveal">직접 쓰려고 만들고,<br>쓰이는 걸 보며 고칩니다.</h2>
+                <p class="reveal">철도 현장 업무를 웹 게임과 업무 도구로 만드는 크리에이터입니다. 신입 직원 교육에 실제로 쓰이는 입환 게임, 서무 업무를 정리한 카드 시스템처럼 현장의 문제에서 출발한 작업을 주로 합니다.</p>
+                <div class="skills reveal">
+                    <span>HTML</span><span>CSS</span><span>JavaScript</span><span>Three.js</span><span>Node.js</span><span>Firebase</span><span>PWA</span><span>Claude Code</span>
+                </div>
+                <ul class="timeline reveal">
+                    <li><b>프론트엔드 개발자</b><em>2023 – 현재</em><span>웹 애플리케이션 개발 및 UI/UX 구현</span></li>
+                    <li><b>공공기관 직원</b><em>2022 – 현재</em><span>디지털 정책 및 행정 지원</span></li>
+                    <li><b>영상편집자 · 게임개발자</b><em>프리랜서</em><span>콘텐츠 제작 및 창작 활동</span></li>
+                </ul>
             </div>
         </div>
     </section>
 
-    <!-- Contact Section -->
-    <section id="contact" class="py-16 bg-gradient-to-br from-indigo-600 to-purple-600 text-white">
-        <div class="max-w-7xl mx-auto px-6 text-center">
-            <h2 class="text-4xl font-bold mb-6">연락처</h2>
-            <p class="text-lg mb-8 opacity-90">다음 채널을 통해 저를 찾아보세요</p>
+    <!-- Works -->
+    <section class="works" id="works">
+        <div class="wrap">
+            <p class="section-label reveal">Works</p>
+            <h2 class="section-title reveal">종류별 작업물</h2>
 
-            <div class="flex flex-wrap justify-center gap-4">
-                <a href="https://github.com/mobydeeep" target="_blank" class="px-6 py-3 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-slate-100 transition flex items-center gap-2">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v 3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
-                    </svg>
-                    GitHub
-                </a>
+            <div class="filters reveal" role="tablist" aria-label="작업물 분류">
+                <span class="filter-pill" aria-hidden="true"></span>
+                <button class="filter active" data-filter="all" role="tab" aria-selected="true">전체</button>
+                <button class="filter" data-filter="rail" role="tab" aria-selected="false">철도 교육</button>
+                <button class="filter" data-filter="work" role="tab" aria-selected="false">업무 도구</button>
+                <button class="filter" data-filter="game" role="tab" aria-selected="false">게임</button>
+                <button class="filter" data-filter="app" role="tab" aria-selected="false">웹앱 · 실험</button>
+                <button class="filter" data-filter="film" role="tab" aria-selected="false">시나리오</button>
+            </div>
+
+            <!-- 01 Rail -->
+            <div class="category" data-cat="rail">
+                <div class="cat-head reveal">
+                    <span class="cat-no">01</span>
+                    <div><h3>철도 교육</h3><p>입환 현장을 그대로 옮긴 교육용 시뮬레이션</p></div>
+                </div>
+                <div class="cards">
+                    <a class="card reveal tilt feature" href="https://mobydeeep.github.io/Obong-Shunting-Game/" target="_blank" rel="noopener">
+                        <div class="card-top"><span class="icon">🚂</span><span class="badge live">Live</span></div>
+                        <h4>오봉역 양회기지 입환게임</h4>
+                        <p>실제 양회기지 배선(작업선 11개, 분기기 20여 개)을 옮긴 입환 시뮬레이션. 신규 직원 교육에 실제로 쓰였고 두 역 전 직원에게 배포했습니다.</p>
+                        <div class="tags"><span>SVG</span><span>Web Audio</span><span>Firebase</span><span>PWA</span></div>
+                        <span class="go">게임 시작 <i>→</i></span>
+                    </a>
+                    <a class="card reveal tilt" href="https://mobydeeep.github.io/korail-shunting/" target="_blank" rel="noopener">
+                        <div class="card-top"><span class="icon">🛤️</span><span class="badge live">Live</span></div>
+                        <h4>3D 입환작업</h4>
+                        <p>작업자를 직접 움직여 3D 작업장에서 화차를 연결하고 분리해 보는 게임입니다.</p>
+                        <div class="tags"><span>3D</span><span>WebGL</span></div>
+                        <span class="go">게임 시작 <i>→</i></span>
+                    </a>
+                    <div class="card reveal tilt">
+                        <div class="card-top"><span class="icon">🧭</span><span class="badge private">비공개</span></div>
+                        <h4>오봉 자동입환 시뮬레이터</h4>
+                        <p>선로별 화차와 입환 작업계획서를 넣으면 최소 동선으로 작업 순서를 계획하고 재생합니다.</p>
+                        <div class="tags"><span>Simulation</span><span>Algorithm</span></div>
+                        <span class="go muted">준비 중</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 02 Work -->
+            <div class="category" data-cat="work">
+                <div class="cat-head reveal">
+                    <span class="cat-no">02</span>
+                    <div><h3>업무 도구</h3><p>반복되는 사무 업무를 정리하고 자동화</p></div>
+                </div>
+                <div class="cards">
+                    <a class="card reveal tilt feature" href="https://mobydeeep.github.io/SmartJobCard/" target="_blank" rel="noopener">
+                        <div class="card-top"><span class="icon">🗂️</span><span class="badge live">Live</span></div>
+                        <h4>Oscar System</h4>
+                        <p>서무 업무를 카드로 정리하고 관련 법령·사규를 함께 보는 스마트잡 카드. 내부망용 오프라인 HTML과 온라인 사이트를 동기화 파일로 이어 씁니다.</p>
+                        <div class="tags"><span>IndexedDB</span><span>Firebase</span><span>Google 로그인</span></div>
+                        <span class="go">열어보기 <i>→</i></span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 03 Game -->
+            <div class="category" data-cat="game">
+                <div class="cat-head reveal">
+                    <span class="cat-no">03</span>
+                    <div><h3>게임</h3><p>실제 데이터와 시뮬레이션으로 만든 경험</p></div>
+                </div>
+                <div class="cards">
+                    <a class="card reveal tilt feature" href="https://night-flight.onrender.com" target="_blank" rel="noopener">
+                        <div class="card-top"><span class="icon">✈️</span><span class="badge dev">개발 중</span></div>
+                        <h4>야간비행</h4>
+                        <p>지금 실제로 날고 있는 항공편에 승객으로 가상 탑승해 창밖을 감상하는 힐링 게임. 실시간 항공기 위치, 기상, 별과 달, 도시 불빛을 반영합니다.</p>
+                        <div class="tags"><span>Three.js</span><span>Node.js</span><span>OpenSky</span></div>
+                        <span class="go">탑승하기 <i>→</i></span>
+                    </a>
+                    <div class="card reveal tilt">
+                        <div class="card-top"><span class="icon">🏘️</span><span class="badge private">비공개</span></div>
+                        <h4>Project Pandora</h4>
+                        <p>주민들이 스스로 일하고, 사귀고, 나이 들어 가는 살아 있는 마을 시뮬레이션입니다.</p>
+                        <div class="tags"><span>Canvas</span><span>FSM</span><span>AI</span></div>
+                        <span class="go muted">준비 중</span>
+                    </div>
+                    <div class="card reveal tilt">
+                        <div class="card-top"><span class="icon">🎈</span><span class="badge private">비공개</span></div>
+                        <h4>물풍선 배틀</h4>
+                        <p>물풍선을 설치해 몬스터를 터트리는 1인용 아케이드 게임입니다.</p>
+                        <div class="tags"><span>Canvas</span><span>Arcade</span></div>
+                        <span class="go muted">준비 중</span>
+                    </div>
+                    <div class="card reveal tilt">
+                        <div class="card-top"><span class="icon">⏱️</span><span class="badge private">비공개</span></div>
+                        <h4>시간 맞추기 게임</h4>
+                        <p>목표 시간에 정확히 맞춰 멈추는 간단한 반응 게임입니다.</p>
+                        <div class="tags"><span>JavaScript</span></div>
+                        <span class="go muted">준비 중</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 04 App -->
+            <div class="category" data-cat="app">
+                <div class="cat-head reveal">
+                    <span class="cat-no">04</span>
+                    <div><h3>웹앱 · 실험</h3><p>일상의 작은 불편을 푸는 도구들</p></div>
+                </div>
+                <div class="cards">
+                    <a class="card reveal tilt feature" href="https://mobydeeep.github.io/mwohae/" target="_blank" rel="noopener">
+                        <div class="card-top"><span class="icon">🎲</span><span class="badge live">Live</span></div>
+                        <h4>뭐하지?</h4>
+                        <p>뭘 할지 못 정할 때 시간, 예산, 장소, 기분에 맞춰 지금 할 일을 추천합니다. 오프라인 활동 168개와 AI 추천을 함께 씁니다.</p>
+                        <div class="tags"><span>JavaScript</span><span>Gemini</span><span>Claude</span></div>
+                        <span class="go">열어보기 <i>→</i></span>
+                    </a>
+                    <div class="card reveal tilt">
+                        <div class="card-top"><span class="icon">✓</span><span class="badge private">비공개</span></div>
+                        <h4>투두 리스트</h4>
+                        <p>할 일 추가, 완료 체크, 삭제만 담은 깔끔한 할 일 관리 앱입니다.</p>
+                        <div class="tags"><span>HTML</span><span>CSS</span></div>
+                        <span class="go muted">준비 중</span>
+                    </div>
+                    <a class="card reveal tilt" href="https://github.com/mobydeeep" target="_blank" rel="noopener">
+                        <div class="card-top"><span class="icon">🐙</span><span class="badge">Repo</span></div>
+                        <h4>GitHub</h4>
+                        <p>위 프로젝트들의 소스 코드와 그 밖의 작업물을 모아 둔 곳입니다.</p>
+                        <div class="tags"><span>GitHub Pages</span><span>Claude Code</span></div>
+                        <span class="go">둘러보기 <i>→</i></span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 05 Screenplays -->
+            <div class="category" data-cat="film" id="screenplays">
+                <div class="cat-head reveal">
+                    <span class="cat-no">05</span>
+                    <div><h3>영화 시나리오</h3><p>시간과 기억, 그리고 삶의 의미를 탐구하는 두 시나리오. 공통 소재가 있지만 각 버전의 서사와 결말을 구분해 소개합니다.</p></div>
+                </div>
+                <div class="cards cards-2">
+                    <article class="card story reveal tilt" data-story="rewind">
+                        <div class="poster poster-rewind">
+                            <svg aria-hidden="true" viewBox="0 0 240 200" fill="none"><circle cx="138" cy="100" r="79" stroke="#fff" stroke-width="1"/><circle cx="138" cy="100" r="60" stroke="#fff" stroke-dasharray="2 7"/><circle cx="138" cy="100" r="40" stroke="#fff"/><path d="M138 43v57l-36 21" stroke="#fff" stroke-width="2"/><path d="M9 145h220M9 151h220M9 164h220" stroke="#fff" opacity=".55"/></svg>
+                            <span class="poster-no">Original Screenplay · 01</span>
+                            <div>
+                                <span class="poster-genre">PSYCHOLOGICAL SCI-FI</span>
+                                <h4>리와인드</h4>
+                                <span class="poster-en">RE:LIVE</span>
+                                <p class="poster-line">내가 처음 살아가는 삶이라면,<br>왜 모든 것이 낯익은가.</p>
+                            </div>
+                        </div>
+                        <div class="story-body">
+                            <div class="story-meta"><span class="badge">SF · 심리 스릴러</span><em>2025.04 · 20막 구성</em></div>
+                            <b>시놉시스</b>
+                            <p>평범한 직장인 이주한은 반복되는 일상 속에서 설명할 수 없는 데자뷔와 예지몽을 경험한다. 생각했던 말과 사건이 현실에서 되풀이되고, 현실은 그대로 이어지지만 그가 느끼는 괴리감은 점차 깊어진다. 상담과 약물에 의지하던 그는 자신이 살아온 시간과 기억의 진실을 의심하기 시작한다.</p>
+                            <b>작품의 질문</b>
+                            <p>기억을 믿을 수 없다면, 우리는 무엇으로 자신을 정의할 수 있을까?</p>
+                            <div class="tags"><span>기억</span><span>현실과 환각</span><span>자아와 시간</span></div>
+                            <button type="button" class="read-btn" data-open-story="rewind" aria-haspopup="dialog">줄거리 읽기 <i aria-hidden="true">→</i></button>
+                        </div>
+                    </article>
+                    <article class="card story reveal tilt" data-story="echos">
+                        <div class="poster poster-echos">
+                            <svg aria-hidden="true" viewBox="0 0 240 200" fill="none"><rect x="90" y="20" width="120" height="160" rx="60" stroke="#fff"/><path d="M150 21v159M90 100h120" stroke="#fff"/><path d="M169 180c-5-29-2-56 12-82m-12 58c-25-4-36-16-40-35 19 0 36 9 40 35Zm3-23c23-8 32-23 31-38-20 5-29 19-31 38Z" stroke="#fff" stroke-width="1.5"/></svg>
+                            <span class="poster-no">Original Screenplay · 02</span>
+                            <div>
+                                <span class="poster-genre">PHILOSOPHICAL DRAMA</span>
+                                <h4>다시</h4>
+                                <span class="poster-en">ECHOS</span>
+                                <p class="poster-line">모든 것을 잃고 나서야,<br>삶이 무엇인지 묻기 시작했다.</p>
+                            </div>
+                        </div>
+                        <div class="story-body">
+                            <div class="story-meta"><span class="badge">SF · 철학 드라마</span><em>2025.04 · 20막 구성</em></div>
+                            <b>시놉시스</b>
+                            <p>약혼자 수진과 부모를 잃은 한주한. 반복되는 우연과 시간의 이상을 마주하며 그는 상실의 의미를 되묻는다. 사랑했던 사람들과 다시 함께할 수 있다면, 같은 고통을 겪더라도 그 삶을 선택할 수 있을까?</p>
+                            <b>작품의 질문</b>
+                            <p>삶을 다시 선택할 수 있다면, 우리는 무엇을 바꾸고 무엇을 받아들일까?</p>
+                            <div class="tags"><span>상실과 회복</span><span>선택과 후회</span><span>삶의 의미</span></div>
+                            <button type="button" class="read-btn" data-open-story="echos" aria-haspopup="dialog">줄거리 읽기 <i aria-hidden="true">→</i></button>
+                        </div>
+                    </article>
+                </div>
+                <p class="story-note reveal">창작 시나리오 · 미영상화 작품 · 장면별 줄거리 요약 (후반 카드에 결말 및 반전 포함)</p>
             </div>
         </div>
     </section>
 
-    <!-- Footer -->
-    <footer class="bg-slate-900 text-slate-400 py-8">
-        <div class="max-w-7xl mx-auto px-6 text-center">
-            <p>&copy; 2026 Ian Lim. All rights reserved.</p>
+    <!-- Contact -->
+    <section class="contact" id="contact">
+        <div class="wrap">
+            <p class="section-label light reveal">Contact</p>
+            <h2 class="contact-title reveal">함께 만들 것이<br>있다면 연락 주세요.</h2>
+            <a href="https://github.com/mobydeeep" target="_blank" rel="noopener" class="btn btn-white reveal magnetic">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                github.com/mobydeeep
+            </a>
         </div>
+    </section>
+
+    <footer class="footer">
+        <div class="wrap"><span>&copy; 2026 Ian Lim</span><a href="#hero">맨 위로 ↑</a></div>
     </footer>
-
 
     <style>
       #story-reader{width:min(94vw,580px);max-height:90vh;max-height:90dvh;padding:0;border:0;border-radius:20px;background:#101827;color:#f8fafc;box-shadow:0 24px 80px #0007;overflow:auto}
