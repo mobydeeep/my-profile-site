@@ -828,3 +828,9 @@ body.mirroring .nav, body.mirroring .shard-tray { opacity: 0; pointer-events: no
 }
 @media (prefers-reduced-motion: reduce) { .hero.mirror { transform: scaleY(-1); } }
 body.in-abyss .nav { opacity: 0; pointer-events: none; }
+.abyss[hidden] { display: none; }
+.abyss-peek {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 0; z-index: 90; pointer-events: none; opacity: 0;
+    background: linear-gradient(180deg, var(--navy-deep), #010308) top / 100% 55vh no-repeat, #010308;
+    box-shadow: 0 -18px 40px rgba(1,3,8,.35);
+}

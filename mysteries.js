@@ -3,7 +3,8 @@
  *      I : a faint glint on the QR code           V : a faint glint after "LIFE" in the hero corner
  *      E : in the dark below the footer (abyss)   L : the dream notebook at 03:33
  *  · 03:33   — for that one minute (visitor's local time) a page of the dream notebook drifts in.  Preview: ?t=333
- *  · Abyss   — keep scrolling past the footer: total darkness, your finger or cursor is the only light.
+ *  · Abyss   — the page stops at the footer. Keep pushing and the dark below is dragged up, until it gives way:
+ *              total darkness, your finger or cursor is the only light.
  *  · 52Hz    — press and hold the logo in the menu bar: the whale sings.
  *  · Mirror  — at the very top of the page, keep pulling down (or scrolling up): the world flips under the water.
  *  (Today's moon + the full-moon jump live in secrets.js with the night sea.)
@@ -244,6 +245,7 @@
                 </div>
                 <div class="abyss-dark"></div>
             </div>`;
+        a.hidden = true;                                       // sealed until you push past the footer
         footer.after(a);
         const floor = a.querySelector('.abyss-floor');
         const content = a.querySelector('.abyss-content');
@@ -274,6 +276,66 @@
             visible = e.isIntersecting; cancelAnimationFrame(raf);
             if (visible) raf = requestAnimationFrame(loop);
         }).observe(floor);
+        // ---- the catch at the footer: push further and the deep is dragged up, then it gives way ----
+        const peek = document.createElement('div');
+        peek.className = 'abyss-peek'; peek.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(peek);
+        const movers = [...document.querySelectorAll('body > section, body > footer')];
+        const MAX = 160, THRESH = 260;
+        let pull = 0, shown = 0, open = false, sinking = false, startY = null, relaxT = 0;
+        const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+        const ease = (k) => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        function render() {
+            shown = MAX * (1 - Math.exp(-pull / MAX));                     // heavier the further you drag
+            movers.forEach(el => { el.style.transition = 'none'; el.style.transform = shown ? `translateY(${-shown}px)` : ''; });
+            peek.style.transition = 'none'; peek.style.height = shown + 'px'; peek.style.opacity = Math.min(1, shown / 30);
+        }
+        function springBack() {
+            pull = 0; shown = 0;
+            movers.forEach(el => { el.style.transition = 'transform .7s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; });
+            peek.style.transition = 'height .7s cubic-bezier(.2,.8,.2,1), opacity .7s'; peek.style.height = '0px'; peek.style.opacity = '0';
+        }
+        function drag(total) {
+            if (open || sinking || busy()) return;
+            pull = Math.max(0, total); render();
+            if (pull > THRESH) giveWay();
+        }
+        function giveWay() {
+            open = true; sinking = true;
+            const s0 = shown;
+            a.hidden = false;
+            // swap the visual drag for real scroll so nothing jumps
+            movers.forEach(el => { el.style.transition = 'none'; el.style.transform = ''; });
+            peek.style.transition = 'none'; peek.style.height = '0px'; peek.style.opacity = '0';
+            pull = 0; shown = 0;
+            window.scrollTo({ top: scrollY + s0, behavior: 'instant' });
+            if (reduce) { window.scrollTo({ top: floor.getBoundingClientRect().top + scrollY, behavior: 'instant' }); sinking = false; return; }
+            const from = scrollY, to = floor.getBoundingClientRect().top + scrollY, t0 = performance.now(), dur = 2600;
+            const step = (now) => {
+                const k = Math.min(1, (now - t0) / dur);
+                window.scrollTo({ top: from + (to - from) * ease(k), behavior: 'instant' });
+                if (k < 1) requestAnimationFrame(step); else sinking = false;
+            };
+            requestAnimationFrame(step);
+        }
+        addEventListener('wheel', (e) => {
+            if (open || e.deltaY <= 0 || !atBottom()) return;
+            drag(pull + Math.min(60, e.deltaY) * 0.62);
+            clearTimeout(relaxT); relaxT = setTimeout(() => { if (!open) springBack(); }, 300);
+        }, { passive: true });
+        addEventListener('touchstart', (e) => { startY = !open && atBottom() ? e.touches[0].clientY : null; }, { passive: true });
+        addEventListener('touchmove', (e) => {
+            if (open) return;
+            const y = e.touches[0].clientY;
+            if (startY == null) { if (atBottom()) startY = y; return; }
+            drag((startY - y) * 0.9);
+        }, { passive: true });
+        addEventListener('touchend', () => { if (startY != null && !open) springBack(); startY = null; }, { passive: true });
+        // climbing back up seals it again, so the next visit has to push through once more
+        addEventListener('scroll', () => {
+            if (open && !sinking && a.getBoundingClientRect().top > innerHeight + 40) { a.hidden = true; open = false; }
+        }, { passive: true });
+
         // in the deep there is no menu: it fades away and comes back on the way up
         new IntersectionObserver(([e]) => document.body.classList.toggle('in-abyss', e.isIntersecting), { threshold: 0.35 }).observe(floor);
     })();
