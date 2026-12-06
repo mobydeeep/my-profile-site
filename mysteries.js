@@ -1,0 +1,422 @@
+/* MOBYDEEEP mysteries — the deeper layer of secrets.
+ *  · Shards  — four glass shards hide on the site (L·I·V·E). Put them in order to open the last secret.
+ *      I : a faint glint on the QR code           V : a faint glint after "LIFE" in the hero corner
+ *      E : in the dark below the footer (abyss)   L : the dream notebook at 03:33
+ *  · 03:33   — for that one minute (visitor's local time) a page of the dream notebook drifts in.  Preview: ?t=333
+ *  · Abyss   — keep scrolling past the footer: total darkness, your finger or cursor is the only light.
+ *  · 52Hz    — press and hold the logo in the menu bar: the whale sings.
+ *  · Mirror  — at the very top of the page, keep pulling down (or scrolling up): the world flips under the water.
+ *  (Today's moon + the full-moon jump live in secrets.js with the night sea.)
+ */
+(() => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $ = (s, r = document) => r.querySelector(s);
+    const store = {
+        get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+        set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }
+    };
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const busy = () => !!document.querySelector('dialog[open], .vhs, .finale, .dream.show') || !($('#deep')?.hidden ?? true) || document.body.classList.contains('mirroring');
+
+    // ---------- whisper: one soft line at a time ----------
+    const wh = document.createElement('div');
+    wh.className = 'whisper';
+    wh.setAttribute('aria-live', 'polite');
+    document.body.appendChild(wh);
+    let whisperRun = 0;
+    async function whisper(lines, hold = 2600) {
+        const run = ++whisperRun;
+        for (const line of [].concat(lines)) {
+            if (run !== whisperRun) return;
+            wh.textContent = line; wh.classList.add('show');
+            await sleep(hold + line.length * 40);
+            if (run !== whisperRun) return;
+            wh.classList.remove('show');
+            await sleep(700);
+        }
+    }
+
+    // =====================================================================
+    // Shards
+    // =====================================================================
+    const SHARDS = { L: 1, I: 2, V: 3, E: 4 };
+    const WORD = 'LIVE';
+    const SHARD_KEY = 'mobydeeep.shards', DONE_KEY = 'mobydeeep.abyss.done';
+    let found = store.get(SHARD_KEY, []).filter(c => SHARDS[c]);
+    const shardSVG = (c, size = 54) => `
+        <svg viewBox="0 0 60 72" width="${size}" height="${size * 1.2}" aria-hidden="true">
+            <defs><linearGradient id="sg-${c}-${size}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".55" stop-color="#8dbcf0" stop-opacity=".7"/><stop offset="1" stop-color="#2f6fc4" stop-opacity=".55"/></linearGradient></defs>
+            <path d="M30 2 L52 18 L46 50 L24 58 L8 40 L12 14 Z" fill="url(#sg-${c}-${size})" stroke="#e6efff" stroke-width="1.2"/>
+            <path d="M30 2 L26 30 L46 50 M26 30 L8 40" stroke="#ffffff" stroke-opacity=".45" stroke-width=".8" fill="none"/>
+            <text x="30" y="38" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="600" font-size="17" fill="#0b1d3a" letter-spacing="1">${c}</text>
+            ${Array.from({ length: SHARDS[c] }, (_, i) => `<circle cx="${30 - (SHARDS[c] - 1) * 4 + i * 8}" cy="67" r="2" fill="#dce8ff"/>`).join('')}
+        </svg>`;
+
+    // the tray (appears after the first shard)
+    const tray = document.createElement('button');
+    tray.type = 'button';
+    tray.className = 'shard-tray';
+    tray.setAttribute('aria-label', '모은 조각 보기');
+    document.body.appendChild(tray);
+    const panel = document.createElement('div');
+    panel.className = 'shard-panel';
+    panel.hidden = true;
+    panel.innerHTML = `<div class="shard-slots"></div><p class="shard-word" aria-live="polite"></p>`;
+    document.body.appendChild(panel);
+    function drawTray() {
+        tray.hidden = !found.length || store.get(DONE_KEY, false);
+        tray.innerHTML = 'LIVE'.split('').map(c => `<i class="${found.includes(c) ? 'on' : ''}"></i>`).join('');
+    }
+    drawTray();
+
+    let picked = [];
+    function openPanel() {
+        const all = found.length === 4;
+        const order = all ? shuffle([...found]) : [...found];
+        picked = [];
+        panel.querySelector('.shard-slots').innerHTML =
+            order.map(c => `<button type="button" class="shard-pick" data-c="${c}" ${all ? '' : 'disabled'}>${shardSVG(c, 46)}</button>`).join('') +
+            Array.from({ length: 4 - order.length }, () => `<span class="shard-empty"></span>`).join('');
+        panel.querySelector('.shard-word').textContent = all ? '_ _ _ _' : '';
+        panel.classList.toggle('ready', all);
+        panel.hidden = false;
+        requestAnimationFrame(() => panel.classList.add('show'));
+    }
+    function closePanel() { panel.classList.remove('show'); setTimeout(() => { panel.hidden = true; }, 300); }
+    function shuffle(a) {
+        for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+        if (a.join('') === WORD) [a[0], a[1]] = [a[1], a[0]];
+        return a;
+    }
+    tray.addEventListener('click', (e) => { e.stopPropagation(); panel.hidden ? openPanel() : closePanel(); });
+    document.addEventListener('click', (e) => { if (!panel.hidden && !panel.contains(e.target) && e.target !== tray) closePanel(); });
+    panel.addEventListener('click', (e) => {
+        const b = e.target.closest('.shard-pick'); if (!b || b.classList.contains('lit')) return;
+        b.classList.add('lit'); picked.push(b.dataset.c);
+        panel.querySelector('.shard-word').textContent = (picked.join(' ') + ' ' + '_ '.repeat(4 - picked.length)).trim();
+        if (picked.length < 4) return;
+        if (picked.join('') === WORD) {
+            panel.classList.add('solved');
+            setTimeout(() => { closePanel(); finale(); }, 900);
+        } else {
+            panel.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 320 });
+            setTimeout(() => { picked = []; panel.querySelectorAll('.shard-pick').forEach(x => x.classList.remove('lit')); panel.querySelector('.shard-word').textContent = '_ _ _ _'; }, 500);
+        }
+    });
+
+    function collect(c, fromEl) {
+        if (found.includes(c)) return;
+        found.push(c); store.set(SHARD_KEY, found);
+        const r = fromEl.getBoundingClientRect();
+        const fly = document.createElement('div');
+        fly.className = 'shard-fly';
+        fly.innerHTML = shardSVG(c, 54);
+        fly.style.left = (r.left + r.width / 2) + 'px'; fly.style.top = (r.top + r.height / 2) + 'px';
+        document.body.appendChild(fly);
+        fromEl.remove();
+        tray.hidden = false; drawTray();
+        const tr = tray.getBoundingClientRect();
+        const dx = tr.left + tr.width / 2 - (r.left + r.width / 2), dy = tr.top + tr.height / 2 - (r.top + r.height / 2);
+        const done = () => { fly.remove(); tray.classList.remove('pulse'); void tray.offsetWidth; tray.classList.add('pulse'); };
+        if (reduce || !fly.animate) { done(); }
+        else fly.animate([
+            { transform: 'translate(-50%,-50%) scale(.2) rotate(-30deg)', opacity: 0 },
+            { transform: 'translate(-50%,-50%) scale(1.15) rotate(0)', opacity: 1, offset: .25 },
+            { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1, offset: .6 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.2) rotate(20deg)`, opacity: .4 }
+        ], { duration: 2200, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = done;
+        const n = found.length;
+        whisper(n === 1 ? '유리 조각 하나를 주웠어요.' : n < 4 ? `조각이 하나 더. (${n}/4)` : '네 개의 조각이 모두 모였어요.\n순서를 맞춰 보세요.');
+    }
+
+    // a mote: a faint glint that only sparkles now and then
+    function mote(parent, c, cls) {
+        if (found.includes(c) || store.get(DONE_KEY, false) || !parent) return null;
+        const m = document.createElement('button');
+        m.type = 'button'; m.className = 'mote ' + (cls || '');
+        m.setAttribute('aria-label', '반짝이는 것');
+        m.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); collect(c, m); });
+        parent.appendChild(m);
+        return m;
+    }
+    mote($('.corner.bl'), 'V', 'mote-corner');
+    mote($('.qr'), 'I', 'mote-qr');
+
+    // =====================================================================
+    // Finale — the last secret
+    // =====================================================================
+    async function finale() {
+        store.set(DONE_KEY, true); drawTray(); markDone();
+        const f = document.createElement('div');
+        f.className = 'finale';
+        f.innerHTML = `<canvas aria-hidden="true"></canvas><img src="assets/tail.png" alt="" class="finale-tail"><div class="finale-lines" aria-live="polite"></div><p class="finale-hint">화면을 누르면 수면으로</p>`;
+        document.body.appendChild(f);
+        const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+        const cv = f.querySelector('canvas'), ctx = cv.getContext('2d');
+        let W, H, raf;
+        const fit = () => { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+        fit(); addEventListener('resize', fit);
+        const motes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2, s: .01 + Math.random() * .03, p: Math.random() * 6.3 }));
+        const loop = (ms) => {
+            const t = ms / 1000; ctx.clearRect(0, 0, W, H);
+            for (const m of motes) {
+                m.y -= m.s / 60; if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+                const a = .2 + .6 * (.5 + .5 * Math.sin(t * 1.5 + m.p));
+                ctx.fillStyle = `rgba(170,215,255,${a})`; ctx.beginPath(); ctx.arc(m.x * W + Math.sin(t + m.p) * 6, m.y * H, m.r, 0, 6.283); ctx.fill();
+            }
+            raf = requestAnimationFrame(loop);
+        };
+        raf = requestAnimationFrame(loop);
+        requestAnimationFrame(() => f.classList.add('show'));
+        const box = f.querySelector('.finale-lines');
+        const lines = ['같은 바다,', '조금 더 깊이.', '여기까지 내려온 사람은\n많지 않아요.', '당신이 찾은 단어는', 'LIVE', '지금, 이 삶을 사세요.', '— MOBYDEEEP'];
+        await sleep(reduce ? 300 : 2400);
+        for (const l of lines) {
+            const p = document.createElement('p'); p.textContent = l;
+            if (l === 'LIVE') p.className = 'word';
+            box.appendChild(p);
+            await sleep(reduce ? 200 : 1700);
+        }
+        f.classList.add('end');
+        const close = () => {
+            f.classList.remove('show'); f.classList.add('out');
+            setTimeout(() => { cancelAnimationFrame(raf); removeEventListener('resize', fit); f.remove(); document.body.style.overflow = prev; }, 1400);
+        };
+        f.addEventListener('click', close, { once: true });
+    }
+    function markDone() {
+        if (!store.get(DONE_KEY, false)) return;
+        const em = $('.foot-brand em');
+        if (em && !em.querySelector('.live-mark')) em.insertAdjacentHTML('beforeend', '<span class="live-mark" title="LIVE">✦</span>');
+    }
+    markDone();
+
+    // =====================================================================
+    // 03:33 — a page from the dream notebook
+    // =====================================================================
+    const forceDream = /[?&]t=0?333\b/.test(location.search);
+    let dreamShown = false;
+    const dream = document.createElement('div');
+    dream.className = 'dream';
+    dream.hidden = true;
+    document.body.appendChild(dream);
+    function showDream() {
+        if (dreamShown || busy()) return;
+        dreamShown = true;
+        dream.innerHTML = `<div class="dream-page" role="dialog" aria-label="꿈의 기록">
+            <p class="dream-time">06:43</p>
+            <p class="dream-text">복도.<br>젖은 종이.<br>찾던 것.</p>
+            <p class="dream-foot">03:33</p>
+        </div>`;
+        const page = dream.querySelector('.dream-page');
+        if (!found.includes('L') && !store.get(DONE_KEY, false)) {
+            const slot = document.createElement('span'); slot.className = 'dream-shard'; page.appendChild(slot);
+            const m = mote(slot, 'L', 'mote-dream');
+            if (m) m.innerHTML = shardSVG('L', 34);
+        }
+        dream.hidden = false;
+        requestAnimationFrame(() => dream.classList.add('show'));
+        dream.onclick = (e) => {
+            if (e.target.closest('.mote')) return;
+            dream.classList.remove('show'); setTimeout(() => { dream.hidden = true; }, 1200);
+        };
+    }
+    const checkDream = () => { const d = new Date(); if (forceDream || (d.getHours() === 3 && d.getMinutes() === 33)) showDream(); };
+    setTimeout(checkDream, forceDream ? 1800 : 2500);
+    setInterval(checkDream, 10000);
+
+    // =====================================================================
+    // Abyss — below the footer, only your light
+    // =====================================================================
+    (function abyss() {
+        const footer = $('.footer'); if (!footer) return;
+        const a = document.createElement('div');
+        a.className = 'abyss';
+        a.setAttribute('aria-hidden', 'true');
+        a.innerHTML = `<div class="abyss-fall"></div>
+            <div class="abyss-floor">
+                <div class="abyss-content">
+                    <p class="abyss-depth">10,994 m</p>
+                    <p class="abyss-name">CHALLENGER DEEP</p>
+                    <p class="abyss-line">빛이 닿지 않는 곳에도<br>반짝이는 것은 있어요.</p>
+                    <span class="abyss-fish f1"></span><span class="abyss-fish f2"></span>
+                </div>
+                <div class="abyss-dark"></div>
+            </div>`;
+        footer.after(a);
+        const floor = a.querySelector('.abyss-floor');
+        const content = a.querySelector('.abyss-content');
+        const shardSpot = document.createElement('span'); shardSpot.className = 'abyss-shard'; content.appendChild(shardSpot);
+        const m = mote(shardSpot, 'E', 'mote-abyss');
+        if (m) m.innerHTML = shardSVG('E', 40);
+
+        let lx = 0.5, ly = 0.5, active = 0, raf = 0, visible = false;
+        const set = (x, y) => { floor.style.setProperty('--lx', x + 'px'); floor.style.setProperty('--ly', y + 'px'); };
+        const fromEvent = (cx, cy) => {
+            const r = floor.getBoundingClientRect();
+            if (cy < r.top || cy > r.bottom) return;
+            active = performance.now(); set(cx - r.left, cy - r.top);
+        };
+        addEventListener('pointermove', (e) => { if (visible && e.pointerType === 'mouse') fromEvent(e.clientX, e.clientY); }, { passive: true });
+        addEventListener('touchstart', (e) => { if (visible) fromEvent(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        addEventListener('touchmove', (e) => { if (visible) fromEvent(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        // an angler's lure drifts slowly when nobody holds the light
+        const loop = (ms) => {
+            if (performance.now() - active > 2500) {
+                const t = ms / 1000, w = floor.clientWidth, h = floor.clientHeight;
+                lx = 0.5 + 0.36 * Math.sin(t * 0.23) * Math.cos(t * 0.11); ly = 0.5 + 0.3 * Math.sin(t * 0.17 + 1);
+                set(lx * w, ly * h);
+            }
+            raf = requestAnimationFrame(loop);
+        };
+        new IntersectionObserver(([e]) => {
+            visible = e.isIntersecting; cancelAnimationFrame(raf);
+            if (visible) raf = requestAnimationFrame(loop);
+        }).observe(floor);
+        // in the deep there is no menu: it fades away and comes back on the way up
+        new IntersectionObserver(([e]) => document.body.classList.toggle('in-abyss', e.isIntersecting), { threshold: 0.35 }).observe(floor);
+    })();
+
+    // =====================================================================
+    // 52Hz — hold the logo
+    // =====================================================================
+    (function song() {
+        const logo = $('.nav .logo'); if (!logo) return;
+        let timer = 0, held = false, singing = false;
+        const ring = document.createElement('span'); ring.className = 'hold-ring'; logo.querySelector('.logo-tail')?.after(ring);
+        const start = () => {
+            if (singing) return;
+            held = false; logo.classList.add('holding');
+            timer = setTimeout(() => { held = true; logo.classList.remove('holding'); sing(); }, 1300);
+        };
+        const cancel = () => { clearTimeout(timer); logo.classList.remove('holding'); };
+        logo.addEventListener('pointerdown', start);
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => logo.addEventListener(t, cancel));
+        logo.addEventListener('click', (e) => { if (held) { e.preventDefault(); e.stopImmediatePropagation(); held = false; } }, true);
+        logo.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        async function sing() {
+            if (busy()) return;
+            singing = true;
+            try { playCall(); } catch { }
+            waves(logo);
+            await whisper(['52Hz', '다른 고래들이 듣지 못하는 주파수로\n노래하는 고래가 있대요.', '아무도 대답하지 않아도,\n그 고래는 오늘도 노래한대요.'], 2300);
+            singing = false;
+        }
+        function playCall() {
+            const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+            const ac = new AC(), now = ac.currentTime + 0.05;
+            const out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
+            // a long, soft reverb made from decaying noise
+            const conv = ac.createConvolver(), len = ac.sampleRate * 3.5, ir = ac.createBuffer(2, len, ac.sampleRate);
+            for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+            conv.buffer = ir;
+            const wet = ac.createGain(); wet.gain.value = 0.7; conv.connect(wet); wet.connect(out);
+            const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(out); lp.connect(conv);
+            const call = (t0, f) => {
+                const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
+                o.type = 'sine'; o2.type = 'triangle';
+                const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 5.5; lg.gain.value = 5; lfo.connect(lg); lg.connect(o.frequency);
+                o.frequency.setValueAtTime(f[0], t0);
+                f.slice(1).forEach(([hz, at]) => o.frequency.exponentialRampToValueAtTime(hz, t0 + at));
+                o2.frequency.setValueAtTime(f[0] / 2, t0);
+                f.slice(1).forEach(([hz, at]) => o2.frequency.exponentialRampToValueAtTime(hz / 2, t0 + at));
+                const end = t0 + f[f.length - 1][1];
+                g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.6); g.gain.setValueAtTime(0.32, end - 0.8); g.gain.exponentialRampToValueAtTime(0.0001, end);
+                g2.gain.value = 0.35;
+                o.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp);
+                [o, o2, lfo].forEach(n => { n.start(t0); n.stop(end + 0.1); });
+            };
+            call(now, [210, [330, 1.3], [190, 2.6], [260, 3.6], [140, 4.6]]);
+            call(now + 5.4, [180, [260, 1.0], [150, 2.2]]);
+            // the 52 Hz hum underneath, felt more than heard
+            const hum = ac.createOscillator(), hg = ac.createGain(); hum.frequency.value = 52;
+            hg.gain.setValueAtTime(0.0001, now); hg.gain.exponentialRampToValueAtTime(0.25, now + 1.5); hg.gain.exponentialRampToValueAtTime(0.0001, now + 8);
+            hum.connect(hg); hg.connect(out); hum.start(now); hum.stop(now + 8.2);
+            setTimeout(() => ac.close?.(), 10000);
+        }
+        function waves(el) {
+            const r = el.querySelector('.logo-tail').getBoundingClientRect();
+            const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            for (let i = 0; i < 7; i++) {
+                const w = document.createElement('span'); w.className = 'sound-wave';
+                w.style.left = cx + 'px'; w.style.top = cy + 'px';
+                document.body.appendChild(w);
+                const an = w.animate?.([
+                    { transform: 'translate(-50%,-50%) scale(.1)', opacity: 0 },
+                    { transform: 'translate(-50%,-50%) scale(.6)', opacity: .8, offset: .1 },
+                    { transform: 'translate(-50%,-50%) scale(9)', opacity: 0 }
+                ], { duration: 4200, delay: i * 900, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' });
+                if (an) an.onfinish = () => w.remove(); else setTimeout(() => w.remove(), 100);
+            }
+        }
+    })();
+
+    // =====================================================================
+    // Mirror sea — pull past the top of the page
+    // =====================================================================
+    (function mirror() {
+        const hero = $('#hero'), inner = $('.hero-inner', hero);
+        if (!hero || !inner) return;
+        document.body.insertAdjacentHTML('beforeend', `<svg class="fx-defs" aria-hidden="true" width="0" height="0"><filter id="mdp-ripple" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.004 0.03" numOctaves="2" seed="4" result="n">
+                <animate attributeName="baseFrequency" dur="7s" values="0.004 0.03;0.006 0.045;0.004 0.03" repeatCount="indefinite"/></feTurbulence>
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
+        let pull = 0, startY = null, relax = 0, mirrored = false;
+        const THRESH = 170;
+        const show = () => {
+            const k = Math.min(1, pull / THRESH);
+            inner.style.transition = 'none';
+            inner.style.transform = `translateY(${pull * 0.32}px)`;
+            inner.style.filter = k > 0.05 ? `blur(${k * 2}px)` : '';
+            hero.style.setProperty('--pull', k.toFixed(3));
+        };
+        const release = () => {
+            inner.style.transition = 'transform .7s cubic-bezier(.2,.8,.2,1), filter .7s';
+            inner.style.transform = ''; inner.style.filter = '';
+            hero.style.setProperty('--pull', '0');
+            pull = 0;
+        };
+        const atTop = () => window.scrollY <= 0 && !mirrored && !busy();
+        hero.addEventListener('touchstart', (e) => { startY = atTop() ? e.touches[0].clientY : null; }, { passive: true });
+        hero.addEventListener('touchmove', (e) => {
+            if (startY == null || !atTop()) return;
+            const d = e.touches[0].clientY - startY;
+            pull = Math.max(0, d); show();
+            if (pull > THRESH) { startY = null; flip(); }
+        }, { passive: true });
+        hero.addEventListener('touchend', () => { if (startY != null) { startY = null; release(); } }, { passive: true });
+        addEventListener('wheel', (e) => {
+            if (!atTop() || e.deltaY >= 0) return;
+            pull += Math.min(60, -e.deltaY) * 0.35; show();
+            clearTimeout(relax); relax = setTimeout(release, 260);
+            if (pull > THRESH) { clearTimeout(relax); flip(); }
+        }, { passive: true });
+
+        async function flip() {
+            if (mirrored) return; mirrored = true;
+            release();
+            document.body.classList.add('mirroring');
+            const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+            hero.classList.add('mirror');
+            const sub = $('.hero-sub', hero), oldSub = sub?.textContent;
+            await sleep(reduce ? 0 : 900);
+            if (sub) sub.textContent = '반대편의 나도, 같은 바다를 봅니다.';
+            const done = whisper(['수면 아래, 반대편의 세계.', '거기서도 누군가\n이 바다를 보고 있어요.'], 2400);
+            let back;
+            const leave = new Promise(r => { back = r; });
+            const tapBack = () => back();
+            setTimeout(() => hero.addEventListener('click', tapBack, { once: true }), 600);
+            await Promise.race([done.then(() => sleep(400)), leave]);
+            hero.removeEventListener('click', tapBack);
+            hero.classList.remove('mirror'); hero.classList.add('unmirror');
+            await sleep(reduce ? 0 : 900);
+            if (sub) sub.textContent = oldSub;
+            await sleep(reduce ? 0 : 700);
+            hero.classList.remove('unmirror');
+            document.body.classList.remove('mirroring'); document.body.style.overflow = prev;
+            mirrored = false;
+        }
+    })();
+})();

@@ -1,6 +1,8 @@
 /* MOBYDEEEP secrets (night sea + rewind).
  * 1) Midnight sea: between 00:00 and 04:00 (visitor's local time) the hero becomes a night sea —
- *    moon, stars, a moon path on the water and glowing plankton. Preview any time with ?night (or force day with ?day).
+ *    stars, a moon path on the water and glowing plankton. Preview any time with ?night (or force day with ?day).
+ *    The moon is tonight's real moon phase; on a full-moon night a whale leaps once across it.
+ *    Preview a phase with ?moon=0.5 (0 new · 0.25 first quarter · 0.5 full · 0.75 last quarter).
  * 2) Rewind: turn the clock on the RE:LIVE poster backwards one full turn (or type r-e-w-i-n-d).
  *    The page rewinds like an old tape to the top and replays the first scene — déjà vu.
  */
@@ -11,6 +13,17 @@
     // =====================================================================
     // 1) Midnight sea
     // =====================================================================
+    // tonight's moon: 0 = new, 0.5 = full (synodic month from a known new moon, 2000-01-06 18:14 UTC)
+    function moonPhase() {
+        const q = location.search.match(/[?&]moon=([\d.]+)/);
+        if (q) return Math.min(0.999, Math.max(0, +q[1]));
+        const SYN = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+        const age = (((Date.now() - ref) / 864e5) % SYN + SYN) % SYN;
+        return age / SYN;
+    }
+    const PHASES = [[0.03, 'NEW MOON'], [0.22, 'WAXING CRESCENT'], [0.28, 'FIRST QUARTER'], [0.47, 'WAXING GIBBOUS'], [0.53, 'FULL MOON'], [0.72, 'WANING GIBBOUS'], [0.78, 'LAST QUARTER'], [0.97, 'WANING CRESCENT'], [1, 'NEW MOON']];
+    const phaseName = (p) => PHASES.find(([lim]) => p <= lim)[1];
+
     function nightSea() {
         if (!root.classList.contains('is-night')) return;
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#06122a');
@@ -20,7 +33,7 @@
         if (sub && !hero.querySelector('.night-note')) {
             const note = document.createElement('p');
             note.className = 'night-note reveal visible';
-            note.textContent = 'MIDNIGHT SEA · 00:00 — 04:00';
+            note.textContent = 'MIDNIGHT SEA · ' + phaseName(moonPhase());
             sub.after(note);
         }
 
@@ -30,6 +43,17 @@
         sea.after(cv);
         const ctx = cv.getContext('2d');
         let W = 0, H = 0, seaTop = 0, dpr = 1, stars = [], glints = [], plankton = [], shoot = null, nextShoot = 3;
+        const phase = moonPhase(), illum = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+        const fullMoon = illum > 0.985;
+        let jump = null, jumped = false, splash = [];
+        // whale silhouette (the tail mark, filled dark) for the full-moon leap
+        const tailImg = new Image(); tailImg.src = 'assets/tail.png';
+        const sil = document.createElement('canvas');
+        tailImg.onload = () => {
+            sil.width = tailImg.naturalWidth; sil.height = tailImg.naturalHeight;
+            const s = sil.getContext('2d'); s.drawImage(tailImg, 0, 0);
+            s.globalCompositeOperation = 'source-in'; s.fillStyle = '#030a1a'; s.fillRect(0, 0, sil.width, sil.height);
+        };
         const rnd = (a, b) => a + Math.random() * (b - a);
 
         function layout() {
@@ -46,6 +70,43 @@
         const moon = () => W < 720
             ? { x: W * 0.84, y: 100, r: 18 }
             : { x: W * 0.72, y: Math.max(115, seaTop * 0.16), r: Math.max(22, Math.min(38, W * 0.028)) };
+
+        // full moon: once per visit a whale leaps through the moonlight
+        function drawJump(t, m) {
+            if (!jumped && t > 6) { jumped = true; jump = { t0: t }; }
+            if (jump) {
+                const k = (t - jump.t0) / 2.6;
+                if (k >= 1) { jump = null; }
+                else {
+                    const x0 = m.x - Math.min(150, W * 0.2), x1 = m.x + Math.min(150, W * 0.2), base = seaTop + 26;
+                    const x = x0 + (x1 - x0) * k, y = base - Math.sin(Math.PI * k) * (base - m.y + m.r * 0.6);
+                    const ang = Math.atan2(-Math.PI * Math.cos(Math.PI * k) * (base - m.y + m.r * 0.6), x1 - x0);
+                    const L = Math.max(46, Math.min(80, W * 0.06));
+                    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+                    ctx.fillStyle = '#030a1a';
+                    ctx.beginPath();                                        // body: a long soft teardrop
+                    ctx.moveTo(L * 0.55, 0);
+                    ctx.quadraticCurveTo(L * 0.45, -L * 0.2, 0, -L * 0.17);
+                    ctx.quadraticCurveTo(-L * 0.4, -L * 0.12, -L * 0.62, -L * 0.02);
+                    ctx.lineTo(-L * 0.62, L * 0.03);
+                    ctx.quadraticCurveTo(-L * 0.35, L * 0.14, 0, L * 0.15);
+                    ctx.quadraticCurveTo(L * 0.45, L * 0.16, L * 0.55, 0);
+                    ctx.fill();
+                    if (sil.width) {                                        // the MOBYDEEEP tail as its fluke
+                        ctx.translate(-L * 0.62, 0); ctx.rotate(-Math.PI / 2);
+                        const fw = L * 0.62, fh = fw * sil.height / sil.width;
+                        ctx.drawImage(sil, -fw / 2, -fh * 0.92, fw, fh);
+                    }
+                    ctx.restore();
+                    if (k > 0.04 && k < 0.08 || k > 0.9 && k < 0.94) for (let i = 0; i < 4; i++) splash.push({ x: k < 0.5 ? x0 : x1, y: base, vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 70, t: 0 });
+                }
+            }
+            for (const s of splash) { s.t += 1 / 60; s.x += s.vx / 60; s.vy += 160 / 60; s.y += s.vy / 60; }
+            splash = splash.filter(s => s.t < 1.1);
+            ctx.fillStyle = 'rgba(230,240,255,.8)';
+            for (const s of splash) { ctx.globalAlpha = 1 - s.t / 1.1; ctx.beginPath(); ctx.arc(s.x, s.y, 1.6, 0, 6.283); ctx.fill(); }
+            ctx.globalAlpha = 1;
+        }
 
         function draw(t) {
             ctx.clearRect(0, 0, W, H);
@@ -67,19 +128,29 @@
                 ctx.beginPath(); ctx.moveTo(x - 90, y - 38); ctx.lineTo(x, y); ctx.stroke();
                 if (k >= 1) shoot = null;
             }
-            // moon + halo
+            // moon + halo, in tonight's phase
             const halo = ctx.createRadialGradient(m.x, m.y, m.r * 0.8, m.x, m.y, m.r * 5);
-            halo.addColorStop(0, 'rgba(220,232,255,.32)'); halo.addColorStop(1, 'rgba(141,188,240,0)');
+            halo.addColorStop(0, `rgba(220,232,255,${0.06 + 0.28 * illum})`); halo.addColorStop(1, 'rgba(141,188,240,0)');
             ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 5, 0, 6.283); ctx.fill();
-            const face = ctx.createRadialGradient(m.x - m.r * 0.3, m.y - m.r * 0.3, m.r * 0.1, m.x, m.y, m.r);
-            face.addColorStop(0, '#fffdf3'); face.addColorStop(0.6, '#eef2fd'); face.addColorStop(1, '#c9d6f2');
-            ctx.fillStyle = face; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.283); ctx.fill();
+            ctx.fillStyle = 'rgba(200,215,240,.07)';                         // earthshine on the dark side
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.283); ctx.fill();
+            if (illum > 0.02) {
+                const face = ctx.createRadialGradient(m.x - m.r * 0.3, m.y - m.r * 0.3, m.r * 0.1, m.x, m.y, m.r);
+                face.addColorStop(0, '#fffdf3'); face.addColorStop(0.6, '#eef2fd'); face.addColorStop(1, '#c9d6f2');
+                ctx.fillStyle = face;
+                const waxing = phase < 0.5, k = Math.cos(2 * Math.PI * phase);
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r, -Math.PI / 2, Math.PI / 2, !waxing);
+                ctx.ellipse(m.x, m.y, m.r * Math.abs(k), m.r, 0, Math.PI / 2, -Math.PI / 2, waxing ? k > 0 : k < 0);
+                ctx.fill();
+            }
+            if (fullMoon) drawJump(t, m);
             // moon path on the water: flickering glints, wider towards the viewer
             for (const gl of glints) {
                 const y = seaTop + gl.d * (H - seaTop);
                 const spread = 14 + gl.d * gl.d * W * 0.16;
                 const x = m.x + gl.o * spread;
-                const a = Math.max(0, Math.sin(t * gl.s + gl.p)) * (0.25 + 0.55 * (1 - Math.abs(gl.o))) * (0.5 + 0.5 * gl.d);
+                const a = Math.max(0, Math.sin(t * gl.s + gl.p)) * (0.25 + 0.55 * (1 - Math.abs(gl.o))) * (0.5 + 0.5 * gl.d) * (0.15 + 0.85 * illum);
                 ctx.fillStyle = `rgba(255,250,232,${a})`;
                 ctx.beginPath(); ctx.ellipse(x, y, 6 + gl.d * 26, 1 + gl.d * 1.6, 0, 0, 6.283); ctx.fill();
             }
