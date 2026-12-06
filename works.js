@@ -1,0 +1,242 @@
+/* MOBYDEEEP works: renders cards from works.json and holds the hidden admin editor.
+ * Secret entry: tap "EST. 2024" in the footer 5 times quickly, or type d-e-e-e-p on a keyboard.
+ */
+(() => {
+    const REPO = 'mobydeeep/my-profile-site';
+    const FILE = 'works.json';
+    const PASS_HASH = '07bf8720bc0c7b4e14a105f200baa47df52c688c7f295eaedba8a5dabb77ddea';
+    const DRAFT_KEY = 'mdp-works-draft';
+    const TOKEN_KEY = 'mdp-gh-token';
+    const STATUS = {
+        live: { label: 'Live', cls: 'live', open: true },
+        dev: { label: '개발 중', cls: 'dev', open: true },
+        repo: { label: 'Repo', cls: '', open: true },
+        private: { label: '비공개', cls: 'private', open: false },
+        hidden: { label: '숨김', cls: 'private', open: false }
+    };
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '';
+    const store = {
+        get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch { } },
+        del(k) { try { localStorage.removeItem(k); } catch { } }
+    };
+    let data = null;
+
+    // ---------- Rendering ----------
+    function cardHTML(it) {
+        const st = STATUS[it.status] || STATUS.private;
+        const url = safeUrl(it.url);
+        const linked = st.open && url;
+        const tag = linked ? 'a' : 'div';
+        const attrs = linked ? ` href="${esc(url)}" target="_blank" rel="noopener"` : '';
+        const go = linked
+            ? `<span class="go">${esc(it.cta || '열어보기')} <i>→</i></span>`
+            : `<span class="go muted">${it.status === 'private' ? '비공개 작업물' : '준비 중'}</span>`;
+        return `<${tag} class="card reveal tilt${it.feature ? ' feature' : ''}"${attrs} data-id="${esc(it.id)}">
+            <div class="card-top"><span class="icon">${esc(it.icon || '✦')}</span><span class="badge ${st.cls}">${st.label}</span></div>
+            <h4>${esc(it.name)}</h4>
+            <p>${esc(it.desc)}</p>
+            <div class="tags">${(it.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+            ${go}
+        </${tag}>`;
+    }
+
+    function render(target) {
+        const html = data.categories.map((c, i) => {
+            const items = data.items.filter(it => it.cat === c.id && it.status !== 'hidden');
+            if (!items.length) return '';
+            return `<div class="category" data-cat="${esc(c.id)}">
+                <div class="cat-head reveal">
+                    <span class="cat-no">${String(i + 1).padStart(2, '0')}</span>
+                    <div><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p></div>
+                </div>
+                <div class="cards">${items.map(cardHTML).join('')}</div>
+            </div>`;
+        }).join('');
+        target.innerHTML = html;
+        // stats
+        const visible = data.items.filter(it => it.status !== 'hidden' && it.id !== 'github');
+        const open = visible.filter(it => (STATUS[it.status] || {}).open && safeUrl(it.url) && it.status !== 'repo');
+        const set = (sel, n) => { const el = document.querySelector(sel); if (el) el.dataset.to = n; };
+        set('[data-stat="works"]', visible.length + 2); // + two screenplays
+        set('[data-stat="live"]', open.length);
+    }
+
+    async function load() {
+        const draft = store.get(DRAFT_KEY);
+        if (draft) {
+            try {
+                const d = JSON.parse(draft);
+                if (Date.now() - d.savedAt < 15 * 60 * 1000) return d.data;   // just-saved changes while GitHub Pages rebuilds
+                store.del(DRAFT_KEY);
+            } catch { store.del(DRAFT_KEY); }
+        }
+        try {
+            const r = await fetch(`${FILE}?v=${Date.now()}`, { cache: 'no-store' });
+            if (r.ok) return await r.json();
+        } catch { }
+        return JSON.parse(document.getElementById('works-fallback').textContent);
+    }
+
+    function boot() {
+        const s = document.createElement('script');
+        s.src = 'script.js';
+        document.body.appendChild(s);
+    }
+
+    // ---------- Admin ----------
+    async function sha256(text) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function openGate() {
+        if (sessionStorage.getItem('mdp-admin') === '1') return openEditor();
+        const dlg = document.getElementById('admin-gate');
+        const input = dlg.querySelector('input');
+        const msg = dlg.querySelector('.gate-msg');
+        input.value = ''; msg.textContent = '';
+        dlg.showModal(); input.focus();
+        dlg.querySelector('form').onsubmit = async (e) => {
+            e.preventDefault();
+            if (await sha256(input.value) === PASS_HASH) {
+                sessionStorage.setItem('mdp-admin', '1');
+                dlg.close(); openEditor();
+            } else {
+                msg.textContent = '비밀번호가 맞지 않습니다.';
+                dlg.querySelector('.gate-box').animate(
+                    [{ transform: 'translateX(0)' }, { transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'translateX(0)' }],
+                    { duration: 300 });
+                input.select();
+            }
+        };
+    }
+
+    function rowHTML(it, i) {
+        const cats = data.categories.map(c => `<option value="${esc(c.id)}"${c.id === it.cat ? ' selected' : ''}>${esc(c.title)}</option>`).join('');
+        const sts = Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === it.status ? ' selected' : ''}>${v.label}</option>`).join('');
+        return `<div class="adm-item" data-i="${i}">
+            <div class="adm-head">
+                <input class="adm-icon" data-f="icon" value="${esc(it.icon)}" aria-label="아이콘">
+                <input class="adm-name" data-f="name" value="${esc(it.name)}" aria-label="이름">
+                <div class="adm-move"><button type="button" data-act="up" aria-label="위로">↑</button><button type="button" data-act="down" aria-label="아래로">↓</button></div>
+            </div>
+            <div class="adm-grid">
+                <label>상태<select data-f="status">${sts}</select></label>
+                <label>분류<select data-f="cat">${cats}</select></label>
+                <label class="adm-check"><input type="checkbox" data-f="feature"${it.feature ? ' checked' : ''}> 크게 보이기</label>
+            </div>
+            <label>설명<textarea data-f="desc" rows="2">${esc(it.desc)}</textarea></label>
+            <div class="adm-grid">
+                <label class="wide">링크<input data-f="url" value="${esc(it.url)}" placeholder="https://"></label>
+                <label>버튼 글자<input data-f="cta" value="${esc(it.cta)}"></label>
+            </div>
+            <label>태그 (쉼표로 구분)<input data-f="tags" value="${esc((it.tags || []).join(', '))}"></label>
+            <button type="button" class="adm-del" data-act="del">이 작업물 삭제</button>
+        </div>`;
+    }
+
+    function openEditor() {
+        const dlg = document.getElementById('admin-panel');
+        const list = dlg.querySelector('.adm-list');
+        const tokenInput = dlg.querySelector('#adm-token');
+        const status = dlg.querySelector('.adm-status');
+        let work = JSON.parse(JSON.stringify(data));
+        const draw = () => { const keep = data; data = work; list.innerHTML = work.items.map(rowHTML).join(''); data = keep; };
+        draw();
+        tokenInput.value = store.get(TOKEN_KEY) || '';
+        dlg.querySelector('.adm-settings').open = !tokenInput.value;
+        status.textContent = '';
+
+        list.oninput = list.onchange = (e) => {
+            const row = e.target.closest('.adm-item'); const f = e.target.dataset.f;
+            if (!row || !f) return;
+            const it = work.items[+row.dataset.i];
+            if (f === 'feature') it.feature = e.target.checked;
+            else if (f === 'tags') it.tags = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+            else it[f] = e.target.value;
+        };
+        list.onclick = (e) => {
+            const act = e.target.dataset.act; if (!act) return;
+            const i = +e.target.closest('.adm-item').dataset.i, arr = work.items;
+            if (act === 'up' && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+            if (act === 'down' && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+            if (act === 'del' && confirmDelete(arr[i])) arr.splice(i, 1);
+            draw();
+        };
+        dlg.querySelector('#adm-add').onclick = () => {
+            work.items.push({ id: 'item-' + Date.now(), cat: work.categories[0].id, status: 'private', feature: false, icon: '✦', name: '새 작업물', desc: '', tags: [], url: '', cta: '열어보기' });
+            draw(); list.lastElementChild.scrollIntoView({ behavior: 'smooth' });
+        };
+        dlg.querySelector('#adm-download').onclick = () => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(work, null, 2)], { type: 'application/json' }));
+            a.download = 'works.json'; a.click();
+        };
+        dlg.querySelector('#adm-save').onclick = async () => {
+            const token = tokenInput.value.trim();
+            if (!token) { dlg.querySelector('.adm-settings').open = true; status.textContent = 'GitHub 토큰을 넣어야 사이트에 저장됩니다.'; return; }
+            store.set(TOKEN_KEY, token);
+            status.textContent = '저장 중…';
+            try {
+                await saveToGitHub(work, token);
+                store.set(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), data: work }));
+                status.textContent = '저장했습니다. 1~2분 뒤 모든 방문자에게 반영됩니다. 새로고침합니다…';
+                setTimeout(() => location.reload(), 1500);
+            } catch (err) {
+                status.textContent = '저장 실패: ' + err.message;
+            }
+        };
+        dlg.querySelector('#adm-logout').onclick = () => { sessionStorage.removeItem('mdp-admin'); dlg.close(); };
+        dlg.showModal();
+    }
+
+    function confirmDelete(it) { return window.confirm(`"${it.name}"을(를) 목록에서 지울까요?`); }
+
+    async function saveToGitHub(json, token) {
+        const api = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+        const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+        const cur = await fetch(api + '?ref=main', { headers, cache: 'no-store' });
+        if (cur.status === 401) throw new Error('토큰이 올바르지 않습니다.');
+        const sha = cur.ok ? (await cur.json()).sha : undefined;
+        const text = JSON.stringify(json, null, 2) + '\n';
+        const content = btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+        const r = await fetch(api, {
+            method: 'PUT', headers,
+            body: JSON.stringify({ message: '관리자 화면에서 작업물 목록 수정', content, sha, branch: 'main' })
+        });
+        if (!r.ok) {
+            const b = await r.json().catch(() => ({}));
+            throw new Error(b.message || ('HTTP ' + r.status));
+        }
+    }
+
+    function secretEntry() {
+        // 1) tap "EST. 2024" in the footer five times within 2.5 seconds
+        const trigger = document.querySelector('.foot-brand em');
+        let taps = [];
+        trigger?.addEventListener('click', () => {
+            const now = Date.now();
+            taps = taps.filter(t => now - t < 2500); taps.push(now);
+            if (taps.length >= 5) { taps = []; openGate(); }
+        });
+        // 2) type d-e-e-e-p anywhere
+        let buf = '';
+        window.addEventListener('keydown', (e) => {
+            if (e.target.closest('input, textarea, select')) return;
+            buf = (buf + (e.key || '').toLowerCase()).slice(-5);
+            if (buf === 'deeep') { buf = ''; openGate(); }
+        });
+        document.querySelectorAll('#admin-gate .gate-cancel, #admin-panel .adm-close').forEach(b =>
+            b.addEventListener('click', () => b.closest('dialog').close()));
+    }
+
+    // ---------- Start ----------
+    load().then(d => {
+        data = d;
+        render(document.getElementById('works-dynamic'));
+        secretEntry();
+        boot();
+    });
+})();
