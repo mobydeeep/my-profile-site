@@ -221,7 +221,7 @@
                         <h3 id="screenplays-heading" class="text-2xl font-bold text-slate-900 mb-2">영화 시나리오</h3>
                         <p class="text-sm text-slate-600 leading-relaxed mb-6">시간과 기억, 그리고 삶의 의미를 탐구하는 오리지널 영화 시나리오. 일상의 현실에서 출발해 인간의 존재에 관한 질문으로 이어지는 두 편의 이야기입니다.</p>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <article class="project-card flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200">
+                            <article data-story="rewind" class="project-card flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:border-indigo-300">
                                 <div class="relative overflow-hidden bg-slate-950 text-white p-6 min-h-[220px] flex flex-col justify-between" style="background:radial-gradient(ellipse at 75% 35%,#334155 0%,#111827 42%,#020617 85%);">
                                     <svg aria-hidden="true" viewBox="0 0 240 200" class="absolute right-0 top-0 h-full w-2/3 opacity-30 pointer-events-none" fill="none">
                                         <circle cx="138" cy="100" r="79" stroke="#94a3b8" stroke-width="1"/>
@@ -234,6 +234,7 @@
                                     <div class="relative">
                                         <p class="text-xs tracking-[0.25em] text-slate-300 mb-2">PSYCHOLOGICAL SCI-FI</p>
                                         <h4 class="text-4xl font-bold tracking-tight mb-3">리와인드</h4>
+                                        <p class="text-xs tracking-widest text-slate-300 mb-2">RE:LIVE</p>
                                         <p class="text-sm text-slate-200 leading-relaxed">내가 처음 살아가는 삶이라면,<br>왜 모든 것이 낯익은가.</p>
                                     </div>
                                 </div>
@@ -243,7 +244,7 @@
                                         <span class="text-slate-500">2025.04 · 20막 구성</span>
                                     </div>
                                     <p class="text-sm font-semibold text-slate-900 mb-2">시놉시스</p>
-                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">평범한 직장인 한주한은 반복되는 일상 속에서 설명할 수 없는 데자뷔와 예지몽을 경험한다. 생각했던 말과 사건이 현실에서 되풀이되고, 꿈과 현실의 경계가 점차 무너진다. 상담과 약물에 의지하던 그는 자신이 살아온 시간과 기억의 진실을 의심하기 시작한다.</p>
+                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">평범한 직장인 이주한은 반복되는 일상 속에서 설명할 수 없는 데자뷔와 예지몽을 경험한다. 생각했던 말과 사건이 현실에서 되풀이되고, 현실은 그대로 이어지지만 그가 느끼는 괴리감은 점차 깊어진다. 상담과 약물에 의지하던 그는 자신이 살아온 시간과 기억의 진실을 의심하기 시작한다.</p>
                                     <p class="text-sm font-semibold text-slate-900 mb-2">작품의 질문</p>
                                     <p class="text-sm text-slate-600 leading-relaxed mb-4">기억을 믿을 수 없다면, 우리는 무엇으로 자신을 정의할 수 있을까?</p>
                                     <div class="flex flex-wrap gap-2">
@@ -251,9 +252,10 @@
                                         <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">현실과 환각</span>
                                         <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">자아와 시간</span>
                                     </div>
+                                    <button type="button" data-open-story="rewind" class="mt-5 w-full rounded-lg bg-slate-900 text-white px-4 py-3 text-sm font-semibold hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600" aria-haspopup="dialog">줄거리 읽기 <span aria-hidden="true">→</span></button>
                                 </div>
                             </article>
-                            <article class="project-card flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200">
+                            <article data-story="echos" class="project-card flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 cursor-pointer hover:border-indigo-300">
                                 <div class="relative overflow-hidden text-white p-6 min-h-[220px] flex flex-col justify-between" style="background:radial-gradient(ellipse at 80% 20%,#a16207 0%,#36554b 45%,#142e2b 85%);">
                                     <svg aria-hidden="true" viewBox="0 0 240 200" class="absolute right-0 top-0 h-full w-2/3 opacity-40 pointer-events-none" fill="none">
                                         <rect x="90" y="20" width="120" height="160" rx="60" stroke="#fde68a"/>
@@ -264,6 +266,7 @@
                                     <div class="relative">
                                         <p class="text-xs tracking-[0.25em] text-emerald-100 mb-2">PHILOSOPHICAL DRAMA</p>
                                         <h4 class="text-4xl font-bold tracking-tight mb-3">다시</h4>
+                                        <p class="text-xs tracking-widest text-emerald-100 mb-2">ECHOS</p>
                                         <p class="text-sm text-emerald-50 leading-relaxed">모든 것을 잃고 나서야,<br>삶이 무엇인지 묻기 시작했다.</p>
                                     </div>
                                 </div>
@@ -273,7 +276,7 @@
                                         <span class="text-slate-500">2025.04 · 20막 구성</span>
                                     </div>
                                     <p class="text-sm font-semibold text-slate-900 mb-2">시놉시스</p>
-                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">사랑하는 사람과 가족, 일상의 안정을 잃은 한주한은 자신이 믿어온 삶의 가치가 무너지는 것을 경험한다. 상실과 후회 속에서 그는 행복의 의미와 살아간다는 것의 본질을 되묻는다. 모든 것을 잃은 한 사람이 삶을 새롭게 바라보기까지의 이야기다.</p>
+                                    <p class="text-sm text-slate-600 leading-relaxed mb-4">약혼자 수진과 부모를 잃은 한주한. 반복되는 우연과 시간의 이상을 마주하며 그는 상실의 의미를 되묻는다. 사랑했던 사람들과 다시 함께할 수 있다면, 같은 고통을 겪더라도 그 삶을 선택할 수 있을까?</p>
                                     <p class="text-sm font-semibold text-slate-900 mb-2">작품의 질문</p>
                                     <p class="text-sm text-slate-600 leading-relaxed mb-4">삶을 다시 선택할 수 있다면, 우리는 무엇을 바꾸고 무엇을 받아들일까?</p>
                                     <div class="flex flex-wrap gap-2">
@@ -281,10 +284,11 @@
                                         <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">선택과 후회</span>
                                         <span class="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">삶의 의미</span>
                                     </div>
+                                    <button type="button" data-open-story="echos" class="mt-5 w-full rounded-lg bg-slate-900 text-white px-4 py-3 text-sm font-semibold hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600" aria-haspopup="dialog">줄거리 읽기 <span aria-hidden="true">→</span></button>
                                 </div>
                             </article>
                         </div>
-                        <p class="mt-4 text-xs text-slate-500">창작 시나리오 · 미영상화 작품 · 결말 및 주요 반전은 공개하지 않습니다.</p>
+                        <p class="mt-4 text-xs text-slate-500">창작 시나리오 · 미영상화 작품 · 장면별 줄거리 요약 (후반 카드에 결말 및 반전 포함)</p>
                     </section>
                 </main>
             </div>
@@ -314,6 +318,92 @@
             <p>&copy; 2026 Ian Lim. All rights reserved.</p>
         </div>
     </footer>
+
+
+    <style>
+      #story-reader{width:min(94vw,580px);max-height:90vh;max-height:90dvh;padding:0;border:0;border-radius:20px;background:#101827;color:#f8fafc;box-shadow:0 24px 80px #0007;overflow:auto}
+      #story-reader::backdrop{background:#020617b8;backdrop-filter:blur(5px)}
+      #story-reader .sr-top{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid #ffffff18;gap:12px}
+      #story-reader .sr-title{font-size:17px;font-weight:700}
+      #story-reader .sr-sub{font-size:10px;letter-spacing:.2em;color:#a5b4fc}
+      #story-reader[data-theme="echos"] .sr-sub{color:#a7f3d0}
+      #story-reader button{cursor:pointer;border:1px solid #ffffff30;color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;background:#ffffff0d}
+      #story-reader button:focus-visible{outline:2px solid #a5b4fc;outline-offset:3px}
+      #story-reader button:disabled{opacity:.3;cursor:default}
+      #story-reader .sr-stage{padding:24px;overflow:hidden;touch-action:pan-y}
+      #story-reader .sr-page{border:1px solid #ffffff22;border-radius:16px;padding:clamp(22px,5vw,38px);min-height:300px;background:radial-gradient(ellipse at top right,#334155,#151e30 72%);display:flex;flex-direction:column;justify-content:center;overflow-wrap:break-word}
+      #story-reader[data-theme="echos"] .sr-page{background:radial-gradient(ellipse at top right,#4b654b,#142d2a 72%)}
+      #story-reader .sr-kicker{font-size:12px;letter-spacing:.12em;color:#c7d2fe;margin:0 0 18px}
+      #story-reader[data-theme="echos"] .sr-kicker{color:#bbf7d0}
+      #story-reader .sr-heading{font-size:clamp(23px,5vw,30px);font-weight:700;line-height:1.35;margin:0 0 22px}
+      #story-reader .sr-body{font-size:16px;line-height:1.85;color:#e2e8f0;word-break:keep-all;overflow-wrap:break-word;white-space:pre-line;margin:0}
+      #story-reader .sr-footer{padding:0 24px 20px}
+      #story-reader .sr-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+      #story-reader .sr-dots{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+      #story-reader .sr-dot{border:0;background:#64748b;width:24px;height:24px;padding:0;display:grid;place-items:center;background:transparent}
+      #story-reader .sr-dot::after{content:"";width:7px;height:7px;border-radius:50%;background:#64748b}
+      #story-reader .sr-dot[aria-current="step"]::after{background:#fff;width:15px;border-radius:8px}
+      #story-reader .sr-progress{height:3px;background:#ffffff20;border-radius:3px;overflow:hidden}
+      #story-reader .sr-progress div{height:100%;background:#a5b4fc;transition:width .2s}
+      #story-reader[data-theme="echos"] .sr-progress div{background:#a7f3d0}
+      #story-reader .sr-hint{font-size:11px;text-align:center;color:#a7b4c6;line-height:1.5;margin-top:14px}
+      @media(max-width:480px){#story-reader .sr-stage{padding:14px}#story-reader .sr-footer{padding:0 14px 16px}#story-reader .sr-page{min-height:280px}#story-reader .sr-body{font-size:15px}}
+      @media(prefers-reduced-motion:reduce){#story-reader .sr-progress div{transition:none}}
+    </style>
+    <dialog id="story-reader" aria-labelledby="sr-title">
+      <div class="sr-top"><div><div id="sr-sub" class="sr-sub"></div><h2 id="sr-title" class="sr-title"></h2></div><button type="button" id="sr-close" aria-label="줄거리 닫기">닫기 ×</button></div>
+      <div class="sr-stage" id="sr-stage">
+        <div id="sr-page" class="sr-page" aria-live="polite" aria-atomic="true"><p id="sr-kicker" class="sr-kicker"></p><h3 id="sr-heading" class="sr-heading"></h3><p id="sr-body" class="sr-body"></p></div>
+      </div>
+      <div class="sr-footer">
+        <div class="sr-progress" aria-hidden="true"><div id="sr-progress"></div></div>
+        <div class="sr-nav"><button type="button" id="sr-prev">← 이전</button><span id="sr-count" aria-live="polite"></span><button type="button" id="sr-next">다음 →</button></div>
+        <div class="sr-dots" id="sr-dots" aria-label="장면 선택"></div>
+        <p class="sr-hint">좌우로 밀거나 방향키로 넘기세요 · 후반 카드에 스포일러 포함<br>원래 시나리오를 바탕으로 재구성한 줄거리 요약</p>
+      </div>
+    </dialog>
+    <script>
+    (() => {
+      const stories = {"rewind":{"title":"리와인드","english":"RE:LIVE","theme":"rewind","pages":[["01 · 발단","평범한 하루","직장인 이주한은 일상의 갈등과 반복되는 스트레스로 지쳐 간다. 삶은 겉으로 평범하지만 자신이 느끼는 불안은 좀처럼 사라지지 않는다."],["02 · 불안","현실과 어긋나는 감각","상담을 받고 약을 처방받은 주한은 설명하기 어려운 데자뷔와 예지몽을 경험한다. 처음에는 스트레스나 우연의 결과라고 생각하지만, 비슷한 일이 거듭되자 의문을 품는다."],["03 · 전개","이미 알고 있었던 순간","머릿속에 떠오른 말과 사건이 현실에서 일어나는 듯하다. 주한에게 낯익은 순간은 점점 늘어간다. 세상이 실제로 무너지는 것이 아니라, 그가 현실을 받아들이는 방식이 흔들린다."],["04 · 의심","이 삶은 처음인가","주한은 자신이 지금의 삶을 이미 살아본 것은 아닌지 생각한다. 모든 경험이 정신적 피로에서 비롯된 것인지, 아니면 자신이 잊고 있는 삶의 흔적인지 확신할 수 없다."],["05 · 결말 · 스포일러","미소와 약통","뉴스 화면에 ‘의식이식기술 상용화 이르면 20년 내 가능’이라는 헤드라인이 등장한다. 주한은 그것을 바라보며 미소 짓는다. 뒤편에서 약들이 우르르 떨어진다. 노년의 주한이 의식을 이식해 다시 살고 있을 가능성과 약물 과복용에 따른 환각 가능성이 동시에 남는다. 어느 쪽도 확정되지 않는다."]]},"echos":{"title":"다시","english":"ECHOS","theme":"echos","pages":[["01 · 발단","함께했던 사람들","한주한에게는 약혼자 수진과 부모가 있다. 그들과 함께하는 기억은 그의 삶에서 소중한 부분이다. 그러나 사랑하는 사람들의 죽음으로 그는 돌이킬 수 없는 상실을 마주한다."],["02 · 상실","돌아갈 수 없는 시간","수진과 부모를 잃은 주한은 함께했던 순간을 떠올린다. 잃어버린 일상과 다시는 만날 수 없다는 사실 앞에서, 지나온 삶과 선택의 의미가 달라지기 시작한다."],["03 · 전개","시간의 이상","시간이 거꾸로 흐르는 듯한 현상, 미리 알게 되는 단어, 반복되는 사건과 환각이 나타난다. 거울과 시계, 일기 등 일상 속 단서들이 그의 경험에 의문을 더한다."],["04 · 선택","다시 만나기 위해","주한이 원하는 것은 고통 없는 새로운 삶이 아니다. 수진과 부모를 다시 만나 함께했던 순간을 되찾는 것이다. 같은 이별과 슬픔을 겪더라도 그 기억을 다시 살고 싶다는 선택이 이야기의 중심에 놓인다."],["05 · 결말 · 스포일러","다시 산다면","식물가게가 등장하는 결말에서 삶을 다시 선택한다는 질문이 남는다. 주한의 선택을 관통하는 것은 상실을 피하려는 욕망이 아니라, 사랑했던 사람들과 함께했던 삶을 다시 경험하고 싶다는 마음이다. ‘다시 산다면 똑같이.’"],["06 · 에필로그 · 스포일러","5세대 ECHOS","한주한의 의식이식 기록이 제시된다. 이식 시작: 2083-09-17 03:59. 시스템은 활성화 상태이며, 복원률은 96.3%다. 앞서 나타났던 시간 역행, 단어 예언, 반복 현상은 5세대 ECHOS의 오류와 연결된다. 6세대 ECHOS의 개선 소식은 이 기술의 발전을 암시한다. 주한은 고통을 감수하고도 사랑했던 사람들을 다시 만나기 위해 이 삶을 선택했다."]]}};
+      const byId = id => document.getElementById(id);
+      const dialog = byId('story-reader'), stage = byId('sr-stage'), page = byId('sr-page');
+      let active = null, index = 0, opener = null, touch = null, prevOverflow = '';
+      const render = (direction = 0) => {
+        const [kicker, heading, body] = active.pages[index];
+        byId('sr-sub').textContent = active.english + ' / ORIGINAL SCREENPLAY';
+        byId('sr-title').textContent = active.title;
+        byId('sr-kicker').textContent = kicker;
+        byId('sr-heading').textContent = heading;
+        byId('sr-body').textContent = body;
+        byId('sr-count').textContent = (index+1) + ' / ' + active.pages.length;
+        byId('sr-prev').disabled = index === 0;
+        byId('sr-next').textContent = index === active.pages.length-1 ? '닫기 ✓' : '다음 →';
+        byId('sr-progress').style.width = ((index+1)/active.pages.length*100) + '%';
+        [...byId('sr-dots').children].forEach((dot,i) => {if(i===index)dot.setAttribute('aria-current','step');else dot.removeAttribute('aria-current')});
+        if(direction && !matchMedia('(prefers-reduced-motion: reduce)').matches && page.animate){page.getAnimations().forEach(a=>a.cancel());page.animate([{opacity:.45,transform:'translateX('+ (direction*36) +'px) scale(.98)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:240,easing:'ease-out'});}
+      };
+      const go = n => {if(!active || n<0 || n>=active.pages.length || n===index)return;const direction=Math.sign(n-index);index=n;render(direction);};
+      const open = (key,button) => {
+        if(!stories[key] || dialog.open)return;
+        active=stories[key];index=0;opener=button;dialog.dataset.theme=active.theme;
+        byId('sr-dots').replaceChildren(...active.pages.map((_,i)=>{const b=document.createElement('button');b.type='button';b.className='sr-dot';b.setAttribute('aria-label',(i+1)+'번째 카드');b.addEventListener('click',()=>go(i));return b;}));
+        render();prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.showModal();byId('sr-close').focus();
+      };
+      document.querySelectorAll('[data-story]').forEach(card=>{
+        const button=card.querySelector('[data-open-story]');
+        card.addEventListener('click',()=>open(card.dataset.story,button));
+      });
+      byId('sr-close').addEventListener('click',()=>dialog.close());
+      byId('sr-prev').addEventListener('click',()=>go(index-1));
+      byId('sr-next').addEventListener('click',()=>{if(index===active.pages.length-1)dialog.close();else go(index+1)});
+      dialog.addEventListener('close',()=>{document.body.style.overflow=prevOverflow;touch=null;opener?.focus();active=null;});
+      dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+      dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1))}});
+      stage.addEventListener('touchstart',e=>{if(e.touches.length===1)touch={x:e.touches[0].clientX,y:e.touches[0].clientY};else touch=null},{passive:true});
+      stage.addEventListener('touchend',e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y;touch=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4)go(index+(dx<0?1:-1))},{passive:true});
+      stage.addEventListener('touchcancel',()=>{touch=null},{passive:true});
+    })();
+    </script>
 
     <script src="script.js"></script>
 </body>
