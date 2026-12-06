@@ -59,7 +59,7 @@
         const visible = data.items.filter(it => it.status !== 'hidden' && it.id !== 'github');
         const open = visible.filter(it => (STATUS[it.status] || {}).open && safeUrl(it.url) && it.status !== 'repo');
         const set = (sel, n) => { const el = document.querySelector(sel); if (el) el.dataset.to = n; };
-        set('[data-stat="works"]', visible.length + 2); // + two screenplays
+        set('[data-stat="works"]', visible.length + document.querySelectorAll('#screenplays [data-story]').length); // currently published screenplays
         set('[data-stat="live"]', open.length);
     }
 
