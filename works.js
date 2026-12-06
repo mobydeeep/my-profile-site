@@ -5,8 +5,15 @@
     const REPO = 'mobydeeep/my-profile-site';
     const FILE = 'works.json';
     const PASS_HASH = '07bf8720bc0c7b4e14a105f200baa47df52c688c7f295eaedba8a5dabb77ddea';
-    const DRAFT_KEY = 'mdp-works-draft';
-    const TOKEN_KEY = 'mdp-gh-token';
+    // Saved list lives in Firestore (public read; only the owner's Google account can write, by Firestore rules).
+    const FB = {
+        apiKey: 'AIzaSyCuaJIflD99uCC6PiOqRQmf5bEfPf-1x8w',
+        authDomain: 'smartjobcard-14e87.firebaseapp.com',
+        projectId: 'smartjobcard-14e87',
+        appId: '1:174669866321:web:3f4c997d159e32fe3e9f70'
+    };
+    const DOC = { col: 'meta', id: 'profile-works' };
+    const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
     const STATUS = {
         live: { label: 'Live', cls: 'live', open: true },
         dev: { label: '제작 중', cls: 'dev', open: true },
@@ -64,19 +71,50 @@
     }
 
     async function load() {
-        const draft = store.get(DRAFT_KEY);
-        if (draft) {
-            try {
-                const d = JSON.parse(draft);
-                if (Date.now() - d.savedAt < 15 * 60 * 1000) return d.data;   // just-saved changes while GitHub Pages rebuilds
-                store.del(DRAFT_KEY);
-            } catch { store.del(DRAFT_KEY); }
-        }
+        // 1) the list saved from the admin screen
+        try {
+            const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/${DOC.col}/${DOC.id}?key=${FB.apiKey}`, { cache: 'no-store' });
+            if (r.ok) {
+                const doc = await r.json();
+                const txt = doc.fields && doc.fields.json && doc.fields.json.stringValue;
+                if (txt) return JSON.parse(txt);
+            }
+        } catch { }
+        // 2) the list shipped with the site
         try {
             const r = await fetch(`${FILE}?v=${Date.now()}`, { cache: 'no-store' });
             if (r.ok) return await r.json();
         } catch { }
         return JSON.parse(document.getElementById('works-fallback').textContent);
+    }
+
+    // ---------- Firebase (loaded only when the admin saves) ----------
+    const loadScript = (src) => new Promise((ok, no) => {
+        const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('불러오기 실패: ' + src)); document.head.appendChild(s);
+    });
+    let fbApp = null;
+    async function firebaseReady() {
+        if (fbApp) return fbApp;
+        if (!window.firebase) {
+            await loadScript(SDK + 'firebase-app-compat.js');
+            await loadScript(SDK + 'firebase-auth-compat.js');
+            await loadScript(SDK + 'firebase-firestore-compat.js');
+        }
+        fbApp = firebase.apps.find(a => a.name === 'profile') || firebase.initializeApp(FB, 'profile');
+        return fbApp;
+    }
+    async function signIn() {
+        const app = await firebaseReady();
+        const auth = app.auth();
+        if (auth.currentUser) return auth.currentUser;
+        await new Promise(r => { const off = auth.onAuthStateChanged(() => { off(); r(); }); });
+        if (auth.currentUser) return auth.currentUser;
+        const prov = new firebase.auth.GoogleAuthProvider();
+        try { return (await auth.signInWithPopup(prov)).user; }
+        catch (e) {
+            if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) { await auth.signInWithRedirect(prov); }
+            throw e;
+        }
     }
 
     function boot() {
@@ -140,13 +178,13 @@
     function openEditor() {
         const dlg = document.getElementById('admin-panel');
         const list = dlg.querySelector('.adm-list');
-        const tokenInput = dlg.querySelector('#adm-token');
+        const who = dlg.querySelector('.adm-who');
         const status = dlg.querySelector('.adm-status');
         let work = JSON.parse(JSON.stringify(data));
         const draw = () => { const keep = data; data = work; list.innerHTML = work.items.map(rowHTML).join(''); data = keep; };
         draw();
-        tokenInput.value = store.get(TOKEN_KEY) || '';
-        dlg.querySelector('.adm-settings').open = !tokenInput.value;
+        who.textContent = '저장할 때 Google 계정으로 확인합니다.';
+        if (window.firebase && fbApp && fbApp.auth().currentUser) who.textContent = fbApp.auth().currentUser.email + ' 로 로그인됨';
         status.textContent = '';
 
         list.oninput = list.onchange = (e) => {
@@ -175,42 +213,33 @@
             a.download = 'works.json'; a.click();
         };
         dlg.querySelector('#adm-save').onclick = async () => {
-            const token = tokenInput.value.trim();
-            if (!token) { dlg.querySelector('.adm-settings').open = true; status.textContent = 'GitHub 토큰을 넣어야 사이트에 저장됩니다.'; return; }
-            store.set(TOKEN_KEY, token);
-            status.textContent = '저장 중…';
+            status.textContent = 'Google 계정 확인 중…';
             try {
-                await saveToGitHub(work, token);
-                store.set(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), data: work }));
-                status.textContent = '저장했습니다. 1~2분 뒤 모든 방문자에게 반영됩니다. 새로고침합니다…';
-                setTimeout(() => location.reload(), 1500);
+                const user = await signIn();
+                who.textContent = user.email + ' 로 로그인됨';
+                status.textContent = '저장 중…';
+                await fbApp.firestore().collection(DOC.col).doc(DOC.id).set({
+                    json: JSON.stringify(work), updatedAt: new Date().toISOString()
+                });
+                data = work;
+                status.textContent = '저장했습니다. 바로 모든 방문자에게 반영됩니다. 새로고침합니다…';
+                setTimeout(() => location.reload(), 1200);
             } catch (err) {
-                status.textContent = '저장 실패: ' + err.message;
+                const code = err && err.code || '';
+                status.textContent = code === 'permission-denied'
+                    ? '이 Google 계정에는 저장 권한이 없습니다. 관리자 계정으로 로그인하세요.'
+                    : code === 'auth/popup-closed-by-user' ? '로그인 창이 닫혔습니다.' : '저장 실패: ' + (err.message || err);
             }
         };
-        dlg.querySelector('#adm-logout').onclick = () => { sessionStorage.removeItem('mdp-admin'); dlg.close(); };
+        dlg.querySelector('#adm-logout').onclick = async () => {
+            sessionStorage.removeItem('mdp-admin');
+            try { if (fbApp) await fbApp.auth().signOut(); } catch { }
+            dlg.close();
+        };
         dlg.showModal();
     }
 
     function confirmDelete(it) { return window.confirm(`"${it.name}"을(를) 목록에서 지울까요?`); }
-
-    async function saveToGitHub(json, token) {
-        const api = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
-        const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
-        const cur = await fetch(api + '?ref=main', { headers, cache: 'no-store' });
-        if (cur.status === 401) throw new Error('토큰이 올바르지 않습니다.');
-        const sha = cur.ok ? (await cur.json()).sha : undefined;
-        const text = JSON.stringify(json, null, 2) + '\n';
-        const content = btoa(String.fromCharCode(...new TextEncoder().encode(text)));
-        const r = await fetch(api, {
-            method: 'PUT', headers,
-            body: JSON.stringify({ message: '관리자 화면에서 작업물 목록 수정', content, sha, branch: 'main' })
-        });
-        if (!r.ok) {
-            const b = await r.json().catch(() => ({}));
-            throw new Error(b.message || ('HTTP ' + r.status));
-        }
-    }
 
     function secretEntry() {
         // 1) tap "EST. 2024" in the footer five times within 2.5 seconds

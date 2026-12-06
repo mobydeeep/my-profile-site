@@ -510,3 +510,4 @@ section { position: relative; }
 .adm-settings summary { cursor: pointer; font-size: .8rem; font-weight: 800; color: var(--gray); padding: 4px 0; }
 .adm-settings[open] { display: grid; gap: 8px; }
 .adm-foot .adm-btn.ghost#adm-add { padding: 10px; }
+.adm-who { font-size: .78rem; color: var(--gray); }
