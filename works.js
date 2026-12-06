@@ -9,7 +9,7 @@
     const TOKEN_KEY = 'mdp-gh-token';
     const STATUS = {
         live: { label: 'Live', cls: 'live', open: true },
-        dev: { label: '개발 중', cls: 'dev', open: true },
+        dev: { label: '제작 중', cls: 'dev', open: true },
         repo: { label: 'Repo', cls: '', open: true },
         private: { label: '비공개', cls: 'private', open: false },
         hidden: { label: '숨김', cls: 'private', open: false }
