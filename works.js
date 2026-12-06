@@ -119,7 +119,7 @@
 
     function boot() {
         const s = document.createElement('script');
-        s.src = 'script.js';
+        s.src = 'script.js?v=202612070105';
         document.body.appendChild(s);
     }
 
