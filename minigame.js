@@ -211,8 +211,9 @@
         hud.zone.textContent = g.zone.name;
         hud.air.style.transform = `scaleX(${Math.max(0, g.air) / 100})`;
         hud.air.classList.toggle('low', g.air < 30);
-        hud.wrap.classList.toggle('dark', g.m > 110);
-        root.classList.toggle('dark', g.m > 110);
+        const dark = g.m > 110 || document.documentElement.classList.contains('is-night');
+        hud.wrap.classList.toggle('dark', dark);
+        root.classList.toggle('dark', dark);
 
         if (g.air <= 0) gameOver();
     }
@@ -230,35 +231,39 @@
 
     // ----- Drawing -----
     function draw() {
+        const night = root.ownerDocument.documentElement.classList.contains('is-night');
         const m = g ? g.m : 0, ppm = pxPerM(), py = playerY();
+        const tint = (v) => colorAt(night ? v + 450 : v);              // the night sea starts darker
+        const mm = night ? m + 450 : m;
         const topM = m - py / ppm, botM = m + (H - py) / ppm;
 
         // water
         const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, colorAt(Math.max(0, topM)));
-        bg.addColorStop(1, colorAt(Math.max(0, botM)));
+        bg.addColorStop(0, tint(Math.max(0, topM)));
+        bg.addColorStop(1, tint(Math.max(0, botM)));
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
         // surface: sky + the site's wave photo, scrolling away as we dive
         const surfY = py - m * ppm - H * 0.06;                 // waterline in screen px
         if (surfY > -H * 0.5) {
             const sky = ctx.createLinearGradient(0, surfY - H * 0.4, 0, surfY);
-            sky.addColorStop(0, '#ffffff'); sky.addColorStop(1, '#dce8f7');
+            sky.addColorStop(0, night ? '#020817' : '#ffffff'); sky.addColorStop(1, night ? '#1a3563' : '#dce8f7');
             ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, surfY));
             if (seaImg.complete && seaImg.naturalWidth) {
                 const ih = Math.max(W * seaImg.naturalHeight / seaImg.naturalWidth, H * 0.2);
                 const iw = ih * seaImg.naturalWidth / seaImg.naturalHeight;
                 const top = surfY - ih * 0.35;
                 ctx.drawImage(seaImg, (W - iw) / 2, top, iw, ih);
+                if (night) { ctx.fillStyle = 'rgba(2,8,23,.62)'; ctx.fillRect(0, top, W, ih); }
                 const fade = ctx.createLinearGradient(0, top + ih * 0.55, 0, top + ih);
-                fade.addColorStop(0, 'rgba(141,188,240,0)'); fade.addColorStop(1, colorAt(Math.max(0, (top + ih - py) / ppm + m)));
+                fade.addColorStop(0, 'rgba(141,188,240,0)'); fade.addColorStop(1, tint(Math.max(0, (top + ih - py) / ppm + m)));
                 ctx.fillStyle = fade; ctx.fillRect(0, top + ih * 0.55, W, ih * 0.45 + 1);
             }
         }
 
         // light rays near the surface
         if (m < 450) {
-            const a = (1 - m / 450) * 0.13;
+            const a = (1 - m / 450) * (night ? 0.04 : 0.13);
             ctx.save(); ctx.globalCompositeOperation = 'lighter';
             for (let i = 0; i < 5; i++) {
                 const x = ((i + 0.5) / 5) * W + Math.sin((g ? g.t : performance.now() / 1000) * 0.4 + i) * 30;
@@ -273,7 +278,7 @@
 
         // marine snow (glows once it's dark)
         if (g) {
-            const glow = Math.min(1, Math.max(0, (m - 600) / 900));
+            const glow = Math.min(1, Math.max(0, (mm - 600) / 900));
             for (const s of g.snow) {
                 const sy = s.y * H; if (sy < surfY) continue;
                 const r = (0.8 + s.r * 1.6) * s.z * unit;
@@ -285,7 +290,7 @@
         }
         if (!g) return;
 
-        const dark = Math.min(1, Math.max(0, (m - 300) / 1200));
+        const dark = Math.min(1, Math.max(0, (mm - 300) / 1200));
 
         // bubbles (air)
         for (const b of g.bubbles) {
@@ -317,7 +322,7 @@
         const tp = tailPose(), pw = tp.w, ph = pw * 152 / 349;
         const blink = g.hurt > 0 && Math.floor(g.hurt * 12) % 2 === 0;
         if (tailImg.complete && !blink) {
-            const halo = Math.max(Math.min(1, Math.max(0, (m - 120) / 400)), (1 - tp.k) * 0.9);
+            const halo = Math.max(Math.min(1, Math.max(0, (mm - 120) / 400)), (1 - tp.k) * 0.9);
             if (halo > 0) {                                     // soft light: the arrival glow, and visibility in dark water
                 const hg = ctx.createRadialGradient(tp.x, tp.y, 0, tp.x, tp.y, pw * 0.9);
                 hg.addColorStop(0, `rgba(220,236,255,${0.45 * halo})`); hg.addColorStop(1, 'rgba(220,236,255,0)');
@@ -337,7 +342,7 @@
         if (!g.moved && state === 'play' && since > 0.3 && since < 6) {
             const a = Math.min(1, (since - 0.3) * 2, (6 - since)) * (0.35 + 0.35 * Math.sin(since * 4));
             ctx.save();
-            ctx.strokeStyle = m > 110 ? `rgba(255,255,255,${a})` : `rgba(11,29,58,${a})`;
+            ctx.strokeStyle = mm > 110 ? `rgba(255,255,255,${a})` : `rgba(11,29,58,${a})`;
             ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
             const off = pw * 0.85 + Math.sin(since * 4) * 4, sz = 7 * unit;
             for (const dir of [-1, 1]) {
