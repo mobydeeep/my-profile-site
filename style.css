@@ -511,3 +511,81 @@ section { position: relative; }
 .adm-settings[open] { display: grid; gap: 8px; }
 .adm-foot .adm-btn.ghost#adm-add { padding: 10px; }
 .adm-who { font-size: .78rem; color: var(--gray); }
+
+/* ===== Secret mini game: GO DEEEP. (minigame.js) ===== */
+.deep {
+    position: fixed; inset: 0; z-index: 300; overflow: hidden; outline: none;
+    background: var(--mist); color: var(--navy); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.deep[hidden] { display: none; }
+.deep.in { animation: deepIn .7s var(--ease) both; }
+@keyframes deepIn {
+    from { clip-path: circle(0 at var(--ox, 50%) var(--oy, 40%)); }
+    to { clip-path: circle(150% at var(--ox, 50%) var(--oy, 40%)); }
+}
+.deep-canvas { position: absolute; inset: 0; display: block; }
+
+.deep-hud {
+    position: absolute; top: max(18px, env(safe-area-inset-top)); left: 22px; right: 76px;
+    display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 4px 18px; pointer-events: none;
+    transition: color .6s;
+}
+.deep-hud.dark, .deep.dark .deep-x { color: #fff; }
+.deep-depth { font-family: var(--wide); font-weight: 600; line-height: 1; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.deep-depth b { font-size: clamp(2rem, 7vw, 3rem); font-weight: 600; }
+.deep-depth span { font-size: .95rem; margin-left: 4px; opacity: .7; }
+.deep-zone { grid-column: 1 / -1; order: 3; font-family: var(--wide); font-size: .68rem; letter-spacing: .32em; opacity: .75; }
+.deep-air { display: flex; align-items: center; gap: 8px; justify-self: end; width: min(180px, 100%); padding-bottom: 6px; }
+.deep-air span { font-family: var(--wide); font-size: .62rem; letter-spacing: .25em; opacity: .7; }
+.deep-air-bar { flex: 1; height: 6px; border-radius: 6px; background: rgba(11,29,58,.14); overflow: hidden; }
+.deep-hud.dark .deep-air-bar { background: rgba(255,255,255,.18); }
+.deep-air-bar i { display: block; height: 100%; background: var(--grad-light); transform-origin: 0 50%; transition: transform .15s linear; }
+.deep-air-bar i.low { background: linear-gradient(100deg, #e0566b, #f2a3ae); animation: blink .6s ease-in-out infinite; }
+
+.deep-x {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px; width: 44px; height: 44px; border-radius: 14px;
+    font-size: 1.5rem; line-height: 1; color: var(--navy); background: rgba(255,255,255,.18); border: 1px solid currentColor;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: color .6s;
+}
+
+.deep-toast {
+    position: absolute; left: 0; right: 0; top: 44%; text-align: center; pointer-events: none; color: #fff; opacity: 0;
+    font-family: var(--wide); text-shadow: 0 2px 20px rgba(6,18,42,.5);
+}
+.deep-toast b { display: block; font-weight: 600; font-size: clamp(1.1rem, 4vw, 1.6rem); letter-spacing: .4em; padding-left: .4em; }
+.deep-toast span { display: block; margin-top: 8px; font-family: "Pretendard Variable", sans-serif; font-size: .85rem; letter-spacing: .1em; opacity: .85; }
+.deep-toast.show { animation: deepToast 2.6s var(--ease) both; }
+@keyframes deepToast { 0% { opacity: 0; transform: translateY(14px); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+.deep-panel {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%);
+    width: min(88vw, 360px); padding: 30px 26px 24px; border-radius: 26px; text-align: center;
+    background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(238,244,251,.94));
+    box-shadow: 0 30px 80px rgba(6,18,42,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    animation: deepPanel .5s var(--ease) both;
+}
+.deep-panel[hidden] { display: none; }
+@keyframes deepPanel { from { opacity: 0; transform: translate(-50%, -40%); } }
+.deep-tail { width: 92px; height: auto; animation: bob 4s ease-in-out infinite; }
+.deep-kicker { font-family: var(--wide); font-size: .68rem; letter-spacing: .35em; padding-left: .35em; color: var(--red); margin-top: 6px; }
+.deep-title { font-family: var(--wide); font-weight: 600; font-size: 1.7rem; letter-spacing: .32em; padding-left: .32em; margin: 8px 0 6px; color: var(--navy); }
+.deep-title b { font-weight: 600; background: var(--grad-light); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.deep-ripple { width: 78px; height: auto; animation: ripple 3.6s ease-in-out infinite; }
+.deep-how { list-style: none; display: grid; gap: 8px; margin: 14px 0 16px; font-size: .88rem; color: var(--gray); text-align: left; }
+.deep-how li { display: flex; align-items: center; gap: 10px; }
+.deep-how kbd { font-family: var(--wide); font-size: .7rem; padding: 3px 7px; border-radius: 7px; border: 1px solid var(--line); background: #fff; color: var(--navy); }
+.deep-bub, .deep-jel { flex: none; width: 18px; height: 18px; border-radius: 50%; margin: 0 6px 0 4px; }
+.deep-bub { border: 1.6px solid var(--sky); background: radial-gradient(circle at 32% 32%, #fff 0 18%, rgba(141,188,240,.18) 22%); }
+.deep-jel { border-radius: 50% 50% 22% 22% / 70% 70% 30% 30%; height: 14px; background: radial-gradient(circle at 50% 20%, #fff, rgba(47,111,196,.6)); }
+.deep-best { font-size: .82rem; color: var(--gray); margin-bottom: 16px; }
+.deep-best b { font-family: var(--wide); font-weight: 600; color: var(--navy); }
+.deep-panel .btn { width: 100%; justify-content: center; }
+.deep-final { font-family: var(--wide); font-weight: 600; color: var(--navy); line-height: 1; margin: 12px 0 8px; font-variant-numeric: tabular-nums; }
+.deep-final b { font-size: 3rem; font-weight: 600; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.deep-final span { font-size: 1.1rem; margin-left: 4px; }
+.deep-reached { font-family: var(--wide); font-size: .72rem; letter-spacing: .28em; color: var(--mix); }
+.deep-new { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 999px; font-size: .78rem; font-weight: 800; color: #fff; background: var(--grad); }
+.deep-new[hidden] { display: none; }
+.deep-line { margin: 14px 0 6px; font-size: .95rem; color: var(--navy); word-break: keep-all; }
+.deep-actions { display: flex; gap: 8px; }
+.deep-actions .btn { flex: 1; padding-left: 10px; padding-right: 10px; }
