@@ -40,6 +40,14 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 #msg-date{display:block;font-size:11px;color:#9aa6e8;margin-bottom:4px}
 #msg-text{font-size:15px;line-height:1.6;word-break:keep-all;min-height:24px}
 #msg-win.big #msg-text{color:#ffe58a}
+#chapter{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,rgba(8,12,40,.82),rgba(4,6,20,.95));color:#fff;text-align:center;pointer-events:none;padding:20px}
+#chapter[hidden]{display:none}
+#chapter small{font-size:15px;letter-spacing:.3em;color:#ffe58a}
+#chapter b{font-size:clamp(34px,7vw,64px);line-height:1.1;text-shadow:0 3px 0 #000}
+#chapter p{max-width:32em;font-size:15px;color:#cfd6ff;margin:0}
+#chapter.show{animation:chap 4.2s ease both}
+@keyframes chap{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#chapter.show{animation:none}}
 #msg-face{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:64px;height:64px;image-rendering:pixelated;background:#0b1230;border:2px solid #eef0ff;border-radius:4px;box-shadow:inset 0 0 0 2px #3b4fb0}
 #msg-face[hidden]{display:none}
 #msg-win.face{padding-left:90px;min-height:86px}
@@ -146,7 +154,8 @@ body.doc #view{cursor:default}
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
   <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="opts">설정</button></div>
-  <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
+  <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
+<div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>
 <section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>
 <div id="title">
@@ -204,7 +213,7 @@ const ERA_NAMES = { stone: '원시', ancient: '고대', medieval: '중세', indu
 const ERA_TECH = [['ai', 'future'], ['electric', 'modern'], ['steam', 'industrial'], ['iron', 'medieval'], ['writing', 'ancient']];
 const LANDMARK = { ancient: 'temple', medieval: 'tower', industrial: 'factory', modern: 'tower2', future: 'spire' };
 const LANDMARK_NAMES = { temple: '신전', tower: '성탑', factory: '공장', station: '기차역', tower2: '아파트', spire: '유리 탑' };
-const JOBS = { gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
+const JOBS = { factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
 
 let W = null;                                   // the current world (plain JSON-able object)
 const ephemeral = { dirty: [], feed: [] };     // not saved: tiles to redraw, events for the UI
@@ -390,6 +399,7 @@ function findPath(sx, sy, tx, ty, maxN = 3500) {
 // ---------- chronicle ----------
 function addEvent(type, text, o = {}) {
   const e = { id: ++W.eid, d: day(), tk: W.tick, type, text, imp: o.imp || 1, who: o.who || [], v: o.v ?? -1, causes: (o.causes || []).filter(Boolean), x: o.x, y: o.y };
+  if (o.era) e.era = o.era;
   W.events.push(e); ephemeral.feed.push(e);
   if (W.events.length > 2400) { const cut = W.events.findIndex(ev => ev.imp === 1); if (cut >= 0) W.events.splice(cut, 1); else W.events.shift(); }
   return e;
@@ -659,7 +669,7 @@ function actCare(p) {
 const ACT_TEXT = {
   sleep: '잠을 자는 중', eat: '밥을 먹는 중', forage: '열매를 따는 중', fish: '물고기를 잡는 중', deliver: '모은 것을 나르는 중',
   chop: '나무를 베는 중', quarry: '돌을 캐는 중', build: '집을 짓는 중', farm: '밭일을 하는 중', social: '이야기하러 가는 중',
-  idle: '쉬는 중', play: '뛰어노는 중', explore: '미지의 땅을 탐험하는 중', care: '아픈 이를 돌보는 중', walk: '걷는 중',
+  work: '일터에서 일하는 중', idle: '쉬는 중', play: '뛰어노는 중', explore: '미지의 땅을 탐험하는 중', care: '아픈 이를 돌보는 중', walk: '걷는 중',
   hunt: '사냥감을 쫓는 중', trade: '이웃 마을로 물건을 나르는 중', steal: '곳간 쪽을 기웃거리는 중', mourn: '무덤가를 찾은 중', fest: '사람들과 함께 모인 중',
   gaze: '하늘을 멍하니 올려다보는 중', sitwater: '물가에 가만히 앉아 있는 중', wander: '괜히 마을을 서성이는 중', hum: '흥얼거리며 걷는 중', story: '아이들에게 옛이야기를 들려주는 중',
   plant: '어린 나무를 심는 중', mad: '혼잣말을 하며 서성이는 중', habit: '늘 하던 일을 하는 중', listen: '옛이야기를 듣는 중', pray: '하늘에 비는 중'
@@ -697,6 +707,7 @@ function choose(p) {
     if (job === 'explore' && (!p.lastExplore || day() - p.lastExplore > 3)) add(w + 50 + p.traits.curious * 30, () => actExplore(p, v));
     if (job === 'hunt' || p.traits.brave > .6) add(w + foodNeed * 40 + (job === 'hunt' ? 45 : 0) + p.traits.brave * 10 - 4, () => actHunt(p, v));
     if (job === 'trade') add(w + 55, () => actTrade(p, v));
+    if (WORKPLACE[job] && work) add(w + 62, () => actWork(p, v));
     if (p.traits.kind > .45) add(30 + p.traits.kind * 40, () => actCare(p));
     // hunger tempts the hard-hearted
     if (v.famine && p.hunger < 22 && p.hunger >= 16 && p.inv.food < 1 && v.stock.food >= 2 && p.traits.kind < .4 && v.leader !== p.id) add(70 + (26 - p.hunger) * 2 + (1 - p.traits.kind) * 20, () => setAct(p, 'steal', v.x, v.y, 2));
@@ -713,6 +724,14 @@ function choose(p) {
   o.sort((a, b) => b[0] - a[0]);
   for (const [, f] of o) { if (f()) return; }
   p.act = { type: 'idle', tx: p.x, ty: p.y, work: 6, at: true, data: {} }; p.path = [];
+}
+// later-age work: go to the factory, station, office tower or spire and put in hours
+const WORKPLACE = { factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
+function actWork(p, v) {
+  let b = null;
+  for (const t of WORKPLACE[p.job]) { b = W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
+  if (!b) return false;
+  return setAct(p, 'work', b.x, b.y, RI(14, 24), { b: b.id });
 }
 function actDrift(p, v) {
   const r = R();
@@ -798,6 +817,15 @@ function finishAct(p) {
           emote(p, '!', 24);
         } else if (an.k === 'wolf' && R() < .4) wolfAttack(an, p);
       }
+      break;
+    }
+    case 'work': {
+      // wages buy food from far away; factories also turn out building materials
+      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4 }[p.job] || 1;
+      v.stock.food += pay * (1 + ei * .2);
+      if (p.job === 'factory') { v.stock.wood += 1; v.stock.stone += .6; }
+      p.skill.build = Math.min(1, p.skill.build + .004);
+      if (R() < .02) remember(p, { factory: '하루 종일 기계 소리를 들었다', rail: '기차가 제시간에 떠났다', office: '서류 더미에 파묻혀 하루를 보냈다', engineer: '새 기계가 처음으로 움직였다' }[p.job] || '하루 일을 마쳤다', 1);
       break;
     }
     case 'trade': {
@@ -962,7 +990,7 @@ function updPerson(p) {
       const [nx, ny] = p.path.shift();
       if (!passable(nx, ny)) { p.act = null; p.path = null; return; }
       p.dir = ny > p.y ? 0 : ny < p.y ? 3 : nx < p.x ? 1 : 2; p.x = nx; p.y = ny; p.step++; p.moved = W.tick;
-      { const wi = ny * MAP_W + nx; if (W.wear[wi] < 250) W.wear[wi]++; if (!W.road[wi] && W.wear[wi] >= 40 && W.bld[wi] < 0 && !W.farm[wi]) { W.road[wi] = 1; ephemeral.dirty.push(wi); } }
+      { const wi = ny * MAP_W + nx; if (W.wear[wi] < 250) W.wear[wi]++; if (!W.road[wi] && W.wear[wi] >= 40 && W.bld[wi] < 0 && !W.farm[wi] && !W.railT[wi]) { W.road[wi] = 1; ephemeral.dirty.push(wi); } }
       if (!p.path.length) a.at = true;
       return;
     }
@@ -1290,6 +1318,8 @@ function villageDay(v) {
   techDay(v, m);
   const era = eraOf(v);
   if (v.era !== era) {
+    W.eraSeen = W.eraSeen || ['stone'];
+    if (v.era && !W.eraSeen.includes(era)) { W.eraSeen.push(era); addEvent('chapter', `${ERA_NAMES[era]} 시대가 열렸다. ${이가(v.name)} 세계에서 가장 먼저 새 시대의 문을 열었다.`, { imp: 3, v: v.id, x: v.x, y: v.y, era }); }
     if (v.era) addEvent('era', `${v.name}${josa(v.name, '이', '가')} ${ERA_NAMES[era]} 시대에 들어섰다. 사람들의 옷차림과 집이 달라지기 시작했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
     v.era = era;
     for (let i = 0; i < W.road.length; i++) if ((W.road[i] || W.railT[i]) && dist(i % MAP_W, (i / MAP_W) | 0, v.x, v.y) <= 30) ephemeral.dirty.push(i);
@@ -1328,7 +1358,14 @@ function assignJobs(v) {
   const pool = adults.filter(p => p.id !== v.leader);
   const before = new Map(pool.map(p => [p.id, p.job]));
   for (const p of pool) p.job = 'gather';
-  for (const k of ['explore', 'trade', 'hunt', 'farm', 'build', 'chop']) {
+  // workplaces of later ages take people away from gathering
+  const hasB = (t) => W.blds.some(b => b.vil === v.id && b.type === t), ei = eraIdx(v);
+  want.rail = hasB('station') && W.rails.some(r => r.done && (r.a === v.id || r.b === v.id)) ? Math.min(3, Math.ceil(adults.length * .06)) : 0;
+  want.factory = hasB('factory') ? Math.ceil(adults.length * (ei >= 4 ? .12 : .25)) : 0;
+  want.office = ei >= 4 && (hasB('tower2') || hasB('station') || v.city) ? Math.ceil(adults.length * (ei >= 5 ? .15 : .25)) : 0;
+  want.engineer = ei >= 5 ? Math.ceil(adults.length * .2) : 0;
+  if (ei >= 3) want.gather = 0;
+  for (const k of ['explore', 'trade', 'hunt', 'rail', 'factory', 'office', 'engineer', 'farm', 'build', 'chop']) {
     const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
     for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
   }
@@ -1346,7 +1383,7 @@ function goalOf(p, v) {
   if (p.partner < 0 && a < 40) return '평생의 짝 찾기';
   if (a >= 62) return '편안한 노후';
   if (p.dream && p.dream.st === 'on' && R() < .5) return DREAMS[p.dream.k].text.replace(/것$/, '기').replace(/는 기$/, '기');
-  return { gather: '넉넉한 겨울 준비', chop: '튼튼한 집에 쓸 나무 모으기', farm: '올해의 풍년', build: '마을의 집 늘리기', hunt: '큰 사슴 잡기', trade: '이웃 마을과 좋은 거래' }[p.job] || '하루하루 살아가기';
+  return { factory: '공장의 굴뚝을 쉬지 않게', rail: '기차를 제시간에 보내기', office: '이번 해에 승진하기', engineer: '더 똑똑한 기계 만들기', gather: '넉넉한 겨울 준비', chop: '튼튼한 집에 쓸 나무 모으기', farm: '올해의 풍년', build: '마을의 집 늘리기', hunt: '큰 사슴 잡기', trade: '이웃 마을과 좋은 거래' }[p.job] || '하루하루 살아가기';
 }
 function electLeader(v, not = -1) {
   const m = members(v).filter(p => ageOf(p) >= 20 && p.id !== not);
@@ -1466,8 +1503,8 @@ function migrate(v, cause) {
   if (!target) {
     let best = null, bs = 0;
     for (let k = 0; k < 60; k++) {
-      const a = R() * Math.PI * 2, r = RI(14, 32), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
-      if (!passable(x, y) || !grassy(W.tile[idx(x, y)]) || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 12)) continue;
+      const a = R() * Math.PI * 2, r = RI(16, 42), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+      if (!passable(x, y) || !grassy(W.tile[idx(x, y)]) || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 17)) continue;
       const sc = siteScore(x, y); if (sc > bs) { bs = sc; best = [x, y]; }
     }
     target = best;
@@ -1510,7 +1547,10 @@ function negative(s) {
   if (s === 0 && W.farm.some(f => f) && cool('flood', 3)) opts.push('flood');
   if (W.active.drought && s === 1 && cool('wildfire', 3)) opts.push('wildfire');
   if (s === 1 && W.farm.filter(f => f && f.st === 'sown').length >= 6 && cool('locust', 6)) opts.push('locust');
-  if (cool('wolfpack', 7) && W.animals.filter(a => a.k === 'wolf').length < 6) opts.push('wolfpack');
+  if (cool('wolfpack', 7) && W.animals.filter(a => a.k === 'wolf').length < 6 && !eraVils(3).length) opts.push('wolfpack');
+  if (W.blds.some(b => b.type === 'factory') && cool('strike', 7)) opts.push('strike');
+  if (eraVils(4).length && cool('blackout', 6)) opts.push('blackout');
+  if (eraVils(5).length && cool('glitch', 9)) opts.push('glitch');
   if (W.climate.k === 'cold' && s === 2 && !W.active.harsh && cool('harsh', .8)) opts.push('harsh', 'harsh');
   // a pending prophecy tilts fate, a little
   const pr = W.prophecies.find(x => !x.done && opts.includes(x.k)); if (pr && R() < .4) opts.push(pr.k, pr.k);
@@ -1521,6 +1561,21 @@ function negative(s) {
   if (k === 'harsh') { const e = addEvent('harsh', '북쪽에서 매서운 바람이 분다. 혹독한 겨울이 다가온다.', { imp: 3 }); W.active.harsh = { id: e.id }; fulfil('harsh', e); }
   if (k === 'locust') { let lost = 0; for (let i = 0; i < W.farm.length; i++) { const f = W.farm[i]; if (f && f.st === 'sown' && R() < .65) { f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i); lost++; } } const e = addEvent('locust', `메뚜기 떼가 하늘을 덮었다. 밭 ${lost}뙈기의 싹이 하룻밤 새 사라졌다.`, { imp: 3 }); W.active.locust = { id: e.id, until: d + 3 }; }
   if (k === 'wolfpack') { const sp = randomLand(t => woods(t), 14); if (sp) { for (let n = RI(3, 4); n > 0; n--) spawnAnimal('wolf', ...sp); const v = W.vils.filter(x => x.alive).sort((a, b) => dist(a.x, a.y, sp[0], sp[1]) - dist(b.x, b.y, sp[0], sp[1]))[0]; addEvent('wolves', `굶주린 늑대 무리가 ${v ? v.name + ' 근처 ' : ''}숲으로 몰려왔다. 밤마다 울음소리가 들린다.`, { imp: 2, v: v ? v.id : -1, x: sp[0], y: sp[1] }); } }
+  if (k === 'strike') {
+    const b = pick(W.blds.filter(b => b.type === 'factory')), v = W.vils.find(x => x.id === b.vil); if (!v || !v.alive) return;
+    const ws = members(v).filter(p => p.job === 'factory'); v.stock.wood = Math.max(0, v.stock.wood - 15);
+    for (const p of ws) { emote(p, '💢', 60); remember(p, '공장 앞에 모여 일손을 놓았다', 2); }
+    addEvent('strike', `${v.name} 공장의 노동자들이 일손을 놓았다. "우리에게도 쉴 날을 달라!" 굴뚝의 연기가 사흘 동안 멎었다.`, { imp: 3, who: ws.slice(0, 2).map(p => p.id), v: v.id, x: b.x, y: b.y });
+  }
+  if (k === 'blackout') {
+    const v = pick(eraVils(4)); v.stock.food *= .9;
+    for (const p of members(v)) if (R() < .2) emote(p, '…', 40);
+    addEvent('blackout', `${v.name}에 큰 정전이 일어났다. 밤새 촛불을 켜 놓고 이웃끼리 옛이야기를 나눴다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+  }
+  if (k === 'glitch') {
+    const v = pick(eraVils(5)); v.stock.food *= .8;
+    addEvent('glitch', `${v.name}의 생각하는 기계가 이상한 명령을 내리기 시작했다. 곳간 문이 잠겨 사흘 동안 열리지 않았다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  }
   if (k === 'plague') {
     const e = addEvent('plague', '정체 모를 기침병이 돌기 시작했다.', { imp: 3 });
     W.active.plague = { id: e.id, until: d + DPS }; fulfil('plague', e);
@@ -1539,14 +1594,41 @@ function negative(s) {
   }
 }
 function nearWaterR(i, r) { const x = i % MAP_W, y = (i / MAP_W) | 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inb(x + dx, y + dy) && W.tile[idx(x + dx, y + dy)] === T.WATER) return true; return false; }
+const eraVils = (i) => W.vils.filter(v => v.alive && eraIdx(v) >= i && members(v).length >= 8);
 function positive(s) {
   const opts = [];
+  if (eraVils(2).length && cool('knight', 6)) opts.push('knight');
+  if (eraVils(3).some(v => has(v, 'printing')) && cool('paper', 12)) opts.push('paper');
+  if (eraVils(4).length && cool('vote', 8)) opts.push('vote');
+  if (eraVils(5).length && cool('robots', 10)) opts.push('robots');
   if (cool('wanderer', 1.5)) opts.push('wanderer');
   if (cool('herd', 4)) opts.push('herd');
   if (cool('teacher', 10) && W.vils.some(v => v.alive && v.tech.length < 5)) opts.push('teacher');
   if (s <= 2 && cool('bounty', 1.5)) opts.push('bounty', 'bounty');
   if (!opts.length) return;
   const k = pick(opts), d = day(); W.cool = W.cool || {}; W.cool[k] = d;
+  if (k === 'knight') {
+    const v = pick(eraVils(2)), p = members(v).filter(q => ageOf(q) >= 18 && ageOf(q) < 50 && !q.nick).sort((a, b) => b.traits.brave - a.traits.brave)[0];
+    if (p) { giveNick(p, '기사'); emote(p, '!', 50); remember(p, `${v.name}의 기사로 서임되었다`, 3); addEvent('knight', `${v.name}에서 서임식이 열렸다. 용감한 ${이가(p.name)} 무릎을 꿇고 일어나자 사람들은 그를 '기사 ${p.name}'${josa(p.name, '이라', '라')} 불렀다.`, { imp: 3, who: [p.id], v: v.id, x: p.x, y: p.y }); }
+  }
+  if (k === 'paper') {
+    const v = pick(eraVils(3).filter(x => has(x, 'printing')));
+    for (const o of W.vils) if (o.alive && o !== v && dist(o.x, o.y, v.x, v.y) <= 50) { o.base[v.id] = (o.base[v.id] || 0) + 4; v.base[o.id] = (v.base[o.id] || 0) + 4; }
+    addEvent('paper', `${v.name}에서 첫 신문이 찍혀 나왔다. 이웃 마을들의 소식이 하루 만에 퍼지기 시작했다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+  }
+  if (k === 'vote') {
+    const v = pick(eraVils(4)), c = members(v).filter(q => ageOf(q) >= 30 && ageOf(q) < 70).sort((a, b) => (b.traits.social + b.traits.kind) - (a.traits.social + a.traits.kind));
+    if (c.length >= 2) {
+      const win = R() < .6 ? c[0] : c[1], old = v.leader >= 0 ? byId(v.leader) : null;
+      if (old && old !== win) old.job = 'gather';
+      v.leader = win.id; win.job = 'lead'; emote(win, '!', 60); life(win, `${v.name}의 선거에서 뽑힘`);
+      addEvent('vote', `${v.name}에서 처음으로 선거가 열렸다. 표를 센 끝에 ${이가(win.name)} 새 지도자로 뽑혔다.${old && old !== win && old.alive ? ` ${old.name}은(는) 자리에서 물러났다.`.replace('은(는)', josa(old.name, '은', '는')) : ''}`, { imp: 3, who: [win.id], v: v.id, x: v.x, y: v.y });
+    }
+  }
+  if (k === 'robots') {
+    const v = pick(eraVils(5)); v.stock.food += members(v).length * 2; v.stock.wood += 20;
+    addEvent('robots', `${v.name}의 기계들이 스스로 밭을 갈고 집을 고치기 시작했다. 사람들은 처음으로 일하지 않는 오후를 맞았다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+  }
   if (k === 'bounty') { const e = addEvent('bounty', '들판에 열매가 주렁주렁 열렸다. 풍요로운 계절이다.', { imp: 2 }); W.active.bounty = { id: e.id, until: d + DPS }; fulfil('bounty', e); }
   if (k === 'herd') { const sp = randomLand(t => grassy(t), 10); if (sp) { for (let n = RI(5, 8); n > 0; n--) spawnAnimal('deer', sp[0], sp[1]); addEvent('herd', '사슴 떼가 들판을 가로질러 왔다. 사냥꾼들의 눈이 반짝였다.', { imp: 2, x: sp[0], y: sp[1] }); } }
   if (k === 'teacher') {
@@ -2100,8 +2182,8 @@ function societyDay(v) {
 function splitVillage(v, head, followers, cause) {
   let best = null, bs = 0;
   for (let k = 0; k < 60; k++) {
-    const a = R() * Math.PI * 2, r = RI(14, 28), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
-    if (!passable(x, y) || !grassy(W.tile[idx(x, y)]) || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 11)) continue;
+    const a = R() * Math.PI * 2, r = RI(16, 38), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+    if (!passable(x, y) || !grassy(W.tile[idx(x, y)]) || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 16)) continue;
     const sc = siteScore(x, y); if (sc > bs) { bs = sc; best = [x, y]; }
   }
   if (!best || !findPath(v.x, v.y, best[0], best[1], 6000)) return;
@@ -2575,7 +2657,7 @@ function lifeDay() {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
@@ -2610,6 +2692,7 @@ function upgrade() {
   for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;
   W.rid = W.rid || 0; W.mid = W.mid || 0; W.aid = W.aid || 0;
   if (!W.ore) W.ore = new Array(n).fill(0);
+  if (!W.eraSeen) W.eraSeen = [...new Set(['stone', ...W.vils.map(v => v.era).filter(Boolean)])];
   if (!W.wear) { W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };
   if (!W.animals) genAnimals();
@@ -3431,8 +3514,14 @@ function drawTile(g, W, P, i) {
   if (!W.road || (!W.road[i] && !W.railT[i]) || W.farm[i]) return;
   const x = i % P.MAP_W, y = (i / P.MAP_W) | 0, ox = x * S, oy = y * S, s = P.seasonOf(P.day());
   const at = (dx, dy, arr) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && arr[ny * P.MAP_W + nx]; };
-  if (W.road[i] || W.railT[i]) {
-    const st = ROAD[eraAt(W, P, x, y)], conn = (dx, dy) => at(dx, dy, W.road) || at(dx, dy, W.railT);
+  const cross = W.railT[i] && (at(-1, 0, W.road) || at(1, 0, W.road) || at(0, -1, W.road) || at(0, 1, W.road));
+  if (W.railT[i] && !cross) {
+    const bed = (rx, ry, rw, rh) => { px(g, ox + rx, oy + ry, '#7a746c', rw, rh); };
+    bed(3, 3, 10, 10); if (at(-1, 0, W.railT)) bed(0, 3, 4, 10); if (at(1, 0, W.railT)) bed(12, 3, 4, 10); if (at(0, -1, W.railT)) bed(3, 0, 10, 4); if (at(0, 1, W.railT)) bed(3, 12, 10, 4);
+    const h = hash(i * 17 + 3); for (let k = 0; k < 8; k++) { const r = hash(h + k * 13); px(g, ox + 3 + (r % 10), oy + 3 + ((r >> 4) % 10), k % 2 ? '#9a948a' : '#5e5850'); }
+  }
+  if (W.road[i] || cross) {
+    const st = ROAD[eraAt(W, P, x, y)], conn = (dx, dy) => at(dx, dy, W.road) || (at(dx, dy, W.railT) && !W.railT[i]);
     const seg = (rx, ry, rw, rh) => { px(g, ox + rx, oy + ry, st.edge, rw, rh); px(g, ox + rx + 1, oy + ry + 1, st.base, rw - 2, rh - 2); };
     seg(3, 3, 10, 10);
     if (conn(-1, 0)) { px(g, ox, oy + 3, st.edge, 4, 10); px(g, ox, oy + 4, st.base, 5, 8); }
@@ -3444,6 +3533,9 @@ function drawTile(g, W, P, i) {
     else for (let k = 0; k < 3; k++) { const r = hash(h + k * 23); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), st.dot); }
     if (st.line && !W.railT[i]) { const hz = conn(-1, 0) || conn(1, 0), vt = conn(0, -1) || conn(0, 1); if (hz) for (let xx = 0; xx < 16; xx += 4) px(g, ox + xx, oy + 8, st.line, 2, 1); if (vt) for (let yy = 0; yy < 16; yy += 4) px(g, ox + 8, oy + yy, st.line, 1, 2); }
     if (s === 3 && eraAt(W, P, x, y) < 4) for (let k = 0; k < 4; k++) { const r = hash(h + k * 41); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), '#eef3f8'); }
+  }
+  if (cross) { // level crossing: warning stripes beside the track
+    for (let k = 0; k < 4; k++) { px(g, ox + 1 + k * 4, oy + 1, k % 2 ? '#f4f4f4' : '#d8323a', 3, 1); px(g, ox + 1 + k * 4, oy + 14, k % 2 ? '#f4f4f4' : '#d8323a', 3, 1); }
   }
   if (W.railT[i]) {
     const modern = eraAt(W, P, x, y) >= 4, sl = modern ? '#a8a8b0' : '#6a4a30', rl = modern ? '#e0e4ec' : '#c0c4cc', rd = '#7a7e88';
@@ -3479,7 +3571,7 @@ let packReady = false;
 const packLoad = PACK ? PandoraArt.load().then(() => { packReady = true; }) : Promise.resolve();
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const HAIR_MAP = { short: 'short', spiky: 'spiky', messy: 'messy', long: 'long', braid: 'long', bob: 'short', pony: 'bun' };
-const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader' };
+const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader', factory: 'worker', rail: 'worker', office: 'merchant', engineer: 'scholar' };
 const eraCache = new Map();
 function eraOf(v, P) {
   if (!v) return 'stone';
@@ -3833,9 +3925,20 @@ function hud() {
 // ---------- message window (typewriter) ----------
 const msgQ = [];
 let msgCur = null, msgPos = 0, msgHold = 0, msgTimer = 0;
+// a new age: one full-screen title card, the way old RPGs opened a new chapter
+const CH_NO = { ancient: '제2장', medieval: '제3장', industrial: '제4장', modern: '제5장', future: '제6장' };
+function chapter(e) {
+  const el = $('#chapter'); if (!el) return;
+  el.querySelector('small').textContent = CH_NO[e.era] || '';
+  el.querySelector('b').textContent = `${P.ERA_NAMES[e.era]} 시대`;
+  el.querySelector('p').textContent = e.text.replace(/^[^.]*\.\s*/, '');
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(chapter.t); chapter.t = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 4200);
+}
 function feed() {
   const f = P.ephemeral.feed; if (!f.length) return;
-  for (const e of f) { if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
+  for (const e of f) { if (e.type === 'chapter' && e.era) chapter(e);
+    if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
   while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
 }
@@ -4196,8 +4299,32 @@ function timelineHtml() {
   const s = slots();
   return `<h4>평행세계</h4><p class="dim">지금 순간을 저장해 두었다가, 그 순간으로 돌아가 다른 역사를 시작할 수 있습니다. 같은 시점에서 갈라져도 우연이 달라져 다른 이야기가 펼쳐집니다.</p>
     <button class="btn" id="save-slot">지금 시점 저장하기</button>
+    <h4>세계 파일</h4><p class="dim">세계를 파일로 내려받아 두면 브라우저 기록을 지워도, 다른 기기에서도 이어서 볼 수 있습니다.</p>
+    <div class="row2"><button class="btn" id="export-world">파일로 내보내기</button><label class="btn" for="import-world">파일 불러오기</label><input type="file" id="import-world" accept=".pandora,.json,application/json" hidden></div>
+    <p class="dim" id="file-msg" aria-live="polite"></p>
     ${s.length ? `<ul class="slots">${s.map((x, i) => `<li><b>${esc(x.label)}</b><small>평행세계 #${x.branch} · 인구 ${x.pop} · 마을 ${x.vils}</small><span><button class="btn sm" data-branch="${i}">여기서 분기</button><button class="btn sm ghost" data-delslot="${i}">삭제</button></span></li>`).join('')}</ul>` : '<p class="dim">저장된 시점이 없습니다.</p>'}`;
 }
+// a world as a file: compressed, with a small header so it can be recognised later
+function exportWorld() {
+  const W = P.W, v = W.vils.filter(x => x.alive), name = (v[0] ? v[0].name : '판도라') + '_' + P.dateStr(P.day()).replace(/\s+/g, '_');
+  const body = JSON.stringify({ pandora: 2, saved: new Date().toISOString(), data: 'LZ1' + LZString.compressToBase64(P.serialize()) });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' })); a.download = name + '.pandora';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  const m = $('#file-msg'); if (m) m.textContent = `${a.download} 파일로 내보냈습니다.`;
+}
+function importWorld(file) {
+  const m = $('#file-msg'), rd = new FileReader();
+  rd.onload = () => {
+    try {
+      let txt = String(rd.result), json;
+      try { const o = JSON.parse(txt); json = o.pandora ? LZString.decompressFromBase64(o.data.slice(3)) : txt; } catch { json = txt; }
+      const W = JSON.parse(json); if (!W.people || !W.tile) throw new Error('판도라 세계 파일이 아닙니다');
+      P.load(W); afterLoad(); autosave(); closePanel();
+    } catch (err) { if (m) m.textContent = '불러오지 못했습니다: ' + (err.message || err); }
+  };
+  rd.readAsText(file);
+}
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'import-world' && e.target.files[0]) importWorld(e.target.files[0]); });
 function saveSlot() {
   const W = P.W, s = slots();
   const entry = { label: P.dateStr(P.day()), branch: W.branch, pop: P.alive().length, vils: W.vils.filter(v => v.alive).length, at: Date.now() };
@@ -4278,7 +4405,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -4298,6 +4425,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.branch !== undefined) branchSlot(+a.dataset.branch);
   else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
   else if (a.id === 'save-slot') saveSlot();
+  else if (a.id === 'export-world') exportWorld();
   else if (a.id === 'new-world') { const seed = parseInt($('#seed-in').value, 10) || Math.floor(Math.random() * 99999); newWorld(seed, P.W.teller); closePanel(); }
   else if (a.id === 'panel-close') closePanel();
   else if (a.id === 'msg-win') { const id = +a.dataset.ev; openPanel('chron', id || 'main'); }

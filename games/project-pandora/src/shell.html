@@ -40,6 +40,14 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 #msg-date{display:block;font-size:11px;color:#9aa6e8;margin-bottom:4px}
 #msg-text{font-size:15px;line-height:1.6;word-break:keep-all;min-height:24px}
 #msg-win.big #msg-text{color:#ffe58a}
+#chapter{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,rgba(8,12,40,.82),rgba(4,6,20,.95));color:#fff;text-align:center;pointer-events:none;padding:20px}
+#chapter[hidden]{display:none}
+#chapter small{font-size:15px;letter-spacing:.3em;color:#ffe58a}
+#chapter b{font-size:clamp(34px,7vw,64px);line-height:1.1;text-shadow:0 3px 0 #000}
+#chapter p{max-width:32em;font-size:15px;color:#cfd6ff;margin:0}
+#chapter.show{animation:chap 4.2s ease both}
+@keyframes chap{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#chapter.show{animation:none}}
 #msg-face{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:64px;height:64px;image-rendering:pixelated;background:#0b1230;border:2px solid #eef0ff;border-radius:4px;box-shadow:inset 0 0 0 2px #3b4fb0}
 #msg-face[hidden]{display:none}
 #msg-win.face{padding-left:90px;min-height:86px}
@@ -146,7 +154,8 @@ body.doc #view{cursor:default}
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
   <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="opts">설정</button></div>
-  <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
+  <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
+<div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>
 <section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>
 <div id="title">

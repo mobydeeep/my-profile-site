@@ -231,9 +231,20 @@ function hud() {
 // ---------- message window (typewriter) ----------
 const msgQ = [];
 let msgCur = null, msgPos = 0, msgHold = 0, msgTimer = 0;
+// a new age: one full-screen title card, the way old RPGs opened a new chapter
+const CH_NO = { ancient: '제2장', medieval: '제3장', industrial: '제4장', modern: '제5장', future: '제6장' };
+function chapter(e) {
+  const el = $('#chapter'); if (!el) return;
+  el.querySelector('small').textContent = CH_NO[e.era] || '';
+  el.querySelector('b').textContent = `${P.ERA_NAMES[e.era]} 시대`;
+  el.querySelector('p').textContent = e.text.replace(/^[^.]*\.\s*/, '');
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(chapter.t); chapter.t = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 4200);
+}
 function feed() {
   const f = P.ephemeral.feed; if (!f.length) return;
-  for (const e of f) { if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
+  for (const e of f) { if (e.type === 'chapter' && e.era) chapter(e);
+    if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
   while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
 }
@@ -594,8 +605,32 @@ function timelineHtml() {
   const s = slots();
   return `<h4>평행세계</h4><p class="dim">지금 순간을 저장해 두었다가, 그 순간으로 돌아가 다른 역사를 시작할 수 있습니다. 같은 시점에서 갈라져도 우연이 달라져 다른 이야기가 펼쳐집니다.</p>
     <button class="btn" id="save-slot">지금 시점 저장하기</button>
+    <h4>세계 파일</h4><p class="dim">세계를 파일로 내려받아 두면 브라우저 기록을 지워도, 다른 기기에서도 이어서 볼 수 있습니다.</p>
+    <div class="row2"><button class="btn" id="export-world">파일로 내보내기</button><label class="btn" for="import-world">파일 불러오기</label><input type="file" id="import-world" accept=".pandora,.json,application/json" hidden></div>
+    <p class="dim" id="file-msg" aria-live="polite"></p>
     ${s.length ? `<ul class="slots">${s.map((x, i) => `<li><b>${esc(x.label)}</b><small>평행세계 #${x.branch} · 인구 ${x.pop} · 마을 ${x.vils}</small><span><button class="btn sm" data-branch="${i}">여기서 분기</button><button class="btn sm ghost" data-delslot="${i}">삭제</button></span></li>`).join('')}</ul>` : '<p class="dim">저장된 시점이 없습니다.</p>'}`;
 }
+// a world as a file: compressed, with a small header so it can be recognised later
+function exportWorld() {
+  const W = P.W, v = W.vils.filter(x => x.alive), name = (v[0] ? v[0].name : '판도라') + '_' + P.dateStr(P.day()).replace(/\s+/g, '_');
+  const body = JSON.stringify({ pandora: 2, saved: new Date().toISOString(), data: 'LZ1' + LZString.compressToBase64(P.serialize()) });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' })); a.download = name + '.pandora';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  const m = $('#file-msg'); if (m) m.textContent = `${a.download} 파일로 내보냈습니다.`;
+}
+function importWorld(file) {
+  const m = $('#file-msg'), rd = new FileReader();
+  rd.onload = () => {
+    try {
+      let txt = String(rd.result), json;
+      try { const o = JSON.parse(txt); json = o.pandora ? LZString.decompressFromBase64(o.data.slice(3)) : txt; } catch { json = txt; }
+      const W = JSON.parse(json); if (!W.people || !W.tile) throw new Error('판도라 세계 파일이 아닙니다');
+      P.load(W); afterLoad(); autosave(); closePanel();
+    } catch (err) { if (m) m.textContent = '불러오지 못했습니다: ' + (err.message || err); }
+  };
+  rd.readAsText(file);
+}
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'import-world' && e.target.files[0]) importWorld(e.target.files[0]); });
 function saveSlot() {
   const W = P.W, s = slots();
   const entry = { label: P.dateStr(P.day()), branch: W.branch, pop: P.alive().length, vils: W.vils.filter(v => v.alive).length, at: Date.now() };
@@ -676,7 +711,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -696,6 +731,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.branch !== undefined) branchSlot(+a.dataset.branch);
   else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
   else if (a.id === 'save-slot') saveSlot();
+  else if (a.id === 'export-world') exportWorld();
   else if (a.id === 'new-world') { const seed = parseInt($('#seed-in').value, 10) || Math.floor(Math.random() * 99999); newWorld(seed, P.W.teller); closePanel(); }
   else if (a.id === 'panel-close') closePanel();
   else if (a.id === 'msg-win') { const id = +a.dataset.ev; openPanel('chron', id || 'main'); }

@@ -26,3 +26,9 @@ Terrain rules: nights on snow fields are colder and snow makes people hungrier; 
 Speed: person objects are kept in one shape (`reshape`), and "who is near" uses an 8×8-tile grid; about 2.2ms per tick at ~780 people.
 
 Cities: from the medieval age a village of 15+ may peacefully merge a smaller friendly neighbour within 11 tiles (its people, houses, fields, stores, rails and knowledge join; its name lives on as a district). A village of 60+ in the industrial age or later becomes a city (◆ on the map). People gone for sixty years leave the save unless an event, prophecy, nickname, rare gift or a living child still points to them, so long worlds stay around 5–6MB before compression.
+
+Later ages: workplaces get their own jobs — factory workers (공장 노동자), railway staff (철도원, only where a line is open), office workers (회사원) and engineers (기술자) go to the factory, station, apartment tower or spire in working hours; wages bring food and factories also turn out wood and stone. The age has its own events too: knighting (중세), the first newspaper and factory strikes (근대), elections and blackouts (현대), robots doing the chores and a thinking machine gone wrong (미래). When any village is the first to reach an age, a full-screen chapter card opens (제2장 고대 시대 …).
+
+World files: the world panel can export the world as a `.pandora` file (lz-string, base64) and load one back, so a long history survives clearing the browser or moving to another device.
+
+New villages keep their distance: splits and migrations settle 16–17 tiles from any other village.

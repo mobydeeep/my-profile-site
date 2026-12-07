@@ -391,8 +391,14 @@ function drawTile(g, W, P, i) {
   if (!W.road || (!W.road[i] && !W.railT[i]) || W.farm[i]) return;
   const x = i % P.MAP_W, y = (i / P.MAP_W) | 0, ox = x * S, oy = y * S, s = P.seasonOf(P.day());
   const at = (dx, dy, arr) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && arr[ny * P.MAP_W + nx]; };
-  if (W.road[i] || W.railT[i]) {
-    const st = ROAD[eraAt(W, P, x, y)], conn = (dx, dy) => at(dx, dy, W.road) || at(dx, dy, W.railT);
+  const cross = W.railT[i] && (at(-1, 0, W.road) || at(1, 0, W.road) || at(0, -1, W.road) || at(0, 1, W.road));
+  if (W.railT[i] && !cross) {
+    const bed = (rx, ry, rw, rh) => { px(g, ox + rx, oy + ry, '#7a746c', rw, rh); };
+    bed(3, 3, 10, 10); if (at(-1, 0, W.railT)) bed(0, 3, 4, 10); if (at(1, 0, W.railT)) bed(12, 3, 4, 10); if (at(0, -1, W.railT)) bed(3, 0, 10, 4); if (at(0, 1, W.railT)) bed(3, 12, 10, 4);
+    const h = hash(i * 17 + 3); for (let k = 0; k < 8; k++) { const r = hash(h + k * 13); px(g, ox + 3 + (r % 10), oy + 3 + ((r >> 4) % 10), k % 2 ? '#9a948a' : '#5e5850'); }
+  }
+  if (W.road[i] || cross) {
+    const st = ROAD[eraAt(W, P, x, y)], conn = (dx, dy) => at(dx, dy, W.road) || (at(dx, dy, W.railT) && !W.railT[i]);
     const seg = (rx, ry, rw, rh) => { px(g, ox + rx, oy + ry, st.edge, rw, rh); px(g, ox + rx + 1, oy + ry + 1, st.base, rw - 2, rh - 2); };
     seg(3, 3, 10, 10);
     if (conn(-1, 0)) { px(g, ox, oy + 3, st.edge, 4, 10); px(g, ox, oy + 4, st.base, 5, 8); }
@@ -404,6 +410,9 @@ function drawTile(g, W, P, i) {
     else for (let k = 0; k < 3; k++) { const r = hash(h + k * 23); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), st.dot); }
     if (st.line && !W.railT[i]) { const hz = conn(-1, 0) || conn(1, 0), vt = conn(0, -1) || conn(0, 1); if (hz) for (let xx = 0; xx < 16; xx += 4) px(g, ox + xx, oy + 8, st.line, 2, 1); if (vt) for (let yy = 0; yy < 16; yy += 4) px(g, ox + 8, oy + yy, st.line, 1, 2); }
     if (s === 3 && eraAt(W, P, x, y) < 4) for (let k = 0; k < 4; k++) { const r = hash(h + k * 41); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), '#eef3f8'); }
+  }
+  if (cross) { // level crossing: warning stripes beside the track
+    for (let k = 0; k < 4; k++) { px(g, ox + 1 + k * 4, oy + 1, k % 2 ? '#f4f4f4' : '#d8323a', 3, 1); px(g, ox + 1 + k * 4, oy + 14, k % 2 ? '#f4f4f4' : '#d8323a', 3, 1); }
   }
   if (W.railT[i]) {
     const modern = eraAt(W, P, x, y) >= 4, sl = modern ? '#a8a8b0' : '#6a4a30', rl = modern ? '#e0e4ec' : '#c0c4cc', rd = '#7a7e88';
@@ -439,7 +448,7 @@ let packReady = false;
 const packLoad = PACK ? PandoraArt.load().then(() => { packReady = true; }) : Promise.resolve();
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const HAIR_MAP = { short: 'short', spiky: 'spiky', messy: 'messy', long: 'long', braid: 'long', bob: 'short', pony: 'bun' };
-const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader' };
+const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader', factory: 'worker', rail: 'worker', office: 'merchant', engineer: 'scholar' };
 const eraCache = new Map();
 function eraOf(v, P) {
   if (!v) return 'stone';
