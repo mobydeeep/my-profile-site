@@ -9,7 +9,7 @@ const MAP_W = 72, MAP_H = 48;
 const TPD = 144;                 // ticks per day (10 minutes each)
 const DPS = 6, DPY = 24;         // days per season, days per year
 const SEASONS = ['봄', '여름', '가을', '겨울'];
-const T = { DEEP: 0, WATER: 1, SAND: 2, GRASS: 3, FOREST: 4, HILL: 5, MOUNTAIN: 6 };
+const T = { DEEP: 0, WATER: 1, SAND: 2, GRASS: 3, FOREST: 4, HILL: 5, MOUNTAIN: 6, SWAMP: 7 };
 const TECH = {
   fire:    { name: '불', verb: '불을 피우는 법을 알아냈다' },
   tools:   { name: '돌 도구', verb: '돌을 갈아 도구를 만들었다' },
@@ -23,7 +23,9 @@ const TECH = {
   steam:   { name: '증기기관', verb: '끓는 물의 힘으로 바퀴를 돌리는 기계를 만들었다' },
   electric:{ name: '전기', verb: '번개를 붙잡아 전선으로 흘려보냈다' },
   computer:{ name: '컴퓨터', verb: '스스로 셈하는 기계를 만들었다' },
-  ai:      { name: '인공지능', verb: '생각하는 기계를 깨웠다' }
+  ai:      { name: '인공지능', verb: '생각하는 기계를 깨웠다' },
+  metal:   { name: '구리 다루기', verb: '붉은 돌을 불에 녹여 단단한 날을 만들었다' },
+  medicine:{ name: '약초', verb: '열을 내리는 풀을 찾아 약으로 쓰기 시작했다' }
 };
 // eras: the newest technology a village holds decides how its people dress and build
 const ERAS = ['stone', 'ancient', 'medieval', 'industrial', 'modern', 'future'];
@@ -31,7 +33,7 @@ const ERA_NAMES = { stone: '원시', ancient: '고대', medieval: '중세', indu
 const ERA_TECH = [['ai', 'future'], ['electric', 'modern'], ['steam', 'industrial'], ['iron', 'medieval'], ['writing', 'ancient']];
 const LANDMARK = { ancient: 'temple', medieval: 'tower', industrial: 'factory', modern: 'tower2', future: 'spire' };
 const LANDMARK_NAMES = { temple: '신전', tower: '성탑', factory: '공장', station: '기차역', tower2: '아파트', spire: '유리 탑' };
-const JOBS = { gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', lead: '지도자', child: '아이', elder: '노인' };
+const JOBS = { gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
 
 let W = null;                                   // the current world (plain JSON-able object)
 const ephemeral = { dirty: [], feed: [] };     // not saved: tiles to redraw, events for the UI
@@ -122,14 +124,37 @@ function genTerrain() {
     if (W.tile[i] === T.FOREST) W.wood[i] = RI(3, 6);
     if (W.tile[i] === T.GRASS && R() < .06) { W.bush[i] = 1; W.berry[i] = RI(1, 4); }
   }
+  const Q = makeNoise(W.seed ^ 0x51ed27);
+  W.ore = new Array(n).fill(0); W.caves = [];
+  for (let i = 0; i < n; i++) {
+    const x = i % MAP_W, y = (i / MAP_W) | 0, e = hs[i];
+    if ((W.tile[i] === T.GRASS || W.tile[i] === T.FOREST) && e < tS + (tH - tS) * .14 && Q(x / 6, y / 6, 2) > .16 && nearWaterR(i, 2)) { W.tile[i] = T.SWAMP; W.wood[i] = 0; W.bush[i] = 0; W.berry[i] = 0; }
+    if (W.tile[i] === T.HILL && R() < .1) W.ore[i] = 1;
+  }
+  const foot = []; for (let i = 0; i < n; i++) { if (W.tile[i] !== T.MOUNTAIN) continue; const x = i % MAP_W, y = (i / MAP_W) | 0; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => passable(x + dx, y + dy))) foot.push(i); }
+  for (let k = 0; k < 4 && foot.length; k++) { const i = foot.splice(Math.floor(R() * foot.length), 1)[0]; const x = i % MAP_W, y = (i / MAP_W) | 0; const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => passable(x + dx, y + dy)); W.caves.push({ x: x + nb[0], y: y + nb[1], mx: x, my: y, found: 0, art: R() < .5, ore: R() < .5 }); }
   for (let i = 0; i < n; i++) if (passable(i % MAP_W, (i / MAP_W) | 0) && nearWater(i % MAP_W, (i / MAP_W) | 0)) W.fish[i] = 2;
 }
 const passable = (x, y) => { if (!inb(x, y)) return false; const t = W.tile[idx(x, y)]; return t !== T.DEEP && t !== T.WATER && t !== T.MOUNTAIN; };
-const stepCost = (i) => { const t = W.tile[i]; return t === T.FOREST ? 2 : t === T.HILL ? 3 : t === T.SAND ? 1.3 : 1; };
+const stepCost = (i) => { const t = W.tile[i]; return t === T.FOREST ? 2 : t === T.HILL ? 3 : t === T.SWAMP ? 3 : t === T.SAND ? 1.3 : 1; };
 const nearWater = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (inb(nx, ny) && W.tile[idx(nx, ny)] === T.WATER) return true; } return false; };
 function setTile(i, t) { W.tile[i] = t; ephemeral.dirty.push(i); }
 
 // ---------- pathfinding (A*, 4 directions like an old RPG) ----------
+const PF = {};
+// connected land regions: a path between two regions never exists, so don't search for one
+function components() {
+  if (PF.compW === W && PF.comp) return PF.comp;
+  const N = MAP_W * MAP_H, c = new Int32Array(N).fill(-1); let k = 0; PF.size = [];
+  for (let i = 0; i < N; i++) {
+    if (c[i] >= 0 || !passable(i % MAP_W, (i / MAP_W) | 0)) continue;
+    const q = [i]; c[i] = k; let n = 0;
+    while (q.length) { const j = q.pop(); n++; const x = j % MAP_W, y = (j / MAP_W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!passable(nx, ny)) continue; const ni = ny * MAP_W + nx; if (c[ni] < 0) { c[ni] = k; q.push(ni); } } }
+    PF.size[k++] = n;
+  }
+  PF.main = PF.size.indexOf(Math.max(...PF.size)); PF.comp = c; PF.compW = W; return c;
+}
+const onMain = (x, y) => { const c = components(); return c[idx(x, y)] === PF.main; };
 function findPath(sx, sy, tx, ty, maxN = 3500) {
   if (!passable(tx, ty)) {
     let best = null, bd = 1e9;
@@ -139,22 +164,27 @@ function findPath(sx, sy, tx, ty, maxN = 3500) {
     if (!best) return null; [tx, ty] = best;
   }
   if (sx === tx && sy === ty) return [];
-  const start = idx(sx, sy), goal = idx(tx, ty);
-  const g = new Map([[start, 0]]), from = new Map(), heap = [[dist(sx, sy, tx, ty), start]];
-  const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-  let n = 0;
-  while (heap.length && n++ < maxN) {
-    const [, cur] = pop(); if (cur === goal) break;
-    const cx = cur % MAP_W, cy = (cur / MAP_W) | 0, cg = g.get(cur);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy; if (!passable(nx, ny)) continue;
-      const ni = idx(nx, ny), ng = cg + stepCost(ni);
-      if (ng < (g.get(ni) ?? Infinity)) { g.set(ni, ng); from.set(ni, cur); push([ng + dist(nx, ny, tx, ty), ni]); }
+  const N = MAP_W * MAP_H, start = idx(sx, sy), goal = idx(tx, ty);
+  const comp = components(); if (comp[start] !== comp[goal]) return null;
+  if (!PF.g || PF.g.length !== N) { PF.g = new Float32Array(N); PF.from = new Int32Array(N); PF.seen = new Uint32Array(N); PF.hk = new Float32Array(N * 4); PF.hv = new Int32Array(N * 4); PF.stamp = 0; }
+  const g = PF.g, from = PF.from, seen = PF.seen, hk = PF.hk, hv = PF.hv, st = ++PF.stamp;
+  let hn = 0;
+  const push = (k, v) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+  const pop = () => { const top = hv[0]; const k = hk[--hn], v = hv[hn]; let i = 0; for (;;) { const l = 2 * i + 1; if (l >= hn) break; const r = l + 1, m = r < hn && hk[r] < hk[l] ? r : l; if (hk[m] >= k) break; hk[i] = hk[m]; hv[i] = hv[m]; i = m; } hk[i] = k; hv[i] = v; return top; };
+  seen[start] = st; g[start] = 0; from[start] = -1; push(dist(sx, sy, tx, ty), start);
+  let n = 0, found = false;
+  while (hn && n++ < maxN) {
+    const cur = pop(); if (cur === goal) { found = true; break; }
+    const cx = cur % MAP_W, cy = (cur / MAP_W) | 0, cg = g[cur];
+    for (let d = 0; d < 4; d++) {
+      const nx = cx + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = cy + (d === 2 ? 1 : d === 3 ? -1 : 0);
+      if (!passable(nx, ny)) continue;
+      const ni = ny * MAP_W + nx, ng = cg + stepCost(ni);
+      if (seen[ni] !== st || ng < g[ni]) { seen[ni] = st; g[ni] = ng; from[ni] = cur; if (hn < hk.length) push(ng + Math.abs(nx - tx) + Math.abs(ny - ty), ni); }
     }
   }
-  if (!from.has(goal)) return null;
-  const path = []; for (let c = goal; c !== start; c = from.get(c)) path.push([c % MAP_W, (c / MAP_W) | 0]);
+  if (!found && seen[goal] !== st) return null;
+  const path = []; for (let c = goal; c !== start; c = from[c]) path.push([c % MAP_W, (c / MAP_W) | 0]);
   return path.reverse();
 }
 
@@ -186,13 +216,15 @@ function makePerson(o) {
   const mix = (k) => o.parents ? clamp((o.parents[0].traits[k] + o.parents[1].traits[k]) / 2 + (R() - .5) * .4, 0, 1) : tr();
   const p = {
     id: ++W.pid, name: personName(), sex, born: day() - Math.round((o.age || 0) * DPY) - RI(0, DPY - 1),
-    traits: { curious: mix('curious'), brave: mix('brave'), social: mix('social'), diligent: mix('diligent'), kind: mix('kind') },
+    traits: { curious: mix('curious'), brave: mix('brave'), social: mix('social'), diligent: mix('diligent'), kind: mix('kind'), ambitious: mix('ambitious'), jealous: mix('jealous'), faithful: mix('faithful') },
     health: 100, hunger: RI(60, 90), energy: RI(60, 90), social: RI(50, 80),
     skill: { gather: R() * .3, chop: R() * .3, farm: R() * .3, build: R() * .3 },
     inv: { food: 0, wood: 0, stone: 0 }, x: o.x, y: o.y, fx: o.x, fy: o.y, path: null, act: null,
     home: -1, vil: o.vil, partner: -1, parents: o.parents ? o.parents.map(q => q.id) : [], kids: [], rel: {},
     mem: [], life: [], thoughts: [], news: [], job: '', goal: '', sick: 0, cared: false, preg: 0, alive: true, died: 0, cause: '',
     dir: 0, step: 0, emote: '', emoteT: 0, chrono: R() * 1.2 - .6, harm: '', moved: 0,
+    diary: [], dl: {}, grief: 0, griefFor: 0, scars: 0, nick: '', dream: null, habit: null, heard: [], thefts: 0, labor: 0,
+    rare: R() < .012 ? 'genius' : R() < .008 ? 'prophet' : R() < .005 ? 'mad' : '',
     look: {
       skin: o.parents ? pick(o.parents).look.skin : pick(SKIN), hair: o.parents ? pick(o.parents).look.hair : pick(HAIR),
       style: sex === 'f' ? pick(['long', 'pony', 'bob', 'braid']) : pick(['short', 'spiky', 'messy', 'short']), tint: RI(0, 5)
@@ -218,7 +250,8 @@ function makeVillage(x, y, o = {}) {
   const v = {
     id: ++W.vid, name: o.name || villageName(), x, y, founded: day(), stock: { food: o.food || 0, wood: o.wood || 0, stone: 0 },
     leader: -1, tech: o.tech ? [...o.tech] : [], base: {}, grudges: [], alive: true, color: o.color || pick(ROOF), parent: o.parent ?? -1,
-    famine: 0, famineDays: 0, gathered: 0, woodTotal: 0, queue: [], pop: 0, deadPop: 0
+    famine: 0, famineDays: 0, gathered: 0, woodTotal: 0, queue: [], pop: 0, deadPop: 0,
+    eth: { xeno: 0, war: 0, sea: 0, pious: 0 }, faith: o.faith ?? -1, cem: null, lord: -1, fest: null, spec: '', dogs: 0, festN: 0, riteN: 0
   };
   W.vils.push(v);
   return v;
@@ -254,13 +287,16 @@ function create(seed, teller = 'classic') {
   W = {
     v: 1, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
     pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
-    weather: '맑음', active: {}, calm: 0, extinct: false
+    weather: '맑음', active: {}, calm: 0, extinct: false,
+    animals: [], aid: 0, rumors: [], rid: 0, myths: [], mid: 0, places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [],
+    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}
   };
+  W.climate.until = DPY * RI(12, 25);
   genTerrain();
   // the first humans gather where water, wood and open land meet
   let best = null, bs = -1;
   for (let k = 0; k < 600; k++) {
-    const x = RI(8, MAP_W - 9), y = RI(6, MAP_H - 7); if (W.tile[idx(x, y)] !== T.GRASS) continue;
+    const x = RI(8, MAP_W - 9), y = RI(6, MAP_H - 7); if (W.tile[idx(x, y)] !== T.GRASS || !onMain(x, y)) continue;
     let s = 0;
     for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
       if (!inb(x + dx, y + dy)) continue; const t = W.tile[idx(x + dx, y + dy)];
@@ -283,6 +319,8 @@ function create(seed, teller = 'classic') {
     for (const q of firsts) if (q !== p && !p.rel[q.id]) p.rel[q.id] = RI(5, 30);
     if (p.partner >= 0) life(p, `${과와(byId(p.partner).name)} 함께 살기 시작함`);
   }
+  genAnimals();
+  for (const p of firsts) { if (R() < .8) giveDream(p); if (R() < .5) giveHabit(p); }
   assignJobs(v); return W;
 }
 
@@ -306,14 +344,17 @@ function tileFree(i, p) { const r = reserved.get(i); return r === undefined || r
 
 function actSleep(p, v) {
   const h = p.home >= 0 && bldById(p.home);
-  if (h) return setAct(p, 'sleep', h.x, h.y, 0);
+  if (h && setAct(p, 'sleep', h.x, h.y, 0)) return true;
+  if (p.sleepFail === W.tick) { p.act = { type: 'sleep', tx: p.x, ty: p.y, work: 0, at: true, data: {}, t0: W.tick }; p.path = []; return true; }
+  p.sleepFail = W.tick;
   const fire = W.blds.find(b => b.vil === v.id && b.type === 'fire');
   const c = fire || v; const s = nearestTile(c.x, c.y, 3, (x, y) => passable(x, y) && (x !== c.x || y !== c.y) && R() < .5) || [c.x, c.y];
-  return setAct(p, 'sleep', s[0], s[1], 0);
+  if (setAct(p, 'sleep', s[0], s[1], 0)) return true;
+  p.act = { type: 'sleep', tx: p.x, ty: p.y, work: 0, at: true, data: {}, t0: W.tick }; p.path = []; return true;
 }
 function actEat(p, v) {
   if (p.inv.food >= 1) { p.act = { type: 'eat', tx: p.x, ty: p.y, work: 2, at: true, data: { src: 'inv' } }; p.path = []; return true; }
-  if (v.stock.food >= 1) return setAct(p, 'eat', v.x, v.y, 2, { src: 'stock' });
+  if (v.stock.food >= 1 && !(v.famine && v.leader >= 0 && v.leader !== p.id && p.hunger >= 16 && ageOf(p) >= 14)) return setAct(p, 'eat', v.x, v.y, 2, { src: 'stock' });
   return actForage(p, v, true);
 }
 function actForage(p, v, eatNow = false) {
@@ -327,7 +368,7 @@ function actDeliver(p, v) { return setAct(p, 'deliver', v.x, v.y, 1); }
 function actChop(p, v) {
   const t = nearestTile(v.x, v.y, 18, (x, y, i) => W.tile[i] === T.FOREST && W.wood[i] > 0 && tileFree(i, p));
   if (!t) return false; reserved.set(idx(t[0], t[1]), p.id);
-  return setAct(p, 'chop', t[0], t[1], has(v, 'tools') ? 6 : 9);
+  return setAct(p, 'chop', t[0], t[1], (has(v, 'metal') ? 4 : has(v, 'tools') ? 6 : 9) + (tabooOf(v, 'forest') ? 3 : 0));
 }
 function actQuarry(p, v) {
   const t = nearestTile(v.x, v.y, 20, (x, y, i) => W.tile[i] === T.HILL && tileFree(i, p));
@@ -352,7 +393,7 @@ function farmTask(v, p) {
   const want = Math.ceil(members(v).length * .32);
   const count = W.farm.filter(f => f && f.vil === v.id).length;
   if (count < want && s <= 1) {
-    const sp = freeSpot(v, 2, 7, (x, y) => !nearWater(x, y) || R() < .5); if (sp) return [sp[0], sp[1], 'new'];
+    const sp = freeSpot(v, 2, 7, (x, y) => tabooOf(v, 'river') ? !nearWaterR(idx(x, y), 2) : (!nearWater(x, y) || R() < .5)); if (sp) return [sp[0], sp[1], 'new'];
   }
   return null;
 }
@@ -381,6 +422,10 @@ function actPlay(p, v) {
   return setAct(p, 'play', t[0], t[1], RI(4, 10));
 }
 function actExplore(p, v) {
+  if (R() < .35) {
+    const poi = [...W.caves.filter(c => !c.found).map(c => [c.x, c.y]), ...W.ruins.filter(r => !r.found.includes(v.id) && r.vil !== v.id).map(r => [r.x, r.y])].filter(([x, y]) => dist(x, y, v.x, v.y) < 34);
+    if (poi.length) { const [x, y] = pick(poi); if (setAct(p, 'explore', x, y, 4)) return true; }
+  }
   for (let k = 0; k < 12; k++) {
     const a = R() * Math.PI * 2, r = RI(14, 30), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
     if (passable(x, y) && W.tile[idx(x, y)] !== T.HILL) return setAct(p, 'explore', x, y, 4);
@@ -396,8 +441,12 @@ function actCare(p) {
 const ACT_TEXT = {
   sleep: '잠을 자는 중', eat: '밥을 먹는 중', forage: '열매를 따는 중', fish: '물고기를 잡는 중', deliver: '모은 것을 나르는 중',
   chop: '나무를 베는 중', quarry: '돌을 캐는 중', build: '집을 짓는 중', farm: '밭일을 하는 중', social: '이야기하러 가는 중',
-  idle: '쉬는 중', play: '뛰어노는 중', explore: '미지의 땅을 탐험하는 중', care: '아픈 이를 돌보는 중', walk: '걷는 중'
+  idle: '쉬는 중', play: '뛰어노는 중', explore: '미지의 땅을 탐험하는 중', care: '아픈 이를 돌보는 중', walk: '걷는 중',
+  hunt: '사냥감을 쫓는 중', trade: '이웃 마을로 물건을 나르는 중', steal: '곳간 쪽을 기웃거리는 중', mourn: '무덤가를 찾은 중', fest: '사람들과 함께 모인 중',
+  gaze: '하늘을 멍하니 올려다보는 중', sitwater: '물가에 가만히 앉아 있는 중', wander: '괜히 마을을 서성이는 중', hum: '흥얼거리며 걷는 중', story: '아이들에게 옛이야기를 들려주는 중',
+  plant: '어린 나무를 심는 중', mad: '혼잣말을 하며 서성이는 중', habit: '늘 하던 일을 하는 중', listen: '옛이야기를 듣는 중', pray: '하늘에 비는 중'
 };
+const FEST_TEXT = { harvest: '추수 잔치에서 춤추는 중', spring: '봄맞이 잔치에 모인 중', wedding: '혼례를 축하하는 중', funeral: '장례에 모인 중', rain: '비를 비는 제사에 모인 중' };
 
 function choose(p) {
   const v = vilOf(p), age = ageOf(p), adult = age >= 14, elder = age >= 60, h = hour();
@@ -407,33 +456,59 @@ function choose(p) {
   const o = [];
   const add = (s, f) => { if (s > 0) o.push([s * (.85 + R() * .3), f]); };
   const invTotal = p.inv.food + p.inv.wood + p.inv.stone;
-  add((night ? 90 : 0) + (p.energy < 25 ? 70 : 0) + (p.energy < 8 ? 120 : 0) - p.energy * .3, () => actSleep(p, v));
+  const fest = festFor(p, v);
+  const nightFear = tabooOf(v, 'night') && day() % DPS === DPS - 1;
+  add((night ? 90 : 0) + (p.energy < 25 ? 70 : 0) + (p.energy < 8 ? 120 : 0) - p.energy * .3 + (nightFear && h >= 19 ? 60 : 0), () => actSleep(p, v));
   if (p.hunger < 55) add((60 - p.hunger) * 2 + (p.hunger < 20 ? 90 : 0) + (h >= 6 && h < 8 || h >= 12 && h < 13 || h >= 18 && h < 19.5 ? 25 : 0), () => actEat(p, v));
   if (invTotal >= 1) add(invTotal >= 3 ? 95 : 45, () => actDeliver(p, v));
+  if (fest && p.energy > 12 && p.hunger > 15) add(fest.k === 'funeral' ? 110 : 96, () => setAct(p, 'fest', fest.x + RI(-2, 2), fest.y + RI(-2, 2), Math.max(4, Math.min(40, fest.t1 - W.tick)), { f: fest.id }) || setAct(p, 'fest', fest.x, fest.y, 6, { f: fest.id }));
+  // habits: the small rituals that make a person who they are
+  const hb = p.habit && HABITS[p.habit.k];
+  if (hb && p.habitDay !== day() && h >= hb.h[0] && h < hb.h[1] && !(p.habit.k === 'stars' && nightFear) && p.energy > 18 && p.hunger > 20) add(p.habit.k === 'stars' ? 108 : 72, () => setAct(p, 'habit', p.habit.x, p.habit.y, RI(5, 9)));
+  // grief
+  if (p.grief > 0 && p.mournDay !== day() && h >= 16 && h < 19.5) { const g = W.blds.find(b => b.type === 'grave' && b.who === p.griefFor); if (g) add(78, () => setAct(p, 'mourn', g.x + pick([-1, 1, 0]), g.y + 1, RI(6, 10), { g: g.id })); }
   if (adult && !night) {
-    const pc = perCap(v), foodNeed = clamp(1 - pc / 6, -.6, 1), w = (work ? 18 : -10) + p.traits.diligent * 14 - (elder ? 20 : 0) - (p.preg ? 15 : 0);
+    const pc = perCap(v), foodNeed = clamp(1 - pc / 6, -.6, 1), w = (work ? 18 : -10) + p.traits.diligent * 14 - (elder ? 20 : 0) - (p.preg ? 15 : 0) - (p.grief > 0 ? 14 : 0) + (p.labor > 0 ? 25 : 0);
     const job = p.job, winterSoon = seasonOf(day()) === 2 ? 15 : 0;
-    add(w + 10 + foodNeed * 60 + winterSoon + (job === 'gather' ? 20 : 0) + (p.prudent ? 10 : 0), () => actForage(p, v));
+    add(w + 10 + foodNeed * 60 + winterSoon + (job === 'gather' ? 20 : 0) + (p.prudent ? 10 : 0) - (v.eth.sea < 0 ? 8 : 0), () => actForage(p, v));
     if (has(v, 'farming')) add(w + 12 + foodNeed * 30 + (job === 'farm' ? 30 : 0), () => actFarm(p, v));
     const woodNeed = clamp((v.queue.reduce((s, q) => s + (q.started ? 0 : q.wood), 0) + 10 - v.stock.wood) / 12, -.5, 1);
-    add(w - 5 + woodNeed * 55 + (job === 'chop' ? 20 : 0), () => actChop(p, v));
+    add(w - 5 + woodNeed * 55 + (job === 'chop' ? 20 : 0) - (tabooOf(v, 'forest') ? 15 : 0), () => actChop(p, v));
     if (v.queue.some(q => !q.started && q.stone > v.stock.stone)) add(w + 20 + (job === 'chop' ? 10 : 0), () => actQuarry(p, v));
     if (v.queue.length) add(w + 30 + (job === 'build' ? 40 : 0), () => actBuild(p, v));
     if (job === 'explore' && (!p.lastExplore || day() - p.lastExplore > 3)) add(w + 50 + p.traits.curious * 30, () => actExplore(p, v));
+    if (job === 'hunt' || p.traits.brave > .6) add(w + foodNeed * 40 + (job === 'hunt' ? 45 : 0) + p.traits.brave * 10 - 4, () => actHunt(p, v));
+    if (job === 'trade') add(w + 55, () => actTrade(p, v));
     if (p.traits.kind > .45) add(30 + p.traits.kind * 40, () => actCare(p));
+    // hunger tempts the hard-hearted
+    if (v.famine && p.hunger < 22 && p.hunger >= 16 && p.inv.food < 1 && v.stock.food >= 2 && p.traits.kind < .4 && v.leader !== p.id) add(70 + (26 - p.hunger) * 2 + (1 - p.traits.kind) * 20, () => setAct(p, 'steal', v.x, v.y, 2));
+    if (W.active.drought && p.traits.faithful > .7 && v.faith >= 0 && R() < .3) add(35, () => setAct(p, 'pray', v.x + RI(-2, 2), v.y + RI(-2, 2), RI(4, 8)));
+    if (elder && evening && has(v, 'fire') && members(v).some(c => ageOf(c) < 14)) add(48 + p.traits.social * 20, () => { const [x, y] = fireSpot(v); return setAct(p, 'story', x + RI(-1, 1), y + 1, RI(8, 14)); });
   }
   if (!adult && !night) add(40, () => actPlay(p, v));
-  add((65 - p.social) * 1.1 + (evening ? 35 : 0) + p.traits.social * 15 - (work && adult ? 12 : 0), () => actSocial(p, v));
+  if (!adult && !night && evening && has(v, 'fire') && members(v).some(e => ageOf(e) >= 60 && e.act?.type === 'story')) add(70, () => { const [x, y] = fireSpot(v); return setAct(p, 'listen', x + RI(-2, 2), y + 2, 8); });
+  add((65 - p.social) * 1.1 + (evening ? 35 : 0) + p.traits.social * 15 - (work && adult ? 12 : 0) - (p.grief > 0 ? 15 : 0), () => actSocial(p, v));
+  // the small, purposeless moments
+  if (!night) add(12 + (1 - p.traits.diligent) * 14 + (work ? 0 : 10) + (p.traits.curious > .6 ? 6 : 0) + (p.grief > 0 ? 10 : 0), () => actDrift(p, v));
+  if (p.rare === 'mad' && age >= 16) add(30, () => setAct(p, 'mad', p.x + RI(-5, 5), p.y + RI(-5, 5), RI(6, 14)) || false);
   add(18, () => actIdle(p, v));
   o.sort((a, b) => b[0] - a[0]);
   for (const [, f] of o) { if (f()) return; }
   p.act = { type: 'idle', tx: p.x, ty: p.y, work: 6, at: true, data: {} }; p.path = [];
+}
+function actDrift(p, v) {
+  const r = R();
+  if (r < .3) { const w = nearestTile(p.x, p.y, 8, (x, y) => passable(x, y) && nearWater(x, y) && R() < .4); if (w) return setAct(p, 'sitwater', w[0], w[1], RI(6, 12)); }
+  if (r < .55) { p.act = { type: 'gaze', tx: p.x, ty: p.y, work: RI(4, 9), at: true, data: {}, t0: W.tick }; p.path = []; return true; }
+  if (r < .8) { const t = nearestTile(v.x, v.y, 5, (x, y) => passable(x, y) && R() < .15) || [v.x, v.y]; return setAct(p, 'wander', t[0], t[1], RI(2, 5)); }
+  const t = nearestTile(p.x, p.y, 4, (x, y) => passable(x, y) && R() < .2) || [p.x, p.y]; if (R() < .4) emote(p, '♪', 24); return setAct(p, 'hum', t[0], t[1], RI(2, 5));
 }
 
 function finishAct(p) {
   const a = p.act, v = vilOf(p); if (!a) return;
   const i = idx(a.tx, a.ty);
   if (reserved.get(i) === p.id) reserved.delete(i);
+  if (p.dl) p.dl[a.type] = (p.dl[a.type] || 0) + 1;
   switch (a.type) {
     case 'eat': {
       if (a.data.src === 'stock') { if (v.stock.food < 1) break; v.stock.food -= 1; } else if (a.data.src === 'inv') p.inv.food -= 1;
@@ -449,6 +524,7 @@ function finishAct(p) {
       break;
     }
     case 'fish': {
+      if (W.weather === '폭풍' && R() < .025) { p.health = 0; die(p, '익사'); v.eth.sea--; const e = W.events[W.events.length - 1]; namePlace(p.x, p.y, 'drown', { n: p.name }, e); return; }
       const got = W.fish[i] >= 1 && R() < (.45 + p.skill.gather * .25 + (has(v, 'tools') ? .2 : 0)) * (seasonOf(day()) === 3 ? .6 : 1) ? 1 : 0;
       W.fish[i] -= got;
       p.inv.food += got; p.skill.gather = Math.min(1, p.skill.gather + .006);
@@ -492,8 +568,66 @@ function finishAct(p) {
       if (q && q.alive && q.sick > 0) { q.cared = true; q.health = Math.min(100, q.health + 6); addAff(q, p, 10); remember(q, `${이가(p.name)} 아픈 나를 돌봐 주었다`, 2, p.id); emote(q, '♥'); }
       break;
     }
+    case 'hunt': {
+      const an = W.animals.find(x => x.id === a.data.aid && !x.dead);
+      if (an && dist(p.x, p.y, an.x, an.y) <= 2) {
+        const ch = .3 + p.traits.brave * .15 + (p.skill.hunt || 0) * .35 + (has(v, 'tools') ? .1 : 0) + (has(v, 'metal') ? .12 : 0) - (an.k === 'wolf' ? .25 : 0);
+        p.skill.hunt = Math.min(1, (p.skill.hunt || 0) + .02);
+        if (R() < ch) {
+          an.dead = true; W.animals = W.animals.filter(x => x !== an); p.inv.food += ANIMAL[an.k].food;
+          if (an.k === 'deer' && !v.firstHunt) { v.firstHunt = true; addEvent('hunt', `${v.name}의 ${이가(p.name)} 처음으로 사슴을 잡아 어깨에 메고 돌아왔다.`, { imp: 2, who: [p.id], v: v.id, x: p.x, y: p.y }); life(p, '마을에서 처음으로 사슴을 사냥함'); }
+          if (an.k === 'wolf') { giveNick(p, '늑대잡이'); dreamCheck(p, 'hunt'); life(p, '늑대를 사냥함'); }
+          emote(p, '!', 24);
+        } else if (an.k === 'wolf' && R() < .4) wolfAttack(an, p);
+      }
+      break;
+    }
+    case 'trade': {
+      const o = W.vils.find(x => x.id === a.data.to);
+      doTrade(p, v, o, a.data.goods);
+      p.act = null; p.path = null; actDeliver(p, v); return;
+    }
+    case 'steal': {
+      if (v.stock.food < 1) break;
+      const take = Math.min(Math.floor(v.stock.food), RI(2, 4)); v.stock.food -= take; p.inv.food += take; p.thefts++;
+      const wit = members(v).filter(q => q !== p && dist(q.x, q.y, p.x, p.y) <= 4 && !(q.act && q.act.type === 'sleep'));
+      const caught = R() < clamp(.12 + wit.length * .22, 0, .9);
+      remember(p, '곳간에서 곡식을 몰래 가져왔다', 3);
+      if (caught) {
+        const e = addEvent('theft', `${이가(p.name)} 굶주림을 못 이기고 곳간의 곡식을 훔치다 들켰다.`, { imp: 2, who: [p.id, ...wit.slice(0, 1).map(q => q.id)], v: v.id, causes: [v.famine], x: p.x, y: p.y });
+        makeRumor('theft', p, null, true); for (const q of wit) addAff(q, p, -15);
+        later({ d: day() + 1, k: 'trial', p: p.id, v: v.id, ev: e.id });
+      } else if (R() < .4) {
+        const sus = members(v).filter(q => q !== p && ageOf(q) >= 14).sort((x, y) => members(v).reduce((s, z) => s + aff(z, x), 0) - members(v).reduce((s, z) => s + aff(z, y), 0))[0];
+        if (sus) {
+          const e = addEvent('misjudge', `곳간의 곡식이 사라졌다. 사람들은 ${을를(sus.name)} 의심했다. — 사실 가져간 것은 ${p.name}였다.`.replace(`${p.name}였다`, p.name + josa(p.name, '이었다', '였다')), { imp: 2, who: [sus.id, p.id], v: v.id, causes: [v.famine], x: v.x, y: v.y });
+          const r = makeRumor('theft', sus, null, false, 1);
+          for (const q of members(v)) if (q !== sus && R() < .5) { addAff(q, sus, -8); q.heard.push(r.id); }
+          remember(sus, '억울하게 도둑으로 몰렸다', 3); remember(p, `나 대신 ${이가(sus.name)} 의심받고 있다`, 3, sus.id); p.guilt = sus.id;
+          if (p.traits.kind > .2 && R() < .45) later({ d: day() + RI(3, 20), k: 'confess', p: p.id, s: sus.id, v: v.id, ev: e.id });
+        }
+      }
+      break;
+    }
+    case 'fest': {
+      const f = v.fest; if (f && f.id === a.data.f && !f.who.includes(p.id)) f.who.push(p.id);
+      break;
+    }
+    case 'mourn': p.mournDay = day(); emote(p, 'tear', 50); if (R() < .3) remember(p, `${byId(p.griefFor)?.name || '그'}의 무덤에 다녀왔다`, 1, p.griefFor); break;
+    case 'habit': p.habitDay = day(); if (p.habit) p.habit.n++; p.social = Math.min(100, p.social + 6); if ((p.habit?.k === 'dusk' || p.habit?.k === 'stars') && R() < .3) emote(p, '♪', 20); break;
+    case 'story': {
+      const kids = members(v).filter(c => ageOf(c) < 14 && dist(c.x, c.y, p.x, p.y) <= 4);
+      const legend = W.events.filter(e => e.imp === 3 && day() - e.d > DPY * 5).sort(() => R() - .5)[0];
+      for (const c of kids) { addAff(c, p, 6); if (legend && R() < .5) remember(c, `할머니 할아버지가 옛이야기를 들려주었다: ${legend.text.slice(0, 30)}…`, 2, p.id); }
+      break;
+    }
+    case 'pray': if (R() < .3) emote(p, '…', 30); break;
+    case 'play': if (!p.planted && R() < .0004 && W.tile[idx(p.x, p.y)] === T.GRASS && W.bld[idx(p.x, p.y)] < 0 && !W.farm[idx(p.x, p.y)] && dist(p.x, p.y, v.x, v.y) > 3) { later({ d: day() + DPY * RI(3, 5), k: 'sapling', i: idx(p.x, p.y), p: p.id }); life(p, '어린 나무 한 그루를 심음'); p.planted = true; remember(p, '들판에 어린 나무를 심었다', 2); W.saplings = W.saplings || []; W.saplings.push({ i: idx(p.x, p.y), p: p.id, d: day() }); } break;
     case 'explore': {
       p.lastExplore = day();
+      const home = W.vils.find(o => o.id === (vilOf(p)?.parent ?? -1)) || v;
+      if (dist(a.tx, a.ty, home.x, home.y) > 26) dreamCheck(p, 'far');
+      if (exploreFind(p, v, a.tx, a.ty)) break;
       const sc = siteScore(a.tx, a.ty);
       const far = W.vils.every(o => !o.alive || dist(o.x, o.y, a.tx, a.ty) > 12);
       if (sc > 70 && far && !W.sites.some(s => dist(s.x, s.y, a.tx, a.ty) < 8)) {
@@ -520,16 +654,18 @@ function completeBuild(v, q, p) {
   v.queue = v.queue.filter(j => j !== q);
   if (q.type === 'upgrade') {
     const b = bldById(q.target); if (b) { b.type = 'house'; ephemeral.dirty.push(idx(b.x, b.y)); }
+    if (b) for (const m of W.people) if (m.alive && m.home === b.id) dreamCheck(m, 'house');
     addEvent('build', `${v.name}에 나무로 지은 첫 집이 섰다.`, { imp: W.blds.filter(x => x.type === 'house' && x.vil === v.id).length === 1 ? 2 : 1, who: [p.id], v: v.id, x: q.x, y: q.y });
     return;
   }
   const b = placeBuilding(q.type, q.x, q.y, v);
   if (q.type === 'hut' || q.type === 'house') {
     const fam = q.family.map(byId).filter(x => x && x.alive);
-    for (const m of fam) { m.home = b.id; if (m.id === q.family[0]) life(m, `${v.name}에 우리 가족의 ${q.type === 'hut' ? '움막' : '집'}을 지음`); }
+    for (const m of fam) { m.home = b.id; if (q.type === 'house') dreamCheck(m, 'house'); if (m.id === q.family[0]) life(m, `${v.name}에 우리 가족의 ${q.type === 'hut' ? '움막' : '집'}을 지음`); }
     addEvent('build', `${v.name}에 ${fam[0] ? fam[0].name + ' 가족의 ' : ''}${q.type === 'hut' ? '움막' : '집'}이 지어졌다.`, { imp: 1, who: [p.id], v: v.id, x: q.x, y: q.y });
   } else if (q.type === 'fire') addEvent('build', `${v.name} 한가운데 모닥불이 지펴졌다. 밤에도 마을이 밝다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
   else if (q.type === 'granary') addEvent('build', `${v.name}에 곡물 창고가 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
+  else if (q.type === 'shrine') { const m = W.myths.find(x => x.id === v.faith); addEvent('build', `${v.name}에 ${m ? `'${m.name}'을 모시는 ` : ''}작은 사당이 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y }); }
   else if (LANDMARK_NAMES[q.type]) addEvent('build', `${v.name}에 ${LANDMARK_NAMES[q.type]}${josa(LANDMARK_NAMES[q.type], '이', '가')} 우뚝 섰다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
 }
 
@@ -540,15 +676,20 @@ function interact(a, b) {
   if (stressed && R() < .3 + (1 - a.traits.kind) * .2) {
     d = -RI(6, 14); emote(a, '💢'); emote(b, '💢');
     remember(a, `${과와(b.name)} 크게 다퉜다`, 2, b.id); remember(b, `${과와(a.name)} 크게 다퉜다`, 2, a.id);
+  } else if (compat < .62 && R() < .14 + (1 - a.traits.kind) * .1) {
+    d = -RI(3, 9); emote(a, '💢', 16); a.dir = b.x < a.x ? 2 : 1; b.dir = a.x < b.x ? 2 : 1;      // they turn their backs on each other
+    if (R() < .3) { remember(a, `${과와(b.name)} 말다툼을 했다`, 1, b.id); if (R() < .4) makeRumor('fight', a, b, true); }
   } else {
     d = compat * 8 - 1.5 + a.traits.kind * 3 + (R() - .5) * 4; emote(a, '…', 18); emote(b, '…', 18);
     if (R() < .15) remember(a, `${과와(b.name)} 즐겁게 이야기를 나눴다`, 1, b.id);
   }
   const [h0, h1] = addAff(a, b, d); const [g0, g1] = addAff(b, a, d * .85);
-  a.social = clamp(a.social + 32, 0, 100); b.social = clamp(b.social + 28, 0, 100);
+  a.social = clamp(a.social + 32, 0, 100); b.social = clamp(b.social + 28, 0, 100); a.lastTalk = b.id; b.lastTalk = a.id;
   // news travels from mouth to mouth
   for (const n of a.news) if (!b.news.includes(n) && R() < .5) b.news.push(n);
   for (const n of b.news) if (!a.news.includes(n) && R() < .5) a.news.push(n);
+  // gossip, which grows in the telling
+  for (const [x, y] of [[a, b], [b, a]]) { const h = (x.heard || []).slice(-4); for (const id of h) { const r = W.rumors.find(z => z.id === id); if (r && R() < .45) hearRumor(y, r, x); } }
   if ((a.sick > 0 && !b.sick && R() < .15) || (b.sick > 0 && !a.sick && R() < .15)) { const t = a.sick ? b : a; t.sick = RI(60, 160); t.severe = R() < .2; t.harm = '역병'; }
   // heart events (Stardew style): crossing 2 and 4 hearts
   for (const lvl of [2, 4]) if (h0 < lvl && h1 >= lvl && g1 >= lvl - 1) heartEvent(a, b, lvl);
@@ -571,13 +712,13 @@ function updPerson(p) {
   p.fx = p.x; p.fy = p.y;
   if (p.emoteT > 0 && --p.emoteT === 0) p.emote = '';
   const sleeping = p.act && p.act.type === 'sleep' && p.act.at;
-  p.hunger -= .17 * (p.preg ? 1.2 : 1) * (ageOf(p) < 14 ? .75 : 1) * (seasonOf(day()) === 3 ? (W.active.harsh ? 1.4 : 1.2) : 1);
+  p.hunger -= .17 * (p.preg ? 1.2 : 1) * (ageOf(p) < 14 ? .75 : 1) * (seasonOf(day()) === 3 ? (W.active.harsh ? 1.4 : 1.2) * (W.climate.k === 'cold' ? 1.1 : 1) : 1);
   if (!sleeping) p.energy -= .1;
   p.social -= .035 * (.5 + p.traits.social);
   if (p.hunger <= 0) { p.hunger = 0; p.health -= .28; p.harm = '굶주림'; }
   else if (p.hunger > 35 && p.energy > 15 && !p.sick) p.health = Math.min(100, p.health + .03);
   if (p.energy < 0) p.energy = 0; if (p.social < 0) p.social = 0;
-  if (p.sick > 0) { p.sick--; const frail = ageOf(p) < 6 || ageOf(p) > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail; if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
+  if (p.sick > 0) { p.sick--; const frail = ageOf(p) < 6 || ageOf(p) > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail * (has(vilOf(p), 'medicine') ? .55 : 1); if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
   if (seasonOf(day()) === 3 && isNight() && !sheltered(p)) { p.health -= W.active.harsh ? .14 : .05; if (p.health < 60) p.harm = '추위'; }
   if (p.health <= 0) { die(p, p.harm || '알 수 없는 이유'); return; }
   if (!p.act) choose(p);
@@ -588,6 +729,12 @@ function updPerson(p) {
       if (!q || !q.alive) { p.act = null; return; }
       if (dist(q.x, q.y, a.tx, a.ty) > 2) { const np = findPath(p.x, p.y, q.x, q.y, 1500); if (np) { p.path = np; a.tx = q.x; a.ty = q.y; } }
       if (dist(p.x, p.y, q.x, q.y) <= 1) { a.at = true; p.path = []; }
+    }
+    if (a.type === 'hunt' && W.tick % 6 === p.id % 6) {
+      const an = W.animals.find(x => x.id === a.data.aid && !x.dead);
+      if (!an || W.tick - a.t0 > 60) { p.act = null; return; }
+      if (dist(an.x, an.y, a.tx, a.ty) > 2) { const np = findPath(p.x, p.y, an.x, an.y, 1200); if (np) { p.path = np; a.tx = an.x; a.ty = an.y; } }
+      if (dist(p.x, p.y, an.x, an.y) <= 1) { a.at = true; p.path = []; }
     }
     if (p.path && p.path.length) {
       const [nx, ny] = p.path.shift();
@@ -604,32 +751,52 @@ function updPerson(p) {
     const h = hour(); if ((h >= 5.5 + p.chrono && h < 20 && p.energy > 80) || (p.energy >= 100 && !isNight()) || p.hunger < 12) finishAct(p);
     return;
   }
+  if (a.type === 'fest' && W.tick % 36 === p.id % 36 && R() < .6) { const f = vilOf(p)?.fest; if (f) emote(p, f.k === 'funeral' ? (kinOfDead(p, f) ? 'tear' : '…') : '♪', 20); }
+  if ((a.type === 'gaze' || a.type === 'sitwater') && W.tick % 40 === p.id % 40) emote(p, p.grief > 0 ? 'tear' : '…', 20);
   if (W.tick - a.t0 > TPD * 1.5) { finishAct(p); return; }       // never get stuck
   if (--a.work <= 0) finishAct(p);
 }
 
+function kinOfDead(p, f) { return f.dead.some(id => { const d = byId(id); return d && kinOf(p, d); }); }
 function die(p, cause, o = {}) {
+  if (!p.alive) return;
   p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null;
   const v = vilOf(p), age = Math.floor(ageOf(p));
   const causes = [];
   if (cause === '굶주림' && v && v.famine) causes.push(v.famine);
   if (cause === '역병' && W.active.plague) causes.push(W.active.plague.id);
   if (cause === '추위' && W.active.harsh) causes.push(W.active.harsh.id);
+  if ((cause === '늑대' || cause === '곰') && W.events.length) { const e = [...W.events].reverse().find(e => (e.type === 'wolf' || e.type === 'bear') && e.who.includes(p.id)); if (e) causes.push(e.id); }
   if (o.cause) causes.push(o.cause);
-  const words = { '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '혹독한 추위 속에', '노환': '천수를 누리고', '부상': '부상을 이기지 못하고' };
+  const words = { '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '혹독한 추위 속에', '노환': '천수를 누리고', '부상': '부상을 이기지 못하고', '늑대': '늑대에게 물린 상처로', '곰': '곰에게 입은 상처로', '결투': '결투에서 입은 상처로', '전쟁': '싸움터에서', '익사': '거센 물살에 휩쓸려', '사고': '뜻밖의 사고로', '실종': '' };
   const isLeader = v && v.leader === p.id;
-  addEvent('death', `${isLeader ? v.name + '의 지도자 ' : ''}${이가(p.name)} ${words[cause] || ''} 세상을 떠났다. (${age}세)`, { imp: isLeader ? 3 : 2, who: [p.id], v: p.vil, causes, x: p.x, y: p.y });
-  life(p, `${words[cause] || ''} 세상을 떠남 (${age}세)`);
+  const pl = placeNear(p.x, p.y);
+  const text = cause === '실종' ? `숲으로 사라진 ${p.name}의 소식은 끝내 들려오지 않았다.` : `${isLeader ? v.name + '의 지도자 ' : ''}${이가(disp(p))} ${words[cause] || ''} 세상을 떠났다. (${age}세)${pl ? ` — ${pl.name} 근처` : ''}`;
+  const de = addEvent('death', text, { imp: isLeader || age < 6 && cause !== '노환' ? 3 : 2, who: [p.id], v: p.vil, causes, x: p.x, y: p.y });
+  life(p, cause === '실종' ? '숲으로 사라짐' : `${words[cause] || ''} 세상을 떠남 (${age}세)`);
   if (v) { v.stock.food += p.inv.food; v.stock.wood += p.inv.wood; if (isLeader) v.leader = -1; v.deadPop++; }
+  // the dead keep a place among the living
+  if (p.dream && p.dream.st === 'on') p.dream.st = 'unmet';
+  p.story = lifeStory(p);
+  const g = cause !== '실종' && cause !== '익사' ? makeGrave(p) : null;
+  if (g && v) { p.epitaph = g.text; startFest(v, 'funeral', g.x, g.y, 9, 11.5, { dead: [p.id] }); }
+  else p.epitaph = epitaph(p);
+  if (p.habit && p.habit.n >= 15) later({ d: day() + 1, k: 'absence', text: `${HABITS[p.habit.k].desc}던 ${p.name}의 모습이 오늘은 보이지 않는다.`, who: [p.id], vil: p.vil, x: p.habit.x, y: p.habit.y });
+  if (cause === '역병' && v && R() < .35) makeRumor('curse', p, null, true);
   for (const q of W.people) {
     if (!q.alive) continue;
     const kin = q.partner === p.id || q.kids.includes(p.id) || p.kids.includes(q.id);
-    if (kin || aff(q, p) >= 50) {
-      q.social = Math.max(0, q.social - 30); remember(q, `${이가(p.name)} 세상을 떠났다`, kin ? 3 : 2, p.id); emote(q, '…', 40);
+    const sib = !kin && p.parents.length && p.parents.some(x => q.parents.includes(x));
+    if (kin || sib || aff(q, p) >= 50) {
+      q.social = Math.max(0, q.social - 30); remember(q, `${이가(p.name)} 세상을 떠났다`, kin ? 3 : 2, p.id); emote(q, 'tear', 60);
       if (kin) life(q, `${q.partner === p.id ? '배우자' : p.kids.includes(q.id) ? (p.sex === 'm' ? '아버지' : '어머니') : '자식'} ${을를(p.name)} 잃음`);
-      if (q.partner === p.id) q.partner = -1;
+      if (sib) life(q, `${p.sex === 'm' ? '형제' : '자매'} ${을를(p.name)} 잃음`);
+      const gl = q.partner === p.id ? RI(14, 22) : kin ? RI(8, 14) : sib ? RI(5, 9) : RI(2, 4);
+      if (gl > q.grief) { q.grief = gl; q.griefFor = p.id; }
+      if (q.partner === p.id) { q.partner = -1; q.widowOf = p.id; }
     }
   }
+  return de;
 }
 
 // ---------- per day ----------
@@ -641,6 +808,7 @@ function newDay() {
     if (W.active.bounty && d >= W.active.bounty.until) W.active.bounty = null;
     if (s !== 3 && W.active.harsh) W.active.harsh = null;
     if (W.active.plague && d >= W.active.plague.until) W.active.plague = null;
+    if (W.active.locust && d >= W.active.locust.until) W.active.locust = null;
   }
   if (d % DPY === 0 && d > 0) yearEnd(yearOf(d) - 1);
   // weather
@@ -650,7 +818,7 @@ function newDay() {
   // nature regrows
   for (let i = 0; i < W.tile.length; i++) {
     if (W.bush[i] && W.berry[i] < 4) {
-      const g = [.3, .28, .14, 0][s] * (rain ? 1.3 : 1) * (W.active.drought ? .25 : 1) * (W.active.bounty ? 2 : 1);
+      const g = [.3, .28, .14, 0][s] * (rain ? 1.3 : 1) * (W.active.drought ? .25 : 1) * (W.active.bounty ? 2 : 1) * climMul() * (W.active.ash ? .6 : 1);
       if (R() < g) { W.berry[i]++; ephemeral.dirty.push(i); }
     }
     if (W.fish[i] < 2 && (W.fish[i] > 0 || nearWater(i % MAP_W, (i / MAP_W) | 0)) && R() < (W.active.drought ? .05 : seasonOf(day()) === 3 ? .08 : .2)) W.fish[i]++;
@@ -660,7 +828,7 @@ function newDay() {
     const f = W.farm[i];
     if (f) {
       if (f.st === 'sown') {
-        const g = [10, 15, 9, 0][s] * (rain ? 1.3 : 1) * (W.active.drought ? .2 : 1) * (f.tend ? 1.25 : .8) * (W.active.bounty ? 1.3 : 1);
+        const g = [10, 15, 9, 0][s] * (rain ? 1.3 : 1) * (W.active.drought ? .2 : 1) * (f.tend ? 1.25 : .8) * (W.active.bounty ? 1.3 : 1) * climMul() * (W.active.ash ? .5 : 1) * (W.active.locust ? .3 : 1);
         f.g += g; f.tend = false; if (f.g >= 100) f.st = 'ripe'; ephemeral.dirty.push(i);
         if (s === 3) { f.st = 'plowed'; f.g = 0; }
       } else if (f.st === 'ripe' && s === 3 && R() < .3) { f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i); }
@@ -681,30 +849,40 @@ function newDay() {
     if (p.preg > 0 && --p.preg === 0) birth(p);
     if ((p.id + d) % 6 === 0) reflect(p);
     if (Math.abs(age - 14) < 1 / DPY + 1e-9 && age >= 14) { life(p, '어른이 됨'); }
+    if (age >= 45 && age < 45 + 1 / DPY + 1e-9) life(p, '머리에 흰 서리가 내리기 시작함');
   }
-  if (W.active.plague) for (const p of W.people) if (p.alive && p.sick > 0 && R() < .35) {
+  if (W.active.plague) for (const p of W.people) if (p.alive && p.sick > 0 && R() < (tabooOf(vilOf(p), 'bury') ? .24 : .35) * (has(vilOf(p), 'medicine') ? .7 : 1)) {
     const q = pick(members(vilOf(p)) || []); if (q && !q.sick && q !== p) { q.sick = RI(80, 200); q.severe = R() < .25; q.harm = '역병'; }
   }
   for (const v of W.vils) if (v.alive) villageDay(v);
+  lifeDay();
   courtship();
   storyteller();
   if (d % 2 === 0) { W.pop.push([d, alive().length, W.vils.filter(v => v.alive).length]); if (W.pop.length > 800) W.pop.splice(0, 2).length; }
   if (!alive().length && !W.extinct) { W.extinct = true; addEvent('end', '마지막 사람이 숨을 거두었다. 세계는 다시 고요해졌다.', { imp: 3 }); }
 }
 
-function birth(m) {
+function birth(m, twin) {
   const f = byId(m.partner) || byId(m.lastPartner);
   const v = vilOf(m);
   const c = makePerson({ x: m.x, y: m.y, vil: m.vil, parents: f ? [m, f] : [m, m], age: 0 });
   c.born = day(); c.home = m.home;
+  // a name handed down from a grandparent who is gone
+  const gps = [...m.parents, ...(f ? f.parents : [])].map(byId).filter(g => g && !g.alive && (g.sex === c.sex));
+  if (gps.length && R() < .3) { const g = pick(gps); c.name = g.name; c.namedAfter = g.id; }
   m.kids.push(c.id); if (f) f.kids.push(c.id);
   c.rel[m.id] = 60; m.rel[c.id] = 80; if (f) { c.rel[f.id] = 60; f.rel[c.id] = 80; }
+  // old hatreds are inherited, softened
+  for (const par of [m, f]) if (par) for (const [id, a] of Object.entries(par.rel)) if (a < -40) c.rel[id] = Math.min(c.rel[id] || 0, Math.round(a * .45));
   const first = W.people.filter(p => p.vil === m.vil && p.parents.length).length === 1;
   const parents = f && f !== m ? `${과와(m.name)} ${f.name}의` : `${m.name}의`;
-  addEvent('birth', `${parents} ${c.sex === 'm' ? '아들' : '딸'} ${이가(c.name)} 태어났다.`, { imp: first ? 3 : 1, who: [c.id, m.id], v: m.vil, x: m.x, y: m.y });
+  addEvent('birth', `${parents} ${c.sex === 'm' ? '아들' : '딸'} ${이가(c.name)} 태어났다.${twin ? ' 쌍둥이였다.' : ''}${c.rare === 'genius' && R() < .3 ? ' 유난히 눈빛이 맑은 아이였다.' : ''}`, { imp: first || twin ? 3 : 1, who: [c.id, m.id], v: m.vil, x: m.x, y: m.y });
   life(c, `${v ? v.name + '에서 ' : ''}${parents} ${c.sex === 'm' ? '아들' : '딸'}로 태어남`);
+  if (c.namedAfter) { const g = byId(c.namedAfter); life(c, `세상을 떠난 ${g.sex === 'm' ? '할아버지' : '할머니'}의 이름을 물려받음`); }
   life(m, `${c.sex === 'm' ? '아들' : '딸'} ${c.name} 출산`); if (f) life(f, `${c.sex === 'm' ? '아들' : '딸'} ${c.name} 얻음`);
   emote(m, '♥', 40);
+  for (const par of [m, f]) if (par && par.kids.filter(k => byId(k)?.alive).length >= 3) dreamCheck(par, 'family');
+  if (!twin && R() < .025) birth(m, true);
 }
 function courtship() {
   const singles = W.people.filter(p => p.alive && p.partner < 0 && ageOf(p) >= 17 && ageOf(p) < 50);
@@ -712,14 +890,28 @@ function courtship() {
     if (p.partner >= 0 || R() > .25) continue;
     let best = null, bs = 54;
     for (const q of singles) {
-      if (q === p || q.partner >= 0 || q.vil !== p.vil || Math.abs(ageOf(q) - ageOf(p)) > 15) continue;
+      if (q === p || q.partner >= 0 || Math.abs(ageOf(q) - ageOf(p)) > 15) continue;
+      if (q.vil !== p.vil && (aff(p, q) < 60 || aff(q, p) < 55)) continue;
       if (p.parents.some(x => q.parents.includes(x))) continue;
       const same = q.sex === p.sex; if (same && R() > .08) continue;
       const s = Math.min(aff(p, q), aff(q, p)); if (s > bs) { bs = s; best = q; }
     }
     if (best) {
       p.partner = best.id; best.partner = p.id; p.lastPartner = best.id; best.lastPartner = p.id;
-      addEvent('marry', `♥ ${과와(p.name)} ${best.name}, 평생을 함께하기로 약속했다.`, { imp: 2, who: [p.id, best.id], v: p.vil, x: p.x, y: p.y });
+      let note = '';
+      if (best.vil !== p.vil) {
+        const [mover, stay] = R() < .5 ? [best, p] : [p, best], from = vilOf(mover), to = vilOf(stay);
+        mover.vil = stay.vil; mover.home = -1; mover.act = null; mover.path = null; life(mover, `혼인하여 ${from.name}에서 ${to.name}로 옮겨 감`);
+        note = ` ${이가(mover.name)} ${from.name}을 떠나 ${to.name}로 왔다.`.replace(`${from.name}을`, 을를(from.name));
+        const royal = [from, to].some(x => [mover, stay].some(q => q.parents.includes(x.leader) || x.leader === q.id));
+        from.base[to.id] = (from.base[to.id] || 0) + (royal ? 22 : 8); to.base[from.id] = (to.base[from.id] || 0) + (royal ? 22 : 8);
+        if (royal) note += ` 두 마을 지도자 집안이 사돈이 되었다.`;
+      }
+      const me = addEvent('marry', `♥ ${과와(p.name)} ${best.name}, 평생을 함께하기로 약속했다.${note}`, { imp: 2, who: [p.id, best.id], v: p.vil, x: p.x, y: p.y });
+      dreamCheck(p, 'love'); dreamCheck(best, 'love');
+      for (const [x, y] of [[p, best], [best, p]]) for (const q of members(vilOf(x) || { id: -1 })) if (q !== x && q !== y && q.partner < 0 && aff(q, y) >= 55 && q.traits.jealous > .58) { addAff(q, x, -35); remember(q, `${이가(y.name)} ${과와(x.name)} 혼인했다. 축하할 수가 없다`, 3, x.id); life(q, `${y.name}에게 품었던 마음을 접음`); if (R() < .4) addEvent('jealous', `${이가(q.name)} ${과와(x.name)} ${y.name}의 혼례를 먼발치에서 지켜보았다. 그 자리에 함께하지 않았다.`, { imp: 2, who: [q.id, x.id, y.id], v: q.vil }); }
+      const hv = vilOf(p); if (hv) { const hm = (p.home >= 0 && bldById(p.home)) || (best.home >= 0 && bldById(best.home)); const [fx, fy] = hm ? [hm.x, hm.y] : fireSpot(hv); startFest(hv, 'wedding', fx, fy, 18, 21, { pair: [p.id, best.id] }); }
+      if (W.places && R() < .15) namePlace(p.x, p.y, 'love', { a: p.name, b: best.name }, me);
       life(p, `${best.name}${josa(best.name, '과', '와')} 혼인`); life(best, `${p.name}${josa(p.name, '과', '와')} 혼인`);
       emote(p, '♥', 60); emote(best, '♥', 60);
       const ph = p.home >= 0 ? p.home : best.home; if (ph >= 0) { p.home = best.home = ph; }
@@ -737,23 +929,37 @@ function courtship() {
   }
 }
 function reflect(p) {
-  if (ageOf(p) < 10) return;
-  const th = [];
+  if (ageOf(p) < 6) return;
+  const th = [], age = ageOf(p), v = vilOf(p);
   let best = null, bv = 39, worst = null, wv = -29;
   for (const [id, a] of Object.entries(p.rel)) { const q = byId(+id); if (!q || !q.alive) continue; if (a > bv) { bv = a; best = q; } if (a < wv) { wv = a; worst = q; } }
+  if (p.grief > 0 && p.griefFor) { const g = byId(p.griefFor); if (g) th.push(pick([`${g.name}… 보고 싶다.`, `${이가(g.name)} 없는 집은 너무 조용하다.`, `아직도 ${g.name}의 목소리가 들리는 것 같다.`])); }
+  if (p.guilt && byId(p.guilt)?.alive) th.push(`${이가(byId(p.guilt).name)} 나 때문에 의심받고 있다…`);
+  if (p.dream && p.dream.st === 'on') {
+    const t = p.dream.k === 'revenge' ? `언젠가 ${typeof p.dream.target === 'number' ? (byId(p.dream.target)?.name || W.vils.find(x => x.id === p.dream.target)?.name || '그') : '그'}에게 갚아 주겠다.` : `언젠가는 ${DREAMS[p.dream.k].text.replace(/것$/, '거야').replace(/집$/, '집을 꾸릴 거야')}.`;
+    th.push(t.replace('거야.', '거야.'));
+  }
   if (best) th.push(`${은는(best.name)} 믿을 수 있는 사람이다.`);
-  if (worst) th.push(`${과와(worst.name)}는 아무래도 맞지 않는다.`);
+  if (worst) th.push(`${과와(worst.name)}는 아무래도 맞지 않는다.`.replace(`${worst.name}${josa(worst.name, '과', '와')}는`, `${과와(worst.name)}는`));
   const recent = p.mem.filter(m => day() - m.d < 12);
   if (recent.filter(m => m.text.includes('굶주')).length >= 1) { th.push('먹을 것을 더 모아 두어야 한다.'); p.prudent = true; }
-  const loss = recent.find(m => m.text.includes('세상을 떠났다')); if (loss) th.push(`${loss.text.replace(/[이가] 세상을 떠났다$/, '')}… 보고 싶다.`);
+  if (age >= 50) {
+    const old = p.mem.filter(m => m.imp >= 3 && day() - m.d > DPY * 8).sort(() => R() - .5)[0];
+    if (old) th.push(`${Math.round((day() - old.d) / DPY)}년 전… ${old.text}.`);
+  }
   if (p.news.length && p.traits.curious > .55) { const s = W.sites.find(x => x.id === p.news[p.news.length - 1] && !x.taken); if (s) th.push(`${dirWord(s.x - p.x, s.y - p.y)}쪽 땅이 궁금하다.`); }
-  if (!th.length) th.push(pick(['오늘도 무사히 지나갔다.', '바람 냄새가 바뀌었다.', '내일은 더 많이 거둘 수 있을까.']));
+  if (p.rare === 'mad' && R() < .7) th.push(pick(['나무들이 내 이름을 부른다.', '밤마다 누가 창밖에서 노래를 한다.', '물속에 또 하나의 마을이 있다.']));
+  if (p.rare === 'genius' && R() < .5) th.push(pick(['저 돌을 불에 넣으면 어떻게 될까.', '물이 흐르는 길을 바꿀 수 있지 않을까.', '별은 왜 매일 같은 자리에서 뜰까.']));
+  if (W.comet && R() < .5) th.push('꼬리 달린 별… 무슨 일이 일어나려는 걸까.');
+  if (p.captive) th.push('고향의 강 냄새가 그립다.');
+  if (v && v.lord >= 0 && R() < .4) th.push('언제까지 남의 곳간을 채워야 하나.');
+  if (!th.length) th.push(pick(['오늘도 무사히 지나갔다.', '바람 냄새가 바뀌었다.', '내일은 더 많이 거둘 수 있을까.', '저 언덕 너머엔 뭐가 있을까.', '아이들 웃음소리가 좋다.']));
   p.thoughts = th.slice(0, 3);
 }
 
 function villageDay(v) {
   const m = members(v); v.pop = m.length;
-  if (!m.length) { if (v.alive) { v.alive = false; addEvent('fall', `${v.name}에는 이제 아무도 남지 않았다.`, { imp: 3, v: v.id, causes: [v.famine].filter(Boolean), x: v.x, y: v.y }); } return; }
+  if (!m.length) { if (v.alive) { addEvent('fall', `${v.name}에는 이제 아무도 남지 않았다.`, { imp: 3, v: v.id, causes: [v.famine].filter(Boolean), x: v.x, y: v.y }); fallVillage(v, '사라짐'); } return; }
   assignJobs(v);
   // leader
   if (m.length >= 4 && (v.leader < 0 || !byId(v.leader)?.alive || byId(v.leader).vil !== v.id)) electLeader(v);
@@ -773,6 +979,7 @@ function villageDay(v) {
   if (has(v, 'storage') && !W.blds.some(b => b.vil === v.id && b.type === 'granary') && !v.queue.some(q => q.type === 'granary')) {
     const sp = freeSpot(v, 2, 4); if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'granary', x: sp[0], y: sp[1], wood: 5, stone: 4, need: 40, prog: 0 });
   }
+  for (const q of v.queue) if (q.type !== 'shrine' && tabooOf(v, 'stone') && !q.started && !q.offer) { q.stone += 1; q.offer = true; }
   if (has(v, 'wood') && !v.queue.some(q => q.type === 'upgrade')) {
     const hut = W.blds.find(b => b.vil === v.id && b.type === 'hut');
     if (hut) v.queue.push({ qid: ++W.bid * 1000, type: 'upgrade', target: hut.id, x: hut.x, y: hut.y, wood: 4, stone: 0, need: 24, prog: 0 });
@@ -810,12 +1017,13 @@ function families(v) {
 function assignJobs(v) {
   const m = members(v); const adults = m.filter(p => ageOf(p) >= 14 && ageOf(p) < 62);
   for (const p of m) { const a = ageOf(p); if (a < 14) p.job = 'child'; else if (a >= 62) p.job = 'elder'; }
-  const fit = (p, k) => (p.skill[k] || 0) + (k === 'explore' ? p.traits.curious + p.traits.brave : p.traits.diligent * .3) + R() * .2;
-  const want = { explore: m.length >= 6 ? 1 : 0, farm: has(v, 'farming') ? Math.ceil(adults.length * .35) : 0, build: v.queue.length ? Math.min(2, Math.ceil(adults.length * .2)) : 0, chop: Math.ceil(adults.length * .2) };
+  const fit = (p, k) => (p.skill[k] || 0) + (k === 'explore' ? p.traits.curious + p.traits.brave : k === 'hunt' ? p.traits.brave : k === 'trade' ? p.traits.social + p.traits.curious * .5 : p.traits.diligent * .3) + R() * .2;
+  const game = (W.animals || []).filter(a => (a.k === 'deer' || a.k === 'rabbit') && dist(a.x, a.y, v.x, v.y) < 18).length;
+  const want = { explore: m.length >= 6 ? 1 : 0, trade: m.length >= 7 && tradePartner(v) ? 1 : 0, hunt: m.length >= 5 && game >= 4 ? Math.min(2, Math.ceil(game / 6)) : 0, farm: has(v, 'farming') ? Math.ceil(adults.length * .35) : 0, build: v.queue.length ? Math.min(2, Math.ceil(adults.length * .2)) : 0, chop: Math.ceil(adults.length * .2) };
   const pool = adults.filter(p => p.id !== v.leader);
   const before = new Map(pool.map(p => [p.id, p.job]));
   for (const p of pool) p.job = 'gather';
-  for (const k of ['explore', 'farm', 'build', 'chop']) {
+  for (const k of ['explore', 'trade', 'hunt', 'farm', 'build', 'chop']) {
     const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
     for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
   }
@@ -832,17 +1040,18 @@ function goalOf(p, v) {
   if (p.job === 'explore') return '미지의 땅 탐험';
   if (p.partner < 0 && a < 40) return '평생의 짝 찾기';
   if (a >= 62) return '편안한 노후';
-  return { gather: '넉넉한 겨울 준비', chop: '튼튼한 집에 쓸 나무 모으기', farm: '올해의 풍년', build: '마을의 집 늘리기' }[p.job] || '하루하루 살아가기';
+  if (p.dream && p.dream.st === 'on' && R() < .5) return DREAMS[p.dream.k].text.replace(/것$/, '기').replace(/는 기$/, '기');
+  return { gather: '넉넉한 겨울 준비', chop: '튼튼한 집에 쓸 나무 모으기', farm: '올해의 풍년', build: '마을의 집 늘리기', hunt: '큰 사슴 잡기', trade: '이웃 마을과 좋은 거래' }[p.job] || '하루하루 살아가기';
 }
 function electLeader(v, not = -1) {
   const m = members(v).filter(p => ageOf(p) >= 20 && p.id !== not);
   if (!m.length) return;
   const all = members(v);
-  const score = (c) => all.reduce((s, q) => s + aff(q, c), 0) + c.traits.brave * 25 + c.traits.kind * 20 + Math.min(ageOf(c), 50) * .6;
+  const score = (c) => all.reduce((s, q) => s + aff(q, c), 0) + c.traits.brave * 25 + c.traits.kind * 20 + c.traits.ambitious * 15 + Math.min(ageOf(c), 50) * .6 + (c.nick ? 15 : 0) + (c.outcast ? -40 : 0);
   const best = m.sort((a, b) => score(b) - score(a))[0];
   const old = v.leader; v.leader = best.id; best.job = 'lead';
   addEvent('leader', `${v.name} 사람들이 ${을를(best.name)} 지도자로 받들었다.`, { imp: 2, who: [best.id], v: v.id, x: v.x, y: v.y });
-  life(best, `${v.name}의 지도자가 됨`);
+  life(best, `${v.name}의 지도자가 됨`); dreamCheck(best, 'lead');
   return old;
 }
 function techDay(v, m) {
@@ -851,9 +1060,10 @@ function techDay(v, m) {
   if (!adults.length) return;
   const s = seasonOf(day()), curious = adults.reduce((a, p) => a + p.traits.curious, 0) / adults.length;
   const try_ = (k, chance, cause) => {
-    if (has(v, k) || R() > chance * (.6 + curious)) return;
+    if (has(v, k) || R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1)) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
+    const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
     v.tech.push(k);
     addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH[k].verb}.`, { imp: 3, who: [who.id], v: v.id, causes: cause ? [cause] : [], x: v.x, y: v.y });
     life(who, `${TECH[k].name}을(를) 처음 발견함`.replace('을(를)', josa(TECH[k].name, '을', '를'))); remember(who, `${TECH[k].name}의 비밀을 알아냈다`, 3); emote(who, '!', 50);
@@ -915,13 +1125,13 @@ function famineDay(v, m) {
     for (const o of W.vils) {
       if (o === v || !o.alive || dist(o.x, o.y, v.x, v.y) > 45) continue;
       const opc = perCap(o), r = relation(o, v);
-      if (r >= 25 && opc >= 3.5) {
+      if ((r >= 25 || (pactOf(o, v) && r >= 10)) && opc >= (pactOf(o, v) ? 2.5 : 3.5)) {
         const amt = Math.min(12, o.stock.food * .25); o.stock.food -= amt; v.stock.food += amt;
-        o.base[v.id] = (o.base[v.id] || 0) + 5; v.base[o.id] = (v.base[o.id] || 0) + 12;
+        o.base[v.id] = (o.base[v.id] || 0) + 5; v.base[o.id] = (v.base[o.id] || 0) + 12; v.eth.xeno++;
         addEvent('aid', `${o.name}이(가) 굶주리는 ${v.name}에 곡식 ${Math.round(amt)}자루를 보냈다.`.replace('이(가)', josa(o.name, '이', '가')), { imp: 2, v: v.id, causes: [v.famine], x: o.x, y: o.y });
         return;
       }
-      if (relation(v, o) < 8 && opc >= 2.5 && R() < .45) { raid(v, o); return; }
+      if (relation(v, o) < 8 && opc >= 2.5 && !pactOf(v, o) && R() < .45 + v.eth.war * .1) { raid(v, o); return; }
     }
   }
   if (v.famineDays >= 2 && R() < .25) migrate(v, v.famine);
@@ -933,8 +1143,13 @@ function raid(a, b) {
   const writtenB = has(b, 'writing'), writtenA = has(a, 'writing');
   b.grudges.push({ vs: a.id, d: day(), amt: -55, written: writtenB, wit: members(b).map(p => p.id), why: '약탈' });
   a.grudges.push({ vs: b.id, d: day(), amt: -20, written: writtenA, wit: members(a).map(p => p.id), why: '맞서 싸움' });
-  const e = addEvent('raid', `굶주린 ${a.name} 사람들이 ${b.name}의 곳간을 습격해 곡식 ${steal}자루를 빼앗았다.`, { imp: 3, v: a.id, causes: [a.famine], who: hurt, x: b.x, y: b.y });
+  const e = addEvent('raid', `${a.outcast ? '쫓겨난 이들의 마을' : '굶주린'} ${a.name} 사람들이 ${b.name}의 곳간을 습격해 곡식 ${steal}자루를 빼앗았다.`, { imp: 3, v: a.id, causes: [a.famine, ...(a.outcast ? W.events.filter(x => x.type === 'exile' && x.v === b.id).slice(-1).map(x => x.id) : [])], who: hurt, x: b.x, y: b.y });
   for (const p of members(b)) life(p, `${a.name}의 습격을 겪음`);
+  b.eth.xeno--; a.eth.war++;
+  for (const p of members(a)) dreamCheck(p, 'revenge', b.id);
+  for (const id of hurt) { const p = byId(id); if (p && p.vil === b.id && p.health <= 0) for (const k of [...p.kids, p.partner]) { const c = byId(k); if (c && c.alive) setRevenge(c, a.id, `${a.name}의 습격`); } }
+  if (hurt.some(id => byId(id)?.health <= 0)) namePlace(b.x + RI(-3, 3), b.y + RI(-3, 3), 'blood', {}, e);
+  for (const pa of W.pacts) { const ally = pa.a === b.id ? pa.b : pa.b === b.id ? pa.a : -1; const al = W.vils.find(x => x.id === ally && x.alive); if (al && al !== a) { al.base[a.id] = (al.base[a.id] || 0) - 25; addEvent('pact', `동맹 ${al.name}도 ${a.name}의 습격에 분노했다.`, { imp: 2, v: al.id, causes: [e.id] }); } }
   return e;
 }
 function migrate(v, cause) {
@@ -956,7 +1171,7 @@ function migrate(v, cause) {
   if (!target || !findPath(v.x, v.y, target[0], target[1], 6000)) return;
   if (site) site.taken = true;
   const share = Math.min(v.stock.food * .2, f.ids.length * 3); v.stock.food -= share;
-  const nv = makeVillage(target[0], target[1], { tech: v.tech, parent: v.id, food: share });
+  const nv = makeVillage(target[0], target[1], { tech: v.tech, parent: v.id, food: share, faith: v.faith });
   nv.base[v.id] = 30; v.base[nv.id] = 30;
   for (const id of f.ids) { const p = byId(id); p.vil = nv.id; p.home = -1; p.act = null; p.path = null; life(p, `${v.name}을(를) 떠나 ${nv.name}에 정착함`.replace('을(를)', josa(v.name, '을', '를'))); }
   const dw = dirWord(nv.x - v.x, nv.y - v.y);
@@ -990,19 +1205,26 @@ function negative(s) {
   if (pop >= 9 && !W.active.plague && cool('plague', 4)) opts.push('plague');
   if (s === 0 && W.farm.some(f => f) && cool('flood', 3)) opts.push('flood');
   if (W.active.drought && s === 1 && cool('wildfire', 3)) opts.push('wildfire');
+  if (s === 1 && W.farm.filter(f => f && f.st === 'sown').length >= 6 && cool('locust', 6)) opts.push('locust');
+  if (cool('wolfpack', 7) && W.animals.filter(a => a.k === 'wolf').length < 6) opts.push('wolfpack');
+  if (W.climate.k === 'cold' && s === 2 && !W.active.harsh && cool('harsh', .8)) opts.push('harsh', 'harsh');
+  // a pending prophecy tilts fate, a little
+  const pr = W.prophecies.find(x => !x.done && opts.includes(x.k)); if (pr && R() < .4) opts.push(pr.k, pr.k);
   if (!opts.length) return;
   W.calm = 0;
   const k = pick(opts), d = day(); W.cool[k] = d;
-  if (k === 'drought') { const e = addEvent('drought', '하늘이 메말랐다. 긴 가뭄이 시작되었다.', { imp: 3 }); W.active.drought = { id: e.id, until: d + DPS + RI(0, 3) }; }
-  if (k === 'harsh') { const e = addEvent('harsh', '북쪽에서 매서운 바람이 분다. 혹독한 겨울이 다가온다.', { imp: 3 }); W.active.harsh = { id: e.id }; }
+  if (k === 'drought') { const e = addEvent('drought', '하늘이 메말랐다. 긴 가뭄이 시작되었다.', { imp: 3 }); W.active.drought = { id: e.id, until: d + DPS + RI(0, 3) }; fulfil('drought', e); }
+  if (k === 'harsh') { const e = addEvent('harsh', '북쪽에서 매서운 바람이 분다. 혹독한 겨울이 다가온다.', { imp: 3 }); W.active.harsh = { id: e.id }; fulfil('harsh', e); }
+  if (k === 'locust') { let lost = 0; for (let i = 0; i < W.farm.length; i++) { const f = W.farm[i]; if (f && f.st === 'sown' && R() < .65) { f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i); lost++; } } const e = addEvent('locust', `메뚜기 떼가 하늘을 덮었다. 밭 ${lost}뙈기의 싹이 하룻밤 새 사라졌다.`, { imp: 3 }); W.active.locust = { id: e.id, until: d + 3 }; }
+  if (k === 'wolfpack') { const sp = randomLand(t => t === T.FOREST, 14); if (sp) { for (let n = RI(3, 4); n > 0; n--) spawnAnimal('wolf', ...sp); const v = W.vils.filter(x => x.alive).sort((a, b) => dist(a.x, a.y, sp[0], sp[1]) - dist(b.x, b.y, sp[0], sp[1]))[0]; addEvent('wolves', `굶주린 늑대 무리가 ${v ? v.name + ' 근처 ' : ''}숲으로 몰려왔다. 밤마다 울음소리가 들린다.`, { imp: 2, v: v ? v.id : -1, x: sp[0], y: sp[1] }); } }
   if (k === 'plague') {
     const e = addEvent('plague', '정체 모를 기침병이 돌기 시작했다.', { imp: 3 });
-    W.active.plague = { id: e.id, until: d + DPS };
+    W.active.plague = { id: e.id, until: d + DPS }; fulfil('plague', e);
     for (const p of alive().sort(() => R() - .5).slice(0, RI(2, 4))) { p.sick = RI(90, 240); p.severe = R() < .3; p.harm = '역병'; remember(p, '열이 나고 기침이 멈추지 않는다', 2); }
   }
   if (k === 'flood') {
     let lost = 0; for (let i = 0; i < W.farm.length; i++) if (W.farm[i] && nearWaterR(i, 2) && R() < .7) { W.farm[i] = null; ephemeral.dirty.push(i); lost++; }
-    const e = addEvent('flood', `강물이 넘쳐 밭 ${lost}뙈기가 물에 잠겼다.`, { imp: lost ? 3 : 2 }); W.active.flood = { id: e.id };
+    const e = addEvent('flood', `강물이 넘쳐 밭 ${lost}뙈기가 물에 잠겼다.`, { imp: lost ? 3 : 2 }); W.active.flood = { id: e.id }; fulfil('flood', e);
   }
   if (k === 'wildfire') {
     const f = []; for (let i = 0; i < W.tile.length; i++) if (W.tile[i] === T.FOREST) f.push(i);
@@ -1012,19 +1234,29 @@ function negative(s) {
     addEvent('wildfire', `메마른 숲에 불이 붙어 나무 ${burned}그루가 타 버렸다.`, { imp: 3, causes: [W.active.drought.id], x: c % MAP_W, y: (c / MAP_W) | 0 });
   }
 }
-const nearWaterR = (i, r) => { const x = i % MAP_W, y = (i / MAP_W) | 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inb(x + dx, y + dy) && W.tile[idx(x + dx, y + dy)] === T.WATER) return true; return false; };
+function nearWaterR(i, r) { const x = i % MAP_W, y = (i / MAP_W) | 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inb(x + dx, y + dy) && W.tile[idx(x + dx, y + dy)] === T.WATER) return true; return false; }
 function positive(s) {
   const opts = [];
   if (cool('wanderer', 1.5)) opts.push('wanderer');
+  if (cool('herd', 4)) opts.push('herd');
+  if (cool('teacher', 10) && W.vils.some(v => v.alive && v.tech.length < 5)) opts.push('teacher');
   if (s <= 2 && cool('bounty', 1.5)) opts.push('bounty', 'bounty');
   if (!opts.length) return;
   const k = pick(opts), d = day(); W.cool = W.cool || {}; W.cool[k] = d;
-  if (k === 'bounty') { const e = addEvent('bounty', '들판에 열매가 주렁주렁 열렸다. 풍요로운 계절이다.', { imp: 2 }); W.active.bounty = { id: e.id, until: d + DPS }; }
+  if (k === 'bounty') { const e = addEvent('bounty', '들판에 열매가 주렁주렁 열렸다. 풍요로운 계절이다.', { imp: 2 }); W.active.bounty = { id: e.id, until: d + DPS }; fulfil('bounty', e); }
+  if (k === 'herd') { const sp = randomLand(t => t === T.GRASS, 10); if (sp) { for (let n = RI(5, 8); n > 0; n--) spawnAnimal('deer', sp[0], sp[1]); addEvent('herd', '사슴 떼가 들판을 가로질러 왔다. 사냥꾼들의 눈이 반짝였다.', { imp: 2, x: sp[0], y: sp[1] }); } }
+  if (k === 'teacher') {
+    const v = pick(W.vils.filter(x => x.alive && x.tech.length < 5)); const known = [...new Set(W.vils.flatMap(x => x.tech))].filter(t => !has(v, t));
+    const BASIC = ['fire', 'tools', 'wood', 'farming', 'storage', 'writing'];
+    const t = known.length ? pick(known) : BASIC.find(t => !has(v, t));
+    if (v && t) { const p = makePerson({ age: RI(40, 60), x: v.x, y: v.y, vil: v.id }); life(p, `먼 곳에서 와서 ${v.name}에 머묾`); v.tech.push(t); addEvent('teacher', `흰 수염의 나그네 ${이가(p.name)} ${v.name}에 머물며 ${TECH[t].name}에 대해 가르쳐 주었다.`, { imp: 3, who: [p.id], v: v.id }); }
+  }
   if (k === 'wanderer') {
     const vs = W.vils.filter(v => v.alive); if (!vs.length) return; const v = pick(vs);
+    if (v.eth.xeno <= -2 && R() < .7) { addEvent('wanderer', `낯선 떠돌이가 ${v.name}을 찾아왔지만, 사람들은 문을 열어 주지 않았다.`.replace(`${v.name}을`, 을를(v.name)), { imp: 2, v: v.id }); return; }
     const n = RI(1, 2); const ps = [];
     for (let i = 0; i < n; i++) {
-      const edge = nearestTile(v.x + RI(-12, 12), v.y + RI(-12, 12), 6, (x, y) => passable(x, y)) || [v.x, v.y];
+      const edge = nearestTile(v.x + RI(-12, 12), v.y + RI(-12, 12), 6, (x, y) => passable(x, y) && components()[idx(x, y)] === components()[idx(v.x, v.y)]) || [v.x, v.y];
       const p = makePerson({ age: RI(16, 40), x: edge[0], y: edge[1], vil: v.id }); ps.push(p);
       life(p, `먼 곳에서 떠돌다 ${v.name}에 합류함`);
       for (const q of members(v)) { q.rel[p.id] = RI(-5, 15); p.rel[q.id] = RI(0, 20); }
@@ -1033,15 +1265,949 @@ function positive(s) {
   }
 }
 
+
+// ============================================================
+// PART II — a world that feels lived in
+// animals, dreams, habits, grief, diaries, rumours, crime, rites,
+// faith and myths, trade and diplomacy, omens, place names, ruins
+// ============================================================
+
+// ---------- small helpers ----------
+const terrWord = (x, y) => { const t = W.tile[idx(x, y)]; return nearWaterR(idx(x, y), 1) ? pick(['여울', '물가', '나루']) : t === T.FOREST ? '숲' : t === T.HILL ? '언덕' : t === T.SAND ? '모래톱' : t === T.SWAMP ? '늪' : pick(['들', '벌판', '둔덕']); };
+const nearFire = (q) => W.blds.some(b => b.type === 'fire' && dist(b.x, b.y, q.x, q.y) <= 3);
+const kinOf = (a, b) => a.partner === b.id || a.kids.includes(b.id) || b.kids.includes(a.id) || (a.parents.length && a.parents.some(x => b.parents.includes(x)));
+const adultsOf = (v) => members(v).filter(p => ageOf(p) >= 16);
+const tabooOf = (v, k) => v && v.faith >= 0 && W.myths.find(m => m.id === v.faith)?.taboo?.k === k;
+const disp = (p) => p.nick ? `${p.nick} ${p.name}` : p.name;
+function nearestPerson(x, y, r, test = () => true) { let b = null, bd = r + 1; for (const p of W.people) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } return b; }
+function giveNick(p, nick) { if (p.nick) return; p.nick = nick; life(p, `'${nick}'라는 별명으로 불리게 됨`); }
+function later(o) { W.later.push(o); }
+function placeNear(x, y, r = 4) { let b = null, bd = r + 1; for (const pl of W.places) { const d = dist(pl.x, pl.y, x, y); if (d < bd) { bd = d; b = pl; } } return b; }
+
+// ---------- place names ----------
+const PLACE_T = {
+  blood: ['피의 {t}', '울음의 {t}', '붉은 {t}', '칼바람 {t}'], love: ['연인의 {t}', '{a}와 {b}의 {t}', '약속의 {t}'],
+  wolf: ['늑대 {t}', '{n}의 {t}'], grave: ['{n}의 무덤'], tree: ['{n}의 나무'], find: ['{n}의 {t}', '첫 발자국 {t}'],
+  drown: ['{n}이 잠든 {t}'], star: ['별이 떨어진 자리'], quake: ['갈라진 {t}'], prophecy: ['예언의 {t}'], battle: ['싸움터 {t}', '{n} 싸움터']
+};
+function namePlace(x, y, kind, o = {}, ev) {
+  if (W.places.some(pl => dist(pl.x, pl.y, x, y) < 5)) return null;
+  const tpl = pick(PLACE_T[kind] || PLACE_T.find);
+  const name = tpl.replace('{t}', terrWord(x, y)).replace('{n}이', o.n ? 이가(o.n) : '').replace('{n}', o.n || '').replace('{a}와', o.a ? 과와(o.a) : '').replace('{b}', o.b || '');
+  if (W.places.some(pl => pl.name === name)) return null;
+  const pl = { id: W.places.length + 1, x, y, name, d: day(), ev: ev ? ev.id : 0 };
+  W.places.push(pl);
+  addEvent('place', `그 뒤로 사람들은 그곳을 '${name}'이라 불렀다.`, { imp: 2, causes: ev ? [ev.id] : [], x, y });
+  return pl;
+}
+
+// ---------- animals ----------
+const ANIMAL = { deer: { name: '사슴', food: 4, step: 3 }, rabbit: { name: '토끼', food: 1, step: 2 }, wolf: { name: '늑대', food: 2, step: 2 }, bear: { name: '곰', food: 6, step: 4 } };
+function spawnAnimal(k, x, y) { const a = { id: ++W.aid, k, x, y, fx: x, fy: y, dir: 0, born: day() - RI(0, DPY * 3), fed: day() }; W.animals.push(a); return a; }
+function randomLand(ok, avoid = 0, tries = 400) {
+  for (let n = 0; n < tries; n++) {
+    const x = RI(1, MAP_W - 2), y = RI(1, MAP_H - 2);
+    if (!passable(x, y) || !onMain(x, y) || !ok(W.tile[idx(x, y)], x, y)) continue;
+    if (avoid && W.vils.some(v => v.alive && dist(v.x, v.y, x, y) < avoid)) continue;
+    return [x, y];
+  }
+  return null;
+}
+function genAnimals() {
+  W.animals = []; W.aid = W.aid || 0;
+  for (let n = 0; n < 16; n++) { const s = randomLand(t => t === T.GRASS || t === T.FOREST, 6); if (s) spawnAnimal('deer', ...s); }
+  for (let n = 0; n < 12; n++) { const s = randomLand(t => t === T.GRASS, 4); if (s) spawnAnimal('rabbit', ...s); }
+  for (let pk = 0; pk < 2; pk++) { const s = randomLand(t => t === T.FOREST, 18); if (s) for (let n = RI(2, 3); n > 0; n--) spawnAnimal('wolf', s[0], s[1]); }
+  const b = randomLand(t => t === T.FOREST || t === T.HILL, 20); if (b) spawnAnimal('bear', ...b);
+}
+function stepAnimal(a, tx, ty, away) {
+  let best = null, bs = Infinity;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = a.x + dx, ny = a.y + dy; if (!passable(nx, ny) || W.tile[idx(nx, ny)] === T.SWAMP && a.k !== 'deer') continue;
+    const s = dist(nx, ny, tx, ty) * (away ? -1 : 1) + R() * 1.2;
+    if (s < bs) { bs = s; best = [nx, ny]; }
+  }
+  if (best) { a.dir = best[1] > a.y ? 0 : best[1] < a.y ? 3 : best[0] < a.x ? 1 : 2; a.x = best[0]; a.y = best[1]; }
+}
+function animalsTick() {
+  const night = isNight();
+  const vilNear = (x, y, r) => W.vils.find(v => v.alive && dist(v.x, v.y, x, y) <= r);
+  for (const a of W.animals) {
+    a.fx = a.x; a.fy = a.y;
+    if (a.dead || (W.tick + a.id) % ANIMAL[a.k].step) continue;
+    if (a.k === 'deer' || a.k === 'rabbit') {
+      const p = nearestPerson(a.x, a.y, 3);
+      if (p) { stepAnimal(a, p.x, p.y, true); continue; }
+      if (R() < .55) continue;
+      const v = vilNear(a.x, a.y, 4);
+      if (v) stepAnimal(a, v.x, v.y, true); else stepAnimal(a, a.x + RI(-3, 3), a.y + RI(-3, 3));
+    } else if (a.k === 'wolf') {
+      const hungry = day() - a.fed > 3;
+      if (night || hungry) {
+        let prey = null, pd = 10;
+        for (const b of W.animals) { if (b.dead || (b.k !== 'deer' && b.k !== 'rabbit')) continue; const d = dist(a.x, a.y, b.x, b.y); if (d < pd) { pd = d; prey = b; } }
+        if (prey) { if (pd <= 1) { if (R() < .3) { prey.dead = true; a.fed = day(); } } else stepAnimal(a, prey.x, prey.y); continue; }
+        if (night && day() - a.fed > 6 && R() < .35) {
+          const p = nearestPerson(a.x, a.y, 9, q => !nearFire(q) && !(W.vils.find(v => v.id === q.vil)?.dogs && dist(vilOf(q).x, vilOf(q).y, q.x, q.y) < 8));
+          if (p) { if (dist(a.x, a.y, p.x, p.y) <= 1) wolfAttack(a, p); else stepAnimal(a, p.x, p.y); continue; }
+        }
+      }
+      const v = vilNear(a.x, a.y, 7);
+      if (v && !night) stepAnimal(a, v.x, v.y, true);
+      else if (R() < .5) { const mate = W.animals.find(b => b.k === 'wolf' && b !== a && dist(a.x, a.y, b.x, b.y) < 12); if (mate && dist(a.x, a.y, mate.x, mate.y) > 3) stepAnimal(a, mate.x, mate.y); else stepAnimal(a, a.x + RI(-3, 3), a.y + RI(-3, 3)); }
+    } else if (a.k === 'bear') {
+      if (R() < .6) continue;
+      const p = nearestPerson(a.x, a.y, 1);
+      if (p && R() < .05) { bearAttack(a, p); continue; }
+      const v = vilNear(a.x, a.y, 9);
+      if (v) stepAnimal(a, v.x, v.y, true); else stepAnimal(a, a.x + RI(-3, 3), a.y + RI(-3, 3));
+    }
+  }
+  if (W.tick % 12 === 0) W.animals = W.animals.filter(a => !a.dead);
+}
+function wolfAttack(a, p) {
+  a.fed = day() - 1;
+  const v = vilOf(p), age = ageOf(p);
+  const fight = p.traits.brave * .5 + (p.skill.hunt || 0) * .4 + (has(v, 'metal') ? .2 : 0) + (age >= 16 && age < 60 ? .15 : -.25) + R() * .45;
+  p.health -= RI(18, 40); p.harm = '늑대'; p.scars = (p.scars || 0) + 1; emote(p, '!', 40);
+  const killed = fight > .78;
+  if (killed) { a.dead = true; giveNick(p, '늑대잡이'); dreamCheck(p, 'hunt'); }
+  remember(p, killed ? '덤벼든 늑대와 싸워 이겼다' : '늑대에게 물렸다. 그 노란 눈을 잊을 수 없다', 3);
+  life(p, killed ? '늑대와 맞서 싸워 이김' : '늑대에게 물려 흉터가 남음');
+  const pl = placeNear(p.x, p.y);
+  const e = addEvent('wolf', killed ? `${이가(p.name)} 덤벼든 늑대를 물리쳤다.${pl ? ` (${pl.name})` : ''}` : `${ageOf(p) < 14 ? '아이 ' : ''}${이가(p.name)} 늑대에게 물렸다.${pl ? ` (${pl.name})` : ''}`, { imp: killed || age < 14 ? 3 : 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
+  if (killed) namePlace(p.x, p.y, 'wolf', { n: p.name }, e);
+  if (v && !killed && !W.later.some(l => l.k === 'wolfhunt' && l.v === v.id)) later({ d: day() + 1, k: 'wolfhunt', v: v.id, ev: e.id });
+  return e;
+}
+function bearAttack(a, p) {
+  const fight = p.traits.brave * .4 + (p.skill.hunt || 0) * .4 + (has(vilOf(p), 'metal') ? .25 : 0) + R() * .35;
+  p.health -= RI(30, 60); p.harm = '곰'; p.scars = (p.scars || 0) + 1; emote(p, '!', 40);
+  const killed = fight > .92;
+  if (killed) { a.dead = true; giveNick(p, '곰을 쓰러뜨린'); dreamCheck(p, 'hunt'); }
+  remember(p, killed ? '곰을 쓰러뜨렸다. 아직도 손이 떨린다' : '곰의 발톱에 찢겼다', 3);
+  life(p, killed ? '곰과 싸워 쓰러뜨림' : '곰에게 습격당함');
+  const e = addEvent('bear', killed ? `${이가(p.name)} 숲에서 마주친 곰을 쓰러뜨렸다. 마을 사람들이 몰려와 그 가죽을 구경했다.` : `${이가(p.name)} 숲에서 곰에게 습격당했다.`, { imp: 3, who: [p.id], v: p.vil, x: p.x, y: p.y });
+  if (killed) { const v = vilOf(p); if (v) v.stock.food += 6; namePlace(p.x, p.y, 'wolf', { n: p.name }, e); }
+}
+function animalsDay() {
+  const s = seasonOf(day()), cnt = (k) => W.animals.filter(a => a.k === k && !a.dead).length;
+  let forest = 0; for (const t of W.tile) if (t === T.FOREST) forest++;
+  const deerCap = Math.max(6, Math.round(forest / 14 * (W.climate.k === 'cold' ? .8 : 1)));
+  if (s === 0) {
+    const born = [];
+    for (const a of W.animals) {
+      if (a.dead) continue;
+      if (a.k === 'deer' && cnt('deer') + born.length < deerCap && R() < .07) born.push(['deer', a.x, a.y]);
+      if (a.k === 'rabbit' && cnt('rabbit') + born.length < 30 && R() < .1) born.push(['rabbit', a.x, a.y]);
+      if (a.k === 'wolf' && cnt('wolf') + born.length < 9 && cnt('deer') > 10 && R() < .025) born.push(['wolf', a.x, a.y]);
+    }
+    for (const b of born) { const c = spawnAnimal(...b); c.born = day(); }
+  }
+  for (const a of W.animals) {
+    if (a.k === 'wolf' && day() - a.fed > 16) a.dead = true;
+    if ((day() - a.born) / DPY > ({ rabbit: 4, bear: 22 }[a.k] || 11) && R() < .03) a.dead = true;
+  }
+  W.animals = W.animals.filter(a => !a.dead);
+  if (cnt('deer') < 3 && R() < .05) { const sp = randomLand(t => t === T.FOREST, 14); if (sp) for (let n = 0; n < 3; n++) spawnAnimal('deer', ...sp); }
+  if (cnt('rabbit') < 3 && R() < .08) { const sp = randomLand(t => t === T.GRASS, 10); if (sp) for (let n = 0; n < 3; n++) spawnAnimal('rabbit', ...sp); }
+  if (!cnt('wolf') && R() < .004) { const sp = randomLand(t => t === T.FOREST, 18); if (sp) { for (let n = 0; n < 3; n++) spawnAnimal('wolf', ...sp); addEvent('wolves', '먼 숲에서 늑대 울음소리가 다시 들려오기 시작했다.', { imp: 2, x: sp[0], y: sp[1] }); } }
+  if (!cnt('bear') && R() < .002) { const sp = randomLand(t => t === T.FOREST || t === T.HILL, 20); if (sp) spawnAnimal('bear', ...sp); }
+}
+function actHunt(p, v) {
+  let best = null, bd = 15;
+  for (const a of W.animals) {
+    if (a.dead || !(a.k === 'deer' || a.k === 'rabbit' || (a.k === 'wolf' && p.traits.brave > .72))) continue;
+    if (a.k === 'deer' && tabooOf(v, 'deer')) continue;
+    const d = dist(p.x, p.y, a.x, a.y); if (d < bd && dist(a.x, a.y, v.x, v.y) < 24) { bd = d; best = a; }
+  }
+  if (!best) return false;
+  return setAct(p, 'hunt', best.x, best.y, 3, { aid: best.id });
+}
+
+// ---------- dreams ----------
+const DREAMS = {
+  lead: { text: '마을을 이끄는 사람이 되는 것', done: '마을의 지도자가 되었다' },
+  far: { text: '세상 끝을 보는 것', done: '아무도 가 보지 못한 먼 땅을 밟았다' },
+  family: { text: '아이들로 북적이는 집', done: '아이 셋을 키워 냈다' },
+  house: { text: '가족을 위한 튼튼한 나무 집', done: '가족의 나무 집을 지었다' },
+  master: { text: '누구보다 솜씨 좋은 사람이 되는 것', done: '마을에서 가장 솜씨 좋은 사람이 되었다' },
+  love: { text: '평생을 함께할 사람을 만나는 것', done: '평생의 짝을 만났다' },
+  hunt: { text: '맹수를 쓰러뜨리는 것', done: '맹수를 쓰러뜨렸다' },
+  revenge: { text: '원수를 갚는 것', done: '마침내 원수를 갚았다' }
+};
+function giveDream(p) {
+  const t = p.traits;
+  const w = [['lead', t.ambitious * 2], ['far', t.curious * 1.6], ['family', t.kind + t.social * .5], ['house', t.diligent * .8], ['master', t.diligent * 1.1], ['love', p.partner < 0 ? t.social * 1.4 : 0], ['hunt', t.brave * 1.1]];
+  let r = R() * w.reduce((s, x) => s + x[1], 0), k = 'family';
+  for (const [kk, ww] of w) { r -= ww; if (r <= 0) { k = kk; break; } }
+  p.dream = { k, d: day(), st: 'on' }; life(p, `꿈이 생김 — ${DREAMS[k].text}`);
+}
+function dreamCheck(p, k, target) {
+  if (!p || !p.dream || p.dream.st !== 'on' || p.dream.k !== k) return;
+  if (k === 'revenge' && target !== undefined && p.dream.target !== target) return;
+  p.dream.st = 'done'; p.dream.done = day();
+  life(p, `꿈을 이룸 — ${DREAMS[k].done}`); remember(p, `오랜 꿈을 이뤘다. ${DREAMS[k].done}`, 3); emote(p, '!', 50);
+  addEvent('dream', `${이가(p.name)} 오랜 꿈을 이뤘다 — ${DREAMS[k].done}.`, { imp: 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
+}
+function setRevenge(p, target, why) {
+  if (ageOf(p) < 10 || (p.dream && p.dream.st === 'on' && p.dream.k === 'revenge')) return;
+  if (p.dream && p.dream.st === 'on' && R() > .6) return;
+  p.dream = { k: 'revenge', d: day(), st: 'on', target, why };
+  life(p, `복수를 다짐함 — ${why}`);
+}
+function dreamsDay(p) {
+  const d = p.dream, a = ageOf(p); if (!d || d.st !== 'on') return;
+  const give = (d.k === 'love' && a > 48) || (d.k === 'lead' && a > 62) || (d.k === 'far' && a > 56) || (d.k === 'family' && a > 46 && p.sex === 'f') || (d.k === 'hunt' && a > 58);
+  if (give) { d.st = 'lost'; life(p, `꿈을 접음 — ${DREAMS[d.k].text}`); remember(p, `${DREAMS[d.k].text}… 이제는 놓아주기로 했다`, 2); }
+  if (d.k === 'master' && Math.max(...Object.values(p.skill)) >= .8) dreamCheck(p, 'master');
+  if (d.k === 'family' && p.kids.filter(k => byId(k)?.alive).length >= 3) dreamCheck(p, 'family');
+}
+
+// ---------- habits ----------
+const HABITS = {
+  dawn: { h: [5.6, 7], act: '새벽 강가를 거니는 중', desc: '새벽마다 강가를 거닐' },
+  dusk: { h: [18, 19.5], act: '해 지는 언덕에 앉아 있는 중', desc: '해 질 녘마다 언덕에 앉아 있' },
+  stars: { h: [21, 22.5], act: '풀밭에 누워 별을 세는 중', desc: '밤마다 풀밭에 누워 별을 세' },
+  shade: { h: [12, 13.5], act: '늘 찾는 나무 그늘에서 쉬는 중', desc: '한낮이면 늘 같은 나무 그늘에서 쉬' },
+  fire: { h: [19, 21], act: '모닥불가에서 옛이야기를 하는 중', desc: '저녁마다 모닥불가에서 이야기를 들려주' }
+};
+function giveHabit(p) {
+  const v = vilOf(p); if (!v) return;
+  const home = (p.home >= 0 && bldById(p.home)) || v;
+  const opts = [];
+  const w = nearestTile(home.x, home.y, 12, (x, y, i) => passable(x, y) && nearWater(x, y) && W.bld[i] < 0); if (w) opts.push(['dawn', w]);
+  const hill = nearestTile(home.x, home.y, 12, (x, y, i) => W.tile[i] === T.HILL); if (hill) opts.push(['dusk', hill]);
+  const st = nearestTile(home.x, home.y, 6, (x, y, i) => W.tile[i] === T.GRASS && W.bld[i] < 0 && !W.farm[i] && dist(x, y, home.x, home.y) >= 3); if (st) opts.push(['stars', st]);
+  const tr = nearestTile(home.x, home.y, 10, (x, y, i) => passable(x, y) && W.tile[i] === T.GRASS && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inb(x + dx, y + dy) && W.tile[idx(x + dx, y + dy)] === T.FOREST)); if (tr) opts.push(['shade', tr]);
+  if (ageOf(p) >= 45 && has(v, 'fire')) opts.push(['fire', [v.x, v.y]]);
+  if (!opts.length) return;
+  const [k, at] = pick(opts);
+  p.habit = { k, x: at[0], y: at[1], since: day(), n: 0 };
+}
+
+// ---------- diary ----------
+const DL_WORDS = { gaze: '하늘만 실컷 올려다봤다', sitwater: '물가에 오래 앉아 있었다', hum: '하루 종일 노래가 입에 붙어 다녔다', wander: '괜히 마을을 몇 바퀴나 돌았다', story: '아이들에게 옛이야기를 해 주었다', listen: '할머니 할아버지 이야기를 들었다', chop: '나무를 베었다', forage: '열매를 땄다', fish: '물고기를 잡았다', farm: '밭일을 했다', build: '집을 지었다', hunt: '사냥을 나갔다', play: '뛰어놀았다', social: '사람들과 이야기를 나눴다', care: '아픈 이를 돌봤다', explore: '먼 곳까지 걸었다', trade: '이웃 마을에 다녀왔다', quarry: '돌을 캤다', fest: '잔치에 갔다', mourn: '무덤에 다녀왔다', habit: '늘 하던 대로 시간을 보냈다', steal: '…아무것도 쓰지 않겠다', idle: '하루 종일 빈둥거렸다', pray: '하늘에 빌었다' };
+const DL_TERSE = { gaze: '하늘', sitwater: '물가', hum: '노래', wander: '어슬렁', story: '옛이야기', listen: '옛이야기', chop: '나무 벰', forage: '열매', fish: '물고기', farm: '밭', build: '집 짓기', hunt: '사냥', play: '놂', social: '수다', care: '간호', explore: '먼 길', trade: '이웃 마을', quarry: '돌', fest: '잔치', mourn: '무덤', habit: '늘 하던 일', steal: '…', idle: '쉼', pray: '기도' };
+const WX = { '맑음': ['맑음', '하늘이 맑았다', '볕이 좋았다'], '흐림': ['흐림', '하늘이 낮게 내려앉았다', '구름이 많았다'], '비': ['비', '비가 왔다', '빗소리가 좋았다'], '폭풍': ['폭풍', '바람이 무섭게 불었다', '지붕이 날아갈 것 같았다'], '눈': ['눈', '눈이 내렸다', '온 세상이 하얬다'] };
+function writeDiary(p) {
+  if (!p.alive || ageOf(p) < 8) return;
+  const d = day(), mem = p.mem.filter(m => m.d === d - 1 && m.imp >= 2).sort((a, b) => b.imp - a.imp)[0];
+  const IDLE = ['idle', 'gaze', 'wander', 'hum', 'sitwater', 'walk', 'sleep', 'eat', 'deliver'];
+  const acts = Object.entries(p.dl || {}).filter(([k]) => !IDLE.includes(k)).sort((a, b) => b[1] - a[1]);
+  const top = acts.length ? (acts.length > 1 && R() < .4 ? acts[1] : acts[0]) : Object.entries(p.dl || {}).filter(([k]) => ['gaze', 'sitwater', 'hum', 'wander', 'idle'].includes(k)).sort((a, b) => b[1] - a[1])[0];
+  if (!mem && p.grief <= 0 && R() < .35) { p.dl = {}; return; }                     // not every day is worth writing down
+  const voice = p.traits.social < .35 ? 'terse' : p.traits.social > .68 ? 'chatty' : (p.traits.curious > .6 && p.traits.kind > .55) ? 'poet' : 'plain';
+  const wx = WX[W.weather] || WX['맑음'];
+  let t;
+  if (p.grief > 0 && p.griefFor && R() < .6) {
+    const g = byId(p.griefFor)?.name || '그 사람';
+    t = voice === 'terse' ? `${g}. 없다.` : voice === 'chatty' ? `${이가(g)} 없는 아침이 또 왔다. 누구한테라도 ${g} 얘기를 하고 싶다.` : voice === 'poet' ? `${wx[2]}. ${g}도 이 하늘을 보면 좋을 텐데.` : `${이가(g)} 없는 하루가 또 지나갔다.`;
+  } else if (mem) {
+    t = voice === 'terse' ? `${mem.text.split(/[.,]/)[0]}.` : voice === 'chatty' ? `${mem.text}. 아직도 가슴이 두근거린다. 다들 이 얘기를 들어야 한다!` : voice === 'poet' ? `${wx[1]}. ${mem.text}. 오래 기억하게 될 것 같다.` : `${mem.text}.`;
+  } else if (top) {
+    const k = top[0];
+    if (k === 'habit' && p.habit) { DL_WORDS.habit = { dawn: '새벽 강가를 걸었다', dusk: '해 지는 언덕에 앉아 있었다', stars: '풀밭에 누워 별을 셌다', shade: '늘 가는 나무 그늘에서 쉬었다', fire: '모닥불가에서 이야기를 들려주었다' }[p.habit.k]; DL_TERSE.habit = { dawn: '새벽 강', dusk: '노을', stars: '별', shade: '그늘', fire: '모닥불' }[p.habit.k]; }
+    const friend = p.lastTalk && byId(p.lastTalk), fr = friend && friend.alive && R() < .45 ? (voice === 'terse' ? ` ${friend.name}.` : ` ${과와(friend.name)} ${pick(['한참 이야기했다', '같이 웃었다', '잠깐 마주쳤다', '말다툼을 할 뻔했다'])}.`) : '';
+    const SEA = [['들꽃이 피기 시작했다', '새싹 냄새가 난다', '아침 공기가 아직 차다'], ['햇볕이 뜨겁다', '매미 소리가 시끄럽다', '저녁 바람이 좋다'], ['나뭇잎이 붉게 물들었다', '해가 짧아졌다', '겨울 준비를 해야 한다'], ['손이 곱는다', '입김이 하얗다', '밤이 길다']][seasonOf(day())];
+    t = voice === 'terse' ? `${DL_TERSE[k] || '하루'}. ${wx[0]}.${fr}` : voice === 'chatty' ? `오늘은 ${DL_WORDS[k] || '하루를 보냈다'}. ${pick([wx[1], pick(SEA)])}.${fr} ${pick(['힘들었지만 뿌듯하다.', '내일도 이랬으면.', '저녁에 먹은 게 맛있었다!', '누가 내 얘기 좀 들어 줬으면.', '오늘은 일찍 자야지.'])}` : voice === 'poet' ? `${pick([wx[2], pick(SEA)])}. ${DL_WORDS[k] || '하루를 보냈다'}.${fr}` : `${DL_WORDS[k] || '하루를 보냈다'}. ${pick([wx[1], pick(SEA)])}.${fr}`;
+  } else return;
+  if (p.hunger < 20 && R() < .6) t += voice === 'terse' ? ' 배고픔.' : ' 배가 고프다.';
+  if (p.sick > 0 && R() < .6) t += voice === 'terse' ? ' 기침.' : ' 몸이 뜨겁고 기침이 난다.';
+  p.diary.push({ d: d - 1, t }); if (p.diary.length > 30) p.diary.shift();
+  p.dl = {};
+}
+
+// ---------- rumours ----------
+const RUMOR = {
+  fight: [(a, b) => `${과와(a)} ${이가(b)} 크게 다퉜다`, (a, b) => `${이가(a)} ${을를(b)} 때렸다고 한다`, (a, b) => `${이가(a)} ${을를(b)} 해치려 했다고 한다`],
+  love: [(a, b) => `${이가(a)} ${을를(b)} 좋아한다`, (a, b) => `${과와(a)} ${이가(b)} 몰래 만난다고 한다`, (a, b) => `${과와(a)} ${b} 사이에 아이가 있다고 한다`],
+  theft: [(a) => `${이가(a)} 곳간의 곡식을 가져갔다`, (a) => `${이가(a)} 곡식을 잔뜩 훔쳐 숨겨 두었다고 한다`, (a) => `${이가(a)} 곳간을 몽땅 털었다고 한다`],
+  curse: [(a) => `${이가(a)} 병으로 세상을 떠났다`, (a) => `${a}의 집에 저주가 내렸다고 한다`, (a, b) => `${이가(b)} ${a}에게 저주를 걸었다고 한다`]
+};
+function makeRumor(kind, a, b, truth = true, level = 0, origin = 0) {
+  const r = { id: ++W.rid, kind, a: a.id, b: b ? b.id : -1, level, truth, d: day(), origin };
+  r.text = RUMOR[kind][level](a.name, b ? b.name : '누군가');
+  W.rumors.push(r); if (W.rumors.length > 80) { const gone = W.rumors.shift(); for (const p of W.people) if (p.heard) p.heard = p.heard.filter(x => x !== gone.id); }
+  return r;
+}
+function hearRumor(p, r, from) {
+  if (!p.heard) p.heard = [];
+  if (p.heard.includes(r.id) || p.id === r.a) return;
+  // the story grows a little each time it is told
+  if (r.level < 2 && R() < .1 + (1 - from.traits.kind) * .08) {
+    let b = r.b >= 0 ? byId(r.b) : null;
+    if (r.kind === 'curse' && r.level === 1) { const victim = byId(r.a); const cand = members(vilOf(victim) || { id: -1 }).filter(q => q !== victim && aff(q, victim) < -10); b = cand.length ? pick(cand) : null; if (!b) return; }
+    r = makeRumor(r.kind, byId(r.a), b, false, r.level + 1, r.origin || r.id);
+    if (r.level === 2) {
+      const subj = r.kind === 'curse' ? byId(r.b) : byId(r.a);
+      addEvent('rumor', `헛소문이 돌기 시작했다 — "${r.text}". 사실과 다르다.`, { imp: 2, who: [subj?.id].filter(Boolean), v: p.vil, causes: [], x: p.x, y: p.y });
+    }
+  }
+  p.heard.push(r.id); if (p.heard.length > 30) p.heard.shift();
+  const A = byId(r.a), B = r.b >= 0 ? byId(r.b) : null;
+  if (r.kind === 'theft' && A) addAff(p, A, -3 - r.level * 3);
+  if (r.kind === 'fight' && A && r.level >= 1) addAff(p, A, -2 - r.level * 2);
+  if (r.kind === 'curse' && r.level === 2 && B && A && kinOf(p, A)) {
+    addAff(p, B, -35); remember(p, `${이가(B.name)} ${A.name}에게 저주를 걸었다고 들었다`, 3, B.id);
+    if (!p.dream || p.dream.st !== 'on') setRevenge(p, B.id, `${A.name}의 죽음`);
+    if (!W.later.some(l => l.k === 'misunderstand' && l.p === p.id)) later({ d: day() + 1, k: 'misunderstand', p: p.id, b: B.id, a: A.id });
+  }
+  if (r.kind === 'love' && A && B && r.level >= 1) {
+    for (const [x, y] of [[A, B], [B, A]]) if (x.partner === p.id && p.traits.jealous > .55) { addAff(p, x, -20); addAff(p, y, -25); emote(p, '💢', 40); remember(p, `${과와(x.name)} ${y.name} 이야기를 들었다. 믿고 싶지 않다`, 3, y.id); }
+  }
+}
+
+// ---------- rites: festivals, weddings, funerals, rain ----------
+function startFest(v, k, x, y, h0, h1, o = {}) {
+  if (!v || !v.alive) return null;
+  if (v.fest && v.fest.t1 > W.tick && !(k === 'funeral' && v.fest.k !== 'funeral')) { if (k === 'funeral' && v.fest.k === 'funeral' && o.dead) v.fest.dead.push(...o.dead); return null; }
+  const base = day() * TPD, now = W.tick;
+  let t0 = base + Math.round(h0 * 6), t1 = base + Math.round(h1 * 6);
+  if (t0 < now + 6) { t0 += TPD; t1 += TPD; }
+  v.fest = { id: ++W.eid * 10, k, x, y, t0, t1, who: [], dead: o.dead || [], pair: o.pair || [] };
+  return v.fest;
+}
+function festFor(p, v) {
+  const f = v && v.fest; if (!f || W.tick < f.t0 - 8 || W.tick >= f.t1) return null;
+  if (f.k === 'funeral') { const ok = f.dead.some(id => { const d = byId(id); return d && (kinOf(p, d) || aff(p, d) >= 25); }) || v.leader === p.id; return ok ? f : null; }
+  return f;
+}
+function endFest(v) {
+  const f = v.fest; v.fest = null; if (!f) return;
+  const who = f.who.map(byId).filter(p => p && p.alive);
+  for (let n = 0; n < Math.min(40, who.length * 2); n++) { const a = pick(who), b = pick(who); if (a && b && a !== b) { addAff(a, b, f.k === 'funeral' ? 2 : 3); addAff(b, a, f.k === 'funeral' ? 2 : 3); } }
+  const M = { harvest: '추수 잔치에서 밤늦도록 춤을 췄다', spring: '봄맞이 잔치에서 노래를 불렀다', wedding: '혼례를 축하하며 함께 웃었다', funeral: '장례에서 함께 울었다', rain: '비를 비는 제사에 함께했다' };
+  for (const p of who) if (R() < .4) remember(p, M[f.k] || '마을 사람들과 함께 모였다', f.k === 'funeral' ? 2 : 1);
+  if (f.k === 'funeral' && who.length) {
+    const d = f.dead.map(byId).filter(Boolean);
+    const mourner = who.filter(p => d.some(x => p.partner === x.id || x.kids.includes(p.id) || p.kids.includes(x.id))).sort((a, b) => b.traits.kind - a.traits.kind)[0];
+    addEvent('funeral', `${d.map(x => x.name).join(', ')}의 장례가 치러졌다. ${who.length}명이 무덤가에 모였다.${mourner ? ` ${이가(mourner.name)} 가장 오래 그 자리를 떠나지 못했다.` : ''}`, { imp: 1, who: [...d.map(x => x.id), mourner?.id].filter(Boolean), v: v.id, x: f.x, y: f.y });
+  }
+  if ((f.k === 'harvest' || f.k === 'spring') && who.length >= 4 && R() < .5) {
+    const [a, b] = [pick(who), pick(who)];
+    if (a && b && a !== b && a.partner < 0 && b.partner < 0 && ageOf(a) >= 17 && ageOf(b) >= 17 && a.sex !== b.sex && !kinOf(a, b)) { addAff(a, b, 18); addAff(b, a, 15); remember(a, `잔치에서 ${과와(b.name)} 춤을 췄다`, 2, b.id); remember(b, `잔치에서 ${과와(a.name)} 춤을 췄다`, 2, a.id); makeRumor('love', a, b, true); }
+  }
+}
+function fireSpot(v) { const f = W.blds.find(b => b.vil === v.id && b.type === 'fire'); return f ? [f.x, f.y] : [v.x, v.y]; }
+function ritesDay(v) {
+  const d = day(), s = seasonOf(d), sd = d % DPS, m = members(v);
+  if (v.fest && W.tick >= v.fest.t1) endFest(v);
+  if (m.length < 4 || v.fest) return;
+  if (s === 2 && sd === 4 && perCap(v) >= 2 && has(v, 'fire')) {
+    const [x, y] = fireSpot(v); startFest(v, 'harvest', x, y, 18, 22.5);
+    addEvent('fest', `${v.name} 사람들이 모닥불 둘레에서 추수 잔치를 열었다.${W.active.bounty ? ' 올해는 유난히 풍성했다.' : ''}`, { imp: !v.festN++ || W.active.bounty ? 2 : 1, v: v.id, x, y });
+  } else if (s === 0 && sd === 0 && m.length >= 6 && !v.famine) {
+    const [x, y] = fireSpot(v); startFest(v, 'spring', x, y, 10, 13);
+    if (R() < .5) addEvent('fest', `${v.name}에 봄맞이 잔치가 열렸다. 아이들이 들꽃을 꺾어 왔다.`, { imp: 1, v: v.id, x, y });
+  } else if (W.active.drought && (tabooOf(v, 'rain') || W.blds.some(b => b.vil === v.id && b.type === 'shrine')) && v.rainRite !== W.active.drought.id) {
+    v.rainRite = W.active.drought.id;
+    const sh = W.blds.find(b => b.vil === v.id && b.type === 'shrine'); const [x, y] = sh ? [sh.x, sh.y] : fireSpot(v);
+    startFest(v, 'rain', x, y, 16, 19);
+    const e = addEvent('rite', `${v.name} 사람들이 모여 비를 내려 달라고 빌었다.`, { imp: v.riteN++ ? 1 : 2, v: v.id, causes: [W.active.drought.id], x, y });
+    later({ d: d + 4, k: 'rainCheck', v: v.id, ev: e.id, dr: W.active.drought.id });
+  }
+}
+
+// ---------- graves & life stories ----------
+function epitaph(p) {
+  const v = W.vils.find(x => x.id === p.vil);
+  const lines = [];
+  if (p.dream && p.dream.st === 'done') lines.push({ lead: '마을을 이끈 사람', far: '세상 끝을 본 사람', family: `${p.kids.length}남매의 ${p.sex === 'm' ? '아버지' : '어머니'}`, house: '손수 지은 집에서 살다 간 사람', master: '누구보다 솜씨 좋던 손', love: '한 사람만을 사랑한 이', hunt: '맹수를 쓰러뜨린 사람', revenge: '끝내 원수를 갚은 사람' }[p.dream.k]);
+  if (p.nick) lines.push(`'${p.nick}'라 불린 이`);
+  if (p.rare === 'prophet') lines.push('앞날을 본 사람');
+  if (p.rare === 'genius') lines.push('세상을 앞서 간 머리');
+  if (p.kids.length >= 5) lines.push(`${p.kids.length}남매의 ${p.sex === 'm' ? '아버지' : '어머니'}`);
+  const t = p.traits;
+  lines.push(t.kind > .7 ? '누구에게나 다정했던 사람' : t.brave > .72 ? '두려움을 몰랐던 사람' : t.diligent > .72 ? '해 뜨기 전부터 일하던 손' : t.curious > .72 ? '늘 먼 곳을 바라보던 눈' : t.social > .72 ? '웃음소리가 크던 사람' : ageOf(p) < 10 ? '너무 일찍 떠난 아이' : `${v ? v.name + '의 ' : ''}${JOBS[p.job] || '사람'}`);
+  return `${p.name}, 여기 잠들다 — ${lines[0]}`;
+}
+const PAST = [['태어남', '태어났다'], ['머묾', '머물렀다'], ['쓰러뜨림', '쓰러뜨렸다'], ['길들임', '길들였다'], ['찾아냄', '찾아냈다'], ['끌려감', '끌려갔다'], ['옮겨 감', '옮겨 갔다'], ['돌아옴', '돌아왔다'], ['사라짐', '사라졌다'], ['이룸', '이루었다'], ['접음', '접었다'], ['심음', '심었다'], ['세움', '세웠다'], ['떠남', '떠났다'], ['받음', '받았다'], ['남음', '남았다'], ['이김', '이겼다'], ['짐', '졌다'], ['잃음', '잃었다'], ['얻음', '얻었다'], ['옴', '왔다'], ['됨', '되었다'], ['함', '했다'], ['겪음', '겪었다'], ['헤어짐', '헤어졌다'], ['물려받음', '물려받았다'], ['하나', '하나였다']];
+function past(t) { t = t.replace(/\.$/, ''); for (const [a, b] of PAST) if (t.endsWith(a)) return t.slice(0, -a.length) + b; return t + '.'.replace('.', ''); }
+const yearWord = (d) => yearOf(d) >= 1 ? `세계력 ${yearOf(d)}년` : '세계가 기록되기 전';
+function lifeStory(p) {
+  const born = p.life[0]?.text || '';
+  const partner = byId(p.lastPartner ?? p.partner) || byId(p.widowOf);
+  const kids = p.kids.length, age = Math.floor(ageOf(p));
+  const parts = [];
+  parts.push(`${은는(p.name)} ${yearWord(p.born)}에 태어났다.`);
+  if (born && !born.includes('태어남')) parts.push(past(born) + '.');
+  else if (born) parts.push(past(born).replace(/에서 (.+)로 태어났다$/, '의 $1였다').replace(/로 태어났다$/, '였다') + '.');
+  if (p.dream) { const t = DREAMS[p.dream.k].text; parts.push(p.dream.st === 'done' ? `${t}${josa(t, '을', '를')} 꿈꿨고, 끝내 그 꿈을 이뤘다.` : p.dream.st === 'lost' ? `${t}${josa(t, '을', '를')} 꿈꿨지만 언젠가 놓아주었다.` : `${t}${josa(t, '을', '를')} 꿈꿨지만, 이루지 못한 채 눈을 감았다.`); }
+  if (partner) parts.push(`${과와(partner.name)} 함께 살며 ${kids ? `아이 ${kids}명을 두었다` : '아이는 없었다'}.`);
+  else if (kids) parts.push(`아이 ${kids}명을 두었다.`);
+  const keys = p.life.slice(1).filter(l => /(발견|물리침|쓰러뜨림|지도자|추방|습격|별명|떠나|정착|예언|싸워|흉터|길들임|찾아냄|이김|포로|정변|심음)/.test(l.text)).slice(-3).map(l => past(l.text));
+  if (keys.length) parts.push(keys.join('. ') + '.');
+  const loss = p.life.filter(l => /잃음$/.test(l.text)).map(l => l.text.replace(/ 잃음$/, ''));
+  if (loss.length) { const L = loss.slice(-2).join(', '); parts.push(`${L} 먼저 떠나보냈다.`.replace(/(\S)( 먼저)/, (m, c) => c + josa(L, '을', '를') + ' 먼저').replace(/(을|를)(을|를) 먼저/, '$1 먼저')); }
+  if (p.habit && p.habit.n > 20) parts.push(`${HABITS[p.habit.k].desc}던 사람으로 기억된다.`);
+  const how = { '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '추위 속에', '노환': '천수를 누리고', '부상': '부상으로', '늑대': '늑대에게 당해', '곰': '곰에게 당해', '결투': '결투 끝에', '전쟁': '싸움터에서', '익사': '물에 빠져', '사고': '뜻밖의 사고로', '실종': '숲으로 사라진 뒤' }[p.cause] || '';
+  parts.push(`${age}세에 ${how} 세상을 떠났다.`.replace('  ', ' '));
+  return parts.join(' ').replace(/\.\./g, '.');
+}
+function makeGrave(p) {
+  const v = vilOf(p); if (!v || !v.alive) return null;
+  if (!v.cem) { const r = tabooOf(v, 'bury') ? [9, 11] : [5, 7]; const sp = freeSpot(v, r[0], r[1]); if (!sp) return null; v.cem = { x: sp[0], y: sp[1] }; }
+  const sp = nearestTile(v.cem.x, v.cem.y, 3, (x, y, i) => (W.tile[i] === T.GRASS || W.tile[i] === T.SAND) && W.bld[i] < 0 && !W.farm[i] && !(x === v.x && y === v.y));
+  if (!sp) return null;
+  const old = W.blds.filter(b => b.type === 'grave' && b.vil === v.id);
+  if (old.length >= 30) { const o = old[0]; W.blds = W.blds.filter(b => b !== o); W.bld[idx(o.x, o.y)] = -1; ephemeral.dirty.push(idx(o.x, o.y)); }
+  const b = placeBuilding('grave', sp[0], sp[1], v); b.who = p.id; b.text = epitaph(p); p.grave = b.id;
+  return b;
+}
+
+// ---------- crime and judgement ----------
+function exile(p, v, ev) {
+  if (v.leader === p.id) v.leader = -1;
+  const fam = [p]; const q = p.partner >= 0 && byId(p.partner);
+  if (q && q.alive && q.vil === v.id && aff(q, p) > 55 && R() < .55) { fam.push(q); for (const k of p.kids) { const c = byId(k); if (c && c.alive && c.vil === v.id && ageOf(c) < 16) fam.push(c); } }
+  const dest = W.vils.filter(o => o.alive && o !== v && !o.outcast && o.eth.xeno > -2 && dist(o.x, o.y, v.x, v.y) < 55).sort((a, b) => dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y))[0];
+  let nv = dest, text;
+  if (!nv) {
+    let sp = null; for (let k = 0; k < 60 && !sp; k++) { const a = R() * Math.PI * 2, r = RI(12, 20), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r); if (passable(x, y) && W.tile[idx(x, y)] === T.GRASS && components()[idx(x, y)] === components()[idx(v.x, v.y)] && W.vils.every(o => !o.alive || dist(o.x, o.y, x, y) > 9)) sp = [x, y]; }
+    if (!sp) return;
+    nv = makeVillage(sp[0], sp[1], { name: `${p.name}의 움막`, tech: v.tech.filter(t => t !== 'writing'), parent: v.id, food: 2 }); nv.outcast = true;
+    nv.grudges.push({ vs: v.id, d: day(), amt: -45, written: false, wit: fam.map(x => x.id), why: '추방' });
+    text = `${이가(p.name)} ${fam.length > 1 ? '가족과 함께 ' : ''}${v.name}에서 쫓겨나 ${dirWord(sp[0] - v.x, sp[1] - v.y)}쪽 외딴 곳에 움막을 지었다.`;
+  } else text = `${v.name}에서 쫓겨난 ${이가(p.name)} ${nv.name}로 흘러들어 갔다.`;
+  for (const x of fam) { x.vil = nv.id; x.home = -1; x.act = null; x.path = null; life(x, x === p ? `${v.name}에서 추방됨` : `${p.name}을 따라 ${v.name}을 떠남`.replace(/을 떠남$/, josa(v.name, '을', '를') + ' 떠남').replace(`${p.name}을`, 을를(p.name))); }
+  remember(p, `${v.name} 사람들이 나를 내쫓았다`, 3); setRevenge(p, v.id, '추방');
+  p.outcast = true;
+  const e = addEvent('exile', text, { imp: 3, who: fam.map(x => x.id), v: v.id, causes: ev ? [ev.id] : [], x: v.x, y: v.y });
+  assignJobs(nv); return e;
+}
+function trial(p, v, evId) {
+  if (!p.alive || p.vil !== v.id) return;
+  const judge = byId(v.leader) && byId(v.leader).alive ? byId(v.leader) : adultsOf(v).filter(q => q !== p).sort((a, b) => ageOf(b) - ageOf(a))[0];
+  if (!judge) return;
+  const mercy = judge.traits.kind * .6 + aff(judge, p) / 120 + (p.thefts <= 1 ? .2 : -.25) + (v.famine ? .05 : -.05) + R() * .3;
+  let k = mercy > .72 ? 'forgive' : mercy < .32 || p.thefts >= 3 ? 'exile' : 'labor';
+  const ev = { forgive: `${이가(judge.name)} 곡식을 훔친 ${을를(p.name)} 용서했다. "배고픔은 죄가 아니다."`, labor: `${이가(judge.name)} ${p.name}에게 한 계절 동안 곳간을 채우는 벌을 내렸다.`, exile: `${이가(judge.name)} ${을를(p.name)} 마을에서 내쫓기로 했다.` }[k];
+  const e = addEvent('trial', ev, { imp: k === 'exile' ? 3 : 2, who: [judge.id, p.id], v: v.id, causes: [evId], x: v.x, y: v.y });
+  life(p, k === 'forgive' ? '도둑질을 용서받음' : k === 'labor' ? '도둑질의 벌로 노역을 함' : '도둑질로 재판을 받음');
+  if (k === 'forgive') { addAff(p, judge, 30); remember(p, `${이가(judge.name)} 나를 용서해 주었다`, 3, judge.id); }
+  if (k === 'labor') { p.labor = DPS; addAff(p, judge, -10); }
+  if (k === 'exile') exile(p, v, e);
+}
+
+// ---------- society: affairs, duels, feuds, coups ----------
+function duel(a, b, why, cause) {
+  const v = vilOf(a);
+  const L = v && byId(v.leader);
+  if (L && L.alive && L !== a && L !== b && L.traits.kind > .6 && R() < .5) {
+    addAff(a, b, 15); addAff(b, a, 15);
+    addEvent('duel', `${과와(a.name)} ${b.name}이 결투를 벌이려 하자 ${이가(L.name)} 둘 사이를 막아섰다.`.replace(`${b.name}이`, 이가(b.name)), { imp: 2, who: [a.id, b.id, L.id], v: a.vil, causes: cause ? [cause] : [], x: a.x, y: a.y });
+    return;
+  }
+  const sc = (p) => p.traits.brave * .6 + p.health / 150 + (p.skill.hunt || 0) * .4 + (ageOf(p) < 45 ? .2 : 0) + R() * .6;
+  const [w, l] = sc(a) >= sc(b) ? [a, b] : [b, a];
+  l.health -= RI(35, 75); l.harm = '결투'; l.scars = (l.scars || 0) + 1; w.scars = (w.scars || 0) + (R() < .5 ? 1 : 0);
+  addAff(l, w, -40); addAff(w, l, -10);
+  const e = addEvent('duel', `${why} ${과와(a.name)} ${b.name}, 마침내 결투를 벌였다. ${이가(w.name)} 이겼다.`, { imp: 3, who: [a.id, b.id], v: a.vil, causes: cause ? [cause] : [], x: a.x, y: a.y });
+  life(w, `${과와(l.name)}의 결투에서 이김`); life(l, `${과와(w.name)}의 결투에서 짐`);
+  dreamCheck(w, 'revenge', l.id);
+  if (l.health <= 0) { die(l, '결투', { cause: e.id }); namePlace(a.x, a.y, 'blood', {}, e); for (const k of l.kids) { const c = byId(k); if (c && c.alive) setRevenge(c, w.id, `${l.name}의 죽음`); } }
+}
+function societyDay(v) {
+  const m = members(v), d = day(); if (m.length < 3) return;
+  for (const p of m) {
+    const age = ageOf(p); if (age < 18) continue;
+    // a quiet affair
+    if (p.partner >= 0 && !p.affair && R() < .01) {
+      const sp = byId(p.partner);
+      if (sp && aff(p, sp) < 40) {
+        const q = m.find(x => x !== p && x !== sp && ageOf(x) >= 18 && x.sex !== p.sex && aff(p, x) >= 65 && aff(x, p) >= 50 && !kinOf(p, x));
+        if (q) { p.affair = q.id; q.affair = p.id; addEvent('affair', `${과와(p.name)} ${q.name}, 남몰래 만나기 시작했다.`, { imp: 2, who: [p.id, q.id], v: v.id, x: p.x, y: p.y }); remember(p, `${과와(q.name)} 몰래 만났다`, 2, q.id); }
+      }
+    }
+    if (p.affair && R() < .07) {
+      const q = byId(p.affair), sp = byId(p.partner);
+      if (!q || !q.alive || !sp || !sp.alive) { p.affair = 0; continue; }
+      addAff(sp, p, -55); addAff(sp, q, -65); emote(sp, '💢', 50); p.affair = 0; q.affair = 0;
+      const e = addEvent('affair', `${이가(sp.name)} ${과와(p.name)} ${q.name}의 사이를 알아 버렸다.`, { imp: 3, who: [sp.id, p.id, q.id], v: v.id, x: sp.x, y: sp.y });
+      makeRumor('love', p, q, true, 1);
+      remember(sp, `${이가(p.name)} 나를 속였다`, 3, p.id); life(sp, '배우자의 배신을 알게 됨');
+      if (aff(sp, p) < -20 && R() < .6) {
+        sp.partner = -1; p.partner = -1; life(sp, `${과와(p.name)} 헤어짐`); life(p, `${과와(sp.name)} 헤어짐`);
+        addEvent('divorce', `${과와(sp.name)} ${p.name}, 더는 한 지붕 아래 살지 않기로 했다.`, { imp: 2, who: [sp.id, p.id], v: v.id, causes: [e.id] });
+        if (sp.traits.brave > .62 && R() < .5) later({ d: d + RI(2, 10), k: 'duel', a: sp.id, b: q.id, why: '배신에 분노한', cause: e.id });
+      }
+    }
+    // old hatred boils over
+    if (p.traits.brave > .6 && R() < .012) {
+      const foe = m.find(x => x !== p && ageOf(x) >= 18 && aff(p, x) < -60 && aff(x, p) < -30);
+      if (foe) duel(p, foe, '오래 서로를 미워하던');
+    }
+    // revenge on a person
+    if (p.dream && p.dream.st === 'on' && p.dream.k === 'revenge' && typeof p.dream.target === 'number' && byId(p.dream.target)?.alive && byId(p.dream.target).vil === p.vil && age >= 18 && R() < .01) duel(p, byId(p.dream.target), '복수를 다짐한');
+  }
+  // feuds that outlive their founders
+  if (R() < .05) {
+    for (const p of m) {
+      if (!p.parents.length || ageOf(p) < 16) continue;
+      for (const [id, a] of Object.entries(p.rel)) {
+        const q = byId(+id); if (!q || !q.alive || a > -35 || !q.parents.length) continue;
+        const key = [p.parents[0], q.parents[0]].sort().join('-');
+        const pp = byId(p.parents[0]), qp = byId(q.parents[0]);
+        if (!pp || !qp || aff(pp, qp) > -30 || W.feuds.includes(key)) continue;
+        W.feuds.push(key);
+        addEvent('feud', `${pp.name} 집안과 ${qp.name} 집안의 반목이 자식 대까지 이어졌다. ${과와(p.name)} ${q.name}도 서로 말을 섞지 않는다.`, { imp: 2, who: [p.id, q.id], v: v.id });
+        break;
+      }
+    }
+  }
+  // ambition and coups
+  const L = byId(v.leader);
+  if (L && L.alive && m.length >= 8 && R() < .05 && !(v.coup && d - v.coup < DPY * 3)) {
+    const c = m.filter(p => p !== L && ageOf(p) >= 22 && ageOf(p) < 58 && p.traits.ambitious > .68).sort((a, b) => b.traits.ambitious - a.traits.ambitious)[0];
+    if (c) {
+      const sup = m.filter(q => q !== c && q !== L && aff(q, c) > aff(q, L) + 12).length, n = m.length - 2;
+      if (sup / n > .55) {
+        v.coup = d;
+        if (L.traits.brave > .65 && sup / n < .7 && R() < .5) {
+          const e = addEvent('coup', `${이가(c.name)} ${을를(L.name)} 몰아내려 했지만, ${이가(L.name)} 끝내 자리를 지켰다.`, { imp: 3, who: [c.id, L.id], v: v.id });
+          addAff(L, c, -60); exile(c, v, e);
+        } else {
+          L.job = 'gather'; v.leader = c.id; c.job = 'lead'; dreamCheck(c, 'lead');
+          const e = addEvent('coup', `${이가(c.name)} 사람들을 등에 업고 ${을를(L.name)} 지도자 자리에서 끌어내렸다.`, { imp: 3, who: [c.id, L.id], v: v.id });
+          life(c, `${을를(L.name)} 몰아내고 지도자가 됨`); life(L, `${이가(c.name)} 일으킨 정변으로 자리를 잃음`); addAff(L, c, -70);
+          const loyal = m.filter(q => q !== L && q !== c && aff(q, L) > aff(q, c) + 10 && ageOf(q) >= 16);
+          if (loyal.length >= 3) splitVillage(v, L, loyal, e);
+        }
+      }
+    }
+  }
+}
+function splitVillage(v, head, followers, cause) {
+  let best = null, bs = 0;
+  for (let k = 0; k < 60; k++) {
+    const a = R() * Math.PI * 2, r = RI(14, 28), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+    if (!passable(x, y) || W.tile[idx(x, y)] !== T.GRASS || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 11)) continue;
+    const sc = siteScore(x, y); if (sc > bs) { bs = sc; best = [x, y]; }
+  }
+  if (!best || !findPath(v.x, v.y, best[0], best[1], 6000)) return;
+  const group = [head, ...followers];
+  for (const p of [...group]) { for (const k of p.kids) { const c = byId(k); if (c && c.alive && c.vil === v.id && ageOf(c) < 16 && !group.includes(c)) group.push(c); } }
+  const share = Math.min(v.stock.food * .3, group.length * 3); v.stock.food -= share;
+  const nv = makeVillage(best[0], best[1], { tech: v.tech, parent: v.id, food: share });
+  nv.faith = v.faith; nv.leader = head.id; head.job = 'lead';
+  nv.grudges.push({ vs: v.id, d: day(), amt: -30, written: has(v, 'writing'), wit: group.map(p => p.id), why: '분열' });
+  v.grudges.push({ vs: nv.id, d: day(), amt: -20, written: has(v, 'writing'), wit: members(v).map(p => p.id), why: '분열' });
+  for (const p of group) { p.vil = nv.id; p.home = -1; p.act = null; p.path = null; life(p, `${v.name}을 떠나 ${nv.name}을 세움`.replace(`${v.name}을`, 을를(v.name)).replace(`${nv.name}을`, 을를(nv.name))); }
+  addEvent('split', `${v.name}이 둘로 갈라졌다. ${이가(head.name)} 자신을 따르는 ${group.length - 1}명과 함께 떠나 ${을를(nv.name)} 세웠다.`.replace(`${v.name}이`, 이가(v.name)), { imp: 3, who: [head.id], v: nv.id, causes: cause ? [cause.id] : [], x: nv.x, y: nv.y });
+  assignJobs(nv); assignJobs(v);
+}
+
+// ---------- faith: myths, taboos, prophets ----------
+const GOD_A = { sky: ['하늘', '구름', '비'], river: ['강', '물', '여울'], forest: ['숲', '나무', '잎사귀'], stone: ['땅', '바위', '산'], star: ['별', '달', '해'], sick: ['기침', '열', '검은 숨'], beast: ['늑대', '짐승', '어둠'] };
+const GOD_B = ['의 어머니', '의 늙은 눈', '의 주인', '의 아이', '을 삼키는 자', '의 목소리', '의 노인', '을 지키는 자'];
+const TABOO = { sky: { k: 'rain', text: '가뭄이 들면 모두 모여 비를 빈다' }, river: { k: 'river', text: '강가에는 밭을 일구지 않는다' }, forest: { k: 'forest', text: '큰 나무는 함부로 베지 않는다' }, stone: { k: 'stone', text: '집을 지을 때는 돌을 바친다' }, star: { k: 'night', text: '그믐밤에는 집 밖에 나가지 않는다' }, sick: { k: 'bury', text: '죽은 이는 마을에서 멀리 묻는다' }, beast: { k: 'deer', text: '사슴을 사냥하지 않는다' } };
+const DOMAIN_OF = { drought: 'sky', flood: 'river', wildfire: 'forest', quake: 'stone', volcano: 'stone', eclipse: 'star', comet: 'star', meteor: 'star', plague: 'sick', wolf: 'beast', locust: 'sky', harsh: 'sky' };
+function makeMyth(v, domain, ev, founder) {
+  const god = pick(GOD_A[domain]) + pick(GOD_B);
+  const fixed = god.replace(/을 (삼키는|지키는)/, (m, w) => josa(god.split('을')[0], '을', '를') + ' ' + w);
+  const name = fixed.startsWith(god.split('을')[0]) ? fixed : god;
+  const why = { sky: '하늘이 비를 거둔', river: '강이 넘친', forest: '숲이 불탄', stone: '땅이 흔들린', star: '하늘의 빛이 이상해진', sick: '병이 돈', beast: '짐승이 사람을 덮친' }[domain];
+  const m = { id: ++W.mid, name, domain, vil: v.id, d: day(), ev: ev ? ev.id : 0, taboo: TABOO[domain], story: `${v.name} 사람들은 ${why} 것이 '${name}'의 노여움 때문이라고 믿게 되었다.`, believers: [v.id], founder: founder ? founder.id : -1 };
+  W.myths.push(m);
+  const old = v.faith >= 0 ? W.myths.find(x => x.id === v.faith) : null;
+  v.faith = m.id; v.eth.pious++;
+  const e = addEvent('myth', `${m.story} 그때부터 ${m.taboo.text}.`, { imp: 3, who: founder ? [founder.id] : [], v: v.id, causes: ev ? [ev.id] : [], x: v.x, y: v.y });
+  if (old) {
+    old.believers = old.believers.filter(x => x !== v.id);
+    for (const o of W.vils) if (o.alive && o !== v && o.faith === old.id) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'을 믿기 시작하자, ${o.name} 사람들이 등을 돌렸다.`, { imp: 2, v: o.id, causes: [e.id] }); }
+  }
+  if (!v.queue.some(q => q.type === 'shrine') && !W.blds.some(b => b.vil === v.id && b.type === 'shrine')) { const sp = freeSpot(v, 2, 5); if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'shrine', x: sp[0], y: sp[1], wood: 4, stone: has(v, 'tools') ? 3 : 0, need: 26, prog: 0 }); }
+  return m;
+}
+function faithDay(v) {
+  // a disaster asks for an explanation
+  const recent = W.events.filter(e => day() - e.d === 2 && DOMAIN_OF[e.type] && (e.v === -1 || e.v === v.id)).slice(-1)[0];
+  if (recent && members(v).length >= 4) {
+    const dom = DOMAIN_OF[recent.type], cur = v.faith >= 0 && W.myths.find(m => m.id === v.faith);
+    const believer = adultsOf(v).sort((a, b) => b.traits.faithful - a.traits.faithful)[0];
+    if (believer && believer.traits.faithful > .62 && (!cur || (cur.domain !== dom && R() < .06)) && R() < (cur ? 1 : .3) && !(v.mythD && day() - v.mythD < DPY * 4)) { v.mythD = day(); makeMyth(v, dom, recent, believer); }
+  }
+  // faith spreads along friendship
+  if (v.faith >= 0 && R() < .02) for (const o of W.vils) { if (o === v || !o.alive || o.faith >= 0 || relation(v, o) < 25) continue; const m = W.myths.find(x => x.id === v.faith); if (!m) break; o.faith = m.id; m.believers.push(o.id); addEvent('faith', `${v.name}의 '${m.name}' 이야기가 ${o.name}에도 전해졌다.`, { imp: 2, v: o.id }); break; }
+  // prophets
+  for (const p of members(v)) {
+    if (p.rare !== 'prophet' || ageOf(p) < 18 || W.prophecies.some(x => x.pid === p.id && !x.done)) continue;
+    if (R() > .004) continue;
+    const k = pick(['drought', 'plague', 'harsh', 'flood', 'eclipse', 'bounty']);
+    const words = { drought: '하늘이 마를 것이다', plague: '검은 기침이 온다', harsh: '얼음의 겨울이 온다', flood: '강이 들판을 삼킬 것이다', eclipse: '한낮에 해가 사라질 것이다', bounty: '들판이 황금빛으로 물들 것이다' }[k];
+    const e = addEvent('prophecy', `${이가(p.name)} 예언했다. "두 해 안에 ${words}."`, { imp: 3, who: [p.id], v: v.id, x: p.x, y: p.y });
+    W.prophecies.push({ pid: p.id, k, until: day() + DPY * 2, ev: e.id, done: false, words });
+    life(p, `"${words}"라고 예언함`); emote(p, '!', 60);
+  }
+}
+function fulfil(type, ev) {
+  for (const pr of W.prophecies) {
+    if (pr.done || pr.k !== type || day() > pr.until) continue;
+    pr.done = true; const p = byId(pr.pid);
+    const e = addEvent('prophecy', `${p ? p.name + '의 ' : ''}예언이 들어맞았다. 사람들은 이제 그를 두려워하며 우러러본다.`, { imp: 3, who: p ? [p.id] : [], v: p ? p.vil : -1, causes: [pr.ev, ev.id] });
+    if (p && p.alive) {
+      giveNick(p, '예언자'); const v = vilOf(p);
+      for (const q of members(v)) addAff(q, p, 25);
+      if (v && (!v.faith || v.faith < 0 || R() < .5)) makeMyth(v, DOMAIN_OF[type] || 'star', e, p);
+      if (v && v.leader !== p.id && R() < .5) { const old = byId(v.leader); v.leader = p.id; p.job = 'lead'; addEvent('leader', `${v.name} 사람들이 예언자 ${을를(p.name)} 지도자로 받들었다.`, { imp: 3, who: [p.id], v: v.id, causes: [e.id] }); if (old) life(old, '예언자에게 자리를 내줌'); dreamCheck(p, 'lead'); }
+      namePlace(p.x, p.y, 'prophecy', {}, e);
+    }
+  }
+}
+function prophecyDay() {
+  for (const pr of W.prophecies) {
+    if (pr.done || day() <= pr.until) continue;
+    pr.done = true; const p = byId(pr.pid);
+    if (p && p.alive) { for (const q of members(vilOf(p))) addAff(q, p, -10); remember(p, '내 예언은 빗나갔다', 3); }
+    addEvent('prophecy', `${p ? p.name + '의 ' : ''}예언은 빗나갔다. "${pr.words}"라던 말은 사람들 사이에서 우스갯소리가 되었다.`, { imp: 2, who: p ? [p.id] : [], v: p ? p.vil : -1, causes: [pr.ev] });
+  }
+  W.prophecies = W.prophecies.filter(x => !x.done || day() - x.until < DPY * 10);
+}
+
+// ---------- village temperament ----------
+function ethosWords(v) {
+  const e = v.eth, out = [];
+  if (e.xeno <= -2) out.push('낯선 이를 경계함'); else if (e.xeno >= 2) out.push('손님을 반김');
+  if (e.war >= 2) out.push('호전적'); if (e.sea <= -1) out.push('물을 두려워함'); if (e.pious >= 2) out.push('신앙심이 깊음');
+  if (v.outcast) out.push('쫓겨난 이들의 마을');
+  return out;
+}
+function specOf(v) {
+  let f = 0, w = 0, h = 0, o = 0;
+  for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) { const x = v.x + dx, y = v.y + dy; if (!inb(x, y)) continue; const i = idx(x, y), t = W.tile[i]; if (t === T.WATER) f++; if (t === T.FOREST) w++; if (t === T.HILL) h++; if (W.ore[i]) o++; }
+  const farms = W.farm.filter(x => x && x.vil === v.id).length;
+  return [['물고기', f], ['목재', w * .8], ['돌', h * 1.2], ['구리', o * 4], ['곡식', farms * 2.5]].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// ---------- trade & diplomacy ----------
+function tradePartner(v) {
+  return W.vils.filter(o => o !== v && o.alive && !o.outcast && relation(v, o) >= 12 && relation(o, v) >= 5 && dist(o.x, o.y, v.x, v.y) <= 50 && members(o).length >= 3).sort((a, b) => dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y))[0];
+}
+function actTrade(p, v) {
+  const o = tradePartner(v); if (!o) return false;
+  if (p.lastTrade && day() - p.lastTrade < 4) return false;
+  const goods = perCap(v) > 3.5 ? { food: Math.min(8, Math.floor(v.stock.food * .2)) } : v.stock.wood > 20 ? { wood: 6 } : v.stock.stone > 8 ? { stone: 4 } : null;
+  if (!goods) return false;
+  if (goods.food) v.stock.food -= goods.food; if (goods.wood) v.stock.wood -= goods.wood; if (goods.stone) v.stock.stone -= goods.stone;
+  if (!setAct(p, 'trade', o.x, o.y, 6, { to: o.id, goods })) { if (goods.food) v.stock.food += goods.food; if (goods.wood) v.stock.wood += goods.wood; if (goods.stone) v.stock.stone += goods.stone; return false; }
+  p.lastTrade = day(); return true;
+}
+function doTrade(p, v, o, goods) {
+  if (!o || !o.alive) return;
+  if (goods.food) o.stock.food += goods.food; if (goods.wood) o.stock.wood += goods.wood; if (goods.stone) o.stock.stone += goods.stone;
+  const back = {};
+  if (!goods.food && perCap(o) > 2.5) back.food = Math.min(o.stock.food * .15, 8);
+  else if (!goods.wood && o.stock.wood > 12) back.wood = 5;
+  else if (!goods.stone && o.stock.stone > 6) back.stone = 3;
+  else back.food = Math.min(o.stock.food * .08, 4);
+  if (o.famine && goods.food) { back.wood = (back.wood || 0) + 6; o.stock.wood = Math.max(0, o.stock.wood - 6); if (R() < .3) addEvent('trade', `기근에 시달리는 ${o.name}에서 곡식 값이 치솟았다. ${v.name} 상인 ${이가(p.name)} 나무를 잔뜩 받아 갔다.`, { imp: 2, who: [p.id], v: o.id }); o.base[v.id] = (o.base[v.id] || 0) - 3; }
+  for (const k in back) o.stock[k] = Math.max(0, o.stock[k] - back[k]);
+  p.inv.food += Math.floor(back.food || 0); p.inv.wood += back.wood || 0; p.inv.stone += back.stone || 0;
+  o.base[v.id] = (o.base[v.id] || 0) + 2; v.base[o.id] = (v.base[o.id] || 0) + 2;
+  const key = [v.id, o.id].sort().join('-');
+  const route = W.routes.find(r => r.k === key);
+  if (!route) { W.routes.push({ k: key, a: v.id, b: o.id, n: 1, d: day() }); addEvent('trade', `${v.name}의 ${이가(p.name)} ${o.name}에 처음으로 물건을 바꾸러 갔다. 두 마을 사이에 길이 났다.`, { imp: 2, who: [p.id], v: v.id, x: o.x, y: o.y }); }
+  else route.n++;
+  // ideas, faith and news travel with traders
+  const EARLY = ['fire', 'tools', 'wood', 'farming', 'storage', 'writing', 'metal', 'medicine'];
+  for (const t of o.tech) if (!has(v, t) && R() < (EARLY.includes(t) ? .15 : .025)) { v.tech.push(t); addEvent('spread', `상인 ${이가(p.name)} ${o.name}에서 ${TECH[t].name}의 지식을 배워 왔다.`, { imp: 2, who: [p.id], v: v.id }); }
+  for (const t of v.tech) if (!has(o, t) && R() < (EARLY.includes(t) ? .1 : .015)) o.tech.push(t);
+  for (const q of members(o)) { if (dist(q.x, q.y, p.x, p.y) > 4 || ageOf(q) < 17) continue; addAff(p, q, RI(4, 12)); addAff(q, p, RI(3, 10)); for (const r of (q.heard || []).slice(-3)) { const rr = W.rumors.find(x => x.id === r); if (rr) hearRumor(p, rr, q); } }
+  p.skill.trade = Math.min(1, (p.skill.trade || 0) + .03);
+}
+function pactOf(a, b) { return W.pacts.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); }
+function warOf(a, b) { return W.wars.find(x => !x.over && ((x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id))); }
+function diploDay() {
+  const vs = W.vils.filter(v => v.alive && !v.outcast);
+  for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) {
+    const a = vs[i], b = vs[j], ra = relation(a, b), rb = relation(b, a), pact = pactOf(a, b);
+    const pk = 'pact' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id);
+    if (!pact && ra >= 45 && rb >= 45 && R() < .02 && cool(pk, 6)) { W.pacts.push({ a: a.id, b: b.id, d: day() }); addEvent('pact', `${과와(a.name)} ${b.name}이 동맹을 맺었다. 한쪽이 굶주리면 다른 쪽이 돕기로 했다.`.replace(`${b.name}이`, 이가(b.name)), { imp: 3, v: a.id, x: a.x, y: a.y }); }
+    if (pact && (ra < -5 || rb < -5)) { W.cool[pk] = day(); W.pacts = W.pacts.filter(x => x !== pact); addEvent('pact', `${과와(a.name)} ${b.name}의 동맹이 깨졌다.`, { imp: 2, v: a.id }); }
+  }
+  for (const a of vs) {
+    if (warOf(a, a)) continue;
+    const L = byId(a.leader);
+    for (const b of vs) {
+      if (a === b || warOf(a, b) || pactOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
+      const pa = members(a).length, pb = members(b).length;
+      if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool('war' + a.id, 6)) {
+        W.cool['war' + a.id] = day();
+        const e = addEvent('war', `${이가(a.name)} ${b.name}에 싸움을 걸었다. 오랜 원한이 끝내 칼끝이 되었다.`, { imp: 3, v: a.id, causes: a.grudges.filter(g => g.vs === b.id).slice(-1).map(() => 0), x: b.x, y: b.y });
+        W.wars.push({ a: a.id, b: b.id, d: day(), ev: e.id, battles: 0, over: false });
+        a.eth.war++;
+      }
+    }
+  }
+  for (const w of W.wars) {
+    if (w.over) continue;
+    const a = W.vils.find(v => v.id === w.a), b = W.vils.find(v => v.id === w.b);
+    if (!a || !b || !a.alive || !b.alive) { w.over = true; continue; }
+    if ((day() - w.d) % 3 === 0) battle(a, b, w);
+  }
+  // vassals pay, or rise
+  for (const v of vs) {
+    if (v.lord < 0) continue;
+    const lord = W.vils.find(x => x.id === v.lord);
+    if (!lord || !lord.alive) { v.lord = -1; continue; }
+    if (day() % DPS === 0) { const t = v.stock.food * .2; v.stock.food -= t; lord.stock.food += t; }
+    if (members(v).length < 4 && R() < .1) { annex(lord, v); continue; }
+    if (relation(v, lord) < -30 && members(v).length >= members(lord).length * .7 && R() < .03) {
+      v.lord = -1; addEvent('rebel', `${이가(v.name)} ${lord.name}에 바치던 곡식을 끊고 다시 홀로 서겠다고 선언했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+    }
+  }
+}
+function battle(a, b, w) {
+  w.battles++;
+  const pa = adultsOf(a), pb = adultsOf(b);
+  const pow = (v, ps) => ps.reduce((s, p) => s + .5 + p.traits.brave * .5 + (p.skill.hunt || 0) * .5, 0) * (has(v, 'metal') ? 1.4 : 1) * (W.pacts.some(x => x.a === v.id || x.b === v.id) ? 1.15 : 1);
+  const sa = pow(a, pa) * (.7 + R() * .6), sb = pow(b, pb) * (.8 + R() * .6);
+  const win = sa > sb ? a : b, lose = win === a ? b : a;
+  const dead = [];
+  for (const [side, n] of [[win, RI(0, 2)], [lose, RI(1, 3)]]) for (const p of adultsOf(side).sort(() => R() - .5).slice(0, n)) { p.health -= RI(25, 70); p.harm = '전쟁'; p.scars = (p.scars || 0) + 1; remember(p, `${side === a ? b.name : a.name} 사람들과 싸웠다`, 3); if (p.health <= 0) dead.push(p); }
+  const steal = Math.round(lose.stock.food * .25); lose.stock.food -= steal; win.stock.food += steal;
+  const e = addEvent('battle', `${과와(a.name)} ${b.name}의 싸움 — ${이가(win.name)} 이겼다.${dead.length ? ` ${dead.map(p => p.name).join(', ')}이(가) 쓰러졌다.` : ''}`.replace('이(가)', dead.length ? josa(dead[dead.length - 1].name, '이', '가') : ''), { imp: 3, v: win.id, causes: [w.ev], who: dead.map(p => p.id), x: lose.x, y: lose.y });
+  for (const p of dead) { die(p, '전쟁', { cause: e.id }); for (const k of [...p.kids, p.partner]) { const c = byId(k); if (c && c.alive) setRevenge(c, (p.vil === a.id ? b : a).id, `${p.name}의 죽음`); } }
+  for (const p of members(win)) dreamCheck(p, 'revenge', lose.id);
+  lose.grudges.push({ vs: win.id, d: day(), amt: -35, written: has(lose, 'writing'), wit: members(lose).map(p => p.id), why: '전쟁' });
+  if (dead.length) namePlace(Math.round((a.x + b.x) / 2), Math.round((a.y + b.y) / 2), 'battle', { n: lose.name }, e);
+  // captives
+  if (R() < .3 && win === a) { const c = members(lose).filter(p => ageOf(p) >= 12 && ageOf(p) < 40 && lose.leader !== p.id)[0]; if (c) { c.vil = win.id; c.home = -1; c.captive = lose.id; c.act = null; c.path = null; life(c, `${win.name}에 포로로 끌려감`); remember(c, `${win.name}에 끌려왔다. 고향이 그립다`, 3); addEvent('captive', `${lose.name}의 ${이가(c.name)} ${win.name}에 포로로 끌려갔다.`, { imp: 2, who: [c.id], v: win.id, causes: [e.id] }); } }
+  const end = w.battles >= 4 || members(lose).length <= 4 || R() < .2;
+  if (end) {
+    w.over = true;
+    const crush = members(win).length > members(lose).length * 1.8;
+    if (crush && lose === b) { b.lord = a.id; addEvent('peace', `싸움이 끝났다. ${이가(b.name)} ${a.name}에 해마다 곡식을 바치기로 했다.`, { imp: 3, v: b.id, causes: [e.id] }); }
+    else addEvent('peace', `${과와(a.name)} ${b.name}의 싸움이 끝났다. 두 마을은 지쳐 칼을 내려놓았다.`, { imp: 3, v: a.id, causes: [e.id] });
+    for (const p of W.people) if (p.alive && p.captive && (p.captive === a.id || p.captive === b.id) && R() < .5) { const home = W.vils.find(v => v.id === p.captive); if (home && home.alive) { p.vil = home.id; p.home = -1; p.captive = 0; life(p, '포로에서 풀려나 고향으로 돌아옴'); addEvent('captive', `포로였던 ${이가(p.name)} 고향 ${home.name}으로 돌아왔다.`, { imp: 2, who: [p.id], v: home.id }); } }
+  }
+}
+function annex(lord, v) {
+  for (const p of members(v)) { p.vil = lord.id; p.home = -1; p.act = null; p.path = null; life(p, `${v.name}이 ${lord.name}에 흡수됨`.replace(`${v.name}이`, 이가(v.name))); }
+  lord.stock.food += v.stock.food; v.stock.food = 0;
+  addEvent('annex', `${이가(v.name)} ${lord.name}에 흡수되었다. 이제 그 이름은 옛이야기에만 남는다.`, { imp: 3, v: lord.id, x: v.x, y: v.y });
+  fallVillage(v, '흡수');
+}
+
+// ---------- ruins ----------
+function fallVillage(v, why) {
+  v.alive = false;
+  const memo = W.events.filter(e => e.v === v.id && e.imp === 3 && ['raid', 'war', 'battle', 'famine', 'plague', 'myth', 'exile', 'coup', 'tech'].includes(e.type)).slice(-3).map(e => e.id);
+  W.ruins.push({ id: W.ruins.length + 1, vil: v.id, name: v.name, x: v.x, y: v.y, d: day(), written: has(v, 'writing'), memo, found: [], why });
+  for (const b of W.blds) if (b.vil === v.id && b.type !== 'grave') { b.type = 'ruin'; ephemeral.dirty.push(idx(b.x, b.y)); }
+}
+function exploreFind(p, v, x, y) {
+  const r = W.ruins.find(r => dist(r.x, r.y, x, y) <= 4 && !r.found.includes(v.id) && r.vil !== v.id);
+  if (r) {
+    const firstFind = !r.found.length; r.found.push(v.id);
+    if (!firstFind && !(r.written && has(v, 'writing'))) return true;
+    const e = addEvent('ruin', `탐험가 ${이가(p.name)} 옛 마을 ${r.name}의 무너진 터를 찾아냈다.`, { imp: firstFind ? 3 : 2, who: [p.id], v: v.id, x: r.x, y: r.y });
+    life(p, `옛 마을 ${r.name}의 폐허를 찾아냄`); remember(p, `${r.name}의 폐허에서 오래된 집터를 보았다`, 3);
+    dreamCheck(p, 'far');
+    if (r.written && r.memo.length && has(v, 'writing')) {
+      const old = eventById(r.memo[r.memo.length - 1]);
+      if (old) {
+        addEvent('ruin', `무너진 벽에 새겨진 글을 읽었다 — "${old.text}"`, { imp: 3, who: [p.id], v: v.id, causes: [e.id, old.id] });
+        const foe = old.type === 'raid' || old.type === 'battle' || old.type === 'war' ? W.vils.find(o => o.alive && o.id === old.v && o !== v) : null;
+        if (foe) { v.grudges.push({ vs: foe.id, d: day(), amt: -25, written: true, wit: [], why: `${r.name}의 원한` }); addEvent('ruin', `${v.name} 사람들은 ${r.name}을 무너뜨린 것이 ${foe.name}이었다는 사실을 알게 되었다. 잠들어 있던 원한이 되살아났다.`.replace(`${r.name}을`, 을를(r.name)), { imp: 3, v: v.id, causes: [e.id] }); }
+      }
+    } else if (firstFind && R() < .25) { addEvent('ruin', `${r.name}의 폐허에서 쓸 만한 도구들이 나왔다.`, { imp: 1, v: v.id }); v.stock.wood += 6; v.stock.stone += 4; }
+    return true;
+  }
+  const c = W.caves.find(c => dist(c.x, c.y, x, y) <= 3 && !c.found);
+  if (c) {
+    c.found = v.id;
+    const e = addEvent('cave', `탐험가 ${이가(p.name)} 산기슭에서 깊은 동굴을 발견했다.`, { imp: 2, who: [p.id], v: v.id, x: c.x, y: c.y });
+    life(p, '산기슭의 동굴을 발견함'); dreamCheck(p, 'far');
+    if (c.art) {
+      const e2 = addEvent('cave', `동굴 벽에는 누가 그렸는지 모를 사람과 짐승의 그림이 빼곡했다. ${p.name}은 한참을 그 앞에 서 있었다.`, { imp: 3, who: [p.id], v: v.id, causes: [e.id] });
+      remember(p, '동굴 벽의 오래된 그림을 보았다. 우리보다 먼저 누군가 있었다', 3);
+      if (v.faith < 0 && R() < .5) makeMyth(v, 'star', e2, p);
+    }
+    if (c.ore) { v.oreFound = true; addEvent('cave', `동굴 안쪽에서 붉게 빛나는 돌이 나왔다.`, { imp: 2, v: v.id, causes: [e.id] }); }
+    namePlace(c.x, c.y, 'find', { n: p.name }, e);
+    return true;
+  }
+  return false;
+}
+
+// ---------- the later queue ----------
+function runLater() {
+  const d = day(), due = W.later.filter(l => l.d <= d); if (!due.length) return;
+  W.later = W.later.filter(l => l.d > d);
+  for (const l of due) {
+    const v = l.v !== undefined ? W.vils.find(x => x.id === l.v) : null;
+    if (l.k === 'absence') addEvent('absence', l.text, { imp: 2, who: l.who, v: l.vil, x: l.x, y: l.y });
+    else if (l.k === 'trial') { const p = byId(l.p); if (p && v && v.alive) trial(p, v, l.ev); }
+    else if (l.k === 'confess') {
+      const p = byId(l.p), s = byId(l.s); if (!p || !p.alive || !s || !v || !v.alive) continue;
+      const e = addEvent('confess', `${이가(p.name)} 사람들 앞에 나섰다. 곳간의 곡식을 가져간 것은 ${s.name}이 아니라 자신이었다고.`.replace(`${s.name}이 아니라`, `${이가(s.name)} 아니라`), { imp: 3, who: [p.id, s.id], v: v.id, causes: [l.ev] });
+      for (const q of members(v)) addAff(q, s, 10); addAff(s, p, -20); remember(s, `${이가(p.name)} 진실을 털어놓았다`, 3, p.id);
+      trial(p, v, e.id);
+    } else if (l.k === 'duel') { const a = byId(l.a), b = byId(l.b); if (a && b && a.alive && b.alive && a.vil === b.vil) duel(a, b, l.why, l.cause); }
+    else if (l.k === 'misunderstand') {
+      const p = byId(l.p), b = byId(l.b), a = byId(l.a); if (!p || !b || !p.alive) continue;
+      addEvent('rumor', `${이가(p.name)} ${b.name}을 노려보았다. ${a ? a.name + '의 죽음이 ' : ''}${b.name}의 저주 때문이라는 헛소문을 믿고 있다. — 그런 일은 없었다.`.replace(`${b.name}을 노려`, `${을를(b.name)} 노려`), { imp: 2, who: [p.id, b.id], v: p.vil });
+    } else if (l.k === 'wolfhunt') {
+      if (!v || !v.alive) continue;
+      const hunters = adultsOf(v).filter(p => p.traits.brave > .5 && ageOf(p) < 55).sort((a, b) => b.traits.brave - a.traits.brave).slice(0, 3);
+      if (!hunters.length) continue;
+      let killed = 0; for (const w of W.animals.filter(a => a.k === 'wolf' && dist(a.x, a.y, v.x, v.y) < 18)) if (R() < .25 * hunters.length) { w.dead = true; killed++; }
+      W.animals = W.animals.filter(a => !a.dead);
+      const e = addEvent('wolfhunt', `${이가(hunters[0].name)} 사람들을 모아 늑대 사냥에 나섰다.${killed ? ` 늑대 ${killed}마리를 잡았다.` : ' 늑대들은 숲 깊이 숨어 버렸다.'}`, { imp: 2, who: hunters.map(p => p.id), v: v.id, causes: [l.ev] });
+      if (killed) { giveNick(hunters[0], '늑대잡이'); for (const h of hunters) { dreamCheck(h, 'hunt'); h.skill.hunt = Math.min(1, (h.skill.hunt || 0) + .1); } }
+      if (killed && !v.dogs && seasonOf(day()) <= 1 && R() < .35) {
+        const kid = members(v).filter(p => ageOf(p) >= 7 && ageOf(p) < 16).sort((a, b) => b.traits.kind - a.traits.kind)[0];
+        if (kid) { v.dogs = 1; kid.dog = true; addEvent('dog', `${이가(kid.name)} 어미 잃은 늑대 새끼를 품에 안고 돌아왔다. ${v.name}의 첫 개가 되었다.`, { imp: 3, who: [kid.id], v: v.id, causes: [e.id] }); life(kid, '늑대 새끼를 데려와 길들임'); remember(kid, '내 개가 생겼다', 3); }
+      }
+    } else if (l.k === 'rainCheck') {
+      if (!v || !v.alive) continue;
+      if (!W.active.drought || W.active.drought.id !== l.dr) { addEvent('rite', `비가 내렸다. ${v.name} 사람들은 제사가 하늘에 닿았다고 믿었다.`, { imp: 2, v: v.id, causes: [l.ev] }); v.eth.pious += 2; }
+      else { addEvent('rite', `${v.name}의 제사에도 하늘은 대답하지 않았다.`, { imp: 1, v: v.id, causes: [l.ev] }); }
+    } else if (l.k === 'sapling') {
+      const i = l.i; if (W.tile[i] !== T.GRASS || W.bld[i] >= 0 || W.farm[i]) continue;
+      setTile(i, T.FOREST); W.wood[i] = 3; const p = byId(l.p);
+      if (p) { const e = addEvent('tree', `${p.alive ? '' : '이제는 세상에 없는 '}${이가(p.name)} 어릴 적 심은 나무가 어느새 큰 나무가 되었다.`, { imp: 2, who: [p.id], x: i % MAP_W, y: (i / MAP_W) | 0 }); namePlace(i % MAP_W, (i / MAP_W) | 0, 'tree', { n: p.name }, e); if (p.alive) remember(p, '어릴 때 심은 나무가 자랐다', 2); }
+    } else if (l.k === 'vanish') {
+      const p = byId(l.p); if (p && p.alive) { p.health = 0; die(p, '실종'); }
+    }
+  }
+}
+
+// ---------- rare and strange happenings ----------
+const N_FOREIGN = ['아즈', '케르', '우마', '벨', '조르', '이스', '타르', '쿠'], N_FOREIGN2 = ['완', '딘', '라크', '무', '셰', '토', '반'];
+function blackSwan() {
+  if (day() < DPY * 8) return;
+  const opts = [];
+  if (cool('fleet', 40) && !W.fleet) opts.push('fleet');
+  if (cool('meteor', 30)) opts.push('meteor');
+  if (cool('blackfever', 30) && alive().length > 25) opts.push('blackfever');
+  if (cool('quake', 18)) opts.push('quake');
+  if (cool('volcano', 35) && W.tile.some(t => t === T.MOUNTAIN)) opts.push('volcano');
+  if (!opts.length) return;
+  const k = pick(opts); W.cool[k] = day();
+  if (k === 'fleet') {
+    const sp = randomLand((t, x, y) => t === T.SAND && W.vils.every(v => !v.alive || dist(v.x, v.y, x, y) > 14), 0, 800); if (!sp) return;
+    W.fleet = true;
+    const v = makeVillage(sp[0], sp[1], { name: pick(N_FOREIGN) + pick(N_FOREIGN2) + ' 나루', tech: ['fire', 'tools', 'wood', 'farming', 'metal', 'writing'], food: 30 });
+    v.color = '#d8d0c0'; v.foreign = true; v.stock.wood = 20;
+    const e = addEvent('fleet', '수평선 너머에서 낯선 배들이 나타났다. 알아들을 수 없는 말을 하는 사람들이 바닷가에 내렸다.', { imp: 3, v: v.id, x: sp[0], y: sp[1] });
+    const ps = [];
+    for (let n = RI(4, 7); n > 0; n--) { const p = makePerson({ age: RI(18, 40), x: sp[0], y: sp[1], vil: v.id }); p.name = pick(N_FOREIGN) + pick(N_FOREIGN2); p.look.hair = pick(['#d8d0c0', '#b04a2a', '#e8d070']); p.look.skin = pick(['#f2e0d0', '#c08a60']); p.foreign = true; life(p, '바다 건너에서 배를 타고 옴'); ps.push(p); }
+    for (const p of ps) for (const q of ps) if (p !== q) p.rel[q.id] = RI(30, 60);
+    const a = ps[0], b = ps.find(x => x.sex !== a.sex); if (b) { a.partner = b.id; b.partner = a.id; }
+    for (const o of W.vils) if (o.alive && o !== v) { o.base[v.id] = o.eth.xeno <= -2 ? -20 : o.eth.xeno >= 2 ? 15 : 0; v.base[o.id] = 0; }
+    electLeader(v); assignJobs(v);
+    namePlace(sp[0], sp[1], 'find', { n: '낯선 배' }, e);
+  }
+  if (k === 'meteor') {
+    const sp = randomLand(t => t === T.GRASS || t === T.FOREST, 6); if (!sp) return;
+    W.ore[idx(sp[0], sp[1])] = 1;
+    const e = addEvent('meteor', '한밤중에 불타는 돌이 하늘을 가르며 떨어졌다. 땅이 울렸다.', { imp: 3, x: sp[0], y: sp[1] });
+    namePlace(sp[0], sp[1], 'star', {}, e);
+    const near = W.vils.filter(v => v.alive).sort((a, b) => dist(a.x, a.y, sp[0], sp[1]) - dist(b.x, b.y, sp[0], sp[1]))[0];
+    if (near) { near.oreFound = true; if (near.faith < 0 || R() < .3) later({ d: day() + 2, k: 'noop' }); }
+  }
+  if (k === 'blackfever') {
+    const e = addEvent('plague', '검은 열병이 돌기 시작했다. 예전의 기침병과는 다르다. 몸에 검은 반점이 핀다.', { imp: 3 });
+    W.active.plague = { id: e.id, until: day() + DPS * 2 };
+    for (const p of alive().sort(() => R() - .5).slice(0, RI(3, 6))) { p.sick = RI(120, 260); p.severe = true; p.harm = '역병'; }
+    fulfil('plague', e);
+  }
+  if (k === 'quake') {
+    const v = pick(W.vils.filter(x => x.alive)); if (!v) return;
+    const e = addEvent('quake', `땅이 크게 흔들렸다. ${v.name}의 집들이 무너져 내렸다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+    let n = 0;
+    for (const b of W.blds.filter(b => b.vil === v.id && (b.type === 'house' || b.type === 'hut' || b.type === 'granary'))) if (R() < .3) { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); for (const p of W.people) if (p.home === b.id) p.home = -1; n++; }
+    for (const p of members(v)) if (R() < .2) { p.health -= RI(15, 45); p.harm = '사고'; }
+    if (n) addEvent('quake', `집 ${n}채가 무너졌다. 사람들은 다시 처음부터 짓기 시작했다.`, { imp: 2, v: v.id, causes: [e.id] });
+    namePlace(v.x + RI(-4, 4), v.y + RI(-4, 4), 'quake', {}, e);
+  }
+  if (k === 'volcano') {
+    const e = addEvent('volcano', '먼 산이 불을 뿜었다. 하늘이 잿빛으로 덮였다. 한 해 동안 해가 흐릴 것이다.', { imp: 3 });
+    W.active.ash = { id: e.id, until: day() + DPY };
+  }
+}
+function omens() {
+  const d = day();
+  if (!W.eclipse && cool('eclipse', 12) && R() < .006) {
+    W.cool.eclipse = d; const t0 = d * TPD + 6 * 12 + RI(0, 12);
+    W.eclipse = { t0, t1: t0 + 9 };
+    const e = addEvent('eclipse', '한낮에 해가 검게 가려졌다. 새들이 울음을 멈추고, 사람들은 하늘을 올려다보며 떨었다.', { imp: 3 });
+    for (const p of alive()) if (p.traits.faithful > .6 && R() < .5) remember(p, '해가 사라지는 것을 보았다', 3);
+    fulfil('eclipse', e);
+  }
+  if (W.eclipse && W.tick > W.eclipse.t1 + TPD) W.eclipse = null;
+  if (!W.comet && cool('comet', 15) && R() < .004) {
+    W.cool.comet = d; W.comet = { until: d + DPS * 2 };
+    addEvent('comet', '꼬리 달린 별이 밤하늘에 나타났다. 노인들은 불길한 징조라고 수군거렸다.', { imp: 3 });
+    for (const p of alive()) if (ageOf(p) >= 40) p.thoughts.unshift('꼬리 달린 별… 무슨 일이 일어나려는 걸까.');
+  }
+  if (W.comet && d > W.comet.until) W.comet = null;
+}
+function climateDay() {
+  const c = W.climate; if (day() < c.until) return;
+  const r = R(), k = r < .3 ? 'cold' : r < .6 ? 'warm' : 'normal';
+  if (k === c.k) { c.until = day() + DPY * RI(8, 15); return; }
+  c.k = k; c.until = day() + DPY * RI(15, 35); c.since = day();
+  addEvent('climate', { cold: '기나긴 추위의 시대가 시작되었다. 겨울은 길어지고 여름은 짧아질 것이다.', warm: '따뜻한 시대가 찾아왔다. 봄이 일찍 오고 열매가 잘 여문다.', normal: '추위도 더위도 물러가고, 계절이 제자리를 찾았다.' }[k], { imp: 3 });
+}
+const climMul = () => W.climate.k === 'cold' ? .82 : W.climate.k === 'warm' ? 1.15 : 1;
+
+// ---------- the whole day ----------
+function lifeDay() {
+  const d = day();
+  if (!W.animals) genAnimals();
+  runLater();
+  animalsDay();
+  climateDay();
+  omens();
+  prophecyDay();
+  if (W.active.ash && d >= W.active.ash.until) W.active.ash = null;
+  if (R() < .0025) blackSwan();
+  for (const p of W.people) {
+    if (!p.alive) continue;
+    const age = ageOf(p);
+    writeDiary(p);
+    if (p.grief > 0) { p.grief--; if (!p.grief) { remember(p, `${byId(p.griefFor)?.name || '그 사람'}을 떠올려도 이제 덜 아프다`.replace(/(\S+)을 떠올려/, (m, w) => 을를(w) + ' 떠올려'), 1); } }
+    if (p.labor > 0) p.labor--;
+    if (age >= 16 && !p.dream && R() < .1) giveDream(p);
+    if (age >= 16 && !p.habit && !p.noHabit) { if (R() < .55) giveHabit(p); else p.noHabit = true; }
+    if (d % 4 === p.id % 4) dreamsDay(p);
+    // the madman's strange nights
+    if (p.rare === 'mad' && age >= 18 && R() < .004) {
+      const v = vilOf(p);
+      if (R() < .5 && v) { const lost = Math.round(v.stock.food * .3); v.stock.food -= lost; addEvent('mad', `${이가(p.name)} 한밤중에 곳간에 불을 질렀다. 곡식 ${lost}자루가 타 버렸다.`, { imp: 3, who: [p.id], v: p.vil }); for (const q of members(v)) addAff(q, p, -15); }
+      else { addEvent('mad', `${이가(p.name)} 혼잣말을 하며 숲으로 걸어 들어갔다. 다시는 돌아오지 않았다.`, { imp: 3, who: [p.id], v: p.vil, x: p.x, y: p.y }); later({ d: d + 1, k: 'vanish', p: p.id }); }
+    }
+  }
+  for (const v of W.vils) {
+    if (!v.alive) continue;
+    if (!v.eth) v.eth = { xeno: 0, war: 0, sea: 0, pious: 0 };
+    if (d % DPS === 0) v.spec = specOf(v);
+    ritesDay(v); societyDay(v); faithDay(v);
+    if (v.oreFound && has(v, 'tools') && has(v, 'fire') && !has(v, 'metal') && R() < .02 * (members(v).some(p => p.rare === 'genius') ? 2.5 : 1)) {
+      const who = adultsOf(v).sort((a, b) => b.traits.curious - a.traits.curious)[0];
+      if (who) { v.tech.push('metal'); addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH.metal.verb}.`, { imp: 3, who: [who.id], v: v.id }); life(who, '구리를 녹여 쓰는 법을 찾아냄'); }
+    }
+    if (has(v, 'tools') && !has(v, 'medicine') && W.events.some(e => e.type === 'plague' && d - e.d < DPY * 3) && R() < .006 * (members(v).some(p => p.rare === 'genius') ? 2.5 : 1)) {
+      const who = adultsOf(v).sort((a, b) => b.traits.kind - a.traits.kind)[0];
+      if (who) { v.tech.push('medicine'); addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH.medicine.verb}.`, { imp: 3, who: [who.id], v: v.id, causes: [W.events.filter(e => e.type === 'plague').slice(-1)[0]?.id] }); life(who, '약초 다루는 법을 찾아냄'); }
+    }
+  }
+  diploDay();
+}
+
 // ---------- years and their names ----------
-const YEAR_NAMES = { era: '새 시대의 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
   let name = '고요한 해', key = null;
   const tech = top.find(e => e.type === 'tech');
   const plagueDeaths = W.events.some(e => yearOf(e.d) === y && e.type === 'death' && e.text.includes('역병'));
-  const bad = top.find(e => ['famine', 'raid', 'fall', 'wildfire'].includes(e.type) || (e.type === 'plague' && plagueDeaths)) || top.find(e => ['migrate', 'found'].includes(e.type));
+  const bad = top.find(e => ['fleet', 'meteor', 'eclipse', 'volcano', 'war', 'quake', 'climate'].includes(e.type)) || top.find(e => ['famine', 'raid', 'fall', 'wildfire', 'coup', 'split', 'annex', 'locust', 'battle'].includes(e.type) || (e.type === 'plague' && plagueDeaths)) || top.find(e => ['myth', 'prophecy', 'duel', 'pact', 'exile', 'comet', 'migrate', 'found'].includes(e.type));
   const pickE = bad || tech || top[0];
   if (pickE) { key = pickE.type; name = pickE.type === 'tech' ? `${Object.values(TECH).find(t => pickE.text.includes(t.verb))?.name || '발견'}의 해` : YEAR_NAMES[pickE.type] || '고요한 해'; }
   W.years.push({ y, name, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
@@ -1053,11 +2219,26 @@ function tick() {
   W.tick++;
   if (W.tick % TPD === 0) newDay();
   for (const p of W.people) if (p.alive) updPerson(p);
+  animalsTick();
+  if (W.tick % 6 === 0) for (const v of W.vils) if (v.fest && W.tick >= v.fest.t1) endFest(v);
 }
 
 // ---------- snapshots & branches ----------
 function serialize() { return JSON.stringify(W); }
-function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; upgrade(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function upgrade() {
+  const n = MAP_W * MAP_H;
+  for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;
+  W.rid = W.rid || 0; W.mid = W.mid || 0; W.aid = W.aid || 0;
+  if (!W.ore) W.ore = new Array(n).fill(0);
+  if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };
+  if (!W.animals) genAnimals();
+  for (const p of W.people) {
+    const t = p.traits; for (const k of ['ambitious', 'jealous', 'faithful']) if (t[k] === undefined) t[k] = ((p.id * 2654435761 + k.length * 97) >>> 0) % 1000 / 1000;
+    for (const [k, v] of Object.entries({ diary: [], dl: {}, grief: 0, griefFor: 0, scars: 0, nick: '', dream: null, habit: null, heard: [], thefts: 0, labor: 0, rare: '' })) if (p[k] === undefined) p[k] = Array.isArray(v) ? [] : (typeof v === 'object' && v) ? {} : v;
+  }
+  for (const v of W.vils) { v.festN = v.festN || 0; v.riteN = v.riteN || 0; if (!v.eth) v.eth = { xeno: 0, war: 0, sea: 0, pious: 0 }; if (v.faith === undefined) v.faith = -1; if (v.lord === undefined) v.lord = -1; if (v.dogs === undefined) v.dogs = 0; if (v.cem === undefined) v.cem = null; if (v.fest === undefined) v.fest = null; }
+}
 function branchFrom(json, n) {
   load(json); W.branch = n; W.rs = (W.rs ^ (Date.now() & 0x7fffffff) ^ (n * 2654435761)) | 0;
   addEvent('branch', `— 이 시점에서 평행세계 #${n}이 갈라져 나왔다. —`, { imp: 3 });
@@ -1068,7 +2249,8 @@ return {
   MAP_W, MAP_H, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
-  day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa
+  day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
+  DREAMS, HABITS, FEST_TEXT, ANIMAL, ethosWords, lifeStory, disp, pactOf, kinOf, yearWord
 };
 })();
 if (typeof module !== 'undefined') module.exports = Pandora;

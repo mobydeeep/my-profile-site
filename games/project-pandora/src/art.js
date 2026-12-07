@@ -55,11 +55,19 @@ function drawTile(g, W, P, i) {
     }
     return;
   }
+  if (t === T.SWAMP) {
+    const base = s === 3 ? '#9aa6a0' : s === 2 ? '#6a6a3a' : '#4e6a3a';
+    px(g, ox, oy, base, S, S);
+    for (let k = 0; k < 3; k++) { const r = hash(h + k * 71); px(g, ox + (r % 11), oy + ((r >> 4) % 13), s === 3 ? '#c8d8e4' : '#3a5a5a', 5, 2); px(g, ox + (r % 11) + 1, oy + ((r >> 4) % 13), s === 3 ? '#e8f0f6' : '#5a8a8a', 3, 1); }
+    for (let k = 0; k < 4; k++) { const r = hash(h + k * 13 + 7); const x = ox + (r % 14) + 1, y = oy + ((r >> 5) % 10) + 4; px(g, x, y - 3, s === 2 ? '#8a7a3a' : '#5a7a32', 1, 3); if (k % 2) px(g, x, y - 4, '#6a4a2a'); }
+    return;
+  }
   if (t === T.SAND) { px(g, ox, oy, s === 3 ? '#e4e2d6' : '#e8d495', S, S); for (let k = 0; k < 6; k++) { const r = hash(h + k * 13); px(g, ox + (r % 16), oy + ((r >> 4) % 16), k < 3 ? '#cfb874' : '#f6e8b4'); } }
   else if (t === T.MOUNTAIN) {
     px(g, ox, oy, s === 3 ? '#c9d2de' : '#6f6f7c', S, S);
     for (let yy = 0; yy < 14; yy++) { const w = Math.round(yy * .55) + 1; px(g, ox + 8 - w, oy + 1 + yy, '#9a9aa8', w, 1); px(g, ox + 8, oy + 1 + yy, '#5a5a68', w, 1); }
     px(g, ox + 6, oy + 1, '#f2f6fa', 4, 3); px(g, ox + 7, oy + 4, '#f2f6fa', 2, 1);
+    if (W.caves && W.caves.some(c => c.mx === x && c.my === y)) { px(g, ox + 5, oy + 9, '#1b1424', 6, 6); px(g, ox + 6, oy + 8, '#1b1424', 4, 1); px(g, ox + 4, oy + 14, '#5a5a68', 8, 2); }
   } else {
     grassBase(g, ox, oy, s, h);
     if (t === T.FOREST) tree(g, ox, oy, s, h, W.wood[i] <= 2);
@@ -67,6 +75,7 @@ function drawTile(g, W, P, i) {
       const rc = s === 3 ? '#b8c2cc' : '#8c8a84';
       px(g, ox + 2, oy + 8, rc, 6, 5); px(g, ox + 3, oy + 7, rc, 4, 1); px(g, ox + 3, oy + 8, shade(rc, .3), 2, 1); px(g, ox + 7, oy + 9, shade(rc, -.35), 1, 4);
       px(g, ox + 9, oy + 4, rc, 5, 4); px(g, ox + 10, oy + 3, rc, 3, 1); px(g, ox + 10, oy + 4, shade(rc, .3), 2, 1); px(g, ox + 13, oy + 5, shade(rc, -.35), 1, 3);
+      if (W.ore && W.ore[i]) { px(g, ox + 4, oy + 10, '#d8743a', 2, 1); px(g, ox + 11, oy + 6, '#e8945a', 1, 1); px(g, ox + 3, oy + 11, '#b85a2a', 1, 1); }
     }
     if (W.stump[i] > 0 && t === T.GRASS) { px(g, ox + 6, oy + 9, '#7a5634', 4, 3); px(g, ox + 7, oy + 9, '#b08850', 2, 1); }
     const f = W.farm[i];
@@ -94,6 +103,7 @@ function buildTerrain(cache, W, P) {
 const OUTFIT = {
   gather: { top: '#8a6a42', pants: '#4a3a2a' }, chop: { top: '#b23a34', pants: '#2f3a52', plaid: true }, farm: { top: '#6a9a3e', pants: '#6a5030', hat: 'straw' },
   build: { top: '#d08a3a', pants: '#394a5e', apron: true, band: true }, explore: { top: '#3f7a5a', pants: '#5a4a32', hood: true },
+  hunt: { top: '#7a5a3a', pants: '#4a3a2a', fur: true, band: true }, trade: { top: '#2e7a8a', pants: '#3a3a4a', pack: true, hat: 'cap' },
   lead: { top: '#6a42a0', pants: '#3a2a52', robe: true, crown: true }, elder: { top: '#77778a', pants: '#4a4a5a', robe: true, cane: true }, child: { top: '#e07a7a', pants: '#5a5a7a' }
 };
 const CHILD_TINT = ['#e07a7a', '#7ab0e0', '#e0c87a', '#9ad07a', '#c89ae0', '#7ad0c8'];
@@ -101,15 +111,16 @@ const cache = new Map();
 function personSprite(p, P, frame, tool) {
   const age = P.ageOf(p), kind = age < 14 ? 'child' : age >= 62 ? 'elder' : 'adult';
   const job = kind === 'child' ? 'child' : kind === 'elder' ? 'elder' : (p.job || 'gather');
-  const sick = p.sick > 0, dir = p.dir;
-  const key = [p.look.skin, p.look.hair, p.look.style, p.look.tint, p.sex, kind, job, dir, frame, tool, sick].join('|');
+  const sick = p.sick > 0, dir = p.dir, grey = kind === 'adult' ? Math.max(0, Math.min(3, Math.floor((age - 42) / 6))) : 0, scar = Math.min(2, p.scars || 0);
+  const key = [p.look.skin, p.look.hair, p.look.style, p.look.tint, p.sex, kind, job, dir, frame, tool, sick, grey, scar].join('|');
   if (cache.has(key)) return cache.get(key);
   const grid = Array.from({ length: 16 }, () => new Array(16).fill(null));
   const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < 16 && y < 16) grid[y][x] = c; };
   const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
-  const o = { ...OUTFIT[job] }; if (job === 'child') o.top = CHILD_TINT[p.look.tint % 6];
+  const o = { ...(OUTFIT[job] || OUTFIT.gather) }; if (job === 'child') o.top = CHILD_TINT[p.look.tint % 6];
   const skin = sick ? shade(p.look.skin, .25) : p.look.skin, skinD = shade(skin, -.18);
-  const hair = kind === 'elder' ? '#c9c9cf' : p.look.hair, hairD = shade(hair, -.3), hairL = shade(hair, .25);
+  const mixHex = (a, b, f) => { const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16); const c = [16, 8, 0].map(sh => Math.round(((A >> sh) & 255) * (1 - f) + ((B >> sh) & 255) * f)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+  const hair = kind === 'elder' ? '#c9c9cf' : grey ? mixHex(p.look.hair, '#b8b8c0', grey * .28) : p.look.hair, hairD = shade(hair, -.3), hairL = grey ? '#e0e0e6' : shade(hair, .25);
   const top = o.top, topD = shade(top, -.25), topL = shade(top, .2), pants = o.pants;
   const skirt = (p.sex === 'f' && !['explore', 'build', 'chop'].includes(job) && kind !== 'child') || o.robe;
   const side = dir === 1 || dir === 2;
@@ -181,12 +192,16 @@ function personSprite(p, P, frame, tool) {
     const ey = h0 + 3; set(6, ey, '#2a1d1d'); set(9, ey, '#2a1d1d'); set(6, ey - 1, hairD === skin ? skinD : shade(skin, -.12)); set(9, ey - 1, shade(skin, -.12));
     if (p.sex === 'f' || kind === 'child') { set(5, ey + 1, '#f2a6a0'); set(10, ey + 1, '#f2a6a0'); }
     if (kind === 'elder' && p.sex === 'm') { rect(6, ey + 2, 9, h1 + 1, '#e4e4ea'); }   // beard
+    if (scar) { set(10, ey - 1, '#a0504a'); set(9, ey + 1, '#a0504a'); if (scar > 1) set(5, ey + 2, '#a0504a'); }
   }
   // headwear
   if (o.hat === 'straw') { const c = '#e2c46a'; rect(3, h0, 12, h0, c); rect(5, h0 - 2, 10, h0 - 1, c); rect(5, h0 - 1, 10, h0 - 1, '#b8923a'); }
   if (o.hood) { const c = top, cd = topD; rect(4, h0 - 1, 11, h0, c); set(4, h0 + 1, c); set(11, h0 + 1, c); set(4, h0 + 2, cd); set(11, h0 + 2, cd); if (dir === 3) rect(4, h0 - 1, 11, h1 + 2, c); if (side) rect(dir === 1 ? 8 : 4, h0 + 1, dir === 1 ? 11 : 7, h1, c); }
   if (o.crown) { rect(5, h0 - 1, 10, h0 - 1, '#f0c040'); set(5, h0 - 2, '#f0c040'); set(10, h0 - 2, '#f0c040'); set(7, h0 - 2, '#f0c040'); set(8, h0 - 2, '#f0c040'); if (dir !== 3) set(7, h0 - 1, '#e23b52'); }
-  if (o.band && dir !== 3) rect(4, h0 + 1, 11, h0 + 1, '#c84a3a');
+  if (o.band && dir !== 3) rect(4, h0 + 1, 11, h0 + 1, job === 'hunt' ? '#3a6a3a' : '#c84a3a');
+  if (o.hat === 'cap') { rect(4, h0 - 1, 11, h0, '#c8863a'); set(dir === 1 ? 3 : 12, h0, '#c8863a'); }
+  if (o.fur) { rect(bx0, Y.b0, bx1, Y.b0, '#d8c8a8'); set(bx0, Y.b0 + 1, '#d8c8a8'); set(bx1, Y.b0 + 1, '#d8c8a8'); }
+  if (o.pack && dir !== 0) { rect(side ? (dir === 1 ? 10 : 3) : 5, Y.b0, side ? (dir === 1 ? 12 : 5) : 10, Y.b0 + 3, '#8a6034'); }
   // outline
   const filled = grid.map(r => r.map(c => !!c));
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -202,6 +217,7 @@ function personSprite(p, P, frame, tool) {
   if (tool === 'hammer') T([[hx, hy - (up ? 1 : 0), wood], [hx, hy - (up ? 2 : 1), wood], [hx - 1, hy - (up ? 3 : 2), '#7a7a86'], [hx, hy - (up ? 3 : 2), '#7a7a86'], [hx + 1, hy - (up ? 3 : 2), '#7a7a86']]);
   if (tool === 'rod') { const d = dir === 1 ? -1 : 1; T([[hx, hy, wood], [hx + d, hy - 1, wood], [hx + 2 * d, hy - 2, wood], [hx + 3 * d, hy - 3, wood], [hx + 3 * d, hy - 2, '#e8e8f0'], [hx + 3 * d, hy - 1, '#e8e8f0']]); }
   if (tool === 'basket') T([[hx - 1, hy, '#b0804a'], [hx, hy, '#c8965a'], [hx + 1, hy, '#b0804a'], [hx - 1, hy + 1, '#8a6034'], [hx, hy + 1, '#b0804a'], [hx + 1, hy + 1, '#8a6034'], [hx, hy - 1, '#e23b52']]);
+  if (tool === 'spear') { const d = dir === 1 ? -1 : 1; T([[hx, hy + 1, wood], [hx, hy, wood], [hx, hy - 1, wood], [hx, hy - 2, wood], [hx, hy - 3, wood], [hx, hy - 4, metal], [hx, hy - 5, metal]]); }
   if (tool === 'wood') T([[hx - 1, hy, '#8a5a30'], [hx, hy, '#a8743a'], [hx + 1, hy, '#8a5a30'], [hx - 1, hy - 1, '#a8743a'], [hx, hy - 1, '#8a5a30'], [hx + 1, hy - 1, '#a8743a']]);
   if (o.cane && kind === 'elder' && dir !== 3) { const cx = side ? (dir === 1 ? 4 : 11) : 13; for (let y = Y.b0 + 2; y <= 15; y++) set(cx, y, '#7a5030'); set(cx, Y.b0 + 1, '#5a3a20'); }
   const c = canvas(16, 16), g = c.getContext('2d');
@@ -212,8 +228,25 @@ function personSprite(p, P, frame, tool) {
 }
 
 // ---------------- buildings ----------------
-function building(g, b, x, y, t, color, lit) {
+function building(g, b, x, y, t, color, lit, age = 0) {
   const P = (dx, dy, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x + dx, y + dy, w, h); };
+  if (b.type === 'grave') {
+    P(5, 6, '#8a8a96', 6, 8); P(6, 5, '#8a8a96', 4, 1); P(6, 6, '#b0b0bc', 2, 6); P(10, 7, '#5a5a68', 1, 7);
+    P(7, 8, '#5a5a68', 2, 1); P(7, 10, '#5a5a68', 2, 1); P(4, 14, OUT, 8, 1); P(3, 13, '#5a7a3a', 2, 1); P(11, 13, '#5a7a3a', 2, 1);
+    if (b.flower) { P(4, 12, '#f28fb5'); P(12, 12, '#f4d03f'); }
+    return;
+  }
+  if (b.type === 'shrine') {
+    P(3, 9, '#7a5a3a', 10, 6); P(4, 10, '#5a3a20', 2, 5); P(10, 10, '#5a3a20', 2, 5);
+    for (let r = 0; r < 5; r++) P(2 + (4 - r), 4 + r, color, 12 - 2 * (4 - r), 1); P(1, 8, shade(color, -.4), 14, 1); P(0, 3, shade(color, -.2), 3, 1); P(13, 3, shade(color, -.2), 3, 1);
+    P(7, 11, lit ? '#ffd86a' : '#f0c040', 2, 2); P(2, 15, OUT, 12, 1);
+    return;
+  }
+  if (b.type === 'ruin') {
+    P(2, 9, '#7a6a5a', 3, 6); P(11, 7, '#7a6a5a', 3, 8); P(5, 13, '#8a7a6a', 6, 2); P(3, 8, '#9a8a7a', 1, 1); P(12, 6, '#9a8a7a', 1, 1);
+    P(6, 12, '#5a7a3a', 2, 1); P(9, 11, '#5a7a3a', 1, 2); P(2, 15, OUT, 12, 1);
+    return;
+  }
   if (b.type === 'hut') {
     for (let r = 0; r < 10; r++) { const w = 2 + r; P(8 - w / 2, 2 + r, r % 3 === 2 ? '#a8843e' : '#cba45a', w, 1); }
     P(3, 12, '#9a7a3a', 10, 3); P(7, 11, '#3a2a1a', 3, 4); P(2, 15, OUT, 12, 1);
@@ -224,6 +257,8 @@ function building(g, b, x, y, t, color, lit) {
     P(1, 7, shade(color, -.35), 14, 1); P(7, 1, shade(color, .3), 2, 1);
     P(6, 11, '#5a3a20', 3, 4); P(10, 9, lit ? '#ffd86a' : '#3a3a4a', 2, 2); P(3, 9, lit ? '#ffd86a' : '#3a3a4a', 2, 2);
     P(1, 15, OUT, 14, 1);
+    if (age > 25) { P(2, 13, '#6a7a3a', 2, 2); P(12, 12, '#6a7a3a', 1, 3); P(4, 4, shade(color, -.25), 2, 1); P(9, 3, shade(color, -.25), 1, 1); }
+    if (age > 45) { P(3, 10, '#7a5a3a', 1, 1); P(11, 13, '#5a6a2a', 2, 2); }
   } else if (b.type === 'granary') {
     P(1, 7, '#9a9aa4', 14, 8); for (let k = 0; k < 4; k++) P(1 + k * 4, 10 + (k % 2), '#7a7a86', 3, 1);
     for (let r = 0; r < 7; r++) P(7 - r, r, color, 2 + 2 * r, 1); P(0, 7, shade(color, -.4), 16, 1);
@@ -250,7 +285,8 @@ function stock(g, v, x, y) {
 // ---------------- emote balloons ----------------
 const ICON = {
   '♥': ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], '!': ['..r..', '..r..', '..r..', '.....', '..r..'],
-  '…': ['.....', '.....', '.....', '.....', 'k.k.k'], 'z': ['bbbb.', '..b..', '.b...', 'bbbb.', '.....'], '💢': ['r.r.r', '.rrr.', 'rr.rr', '.rrr.', 'r.r.r']
+  '…': ['.....', '.....', '.....', '.....', 'k.k.k'], 'z': ['bbbb.', '..b..', '.b...', 'bbbb.', '.....'], '💢': ['r.r.r', '.rrr.', 'rr.rr', '.rrr.', 'r.r.r'],
+  'tear': ['..b..', '.bbb.', 'bbbbb', 'bbbbb', '.bbb.'], '♪': ['..kkk', '..k.k', '..k..', 'kkk..', 'kk...']
 };
 function balloon(g, e, x, y) {
   const icon = ICON[e]; if (!icon) return;
@@ -258,6 +294,43 @@ function balloon(g, e, x, y) {
   const col = { r: '#e23b52', k: '#2a2a3a', b: '#3a7ad8' };
   icon.forEach((row, yy) => [...row].forEach((c, xx) => { if (c !== '.') { g.fillStyle = col[c]; g.fillRect(x + 1 + xx, y + 1 + yy, 1, 1); } }));
 }
+
+// ---------------- animals ----------------
+const AN = {
+  deer: { body: '#a8743a', dark: '#7a4e24', belly: '#e8d4b0' }, rabbit: { body: '#e8e4dc', dark: '#b8b0a4', belly: '#ffffff' },
+  wolf: { body: '#7a7a86', dark: '#4a4a56', belly: '#b8b8c4' }, bear: { body: '#5a3a24', dark: '#3a2414', belly: '#7a5a3a' }, dog: { body: '#c8964a', dark: '#8a6430', belly: '#f0dcb0' }
+};
+function animalSprite(k, dir, frame) {
+  const key = 'a|' + k + dir + frame; if (cache.has(key)) return cache.get(key);
+  const c = canvas(16, 16), g = c.getContext('2d'), C = AN[k];
+  const P = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const flip = dir === 1;
+  g.save(); if (flip) { g.translate(16, 0); g.scale(-1, 1); }
+  const leg = frame ? 1 : 0;
+  if (k === 'rabbit') {
+    P(5, 10, C.body, 6, 4); P(9, 8, C.body, 3, 3); P(10, 5, C.body, 1, 3); P(11, 5, C.dark, 1, 3); P(11, 9, '#1b1424'); P(4, 11, '#fff', 1, 2); P(6, 14, C.dark, 2, 1); P(9, 14 - leg, C.dark, 2, 1);
+  } else if (k === 'deer' || k === 'wolf' || k === 'dog') {
+    const small = k === 'dog';
+    const y0 = small ? 8 : 6;
+    P(3, y0 + 2, C.body, 9, 4); P(3, y0 + 5, C.belly, 9, 1);
+    P(11, y0, C.body, 3, 4); P(14, y0 + 2, C.dark, 1, 1); P(12, y0 + 1, '#1b1424');
+    if (k === 'deer') { P(11, y0 - 3, C.dark, 1, 3); P(13, y0 - 3, C.dark, 1, 3); P(10, y0 - 3, C.dark); P(14, y0 - 3, C.dark); P(4, y0 + 2, '#f0e0c0'); P(6, y0 + 3, '#f0e0c0'); }
+    else { P(11, y0 - 1, C.dark, 1, 1); P(13, y0 - 1, C.dark, 1, 1); P(1, y0 + 1, C.body, 2, 2); P(0, y0, C.dark); }
+    const ly = y0 + 6;
+    P(4, ly, C.dark, 1, 3 - leg); P(6, ly, C.dark, 1, 2 + leg); P(9, ly, C.dark, 1, 3 - leg); P(11, ly, C.dark, 1, 2 + leg);
+  } else if (k === 'bear') {
+    P(2, 5, C.body, 11, 7); P(3, 4, C.body, 9, 1); P(11, 3, C.body, 4, 5); P(11, 2, C.dark, 1, 1); P(14, 2, C.dark, 1, 1); P(14, 5, '#1b1424'); P(13, 4, '#1b1424');
+    P(3, 12, C.dark, 2, 3 - leg); P(6, 12, C.dark, 2, 2 + leg); P(9, 12, C.dark, 2, 3 - leg); P(12, 8, C.belly, 2, 2);
+  }
+  g.restore();
+  // outline
+  const d = g.getImageData(0, 0, 16, 16).data, o = canvas(16, 16), og = o.getContext('2d');
+  og.fillStyle = OUT;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (d[(y * 16 + x) * 4 + 3]) continue; const n = (xx, yy) => xx >= 0 && yy >= 0 && xx < 16 && yy < 16 && d[(yy * 16 + xx) * 4 + 3]; if (n(x - 1, y) || n(x + 1, y) || n(x, y - 1) || n(x, y + 1)) og.fillRect(x, y, 1, 1); }
+  og.drawImage(c, 0, 0);
+  cache.set(key, o); return o;
+}
+function sapling(g, x, y) { g.fillStyle = '#6a4a2a'; g.fillRect(x + 7, y + 9, 1, 5); g.fillStyle = '#5fbf3a'; g.fillRect(x + 5, y + 7, 2, 2); g.fillRect(x + 8, y + 6, 2, 2); g.fillRect(x + 7, y + 5, 1, 2); }
 
 // ================================================================
 // ERA ART — 시대별 주민(PandoraPeople)과 건물·말풍선(PandoraArt) 시트.
@@ -268,7 +341,7 @@ let packReady = false;
 const packLoad = PACK ? PandoraArt.load().then(() => { packReady = true; }) : Promise.resolve();
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const HAIR_MAP = { short: 'short', spiky: 'spiky', messy: 'messy', long: 'long', braid: 'long', bob: 'short', pony: 'bun' };
-const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', lead: 'leader' };
+const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader' };
 const eraCache = new Map();
 function eraOf(v, P) {
   if (!v) return 'stone';
@@ -308,6 +381,7 @@ function personSpriteTall(p, P, frame, tool, moving, era) {
   if (tool === 'hammer') T([[hx, hy - (up ? 1 : 0), wood], [hx, hy - (up ? 2 : 1), wood], [hx - 1, hy - (up ? 3 : 2), '#7a7a86'], [hx, hy - (up ? 3 : 2), '#7a7a86'], [hx + 1, hy - (up ? 3 : 2), '#7a7a86']]);
   if (tool === 'rod') T([[hx, hy, wood], [hx + s, hy - 1, wood], [hx + 2 * s, hy - 2, wood], [hx + 3 * s, hy - 3, wood], [hx + 3 * s, hy - 2, '#e8e8f0'], [hx + 3 * s, hy - 1, '#e8e8f0']]);
   if (tool === 'basket') T([[hx - 1, hy, '#b0804a'], [hx, hy, '#c8965a'], [hx + 1, hy, '#b0804a'], [hx - 1, hy + 1, '#8a6034'], [hx, hy + 1, '#b0804a'], [hx + 1, hy + 1, '#8a6034'], [hx, hy - 1, '#e23b52']]);
+  if (tool === 'spear') T([[hx, hy + 1, wood], [hx, hy, wood], [hx, hy - 1, wood], [hx, hy - 2, wood], [hx, hy - 3, wood], [hx, hy - 4, metal], [hx, hy - 5, metal]]);
   if (tool === 'wood') T([[hx - 1, hy, '#8a5a30'], [hx, hy, '#a8743a'], [hx + 1, hy, '#8a5a30'], [hx - 1, hy - 1, '#a8743a'], [hx, hy - 1, '#8a5a30'], [hx + 1, hy - 1, '#a8743a']]);
   if (elder && dir !== 3) { const cx = side ? (dir === 1 ? 2 : 13) : 14; for (let yy = 14; yy <= 23; yy++) set(cx, yy, '#7a5030'); set(cx, 13, '#5a3a20'); }
   if (tallCache.size > 4000) tallCache.clear();
@@ -369,7 +443,7 @@ function buildingAny(g, b, v, P, x, y, t, lit) {
   const l = LANDMARK_ART[b.type]; if (l) return PandoraArt.drawBottom(g, l[0], l[1], cx, by + 1);
   return building(g, b, x, y - 2, t, color, lit);
 }
-const BALLOON = { '♥': 'heart', '!': 'exclaim', '…': 'dots', 'z': 'sleep', '💢': 'anger', '?': 'question', '♪': 'note' };
+const BALLOON = { '♥': 'heart', '!': 'exclaim', '…': 'dots', 'z': 'sleep', '💢': 'anger', '?': 'question', '♪': 'note' };   // 'tear' falls back to the drawn balloon
 function balloonAny(g, e, x, y) {
   if (PACK && packReady && BALLOON[e]) return PandoraArt.draw(g, 'ui', 'balloon_' + BALLOON[e], x, y);
   return balloon(g, e, x + 3, y + 3);
@@ -383,7 +457,7 @@ function iconURL(name) {
   iconCache.set(name, u); return u;
 }
 
-return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon,
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, sapling,
   PACK, ready: () => packReady, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;
