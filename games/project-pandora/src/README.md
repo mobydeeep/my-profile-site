@@ -24,3 +24,5 @@ Roads and railways: every step wears the ground (`W.wear`); a much-walked tile b
 Terrain rules: nights on snow fields are colder and snow makes people hungrier; deserts far from water drain strength (death by thirst is possible); swamps can give fever, but caring for the sick near a swamp heals faster (herbs); fields near a volcano yield a third more.
 
 Speed: person objects are kept in one shape (`reshape`), and "who is near" uses an 8×8-tile grid; about 2.2ms per tick at ~780 people.
+
+Cities: from the medieval age a village of 15+ may peacefully merge a smaller friendly neighbour within 11 tiles (its people, houses, fields, stores, rails and knowledge join; its name lives on as a district). A village of 60+ in the industrial age or later becomes a city (◆ on the map). People gone for sixty years leave the save unless an event, prophecy, nickname, rare gift or a living child still points to them, so long worlds stay around 5–6MB before compression.

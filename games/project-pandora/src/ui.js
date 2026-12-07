@@ -209,7 +209,7 @@ function draw(t) {
     for (const r of W.ruins || []) { const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S - 2) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
-  for (const v of W.vils) if (v.alive) label(`${v.name} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
+  for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
   if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
   if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
 }

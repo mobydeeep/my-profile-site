@@ -1084,7 +1084,7 @@ function trainsTick() {
   }
 }
 function newDay() {
-  if (day() % DPY === 0) reshape();
+  if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
   const d = day(), s = seasonOf(d);
   if (d % DPS === 0) {
@@ -1302,6 +1302,7 @@ function villageDay(v) {
     if (sp) v.queue.push({ qid: ++W.bid * 1000, type: t, x: sp[0], y: sp[1], wood: 12, stone: 10, need: 90, prog: 0 });
   }
   famineDay(v, m);
+  urbanDay(v, m);
   // homes of families that left
   for (const p of m) if (p.home >= 0) { const b = bldById(p.home); if (!b || b.vil !== v.id) p.home = -1; }
 }
@@ -1366,7 +1367,7 @@ function techDay(v, m) {
   const try_ = (k, chance, cause) => {
     if (has(v, k)) return;
     // later ages: the whole world shares one pace, however many villages there are
-    const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t))).length) : 1;
+    const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
     if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
@@ -2308,6 +2309,49 @@ function annex(lord, v) {
   fallVillage(v, '흡수');
 }
 
+// ---------- cities: a big village swallows its small neighbours peacefully and becomes a city ----------
+function urbanDay(v, m) {
+  if (!v.alive) return;
+  if (!v.city && m.length >= 60 && eraIdx(v) >= 3) {
+    v.city = true;
+    addEvent('city', `${이가(v.name)} 도시가 되었다. 골목마다 낯선 얼굴이 오가고, 밤에도 불빛이 꺼지지 않는다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+    for (const p of m) if (R() < .2) remember(p, `${v.name}이 도시가 되던 해를 기억한다`, 2);
+  }
+  if (eraIdx(v) < 2 || m.length < 15 || R() > .05) return;
+  const war = (a, b) => W.wars.some(w => !w.over && ((w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id)));
+  const o = W.vils.find(o => o !== v && o.alive && dist(o.x, o.y, v.x, v.y) <= 11 && members(o).length <= m.length * .8 && (relation(v, o) >= 0 || o.lord === v.id) && !war(v, o) && v.lord !== o.id);
+  if (o) mergeInto(v, o);
+}
+function mergeInto(big, small) {
+  const sm = members(small).slice();
+  for (const p of sm) { p.vil = big.id; bump(); life(p, `${이가(small.name)} ${big.name}에 합쳐져 한 고을이 됨`); }
+  for (const b of W.blds) if (b.vil === small.id) b.vil = big.id;
+  for (let i = 0; i < W.farm.length; i++) if (W.farm[i] && W.farm[i].vil === small.id) W.farm[i].vil = big.id;
+  for (const k of Object.keys(small.stock)) big.stock[k] = (big.stock[k] || 0) + small.stock[k];
+  for (const t of small.tech) if (!big.tech.includes(t)) big.tech.push(t);
+  for (const q of small.queue || []) big.queue.push(q);
+  for (const r of W.rails) { if (r.a === small.id) r.a = big.id; if (r.b === small.id) r.b = big.id; }
+  for (const r of W.routes) { if (r.a === small.id) r.a = big.id; if (r.b === small.id) r.b = big.id; }
+  W.rails = W.rails.filter(r => r.a !== r.b); W.routes = W.routes.filter(r => r.a !== r.b);
+  W.pacts = W.pacts.filter(x => x.a !== small.id && x.b !== small.id);
+  for (const w of W.wars) if (w.a === small.id || w.b === small.id) w.over = true;
+  for (const o of W.vils) if (o.lord === small.id) o.lord = big.id;
+  small.alive = false; small.merged = big.id; small.queue = []; small.leader = -1; small.stock = { food: 0, wood: 0, stone: 0 };
+  big.districts = (big.districts || []).concat(small.name);
+  addEvent('merge', `${과와(small.name)} ${이가(big.name)} 하나로 합쳐졌다. 이제 ${small.name}은(는) ${big.name}의 한 동네 이름으로 남는다.`.replace('은(는)', josa(small.name, '은', '는')), { imp: 3, who: sm.slice(0, 2).map(p => p.id), v: big.id, x: small.x, y: small.y });
+}
+// people gone for sixty years leave the save unless someone still tells their story
+function pruneDead() {
+  const gone = day() - DPY * 60; if (gone <= 0) return;
+  const keep = new Set();
+  for (const e of W.events) if (e.who) for (const id of e.who) keep.add(id);
+  for (const x of W.prophecies) keep.add(x.pid);
+  for (const p of alive()) { for (const id of p.parents) keep.add(id); if (p.lastPartner >= 0) keep.add(p.lastPartner); }
+  const before = W.people.length;
+  W.people = W.people.filter(p => p.alive || p.died >= gone || keep.has(p.id) || p.nick || p.rare);
+  if (W.people.length !== before) { idN = -1; bump(); }
+}
+
 // ---------- ruins ----------
 function fallVillage(v, why) {
   v.alive = false;
@@ -2531,7 +2575,7 @@ function lifeDay() {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
@@ -3767,7 +3811,7 @@ function draw(t) {
     for (const r of W.ruins || []) { const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S - 2) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
-  for (const v of W.vils) if (v.alive) label(`${v.name} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
+  for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
   if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
   if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
 }
