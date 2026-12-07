@@ -29,17 +29,23 @@ const STORIES = [{
 }];
 
 async function loadWorks() {
+    const file = JSON.parse(await fs.readFile(path.join(ROOT, 'works.json'), 'utf8'));
+    // same rule as the site: works added to works.json later are merged in, unless the admin list has already had them
+    const merge = (base) => {
+        const seen = new Set([...(base.seen || []), ...base.items.map(it => it.id)]);
+        return { ...base, items: [...base.items, ...file.items.filter(it => !seen.has(it.id))] };
+    };
     try {
         const ctl = AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
         const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/meta/profile-works?key=${FB.apiKey}`, { signal: ctl });
         if (r.ok) {
             const txt = (await r.json())?.fields?.json?.stringValue;
-            if (txt) { console.log('works: Firestore'); return JSON.parse(txt); }
+            if (txt) { console.log('works: Firestore + new in works.json'); return merge(JSON.parse(txt)); }
         }
         console.log('works: Firestore answered', r.status);
     } catch (e) { console.log('works: Firestore unreachable,', e.message); }
     console.log('works: works.json');
-    return JSON.parse(await fs.readFile(path.join(ROOT, 'works.json'), 'utf8'));
+    return file;
 }
 
 const FONTS = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">

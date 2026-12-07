@@ -77,21 +77,37 @@
         set('[data-stat="live"]', open.length);
     }
 
+    // Works added to works.json after the admin list was saved are merged in.
+    // `seen` (kept with the admin list) remembers every id the admin has had, so a work deleted there stays deleted.
+    let fileIds = [];
+    function mergeNew(base, file) {
+        if (!file || !Array.isArray(file.items)) return base;
+        fileIds = file.items.map(it => it.id);
+        const seen = new Set([...(base.seen || []), ...base.items.map(it => it.id)]);
+        const add = file.items.filter(it => !seen.has(it.id));
+        if (!add.length) return base;
+        const cats = [...base.categories];
+        for (const c of file.categories || []) if (!cats.some(x => x.id === c.id)) cats.push(c);
+        return { ...base, categories: cats, items: [...base.items, ...add] };
+    }
     async function load() {
+        let saved = null, file = null;
         // 1) the list saved from the admin screen
         try {
             const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/${DOC.col}/${DOC.id}?key=${FB.apiKey}`, { cache: 'no-store' });
             if (r.ok) {
                 const doc = await r.json();
                 const txt = doc.fields && doc.fields.json && doc.fields.json.stringValue;
-                if (txt) return JSON.parse(txt);
+                if (txt) saved = JSON.parse(txt);
             }
         } catch { }
         // 2) the list shipped with the site
         try {
             const r = await fetch(`${FILE}?v=${Date.now()}`, { cache: 'no-store' });
-            if (r.ok) return await r.json();
+            if (r.ok) file = await r.json();
         } catch { }
+        if (saved) return mergeNew(saved, file);
+        if (file) return file;
         return JSON.parse(document.getElementById('works-fallback').textContent);
     }
 
@@ -226,7 +242,7 @@
                 who.textContent = user.email + ' 로 로그인됨';
                 status.textContent = '저장 중…';
                 await fbApp.firestore().collection(DOC.col).doc(DOC.id).set({
-                    json: JSON.stringify(work), updatedAt: new Date().toISOString()
+                    json: JSON.stringify({ ...work, seen: [...new Set([...(work.seen || []), ...work.items.map(it => it.id), ...fileIds])] }), updatedAt: new Date().toISOString()
                 });
                 data = work;
                 status.textContent = '저장했습니다. 바로 모든 방문자에게 반영됩니다. 새로고침합니다…';

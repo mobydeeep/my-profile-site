@@ -220,6 +220,25 @@
             route.forEach(([x, y], i) => { s += `<circle cx="${f(x)}" cy="${f(y)}" r="16" fill="${c[0]}" stroke="${c[2]}" stroke-width="2.5"/><text x="${f(x)}" y="${f(y + 5)}" text-anchor="middle" font-family="Montserrat, sans-serif" font-size="14" font-weight="600" fill="#fff">${i + 1}</text>`; });
             return s;
         },
+        // a maze, the cursor now and its echo from five seconds ago
+        'time-echo'(r, c) {
+            let s = '';
+            const x0 = 560, y0 = 90, cw = 56, cols = 10, rows = 8;
+            s += `<rect x="${x0 - 8}" y="${y0 - 8}" width="${cols * cw + 16}" height="${rows * cw + 16}" rx="18" fill="${c[0]}" fill-opacity=".35" stroke="#fff" stroke-opacity=".25"/>`;
+            for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+                const x = x0 + i * cw, y = y0 + j * cw, k = r();
+                if (k < .38) s += `<line x1="${x}" y1="${y}" x2="${x + cw}" y2="${y}" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>`;
+                else if (k < .72) s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + cw}" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>`;
+            }
+            const cur = (x, y, sc, fill, stroke, dash) => `<path transform="translate(${x} ${y}) scale(${sc})" d="M-8 -13 L-8 19 L1 12 L9 28 L17 24 L10 9 L23 8 Z" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"${dash ? ' stroke-dasharray="5 4"' : ''}/>`;
+            const ax = x0 + cw * 2.5, ay = y0 + cw * 5.5, bx = x0 + cw * 7.5, by = y0 + cw * 2.5;
+            s += `<path d="M ${ax} ${ay} C ${ax + 80} ${ay - 160}, ${bx - 140} ${by + 140}, ${bx} ${by}" fill="none" stroke="#ff7a85" stroke-opacity=".7" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>`;
+            for (let k = 1; k <= 3; k++) s += `<circle cx="${ax}" cy="${ay}" r="${18 + k * 16}" fill="none" stroke="#fff" stroke-opacity="${(.5 - k * .13).toFixed(2)}" stroke-dasharray="4 7"/>`;
+            s += cur(ax, ay, 1.7, 'rgba(255,255,255,.75)', c[0], true);
+            s += `<circle cx="${bx}" cy="${by}" r="40" fill="#ff5a68" opacity=".18"/>` + cur(bx, by, 1.8, '#ff5a68', '#fff');
+            s += `<text x="${ax + 22}" y="${ay - 34}" font-family="Montserrat, sans-serif" font-size="18" font-weight="600" fill="#fff" opacity=".8" letter-spacing="2">T−5s</text>`;
+            return s;
+        },
         // a checklist
         todo(r, c) {
             let s = `<rect x="620" y="70" width="460" height="490" rx="34" fill="${c[0]}" fill-opacity=".45" stroke="#fff" stroke-opacity=".3"/>`;
