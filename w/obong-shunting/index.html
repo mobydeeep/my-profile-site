@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>입환게임 — MOBYDEEEP</title>
+<meta name="description" content="복잡한 작업 절차를 단계별 미션으로 익히는 교육용 시뮬레이션. 안전 등급 평가와 실시간 랭킹을 담았습니다.">
+<link rel="canonical" href="https://mobydeeep.github.io/my-profile-site/w/obong-shunting/">
+<meta name="theme-color" content="#0b1d3a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MOBYDEEEP">
+<meta property="og:title" content="입환게임 — MOBYDEEEP">
+<meta property="og:description" content="복잡한 작업 절차를 단계별 미션으로 익히는 교육용 시뮬레이션. 안전 등급 평가와 실시간 랭킹을 담았습니다.">
+<meta property="og:url" content="https://mobydeeep.github.io/my-profile-site/w/obong-shunting/">
+<meta property="og:image" content="https://mobydeeep.github.io/my-profile-site/og/obong-shunting.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="64x64" href="../../assets/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/600.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0b1d3a;--deep:#06122a;--sky:#8dbcf0;--ocean:#2f6fc4;--gray:#5b6476;--line:#e3e8f0;--grad:linear-gradient(100deg,#0b1d3a,#2f6fc4 55%,#8dbcf0)}
+body{font-family:"Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", system-ui, sans-serif;color:var(--navy);background:linear-gradient(180deg,#f4f8fd,#fff 40%);min-height:100vh;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.top{display:flex;align-items:center;justify-content:space-between;max-width:980px;margin:0 auto;padding:22px 22px 0}
+.brand{display:flex;align-items:center;gap:12px;font-family:Montserrat, "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", system-ui, sans-serif;font-weight:600;font-size:.95rem;letter-spacing:.32em}
+.brand img{width:38px;height:auto}.brand b{font-weight:600;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top .all{font-size:.85rem;font-weight:700;color:var(--gray)}
+main{max-width:980px;margin:0 auto;padding:26px 22px 70px}
+.cover{position:relative;aspect-ratio:1.91/1;border-radius:26px;overflow:hidden;box-shadow:0 30px 70px -30px rgba(11,29,58,.55)}
+.cover svg{position:absolute;inset:0;width:100%;height:100%}
+.cover .lab{position:absolute;left:24px;bottom:18px;font-family:Montserrat, "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", system-ui, sans-serif;font-size:.7rem;letter-spacing:.35em;color:rgba(255,255,255,.8)}
+.cover .st{position:absolute;right:20px;top:18px;font-size:.75rem;font-weight:800;letter-spacing:.06em;padding:6px 12px;border-radius:999px;color:#fff;background:#e0566b}
+.cover .st.dev{background:var(--grad)}
+.info{display:grid;grid-template-columns:1fr auto;gap:28px;align-items:end;margin-top:34px}
+.kicker{font-family:Montserrat, "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", system-ui, sans-serif;font-size:.72rem;letter-spacing:.3em;color:var(--ocean)}
+h1{margin-top:10px;font-size:clamp(2rem,6vw,3.2rem);font-weight:800;letter-spacing:-.03em;line-height:1.15}
+h1 small{display:block;margin-top:6px;font-family:Montserrat, "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", system-ui, sans-serif;font-size:.38em;font-weight:500;letter-spacing:.4em;color:var(--gray)}
+.desc{margin-top:18px;font-size:1.05rem;line-height:1.8;color:#3c4558;word-break:keep-all;max-width:620px}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:20px}.tags span{font-size:.78rem;font-weight:700;padding:5px 11px;border-radius:9px;background:#eef2f8;color:#454a5a}
+.acts{display:flex;flex-direction:column;gap:10px;min-width:220px}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:15px 22px;border-radius:999px;font-weight:800;font-size:.98rem;transition:transform .3s,box-shadow .3s}
+.btn.pri{color:#fff;background:var(--grad);box-shadow:0 14px 30px -12px rgba(47,111,196,.7)}
+.btn.sec{border:1.5px solid var(--line);background:#fff}
+.btn:hover{transform:translateY(-2px)}
+.btn.share.done::after{content:" ✓"}
+footer{text-align:center;padding:0 0 40px;font-family:Montserrat, "Pretendard Variable", Pretendard, "Noto Sans CJK KR", "Noto Sans KR", system-ui, sans-serif;font-size:.7rem;letter-spacing:.4em;color:#9aa3b5}
+@media (max-width:720px){.info{grid-template-columns:1fr}.acts{min-width:0}.cover{border-radius:20px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../../"><img src="../../assets/tail.png" alt=""><span>MOBY<b>DEEE</b>P</span></a>
+  <a class="all" href="../../?w=obong-shunting#works">모든 작업물 →</a>
+</header>
+<main>
+  <div class="cover"><svg class="cover-art" viewBox="0 0 1200 630" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="입환게임">
+<defs>
+<linearGradient id="cv1lda7t5b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1b36"/><stop offset="1" stop-color="#4f8fdc"/></linearGradient>
+<radialGradient id="cv1lda7t5g" cx="32.3%" cy="46.9%" r="70%"><stop offset="0" stop-color="#e6f0ff" stop-opacity=".38"/><stop offset="1" stop-color="#e6f0ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="cv1lda7t5v" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#020817" stop-opacity="0"/><stop offset="1" stop-color="#020817" stop-opacity=".55"/></linearGradient>
+</defs>
+<rect width="1200" height="630" fill="url(#cv1lda7t5b)"/>
+<rect width="1200" height="630" fill="url(#cv1lda7t5g)"/>
+<line x1="860.1" y1="196.2" x2="-155.9" y2="670" stroke="#fff" stroke-opacity="0.3" stroke-width="1.4"/><line x1="866.1" y1="196.2" x2="104.1" y2="670" stroke="#fff" stroke-opacity="0.1" stroke-width="1.4"/><line x1="872.1" y1="196.2" x2="364.1" y2="670" stroke="#fff" stroke-opacity="0.3" stroke-width="1.4"/><line x1="878.1" y1="196.2" x2="624.1" y2="670" stroke="#fff" stroke-opacity="0.1" stroke-width="1.4"/><line x1="884.1" y1="196.2" x2="884.1" y2="670" stroke="#fff" stroke-opacity="0.3" stroke-width="1.4"/><line x1="890.1" y1="196.2" x2="1144.1" y2="670" stroke="#fff" stroke-opacity="0.1" stroke-width="1.4"/><line x1="896.1" y1="196.2" x2="1404.1" y2="670" stroke="#fff" stroke-opacity="0.3" stroke-width="1.4"/><line x1="902.1" y1="196.2" x2="1664.1" y2="670" stroke="#fff" stroke-opacity="0.1" stroke-width="1.4"/><line x1="908.1" y1="196.2" x2="1924.1" y2="670" stroke="#fff" stroke-opacity="0.3" stroke-width="1.4"/><line x1="836.6" y1="199.4" x2="931.6" y2="199.4" stroke="#fff" stroke-opacity="0" stroke-width="1"/><line x1="818" y1="207.4" x2="950.1" y2="207.4" stroke="#fff" stroke-opacity="0" stroke-width="1"/><line x1="790" y1="219.5" x2="978.1" y2="219.5" stroke="#fff" stroke-opacity="0" stroke-width="1"/><line x1="753.4" y1="235.3" x2="1014.8" y2="235.3" stroke="#fff" stroke-opacity="0" stroke-width="1"/><line x1="708.5" y1="254.6" x2="1059.6" y2="254.6" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="655.9" y1="277.3" x2="1112.3" y2="277.3" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="595.7" y1="303.2" x2="1172.5" y2="303.2" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="528.2" y1="332.3" x2="1240" y2="332.3" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="453.6" y1="364.4" x2="1314.6" y2="364.4" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="372" y1="399.5" x2="1396.1" y2="399.5" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="283.7" y1="437.6" x2="1484.5" y2="437.6" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="188.7" y1="478.5" x2="1579.5" y2="478.5" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="87.1" y1="522.2" x2="1681" y2="522.2" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="-20.9" y1="568.8" x2="1789.1" y2="568.8" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><line x1="-135.3" y1="618" x2="1903.4" y2="618" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/><path d="M 878.1 256.2 C 844.1 396.2, 748.1 456.2, 548.1 670" fill="none" stroke="#e6f0ff" stroke-opacity=".65" stroke-width="2.4"/><circle cx="884.1" cy="196.2" r="60" fill="#e6f0ff" opacity=".18"/><circle cx="884.1" cy="196.2" r="6" fill="#fff"/>
+<rect width="1200" height="630" fill="url(#cv1lda7t5v)"/>
+</svg><span class="lab">SIMULATION · 시뮬레이션</span><span class="st live">Live</span></div>
+  <div class="info">
+    <div>
+      <p class="kicker">SIMULATION</p>
+      <h1>입환게임</h1>
+      <p class="desc">복잡한 작업 절차를 단계별 미션으로 익히는 교육용 시뮬레이션. 안전 등급 평가와 실시간 랭킹을 담았습니다.</p>
+      <div class="tags"><span>SVG</span><span>Web Audio</span><span>Firebase</span><span>PWA</span></div>
+    </div>
+    <div class="acts">
+      <a class="btn pri" href="https://mobydeeep.github.io/Obong-Shunting-Game/" target="_blank" rel="noopener">게임 시작 →</a>
+      <button class="btn sec share" type="button">링크 공유</button>
+      <a class="btn sec" href="../../?w=obong-shunting#works">MOBYDEEEP 다른 작업물</a>
+    </div>
+  </div>
+</main>
+<footer>GO DEEEP.</footer>
+<script>
+document.querySelector('.share').addEventListener('click', async function () {
+  var u = location.href.split(/[?#]/)[0], b = this;
+  if (navigator.share && matchMedia('(hover: none)').matches) { try { await navigator.share({ title: document.title, url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(u); } catch (e) {}
+  b.classList.add('done'); b.textContent = '링크 복사됨'; setTimeout(function () { b.classList.remove('done'); b.textContent = '링크 공유'; }, 1600);
+});
+</script>
+</body>
+</html>
