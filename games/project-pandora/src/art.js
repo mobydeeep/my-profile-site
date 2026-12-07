@@ -41,7 +41,7 @@ function tree(g, ox, oy, s, h, small) {
   px(g, cx - r, cy, OUT); px(g, cx + r, cy, OUT); px(g, cx, cy - r - 1 + (small ? 1 : 0), shade(d, -.3));
   if (s === 2 && h % 3 === 0) px(g, ox + (h % 12) + 2, oy + 14, '#d97a2e');
 }
-function drawTile(g, W, P, i) {
+function drawBase(g, W, P, i) {
   const s = P.seasonOf(P.day()), x = (i % P.MAP_W), y = (i / P.MAP_W) | 0, ox = x * S, oy = y * S, h = hash(i * 7 + 13), t = W.tile[i], T = P.T;
   if (t === T.DEEP || t === T.WATER) {
     const deep = t === T.DEEP; px(g, ox, oy, deep ? '#2b5aa6' : '#3d7fd2', S, S);
@@ -372,6 +372,64 @@ function animalSprite(k, dir, frame) {
 }
 function sapling(g, x, y) { g.fillStyle = '#6a4a2a'; g.fillRect(x + 7, y + 9, 1, 5); g.fillStyle = '#5fbf3a'; g.fillRect(x + 5, y + 7, 2, 2); g.fillRect(x + 8, y + 6, 2, 2); g.fillRect(x + 7, y + 5, 1, 2); }
 
+// roads where feet wore the ground, rails where a line was laid; style follows the nearest village's era
+const ROAD = [
+  { base: '#b79464', edge: '#9a7a4e', dot: '#cfb080' },   // stone
+  { base: '#c2a274', edge: '#a08058', dot: '#dcc296' },   // ancient
+  { base: '#a8a29a', edge: '#7e7870', dot: '#c6c0b6', cob: '#8a847c' }, // medieval
+  { base: '#8a8690', edge: '#5e5a66', dot: '#a8a4b0', cob: '#6a6670' }, // industrial
+  { base: '#5a5c64', edge: '#c8cad0', dot: '#6a6c74', line: '#e8d070' }, // modern
+  { base: '#3a4258', edge: '#262c3e', dot: '#4a5470', line: '#5ae6f0' }, // future
+];
+function eraAt(W, P, x, y) {
+  let best = null, bd = 1e9;
+  for (const v of W.vils) { if (!v.alive) continue; const d = Math.abs(v.x - x) + Math.abs(v.y - y); if (d < bd) { bd = d; best = v; } }
+  return best ? Math.max(0, P.ERAS.indexOf(eraOf(best, P))) : 0;
+}
+function drawTile(g, W, P, i) {
+  drawBase(g, W, P, i);
+  if (!W.road || (!W.road[i] && !W.railT[i]) || W.farm[i]) return;
+  const x = i % P.MAP_W, y = (i / P.MAP_W) | 0, ox = x * S, oy = y * S, s = P.seasonOf(P.day());
+  const at = (dx, dy, arr) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && arr[ny * P.MAP_W + nx]; };
+  if (W.road[i] || W.railT[i]) {
+    const st = ROAD[eraAt(W, P, x, y)], conn = (dx, dy) => at(dx, dy, W.road) || at(dx, dy, W.railT);
+    const seg = (rx, ry, rw, rh) => { px(g, ox + rx, oy + ry, st.edge, rw, rh); px(g, ox + rx + 1, oy + ry + 1, st.base, rw - 2, rh - 2); };
+    seg(3, 3, 10, 10);
+    if (conn(-1, 0)) { px(g, ox, oy + 3, st.edge, 4, 10); px(g, ox, oy + 4, st.base, 5, 8); }
+    if (conn(1, 0)) { px(g, ox + 12, oy + 3, st.edge, 4, 10); px(g, ox + 11, oy + 4, st.base, 5, 8); }
+    if (conn(0, -1)) { px(g, ox + 3, oy, st.edge, 10, 4); px(g, ox + 4, oy, st.base, 8, 5); }
+    if (conn(0, 1)) { px(g, ox + 3, oy + 12, st.edge, 10, 4); px(g, ox + 4, oy + 11, st.base, 8, 5); }
+    const h = hash(i * 31 + 5);
+    if (st.cob) for (let k = 0; k < 6; k++) { const r = hash(h + k * 17); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), st.cob, 2, 1); }
+    else for (let k = 0; k < 3; k++) { const r = hash(h + k * 23); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), st.dot); }
+    if (st.line && !W.railT[i]) { const hz = conn(-1, 0) || conn(1, 0), vt = conn(0, -1) || conn(0, 1); if (hz) for (let xx = 0; xx < 16; xx += 4) px(g, ox + xx, oy + 8, st.line, 2, 1); if (vt) for (let yy = 0; yy < 16; yy += 4) px(g, ox + 8, oy + yy, st.line, 1, 2); }
+    if (s === 3 && eraAt(W, P, x, y) < 4) for (let k = 0; k < 4; k++) { const r = hash(h + k * 41); px(g, ox + 4 + (r % 8), oy + 4 + ((r >> 4) % 8), '#eef3f8'); }
+  }
+  if (W.railT[i]) {
+    const modern = eraAt(W, P, x, y) >= 4, sl = modern ? '#a8a8b0' : '#6a4a30', rl = modern ? '#e0e4ec' : '#c0c4cc', rd = '#7a7e88';
+    const L = at(-1, 0, W.railT), R = at(1, 0, W.railT), U = at(0, -1, W.railT), D = at(0, 1, W.railT);
+    const hz = L || R || (!U && !D);
+    if (hz) { const x0 = L ? 0 : 4, x1 = R ? 16 : 12; for (let xx = x0 + 1; xx < x1; xx += 3) px(g, ox + xx, oy + 4, sl, 2, 8); px(g, ox + x0, oy + 5, rl, x1 - x0, 1); px(g, ox + x0, oy + 10, rl, x1 - x0, 1); px(g, ox + x0, oy + 6, rd, x1 - x0, 1); px(g, ox + x0, oy + 11, rd, x1 - x0, 1); }
+    if (U || D) { const y0 = U ? 0 : 4, y1 = D ? 16 : 12; for (let yy = y0 + 1; yy < y1; yy += 3) px(g, ox + 4, oy + yy, sl, 8, 2); px(g, ox + 5, oy + y0, rl, 1, y1 - y0); px(g, ox + 10, oy + y0, rl, 1, y1 - y0); px(g, ox + 6, oy + y0, rd, 1, y1 - y0); px(g, ox + 11, oy + y0, rd, 1, y1 - y0); }
+  }
+}
+// top-down train cars: k=0 engine, 1..2 cars; era decides steam, electric or maglev
+function trainCar(g, x, y, k, horiz, era, t) {
+  const body = era >= 5 ? '#f4f8ff' : era >= 4 ? (k ? '#e8eef4' : '#d8e2ee') : (k ? '#8a5a34' : '#2a2a32');
+  const trim = era >= 5 ? '#5ae6f0' : era >= 4 ? '#3a6ad0' : (k ? '#5e3a20' : '#b83a2e');
+  const w = horiz ? 14 : 10, h = horiz ? 10 : 14, ox = Math.round(x + 8 - w / 2), oy = Math.round(y + 8 - h / 2);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(ox + 1, oy + h - 1, w, 2);
+  g.fillStyle = '#1a1420'; g.fillRect(ox - 1, oy - 1, w + 2, h + 2);
+  g.fillStyle = body; g.fillRect(ox, oy, w, h);
+  g.fillStyle = trim; if (horiz) g.fillRect(ox, oy + 4, w, 2); else g.fillRect(ox + 4, oy, 2, h);
+  if (k === 0) {
+    g.fillStyle = era >= 4 ? '#9ad0ff' : '#d8c27a'; if (horiz) g.fillRect(ox + 1, oy + 1, 3, 2); else g.fillRect(ox + 1, oy + 1, 2, 3);
+    if (era < 4) { g.fillStyle = '#4a4a54'; g.fillRect(ox + (horiz ? 9 : 3), oy + (horiz ? 3 : 9), 3, 3);
+      for (let j = 0; j < 3; j++) { const ph = ((t / 30 + j * 33) % 100) / 100; g.fillStyle = `rgba(230,230,236,${.7 * (1 - ph)})`; const r = 1 + ph * 3; g.fillRect(Math.round(ox + (horiz ? 10 : 4) - r + ph * 4), Math.round(oy + (horiz ? 4 : 10) - r - ph * 14), Math.round(r * 2), Math.round(r * 2)); } }
+  } else if (era < 4) { g.fillStyle = '#c8965a'; if (horiz) { g.fillRect(ox + 2, oy + 1, 4, 3); g.fillRect(ox + 8, oy + 6, 4, 3); } else { g.fillRect(ox + 1, oy + 2, 3, 4); g.fillRect(ox + 6, oy + 8, 3, 4); } }
+  else { g.fillStyle = '#9ad0ff'; if (horiz) for (let j = 2; j < w - 2; j += 3) g.fillRect(ox + j, oy + 1, 2, 2); else for (let j = 2; j < h - 2; j += 3) g.fillRect(ox + 1, oy + j, 2, 2); }
+}
+
 // ================================================================
 // ERA ART — 시대별 주민(PandoraPeople)과 건물·말풍선(PandoraArt) 시트.
 // 시트가 아직 안 읽혔으면 위의 옛 그림으로 그린다.
@@ -498,6 +556,6 @@ function iconURL(name) {
 }
 
 return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, sapling,
-  PACK, ready: () => packReady, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
+  PACK, ready: () => packReady, trainCar, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

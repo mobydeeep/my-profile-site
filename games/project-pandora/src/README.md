@@ -18,3 +18,9 @@ Living world (sim.js, part II): animals and hunting, dreams, daily habits, grief
 Terrain: new worlds are 120×76 with a climate — snow fields in the cold north, deserts and jungle in the hot south, swamps in wet lowlands, flower meadows, more rivers and one or two volcanoes that smoke and sometimes erupt. Each kind changes walking cost and what can be gathered, built or farmed. Tap empty land to see its name. Older saves keep their own size (`W.mw`, `W.mh`).
 
 Population: the longer someone stays single the less they ask of a match, lonely adults can be matched with someone from a neighbouring village, and how many people the world holds grows with its most advanced era (150 in the stone age up to 1000 in the future). Lookups use an index, and a frame never spends more than ~12ms on the world so the screen stays smooth. Saves are compressed with lz-string (`lz.js`, MIT).
+
+Roads and railways: every step wears the ground (`W.wear`); a much-walked tile becomes a road (`W.road`) that is quicker to walk and fades when nobody uses it. Roads are drawn in the style of the nearest village's era (dirt, stone, cobble, asphalt with lane marks, glowing metal). Villages with a station lay railway lines to friendly stations (`W.rails`, `W.railT`); once opened, trains (steam, electric or maglev by era) run back and forth carrying food from plenty to want and spreading technology, and rail-linked villages can marry across any distance.
+
+Terrain rules: nights on snow fields are colder and snow makes people hungrier; deserts far from water drain strength (death by thirst is possible); swamps can give fever, but caring for the sick near a swamp heals faster (herbs); fields near a volcano yield a third more.
+
+Speed: person objects are kept in one shape (`reshape`), and "who is near" uses an 8×8-tile grid; about 2.2ms per tick at ~780 people.

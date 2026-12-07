@@ -105,6 +105,20 @@ function draw(t) {
     if (p.x < tx0 - 1 || p.x > tx1 + 1 || p.y < ty0 - 1 || p.y > ty1 + 1) continue;
     objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
   }
+  // trains: an engine and two cars along the line
+  for (const r of W.rails || []) {
+    if (!r.done) continue;
+    const end = r.path.length - 1, head = Math.max(0, Math.min(end, r.t + r.dir * .16 * fr));
+    for (let k = 0; k < 3; k++) {
+      const tt = head - r.dir * k * 1.05; if (tt < 0 || tt > end) continue;
+      const i0 = Math.floor(tt), i1 = Math.min(end, i0 + 1), f = tt - i0, a0 = r.path[i0], a1 = r.path[i1];
+      const x = (a0 % P.MAP_W) * (1 - f) + (a1 % P.MAP_W) * f, y = ((a0 / P.MAP_W) | 0) * (1 - f) + ((a1 / P.MAP_W) | 0) * f;
+      if (x < tx0 - 1 || x > tx1 + 1 || y < ty0 - 1 || y > ty1 + 1) continue;
+      const nb = r.path[Math.min(end, i0 + 1)] === a0 ? r.path[Math.max(0, i0 - 1)] : r.path[Math.min(end, i0 + 1)];
+      const horiz = Math.abs((nb % P.MAP_W) - (a0 % P.MAP_W)) >= Math.abs(((nb / P.MAP_W) | 0) - ((a0 / P.MAP_W) | 0));
+      objs.push([y + .12, 't', { x, y, k, horiz, r }]);
+    }
+  }
   objs.sort((a, b) => a[0] - b[0]);
   const vilMap = new Map(W.vils.map(v => [v.id, v]));
   const occupied = new Set(); for (const p of W.people) if (p.alive && p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
@@ -118,6 +132,10 @@ function draw(t) {
       ctx.drawImage(Art.animalSprite(a.k, a.dir, mv ? Math.floor(t / 180) % 2 : 0), Math.round(wx), Math.round(wy - 2));
     } else if (kind === 's') {
       Art.sapling(ctx, o[0] * S, o[1] * S);
+    } else if (kind === 't') {
+      const va = vilMap.get(o.r.a), vb = vilMap.get(o.r.b);
+      const era = Math.max(P.ERAS.indexOf(Art.eraOf(va, P)), P.ERAS.indexOf(Art.eraOf(vb, P)));
+      Art.trainCar(ctx, o.x * S, o.y * S, o.k, o.horiz, era, t);
     } else if (kind === 'v') {
       Art.stock(ctx, o, o.x * S, o.y * S); Art.banner(ctx, o, o.x * S, o.y * S - 4, t);
     } else {
@@ -692,7 +710,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'd' || e.key === 'D') setDoc(!doc.on);
 });
 addEventListener('resize', () => { resize(); clampCam(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+// only a world that was actually started is saved; the quiet world behind the title screen must never overwrite the player's save
+document.addEventListener('visibilitychange', () => { if (document.hidden && running) autosave(); });
 
 // ---------- title screen ----------
 function start(mode) {

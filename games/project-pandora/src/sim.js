@@ -163,7 +163,15 @@ function genTerrain() {
 }
 const passable = (x, y) => { if (!inb(x, y)) return false; const t = W.tile[idx(x, y)]; return t !== T.DEEP && t !== T.WATER && t !== T.MOUNTAIN && t !== T.VOLCANO; };
 const STEP = [9, 9, 1.3, 1, 2, 3, 9, 3, 1, 1.6, 1.8, 9, 2.5];
-const stepCost = (i) => STEP[W.tile[i]] || 1;
+const stepCost = (i) => (STEP[W.tile[i]] || 1) * (W.road && (W.road[i] || W.railT[i]) ? .55 : 1);
+let FIELD = null;
+function fields() {
+  const n = MAP_W * MAP_H; if (FIELD && FIELD.n === n && FIELD.W === W) return FIELD;
+  const bfs = (src) => { const d = new Uint8Array(n).fill(255), q = new Int32Array(n); let h = 0, t = 0; for (let i = 0; i < n; i++) if (src(W.tile[i])) { d[i] = 0; q[t++] = i; }
+    while (h < t) { const c = q[h++], x = c % MAP_W, y = (c / MAP_W) | 0; if (d[c] >= 20) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const j = ny * MAP_W + nx; if (d[j] === 255) { d[j] = d[c] + 1; q[t++] = j; } } } return d; };
+  FIELD = { n, W, water: bfs(t => t === T.WATER), swamp: bfs(t => t === T.SWAMP), volcano: bfs(t => t === T.VOLCANO) };
+  return FIELD;
+}
 const nearWater = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (inb(nx, ny) && W.tile[idx(nx, ny)] === T.WATER) return true; } return false; };
 function setTile(i, t) { W.tile[i] = t; ephemeral.dirty.push(i); }
 
@@ -241,7 +249,7 @@ function makePerson(o) {
   const sex = o.sex || (R() < .5 ? 'm' : 'f');
   const tr = () => clamp(.5 + (R() - .5) * .9, 0, 1);
   const mix = (k) => o.parents ? clamp((o.parents[0].traits[k] + o.parents[1].traits[k]) / 2 + (R() - .5) * .4, 0, 1) : tr();
-  const p = {
+  let p = {
     id: ++W.pid, name: personName(), sex, born: day() - Math.round((o.age || 0) * DPY) - RI(0, DPY - 1),
     traits: { curious: mix('curious'), brave: mix('brave'), social: mix('social'), diligent: mix('diligent'), kind: mix('kind'), ambitious: mix('ambitious'), jealous: mix('jealous'), faithful: mix('faithful') },
     health: 100, hunger: RI(60, 90), energy: RI(60, 90), social: RI(50, 80),
@@ -257,11 +265,19 @@ function makePerson(o) {
       style: sex === 'f' ? pick(['long', 'pony', 'bob', 'braid']) : pick(['short', 'spiky', 'messy', 'short']), tint: RI(0, 5)
     }
   };
+  if (PKEYS.length) { const o = {}; for (const k of PKEYS) o[k] = p[k]; for (const k in p) if (!PKSET.has(k)) { PKSET.add(k); PKEYS.push(k); o[k] = p[k]; } p = o; }
   W.people.push(p); bump();
   return p;
 }
 // lookups stay fast with many people: rebuilt when someone is born or dies, and at least once a tick
 let idMap = new Map(), idN = -1, aliveC = null, cacheTick = -1;
+// every person object gets the same keys in the same order: the engine then reads them several times faster
+const PKEYS = [], PKSET = new Set();
+function reshape() {
+  for (const p of W.people) for (const k in p) if (!PKSET.has(k)) { PKSET.add(k); PKEYS.push(k); }
+  W.people = W.people.map(p => { const o = {}; for (const k of PKEYS) o[k] = p[k]; return o; });
+  idN = -1; bump();
+}
 const memC = new Map();
 function bump() { aliveC = null; memC.clear(); }
 const fresh = () => { if (W.tick !== cacheTick) { cacheTick = W.tick; bump(); } };
@@ -307,7 +323,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
     const r = RI(rMin, rMax), a = R() * Math.PI * 2;
     const x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
     if (!inb(x, y)) continue; const i = idx(x, y), t = W.tile[i];
-    if (!buildable(t) || W.bld[i] >= 0 || W.farm[i] || dist(x, y, v.x, v.y) < 2) continue;
+    if (!buildable(t) || W.bld[i] >= 0 || W.farm[i] || W.road[i] || W.railT[i] || dist(x, y, v.x, v.y) < 2) continue;
     if (W.vils.some(o => o.alive && o.x === x && o.y === y)) continue;
     if ((inb(x - 1, y) && W.bld[idx(x - 1, y)] >= 0) || (inb(x + 1, y) && W.bld[idx(x + 1, y)] >= 0)) continue;
     if (v.queue && v.queue.some(q => Math.abs(q.x - x) <= 1 && q.y === y)) continue;
@@ -329,6 +345,7 @@ function create(seed, teller = 'classic') {
   };
   W.climate.until = DPY * RI(12, 25);
   genTerrain();
+  { const n = MAP_W * MAP_H; W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   // the first humans gather where water, wood and open land meet
   let best = null, bs = -1;
   for (let k = 0; k < 600; k++) {
@@ -586,11 +603,11 @@ function finishAct(p) {
     }
     case 'farm': {
       let f = W.farm[i]; const k = a.data.kind;
-      if (k === 'new' && !f && W.bld[i] < 0 && farmable(W.tile[i])) { W.farm[i] = { vil: v.id, st: 'plowed', g: 0, tend: false }; v.farmN = (v.farmN || 0) + 1; W.bush[i] = 0; ephemeral.dirty.push(i); }
+      if (k === 'new' && !f && W.bld[i] < 0 && farmable(W.tile[i]) && !W.road[i] && !W.railT[i]) { W.farm[i] = { vil: v.id, st: 'plowed', g: 0, tend: false }; v.farmN = (v.farmN || 0) + 1; W.bush[i] = 0; ephemeral.dirty.push(i); }
       else if (f && f.st === 'plowed' && seasonOf(day()) <= 1) { f.st = 'sown'; f.g = 0; ephemeral.dirty.push(i); }
       else if (f && f.st === 'sown') { f.tend = true; }
       else if (f && f.st === 'ripe') {
-        const y = Math.round((2 + p.skill.farm * 2.5) * (1 + eraIdx(v) * .3) * (W.active.bounty ? 1.5 : 1) * (W.active.drought ? .6 : 1));
+        const y = Math.round((2 + p.skill.farm * 2.5) * (1 + eraIdx(v) * .3) * (fields().volcano[i] <= 10 ? 1.35 : 1) * (W.active.bounty ? 1.5 : 1) * (W.active.drought ? .6 : 1));
         p.inv.food += y; f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i);
       }
       p.skill.farm = Math.min(1, p.skill.farm + .012);
@@ -755,8 +772,12 @@ function updPerson(p) {
   if (p.hunger <= 0) { p.hunger = 0; p.health -= .28; p.harm = '굶주림'; }
   else if (p.hunger > 35 && p.energy > 15 && !p.sick) p.health = Math.min(100, p.health + .03);
   if (p.energy < 0) p.energy = 0; if (p.social < 0) p.social = 0;
-  if (p.sick > 0) { p.sick--; const frail = ageOf(p) < 6 || ageOf(p) > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail * (has(vilOf(p), 'medicine') ? .55 : 1); if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
-  if (seasonOf(day()) === 3 && isNight() && !sheltered(p)) { p.health -= W.active.harsh ? .14 : .05; if (p.health < 60) p.harm = '추위'; }
+  if (p.sick > 0) { p.sick--; const frail = ageOf(p) < 6 || ageOf(p) > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail * (has(vilOf(p), 'medicine') ? .55 : 1) * (p.cared && fields().swamp[p.y * MAP_W + p.x] <= 6 ? .7 : 1); if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
+  const here = W.tile[p.y * MAP_W + p.x];
+  if (seasonOf(day()) === 3 && isNight() && !sheltered(p)) { p.health -= (W.active.harsh ? .14 : .05) * (here === T.SNOW ? 1.8 : 1); if (p.health < 60) p.harm = '추위'; }
+  if (here === T.SNOW && !sleeping) p.hunger -= .03;
+  if (here === T.DESERT && fields().water[p.y * MAP_W + p.x] > 4 && !isNight()) { p.hunger -= .05; p.energy -= .06; if (p.energy < 10) { p.health -= .05; p.harm = '갈증'; } }
+  if (here === T.SWAMP && !p.sick && R() < .0005) { p.sick = RI(60, 140); p.harm = '늪 열병'; remember(p, '늪에서 열병을 얻었다', 2); emote(p, '…', 40); }
   if (p.health <= 0) { die(p, p.harm || '알 수 없는 이유'); return; }
   if (!p.act) choose(p);
   const a = p.act; if (!a) return;
@@ -777,6 +798,7 @@ function updPerson(p) {
       const [nx, ny] = p.path.shift();
       if (!passable(nx, ny)) { p.act = null; p.path = null; return; }
       p.dir = ny > p.y ? 0 : ny < p.y ? 3 : nx < p.x ? 1 : 2; p.x = nx; p.y = ny; p.step++; p.moved = W.tick;
+      { const wi = ny * MAP_W + nx; if (W.wear[wi] < 250) W.wear[wi]++; if (!W.road[wi] && W.wear[wi] >= 40 && W.bld[wi] < 0 && !W.farm[wi]) { W.road[wi] = 1; ephemeral.dirty.push(wi); } }
       if (!p.path.length) a.at = true;
       return;
     }
@@ -805,7 +827,7 @@ function die(p, cause, o = {}) {
   if (cause === '추위' && W.active.harsh) causes.push(W.active.harsh.id);
   if ((cause === '늑대' || cause === '곰') && W.events.length) { const e = [...W.events].reverse().find(e => (e.type === 'wolf' || e.type === 'bear') && e.who.includes(p.id)); if (e) causes.push(e.id); }
   if (o.cause) causes.push(o.cause);
-  const words = { '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '혹독한 추위 속에', '노환': '천수를 누리고', '부상': '부상을 이기지 못하고', '늑대': '늑대에게 물린 상처로', '곰': '곰에게 입은 상처로', '결투': '결투에서 입은 상처로', '전쟁': '싸움터에서', '익사': '거센 물살에 휩쓸려', '사고': '뜻밖의 사고로', '실종': '' };
+  const words = { '갈증': '목마름 끝에', '늪 열병': '늪 열병으로', '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '혹독한 추위 속에', '노환': '천수를 누리고', '부상': '부상을 이기지 못하고', '늑대': '늑대에게 물린 상처로', '곰': '곰에게 입은 상처로', '결투': '결투에서 입은 상처로', '전쟁': '싸움터에서', '익사': '거센 물살에 휩쓸려', '사고': '뜻밖의 사고로', '실종': '' };
   const isLeader = v && v.leader === p.id;
   const pl = placeNear(p.x, p.y);
   const text = cause === '실종' ? `숲으로 사라진 ${p.name}의 소식은 끝내 들려오지 않았다.` : `${isLeader ? v.name + '의 지도자 ' : ''}${이가(disp(p))} ${words[cause] || ''} 세상을 떠났다. (${age}세)${pl ? ` — ${pl.name} 근처` : ''}`;
@@ -837,7 +859,69 @@ function die(p, cause, o = {}) {
 }
 
 // ---------- per day ----------
+// ---------- roads & railways ----------
+// a road appears where feet keep passing and fades when nobody walks there any more
+function roadsDay() {
+  for (let i = 0; i < W.wear.length; i++) {
+    const w = W.wear[i]; if (!w) continue;
+    W.wear[i] = w > 2 ? Math.floor(w * .97) : 0;
+    if (W.road[i] && W.wear[i] < 12 && !W.railT[i]) { W.road[i] = 0; ephemeral.dirty.push(i); }
+  }
+}
+const railLinked = (a, b) => W.rails.some(r => r.done && ((r.a === a.id && r.b === b.id) || (r.a === b.id && r.b === a.id)));
+const stationOf = (v) => W.blds.find(b => b.vil === v.id && b.type === 'station');
+function railsDay() {
+  // plan: two stations that get along and are not yet joined
+  for (const v of W.vils) {
+    if (!v.alive || R() > .08) continue;
+    const sa = stationOf(v); if (!sa) continue;
+    const cands = W.vils.filter(o => o !== v && o.alive && stationOf(o) && relation(v, o) >= 0 && dist(o.x, o.y, v.x, v.y) <= 80 && !W.rails.some(r => (r.a === v.id && r.b === o.id) || (r.a === o.id && r.b === v.id)));
+    if (!cands.length) continue;
+    const o = cands.sort((a, b) => dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y))[0], sb = stationOf(o);
+    if (v.stock.wood < 15 || v.stock.stone < 10) continue;
+    const path = findPath(sa.x, sa.y, sb.x, sb.y, 30000); if (!path || path.length < 4 || path.length > 140) continue;
+    v.stock.wood -= 15; v.stock.stone -= 10;
+    const line = [idx(sa.x, sa.y)].concat(path.map(([x, y]) => idx(x, y)));
+    W.rails.push({ id: ++W.railId, a: v.id, b: o.id, path: line, laid: 0, done: false, t: 0, dir: 1, d0: day() });
+    addEvent('rail', `${v.name}${josa(v.name, '과', '와')} ${o.name} 사이에 철길을 놓기 시작했다. 침목 ${line.length}개가 필요하다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+  }
+  // build: a few sleepers a day from each end
+  for (const r of W.rails) {
+    if (r.done) continue;
+    const a = W.vils.find(v => v.id === r.a), b = W.vils.find(v => v.id === r.b);
+    if (!a || !b || !a.alive || !b.alive) continue;
+    const workers = Math.min(6, Math.floor((members(a).length + members(b).length) / 8)) + 2;
+    for (let k = 0; k < workers && r.laid < r.path.length; k++) { const i = r.path[r.laid++]; W.railT[i] = 1; ephemeral.dirty.push(i); }
+    if (r.laid >= r.path.length) {
+      r.done = true;
+      a.base[b.id] = (a.base[b.id] || 0) + 10; b.base[a.id] = (b.base[a.id] || 0) + 10;
+      addEvent('rail', `🚂 ${a.name}${josa(a.name, '과', '와')} ${을를(b.name)} 잇는 철도가 개통되었다. 첫 기차가 기적을 울리며 달렸다.`, { imp: 3, v: a.id, x: a.x, y: a.y });
+      for (const p of members(a).concat(members(b))) if (R() < .3) { remember(p, '첫 기차가 들어오는 것을 보았다', 2); emote(p, '!', 40); }
+    }
+  }
+}
+// trains run along finished lines; arriving brings goods and news
+function trainsTick() {
+  for (const r of W.rails) {
+    if (!r.done) continue;
+    r.t += r.dir * (W.active.blizzard ? .08 : .16);
+    const end = r.path.length - 1;
+    if (r.t >= end || r.t <= 0) {
+      r.t = Math.max(0, Math.min(end, r.t)); r.dir *= -1;
+      const from = W.vils.find(v => v.id === (r.t <= 0 ? r.b : r.a)), to = W.vils.find(v => v.id === (r.t <= 0 ? r.a : r.b));
+      if (from && to && from.alive && to.alive) {
+        // food flows from plenty to want
+        const pf = perCap(from), pt = perCap(to);
+        if (pf > pt + 1) { const move = Math.min(from.stock.food * .08, 30); from.stock.food -= move; to.stock.food += move; }
+        for (const k of from.tech) if (!has(to, k) && R() < .15) { to.tech.push(k); addEvent('spread', `기차를 타고 온 ${from.name} 사람들에게서 ${to.name}${josa(to.name, '이', '가')} ${TECH[k].name}을(를) 배웠다.`.replace('을(를)', josa(TECH[k].name, '을', '를')), { imp: 2, v: to.id, x: to.x, y: to.y }); }
+        to.base[from.id] = Math.min(60, (to.base[from.id] || 0) + .3);
+      }
+    }
+  }
+}
 function newDay() {
+  if (day() % DPY === 0) reshape();
+  roadsDay(); railsDay();
   const d = day(), s = seasonOf(d);
   if (d % DPS === 0) {
     ephemeral.dirty.push(-1);                                      // whole map changes colour
@@ -959,7 +1043,7 @@ function courtship() {
   if (day() % 3 === 0) for (const p of singles) {
     if (p.partner >= 0 || ageOf(p) < 21 || R() > .06) continue;
     const vp = vilOf(p); if (!vp) continue;
-    const ok = singles.filter(q => { if (q.partner >= 0 || q.vil === p.vil || q.sex === p.sex || Math.abs(ageOf(q) - ageOf(p)) > 10 || p.parents.some(x => q.parents.includes(x))) return false; const vq = vilOf(q); return vq && vq.alive && dist(vq.x, vq.y, vp.x, vp.y) <= 40 && relation(vp, vq) > -10; });
+    const ok = singles.filter(q => { if (q.partner >= 0 || q.vil === p.vil || q.sex === p.sex || Math.abs(ageOf(q) - ageOf(p)) > 10 || p.parents.some(x => q.parents.includes(x))) return false; const vq = vilOf(q); return vq && vq.alive && (dist(vq.x, vq.y, vp.x, vp.y) <= 40 || railLinked(vp, vq)) && relation(vp, vq) > -10; });
     if (!ok.length) continue;
     const q = pick(ok);
     const mover = (p.kids.length + (p.home >= 0 ? 1 : 0)) <= (q.kids.length + (q.home >= 0 ? 1 : 0)) ? p : q, stay = mover === p ? q : p, to = vilOf(stay), from = vilOf(mover);
@@ -1044,6 +1128,7 @@ function villageDay(v) {
   if (v.era !== era) {
     if (v.era) addEvent('era', `${v.name}${josa(v.name, '이', '가')} ${ERA_NAMES[era]} 시대에 들어섰다. 사람들의 옷차림과 집이 달라지기 시작했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
     v.era = era;
+    for (let i = 0; i < W.road.length; i++) if ((W.road[i] || W.railT[i]) && dist(i % MAP_W, (i / MAP_W) | 0, v.x, v.y) <= 30) ephemeral.dirty.push(i);
   }
   const lm = LANDMARK[era], wantLm = lm ? [lm] : [];
   if (era === 'industrial' && m.length >= 10) wantLm.push('station');
@@ -1135,7 +1220,7 @@ function techDay(v, m) {
   if (has(v, 'farming') && m.length >= 12 && v.leader >= 0) try_('writing', .006);
   // later ages come slowly: each needs the one before and a village big enough to keep the knowledge
   // later ages: about 12~22 years each for the world as a whole, found by whoever gets there first
-  if (m.length >= 6) for (const [k, c] of [['masonry', .0032], ['iron', .0027], ['printing', .0021], ['steam', .0017], ['electric', .0021], ['computer', .0021], ['ai', .0017]])
+  if (m.length >= 6) for (const [k, c] of [['masonry', .0032], ['iron', .0027], ['printing', .0021], ['steam', .0017], ['electric', .0016], ['computer', .0014], ['ai', .0012]])
     if (PRE[k].every(t => has(v, t))) try_(k, c);
   // ideas travel between friendly villages
   for (const o of W.vils) {
@@ -1333,7 +1418,22 @@ const kinOf = (a, b) => a.partner === b.id || a.kids.includes(b.id) || b.kids.in
 const adultsOf = (v) => members(v).filter(p => ageOf(p) >= 16);
 const tabooOf = (v, k) => v && v.faith >= 0 && W.myths.find(m => m.id === v.faith)?.taboo?.k === k;
 const disp = (p) => p.nick ? `${p.nick} ${p.name}` : p.name;
-function nearestPerson(x, y, r, test = () => true) { let b = null, bd = r + 1; for (const p of alive()) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } return b; }
+// people bucketed into 8x8-tile cells once per tick, so "who is near here?" only looks next door
+let GRID = null, gridTick = -1;
+function grid() {
+  if (gridTick === W.tick && GRID) return GRID;
+  GRID = new Map(); gridTick = W.tick;
+  for (const p of alive()) { const k = (p.x >> 3) * 1024 + (p.y >> 3); let c = GRID.get(k); if (!c) GRID.set(k, c = []); c.push(p); }
+  return GRID;
+}
+function nearestPerson(x, y, r, test = () => true) {
+  if (r <= 24) {
+    let b = null, bd = r + 1; const G = grid(), c0 = (x - r - 1) >> 3, c1 = (x + r + 1) >> 3, d0 = (y - r - 1) >> 3, d1 = (y + r + 1) >> 3;
+    for (let cx = c0; cx <= c1; cx++) for (let cy = d0; cy <= d1; cy++) { const c = G.get(cx * 1024 + cy); if (!c) continue;
+      for (const p of c) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } }
+    return b;
+  }
+  let b = null, bd = r + 1; for (const p of alive()) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } return b; }
 function giveNick(p, nick) { if (p.nick) return; p.nick = nick; life(p, `'${nick}'라는 별명으로 불리게 됨`); }
 function later(o) { W.later.push(o); }
 function placeNear(x, y, r = 4) { let b = null, bd = r + 1; for (const pl of W.places) { const d = dist(pl.x, pl.y, x, y); if (d < bd) { bd = d; b = pl; } } return b; }
@@ -1695,7 +1795,7 @@ function lifeStory(p) {
   const loss = p.life.filter(l => /잃음$/.test(l.text)).map(l => l.text.replace(/ 잃음$/, ''));
   if (loss.length) { const L = loss.slice(-2).join(', '); parts.push(`${L} 먼저 떠나보냈다.`.replace(/(\S)( 먼저)/, (m, c) => c + josa(L, '을', '를') + ' 먼저').replace(/(을|를)(을|를) 먼저/, '$1 먼저')); }
   if (p.habit && p.habit.n > 20) parts.push(`${HABITS[p.habit.k].desc}던 사람으로 기억된다.`);
-  const how = { '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '추위 속에', '노환': '천수를 누리고', '부상': '부상으로', '늑대': '늑대에게 당해', '곰': '곰에게 당해', '결투': '결투 끝에', '전쟁': '싸움터에서', '익사': '물에 빠져', '사고': '뜻밖의 사고로', '실종': '숲으로 사라진 뒤' }[p.cause] || '';
+  const how = { '갈증': '목말라', '늪 열병': '늪 열병으로', '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '추위 속에', '노환': '천수를 누리고', '부상': '부상으로', '늑대': '늑대에게 당해', '곰': '곰에게 당해', '결투': '결투 끝에', '전쟁': '싸움터에서', '익사': '물에 빠져', '사고': '뜻밖의 사고로', '실종': '숲으로 사라진 뒤' }[p.cause] || '';
   parts.push(`${age}세에 ${how} 세상을 떠났다.`.replace('  ', ' '));
   return parts.join(' ').replace(/\.\./g, '.');
 }
@@ -2267,7 +2367,7 @@ function lifeDay() {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
@@ -2290,17 +2390,19 @@ function tick() {
   if (W.tick % TPD === 0) newDay();
   for (const p of alive()) if (p.alive) updPerson(p);
   animalsTick();
+  trainsTick();
   if (W.tick % 6 === 0) for (const v of W.vils) if (v.fest && W.tick >= v.fest.t1) endFest(v);
 }
 
 // ---------- snapshots & branches ----------
 function serialize() { return JSON.stringify(W); }
-function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
 function upgrade() {
   const n = MAP_W * MAP_H;
   for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;
   W.rid = W.rid || 0; W.mid = W.mid || 0; W.aid = W.aid || 0;
   if (!W.ore) W.ore = new Array(n).fill(0);
+  if (!W.wear) { W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };
   if (!W.animals) genAnimals();
   for (const p of W.people) {
@@ -2316,7 +2418,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, railLinked, stationOf, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
