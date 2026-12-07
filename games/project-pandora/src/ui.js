@@ -80,7 +80,7 @@ function draw(t) {
   }
   // objects sorted by depth
   const night = P.isNight(), objs = [];
-  for (const b of W.blds) if (b.x >= tx0 && b.x <= tx1 && b.y >= ty0 && b.y <= ty1) objs.push([b.y + .1, 'b', b]);
+  for (const b of W.blds) if (b.x >= tx0 - 2 && b.x <= tx1 + 2 && b.y >= ty0 && b.y <= ty1 + 6) objs.push([b.y + .1, 'b', b]);
   for (const v of W.vils) if (v.alive && v.x >= tx0 - 2 && v.x <= tx1 + 2 && v.y >= ty0 - 2 && v.y <= ty1 + 2) objs.push([v.y, 'v', v]);
   const fr = Math.min(1, acc);
   for (const p of W.people) {
@@ -90,11 +90,12 @@ function draw(t) {
     objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
   }
   objs.sort((a, b) => a[0] - b[0]);
+  const vilMap = new Map(W.vils.map(v => [v.id, v]));
   const occupied = new Set(); for (const p of W.people) if (p.alive && p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
   for (const [, kind, o] of objs) {
     if (kind === 'b') {
-      const v = W.vils.find(x => x.id === o.vil) || { color: '#888' };
-      Art.building(ctx, o, o.x * S, o.y * S - (o.type === 'fire' ? 0 : 2), Math.floor(t / 140), v.color, night && (occupied.has(o.id) || o.type === 'granary' && false));
+      const v = vilMap.get(o.vil);
+      Art.buildingAny(ctx, o, v, P, o.x * S, o.y * S, Math.floor(t / 140), night && occupied.has(o.id));
     } else if (kind === 'v') {
       Art.stock(ctx, o, o.x * S, o.y * S); Art.banner(ctx, o, o.x * S, o.y * S - 4, t);
     } else {
@@ -103,9 +104,10 @@ function draw(t) {
       const frame = moving ? 1 + (Math.floor(t / 160) % 2) : working ? (Math.floor(t / 220) % 2) : 0;
       if (p.id === sel) { ctx.fillStyle = 'rgba(255,230,90,.85)'; ctx.fillRect(wx + 3, wy + 15, 10, 1); ctx.fillRect(wx + 2, wy + 14, 1, 1); ctx.fillRect(wx + 13, wy + 14, 1, 1); }
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(wx + 4, wy + 14, 8, 2);
-      ctx.drawImage(Art.personSprite(p, P, frame, personTool(p)), Math.round(wx), Math.round(wy - 3));
-      if (p.emote) Art.balloon(ctx, p.emote, Math.round(wx + 9), Math.round(wy - 12));
-      else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 11), Math.round(wy - 4), 2, 2); }
+      const spr = Art.personSpriteAny(p, P, frame, personTool(p), moving, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height);
+      ctx.drawImage(spr, Math.round(wx), top);
+      if (p.emote) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
+      else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }
     }
   }
   // night: darkness with warm light around fires and lived-in houses
@@ -149,18 +151,21 @@ function draw(t) {
     ctx.fillStyle = color; ctx.fillText(text, sx, sy - 2 * dpr);
   };
   for (const v of W.vils) if (v.alive) label(`${v.name} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, '#ffe58a');
-  if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 14 : 4)); }
+  if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
 }
 
 // ---------- HUD ----------
 const WEATHER_ICON = { '맑음': '☀', '흐림': '☁', '비': '☂', '폭풍': '⚡', '눈': '❄' };
+const WEATHER_PIX = { '맑음': 'sun', '흐림': 'cloudy', '비': 'rain', '폭풍': 'storm', '눈': 'snow' };
+function topEra() { let best = 0; for (const v of P.W.vils) if (v.alive) best = Math.max(best, P.ERAS.indexOf(Art.eraOf(v, P))); return P.ERAS[best]; }
 let hudT = 0;
 function hud() {
   const W = P.W, d = P.day(), h = P.hour();
   $('#d-date').textContent = P.dateStr(d);
   $('#d-time').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-  $('#d-weather').textContent = `${WEATHER_ICON[W.weather] || ''} ${W.weather}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}`;
-  $('#d-pop').textContent = `인구 ${P.alive().length} · 마을 ${W.vils.filter(v => v.alive).length}${W.branch > 1 ? ` · 평행세계 #${W.branch}` : ''}`;
+  const wIcon = Art.iconURL(WEATHER_PIX[W.weather]), wText = `${W.weather}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}`;
+  const wEl = $('#d-weather'); if (wEl.dataset.k !== W.weather + wText + !!wIcon) { wEl.dataset.k = W.weather + wText + !!wIcon; wEl.innerHTML = (wIcon ? `<img class="pix ico" src="${wIcon}" alt="">` : (WEATHER_ICON[W.weather] || '') + ' ') + esc(wText); }
+  $('#d-pop').textContent = `${P.ERA_NAMES[topEra()]} 시대 · 인구 ${P.alive().length} · 마을 ${W.vils.filter(v => v.alive).length}${W.branch > 1 ? ` · 평행세계 #${W.branch}` : ''}`;
 }
 
 // ---------- message window (typewriter) ----------
@@ -177,6 +182,7 @@ function msgStep(dt) {
     if (!msgQ.length) return;
     msgCur = msgQ.shift(); msgPos = 0; msgHold = 0;
     $('#msg-date').textContent = P.dateStr(msgCur.d);
+    msgFace(msgCur);
     $('#msg-win').dataset.ev = msgCur.id; $('#msg-win').classList.toggle('big', msgCur.imp >= 3);
   }
   const txt = msgCur.text;
@@ -193,6 +199,16 @@ function msgStep(dt) {
   }
 }
 
+const EVENT_MOOD = { death: 'sad', famine: 'sad', plague: 'sick', raid: 'angry', tech: 'happy', era: 'happy', heart: 'happy', leader: 'happy', discover: 'happy', found: 'happy', birth: 'happy', build: 'happy', wed: 'happy', marry: 'happy' };
+function msgFace(e) {
+  const c = $('#msg-face'); if (!c) return;
+  const p = e.who && e.who.length ? P.byId(e.who[0]) : null;
+  const pc = p ? Art.portraitCanvasOf(p, P, EVENT_MOOD[e.type] || 'normal') : null;
+  if (!pc) { c.hidden = true; $('#msg-win').classList.remove('face'); return; }
+  const g = c.getContext('2d'); g.clearRect(0, 0, 32, 32); g.drawImage(pc, 0, 0);
+  c.hidden = false; $('#msg-win').classList.add('face');
+}
+
 // ---------- panels ----------
 let panel = null, panelArg = null, panelT = 0;
 function openPanel(kind, arg) { panel = kind; panelArg = arg; renderPanel(true); $('#panel').hidden = false; document.body.classList.add('panel-open'); }
@@ -201,6 +217,8 @@ const personLink = (id) => { const p = P.byId(id); return p ? `<a href="#" data-
 const villageLink = (id) => { const v = P.W.vils.find(x => x.id === id); return v ? `<a href="#" data-vil="${v.id}" class="${v.alive ? '' : 'dead'}">${esc(v.name)}</a>` : ''; };
 function bar(label, v, color) { return `<div class="bar"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, v))}%;background:${color}"></b></i><em>${Math.round(v)}</em></div>`; }
 function portrait(p, scale = 5) {
+  const u = Art.portraitURL(p, P);
+  if (u) { const px = scale >= 5 ? 96 : 32; return `<img class="pix" src="${u}" width="${px}" height="${px}" alt="">`; }
   const c = document.createElement('canvas'); c.width = 16; c.height = 16;
   const dir = p.dir; p.dir = 0; c.getContext('2d').drawImage(Art.personSprite(p, P, 0, ''), 0, 0); p.dir = dir;
   return `<img class="pix" src="${c.toDataURL()}" width="${16 * scale}" height="${16 * scale}" alt="">`;
@@ -268,7 +286,7 @@ function renderPanel(first) {
       html += `<div class="vil"><h3><i style="background:${v.color}"></i>${villageLink(v.id)} <small>${P.dateStr(v.founded).replace('세계력 ', '')} 세움</small></h3>
         <p>주민 ${P.members(v).length} · 지도자 ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}</p>
         <p>곡식 ${Math.floor(v.stock.food)} · 나무 ${Math.floor(v.stock.wood)} · 돌 ${Math.floor(v.stock.stone)}</p>
-        <p class="techs">${v.tech.map(k => `<em>${P.TECH[k].name}</em>`).join('') || '<span class="dim">아직 아무것도 모른다</span>'}</p>
+        <p class="techs"><em class="era">${P.ERA_NAMES[Art.eraOf(v, P)]} 시대</em>${v.tech.map(k => `<em>${P.TECH[k].name}</em>`).join('') || '<span class="dim">아직 아무것도 모른다</span>'}</p>
         ${rel.length ? `<p>${rel.map(([o, r]) => `${villageLink(o.id)} <span class="${r < 0 ? 'bad' : 'good'}">${r < 0 ? '적대' : '우호'} ${Math.round(r)}</span>`).join(' · ')}</p>` : ''}
         ${grudges.length ? `<ul class="mem">${grudges.slice(-3).map(g => { const o = W.vils.find(x => x.id === g.vs); const yrs = Math.floor((P.day() - g.d) / P.DPY); const wit = g.wit.filter(id => P.byId(id)?.alive).length; return `<li>${esc(o.name)}과의 ${esc(g.why)} (${yrs}년 전) — ${g.written ? '글로 기록되어 잊히지 않음' : `기억하는 이 ${wit}명`}</li>`; }).join('')}</ul>` : ''}
       </div>`;
@@ -382,7 +400,7 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(cam.z + (e.de
 function tap(sx, sy) {
   const r = view.getBoundingClientRect(); const [wx, wy] = toWorld(sx - r.left, sy - r.top);
   let best = null, bd = 14 * 14;
-  for (const p of P.alive()) { const dx = p.x * S + 8 - wx, dy = p.y * S + 5 - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
+  for (const p of P.alive()) { const dx = p.x * S + 8 - wx, dy = p.y * S + (Art.ready() ? 1 : 5) - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
   if (best) { sel = best.id; openPanel('person', best.id); return; }
   for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
   sel = null; cam.follow = false;

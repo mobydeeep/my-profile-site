@@ -259,6 +259,131 @@ function balloon(g, e, x, y) {
   icon.forEach((row, yy) => [...row].forEach((c, xx) => { if (c !== '.') { g.fillStyle = col[c]; g.fillRect(x + 1 + xx, y + 1 + yy, 1, 1); } }));
 }
 
-return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon };
+// ================================================================
+// ERA ART — 시대별 주민(PandoraPeople)과 건물·말풍선(PandoraArt) 시트.
+// 시트가 아직 안 읽혔으면 위의 옛 그림으로 그린다.
+// ================================================================
+const PACK = typeof PandoraArt !== 'undefined' && typeof PandoraPeople !== 'undefined';
+let packReady = false;
+const packLoad = PACK ? PandoraArt.load().then(() => { packReady = true; }) : Promise.resolve();
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const HAIR_MAP = { short: 'short', spiky: 'spiky', messy: 'messy', long: 'long', braid: 'long', bob: 'short', pony: 'bun' };
+const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', lead: 'leader' };
+const eraCache = new Map();
+function eraOf(v, P) {
+  if (!v) return 'stone';
+  const c = eraCache.get(v.id);
+  if (c && c[0] === v.tech.length) return c[1];
+  const e = P.eraOf ? P.eraOf(v) : 'stone'; eraCache.set(v.id, [v.tech.length, e]); return e;
+}
+const gCache = new Map();
+function genomeOf(p, P, era) {
+  const age = P.ageOf(p), kind = age < 14 ? 'child' : age >= 62 ? 'elder' : 'adult';
+  const job = p.job === 'lead' ? 'leader' : kind === 'adult' ? (JOB_MAP[p.job] || null) : null;
+  const key = `${era}|${kind}|${job}|${p.sick > 0 ? 1 : 0}`;
+  const c = gCache.get(p.id); if (c && c.key === key) return c.g;
+  let g = PandoraPeople.genome({ era, sex: p.sex, age: kind, job, seed: p.id, name: p.name, id: p.id });
+  let skin = rgb(p.look.skin); if (p.sick > 0) skin = skin.map((v, i) => Math.round(v * .78 + [150, 200, 150][i] * .22));
+  g = PandoraPeople.withLook(g, { skin, hair: rgb(p.look.hair), hairStyle: HAIR_MAP[p.look.style] || 'short' });
+  if (gCache.size > 6000) gCache.clear();
+  gCache.set(p.id, { key, g }); return g;
+}
+// sheet columns: 0 stepA, 1 idle, 2 stepB · rows: down, left, right, up (= p.dir 0..3)
+const tallCache = new Map();
+function personSpriteTall(p, P, frame, tool, moving, era) {
+  const g = genomeOf(p, P, era), dir = p.dir | 0;
+  const col = moving ? (frame === 1 ? 0 : frame === 2 ? 2 : 1) : 1;
+  const kid = g.age === 'child', elder = g.age === 'elder';
+  const key = `${p.id}|${era}|${dir}|${col}|${tool}|${frame}|${g.skin}|${g.age}|${g.styles.join(',')}|${g.cloth}`;
+  if (tallCache.has(key)) return tallCache.get(key);
+  const c = canvas(16, 24), x = c.getContext('2d');
+  x.drawImage(PandoraPeople.spriteCanvas(g), col * 16, dir * 24, 16, 24, 0, 0, 16, 24);
+  const set = (px_, py, cl) => { if (px_ >= 0 && py >= 0 && px_ < 16 && py < 24) { x.fillStyle = cl; x.fillRect(px_, py, 1, 1); } };
+  const T = (pts) => { for (const [a, b, cl] of pts) set(a, b, cl); };
+  const side = dir === 1 || dir === 2;
+  const hx = side ? (dir === 1 ? 4 : 11) : 13, hy = kid ? 18 : 16, up = frame === 1;
+  const wood = '#8a5a30', metal = '#c8d0d8', s = dir === 1 ? -1 : 1;
+  if (tool === 'axe') T(up ? [[hx, hy - 1, wood], [hx + s, hy - 2, wood], [hx + 2 * s, hy - 3, wood], [hx + 2 * s, hy - 4, metal], [hx + 3 * s, hy - 4, metal], [hx + 3 * s, hy - 3, metal]] : [[hx, hy + 1, wood], [hx + s, hy + 1, wood], [hx + 2 * s, hy + 1, metal], [hx + 2 * s, hy, metal], [hx + 2 * s, hy + 2, metal]]);
+  if (tool === 'hoe') T([[hx, hy - (up ? 2 : 0), wood], [hx, hy - (up ? 3 : 1), wood], [hx, hy - (up ? 4 : 2), wood], [hx + s, hy - (up ? 4 : 2), metal], [hx + s, hy - (up ? 3 : 1), metal]]);
+  if (tool === 'hammer') T([[hx, hy - (up ? 1 : 0), wood], [hx, hy - (up ? 2 : 1), wood], [hx - 1, hy - (up ? 3 : 2), '#7a7a86'], [hx, hy - (up ? 3 : 2), '#7a7a86'], [hx + 1, hy - (up ? 3 : 2), '#7a7a86']]);
+  if (tool === 'rod') T([[hx, hy, wood], [hx + s, hy - 1, wood], [hx + 2 * s, hy - 2, wood], [hx + 3 * s, hy - 3, wood], [hx + 3 * s, hy - 2, '#e8e8f0'], [hx + 3 * s, hy - 1, '#e8e8f0']]);
+  if (tool === 'basket') T([[hx - 1, hy, '#b0804a'], [hx, hy, '#c8965a'], [hx + 1, hy, '#b0804a'], [hx - 1, hy + 1, '#8a6034'], [hx, hy + 1, '#b0804a'], [hx + 1, hy + 1, '#8a6034'], [hx, hy - 1, '#e23b52']]);
+  if (tool === 'wood') T([[hx - 1, hy, '#8a5a30'], [hx, hy, '#a8743a'], [hx + 1, hy, '#8a5a30'], [hx - 1, hy - 1, '#a8743a'], [hx, hy - 1, '#8a5a30'], [hx + 1, hy - 1, '#a8743a']]);
+  if (elder && dir !== 3) { const cx = side ? (dir === 1 ? 2 : 13) : 14; for (let yy = 14; yy <= 23; yy++) set(cx, yy, '#7a5030'); set(cx, 13, '#5a3a20'); }
+  if (tallCache.size > 4000) tallCache.clear();
+  tallCache.set(key, c); return c;
+}
+function personSpriteAny(p, P, frame, tool, moving, v) {
+  if (PACK && packReady) return personSpriteTall(p, P, frame, tool, moving, eraOf(v, P));
+  return personSprite(p, P, frame, tool);
+}
+// portraits: 32x32, mood follows how the person is doing
+function moodOf(p, v) {
+  if (p.sick > 0) return 'sick';
+  if (p.emote === '💢') return 'angry';
+  if (p.health < 35 || p.hunger < 18 || (v && v.famine)) return 'sad';
+  if (p.energy < 22) return 'tired';
+  if (p.emote === '♥' || p.emote === '!' || p.social > 82) return 'happy';
+  return 'normal';
+}
+const urlCache = new Map();
+function portraitURL(p, P, mood) {
+  if (!(PACK && packReady)) return null;
+  const v = P.vilOf(p), era = eraOf(v, P), g = genomeOf(p, P, era), m = mood || moodOf(p, v);
+  const key = `${p.id}|${era}|${g.age}|${g.styles.join(',')}|${m}|${g.skin}`;
+  if (urlCache.has(key)) return urlCache.get(key);
+  const u = PandoraPeople.portraitCanvas(g, m).toDataURL();
+  if (urlCache.size > 2000) urlCache.clear();
+  urlCache.set(key, u); return u;
+}
+function portraitCanvasOf(p, P, mood) {
+  if (!(PACK && packReady)) return null;
+  const v = P.vilOf(p), g = genomeOf(p, P, eraOf(v, P));
+  return PandoraPeople.portraitCanvas(g, mood || moodOf(p, v));
+}
+// buildings: 32px homes take the village colour on their roof; landmarks are drawn as they are
+const ROOFED = new Map();
+function roofed(name, color) {
+  const key = name + color; if (ROOFED.has(key)) return ROOFED.get(key);
+  const [sx, sy, w, h] = PandoraArt.frame('town', name), c = canvas(w, h), g = c.getContext('2d');
+  g.drawImage(PandoraArt.images.town, sx, sy, w, h, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), K = PandoraArt.ATLAS.roofKey, to = [color, shade(color, -.3), shade(color, .25)].map(rgb);
+  for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) if (d.data[i] === K[k][0] && d.data[i + 1] === K[k][1] && d.data[i + 2] === K[k][2]) { d.data[i] = to[k][0]; d.data[i + 1] = to[k][1]; d.data[i + 2] = to[k][2]; }
+  g.putImageData(d, 0, 0); ROOFED.set(key, c); return c;
+}
+const LANDMARK_ART = { temple: ['ancient', 'temple'], tower: ['medieval', 'tower'], station: ['industrial', 'station'], tower2: ['modern', 'apartment'], spire: ['future', 'tower'] };
+const FIRE_ART = { industrial: ['industrial', 'gaslamp_on'], modern: ['modern', 'streetlight'], future: ['future', 'holo_cyan'] };
+function buildingAny(g, b, v, P, x, y, t, lit) {
+  if (!(PACK && packReady)) return building(g, b, x, y - (b.type === 'fire' ? 0 : 2), t, v ? v.color : '#888', lit);
+  const era = eraOf(v, P), color = v ? v.color : '#888888', cx = x + 8, by = y + 16;
+  g.imageSmoothingEnabled = false;
+  const put = (c) => g.drawImage(c, Math.round(cx - c.width / 2), Math.round(by - c.height + 1));
+  if (b.type === 'hut') return put(roofed('hut', color));
+  if (b.type === 'house') return put(roofed('house_' + (era === 'stone' ? 'medieval' : era), color));
+  if (b.type === 'granary') return put(roofed('store_' + era, color));
+  if (b.type === 'fire') {
+    const f = FIRE_ART[era]; if (f) return PandoraArt.drawBottom(g, f[0], f[1], cx, by + 1);
+    return PandoraArt.drawBottom(g, 'stone', 'campfire_' + (t % 2), cx, by);
+  }
+  if (b.type === 'factory') return PandoraArt.drawBottom(g, 'industrial', 'factory_' + (Math.floor(t / 3) % 2), cx, by + 1);
+  const l = LANDMARK_ART[b.type]; if (l) return PandoraArt.drawBottom(g, l[0], l[1], cx, by + 1);
+  return building(g, b, x, y - 2, t, color, lit);
+}
+const BALLOON = { '♥': 'heart', '!': 'exclaim', '…': 'dots', 'z': 'sleep', '💢': 'anger', '?': 'question', '♪': 'note' };
+function balloonAny(g, e, x, y) {
+  if (PACK && packReady && BALLOON[e]) return PandoraArt.draw(g, 'ui', 'balloon_' + BALLOON[e], x, y);
+  return balloon(g, e, x + 3, y + 3);
+}
+const iconCache = new Map();
+function iconURL(name) {
+  if (!(PACK && packReady)) return '';
+  if (iconCache.has(name)) return iconCache.get(name);
+  const c = canvas(16, 16); PandoraArt.draw(c.getContext('2d'), 'ui', 'icon_' + name, 0, 0);
+  const u = c.convertToBlob ? (() => { const d = document.createElement('canvas'); d.width = d.height = 16; d.getContext('2d').drawImage(c, 0, 0); return d.toDataURL(); })() : c.toDataURL();
+  iconCache.set(name, u); return u;
+}
+
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon,
+  PACK, ready: () => packReady, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

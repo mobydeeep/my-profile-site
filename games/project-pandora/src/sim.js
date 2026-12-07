@@ -16,8 +16,21 @@ const TECH = {
   wood:    { name: '목조 건축', verb: '나무로 튼튼한 집을 짓는 법을 깨우쳤다' },
   farming: { name: '농업', verb: '씨앗을 심어 거두는 법을 알아냈다' },
   storage: { name: '곡물 창고', verb: '곡식을 오래 보관하는 창고를 고안했다' },
-  writing: { name: '문자', verb: '기억을 글자로 새기는 법을 만들었다' }
+  writing: { name: '문자', verb: '기억을 글자로 새기는 법을 만들었다' },
+  masonry: { name: '석조 건축', verb: '돌을 다듬어 쌓는 법을 익혔다' },
+  iron:    { name: '철기', verb: '쇠를 녹여 단단한 연장을 벼려 냈다' },
+  printing:{ name: '인쇄술', verb: '글을 한꺼번에 찍어 내는 틀을 만들었다' },
+  steam:   { name: '증기기관', verb: '끓는 물의 힘으로 바퀴를 돌리는 기계를 만들었다' },
+  electric:{ name: '전기', verb: '번개를 붙잡아 전선으로 흘려보냈다' },
+  computer:{ name: '컴퓨터', verb: '스스로 셈하는 기계를 만들었다' },
+  ai:      { name: '인공지능', verb: '생각하는 기계를 깨웠다' }
 };
+// eras: the newest technology a village holds decides how its people dress and build
+const ERAS = ['stone', 'ancient', 'medieval', 'industrial', 'modern', 'future'];
+const ERA_NAMES = { stone: '원시', ancient: '고대', medieval: '중세', industrial: '근대', modern: '현대', future: '미래' };
+const ERA_TECH = [['ai', 'future'], ['electric', 'modern'], ['steam', 'industrial'], ['iron', 'medieval'], ['writing', 'ancient']];
+const LANDMARK = { ancient: 'temple', medieval: 'tower', industrial: 'factory', modern: 'tower2', future: 'spire' };
+const LANDMARK_NAMES = { temple: '신전', tower: '성탑', factory: '공장', station: '기차역', tower2: '아파트', spire: '유리 탑' };
 const JOBS = { gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', lead: '지도자', child: '아이', elder: '노인' };
 
 let W = null;                                   // the current world (plain JSON-able object)
@@ -211,6 +224,8 @@ function makeVillage(x, y, o = {}) {
   return v;
 }
 const has = (v, t) => v && v.tech.includes(t);
+function eraOf(v) { if (!v) return 'stone'; for (const [t, e] of ERA_TECH) if (v.tech.includes(t)) return e; return 'stone'; }
+const eraIdx = (v) => ERAS.indexOf(eraOf(v));
 const perCap = (v) => { const m = members(v); return m.length ? (v.stock.food + m.reduce((s, p) => s + p.inv.food, 0)) / m.length : 0; };
 function placeBuilding(type, x, y, v) {
   const b = { id: ++W.bid, type, x, y, vil: v.id, d: day() };
@@ -226,6 +241,8 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
     if (!inb(x, y)) continue; const i = idx(x, y), t = W.tile[i];
     if ((t !== T.GRASS && t !== T.SAND) || W.bld[i] >= 0 || W.farm[i] || dist(x, y, v.x, v.y) < 2) continue;
     if (W.vils.some(o => o.alive && o.x === x && o.y === y)) continue;
+    if ((inb(x - 1, y) && W.bld[idx(x - 1, y)] >= 0) || (inb(x + 1, y) && W.bld[idx(x + 1, y)] >= 0)) continue;
+    if (v.queue && v.queue.some(q => Math.abs(q.x - x) <= 1 && q.y === y)) continue;
     if (!ok(x, y)) continue;
     return [x, y];
   }
@@ -460,7 +477,7 @@ function finishAct(p) {
       else if (f && f.st === 'plowed' && seasonOf(day()) <= 1) { f.st = 'sown'; f.g = 0; ephemeral.dirty.push(i); }
       else if (f && f.st === 'sown') { f.tend = true; }
       else if (f && f.st === 'ripe') {
-        const y = Math.round((2 + p.skill.farm * 2.5) * (W.active.bounty ? 1.5 : 1) * (W.active.drought ? .6 : 1));
+        const y = Math.round((2 + p.skill.farm * 2.5) * (1 + eraIdx(v) * .3) * (W.active.bounty ? 1.5 : 1) * (W.active.drought ? .6 : 1));
         p.inv.food += y; f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i);
       }
       p.skill.farm = Math.min(1, p.skill.farm + .012);
@@ -513,6 +530,7 @@ function completeBuild(v, q, p) {
     addEvent('build', `${v.name}에 ${fam[0] ? fam[0].name + ' 가족의 ' : ''}${q.type === 'hut' ? '움막' : '집'}이 지어졌다.`, { imp: 1, who: [p.id], v: v.id, x: q.x, y: q.y });
   } else if (q.type === 'fire') addEvent('build', `${v.name} 한가운데 모닥불이 지펴졌다. 밤에도 마을이 밝다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
   else if (q.type === 'granary') addEvent('build', `${v.name}에 곡물 창고가 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
+  else if (LANDMARK_NAMES[q.type]) addEvent('build', `${v.name}에 ${LANDMARK_NAMES[q.type]}${josa(LANDMARK_NAMES[q.type], '이', '가')} 우뚝 섰다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
 }
 
 function interact(a, b) {
@@ -651,7 +669,7 @@ function newDay() {
   // stores have limits: what doesn't fit rots away
   for (const v of W.vils) if (!v.alive) continue; else {
     const n = Math.max(1, members(v).length), granary = W.blds.some(b => b.vil === v.id && b.type === 'granary');
-    const cap = n * (granary ? 10 : 6) + 8;
+    const cap = n * (granary ? 10 : 6) * (1 + eraIdx(v) * .35) + 8;
     v.stock.food *= granary ? .985 : .96; if (v.stock.food > cap) v.stock.food -= (v.stock.food - cap) * .35;
     const wcap = 25 + v.queue.reduce((a, q) => a + (q.started ? 0 : q.wood + 2), 0); if (v.stock.wood > wcap) v.stock.wood -= (v.stock.wood - wcap) * .2;
   }
@@ -760,6 +778,18 @@ function villageDay(v) {
     if (hut) v.queue.push({ qid: ++W.bid * 1000, type: 'upgrade', target: hut.id, x: hut.x, y: hut.y, wood: 4, stone: 0, need: 24, prog: 0 });
   }
   techDay(v, m);
+  const era = eraOf(v);
+  if (v.era !== era) {
+    if (v.era) addEvent('era', `${v.name}${josa(v.name, '이', '가')} ${ERA_NAMES[era]} 시대에 들어섰다. 사람들의 옷차림과 집이 달라지기 시작했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+    v.era = era;
+  }
+  const lm = LANDMARK[era], wantLm = lm ? [lm] : [];
+  if (era === 'industrial' && m.length >= 10) wantLm.push('station');
+  for (const t of wantLm) {
+    if (W.blds.some(b => b.vil === v.id && b.type === t) || v.queue.some(q => q.type === t)) continue;
+    const sp = freeSpot(v, 3, 7, (x, y) => { for (let dy = -2; dy <= 0; dy++) for (let dx = -2; dx <= 2; dx++) { if (!inb(x + dx, y + dy)) return false; const i = idx(x + dx, y + dy); if (W.bld[i] >= 0 || W.tile[i] === T.WATER || W.tile[i] === T.DEEP) return false; } return true; });
+    if (sp) v.queue.push({ qid: ++W.bid * 1000, type: t, x: sp[0], y: sp[1], wood: 12, stone: 10, need: 90, prog: 0 });
+  }
   famineDay(v, m);
   // homes of families that left
   for (const p of m) if (p.home >= 0) { const b = bldById(p.home); if (!b || b.vil !== v.id) p.home = -1; }
@@ -835,6 +865,14 @@ function techDay(v, m) {
   if (has(v, 'fire') && W.vils.reduce((a, o) => Math.max(a, (day() - o.founded) / DPY), 0) >= 2) try_('farming', (perCap(v) < 2.5 ? .03 : .005) * (s <= 1 ? 1.5 : .4), v.famine || W.active.drought?.id);
   if (has(v, 'farming') && has(v, 'wood')) try_('storage', W.farm.filter(f => f && f.vil === v.id).length >= 6 ? .02 : .002);
   if (has(v, 'farming') && m.length >= 12 && v.leader >= 0) try_('writing', .006);
+  // later ages come slowly: each needs the one before and a village big enough to keep the knowledge
+  if (has(v, 'writing') && has(v, 'tools')) try_('masonry', v.stock.stone >= 8 ? .0016 : .0006);
+  if (has(v, 'masonry') && m.length >= 10) try_('iron', .0011);
+  if (has(v, 'iron') && m.length >= 14) try_('printing', .0008);
+  if (has(v, 'printing') && m.length >= 14) try_('steam', v.woodTotal >= 400 ? .0008 : .0004);
+  if (has(v, 'steam') && m.length >= 16) try_('electric', .0008);
+  if (has(v, 'electric') && m.length >= 16) try_('computer', .0007);
+  if (has(v, 'computer') && m.length >= 18) try_('ai', .0005);
   // ideas travel between friendly villages
   for (const o of W.vils) {
     if (o === v || !o.alive || relation(v, o) < 20 || dist(o.x, o.y, v.x, v.y) > 45) continue;
@@ -996,7 +1034,7 @@ function positive(s) {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { era: '새 시대의 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
@@ -1027,7 +1065,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  MAP_W, MAP_H, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT,
+  MAP_W, MAP_H, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa
