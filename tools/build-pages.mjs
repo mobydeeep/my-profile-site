@@ -31,7 +31,9 @@ const STORIES = [{
 async function loadWorks() {
     const file = JSON.parse(await fs.readFile(path.join(ROOT, 'works.json'), 'utf8'));
     // same rule as the site: works added to works.json later are merged in, unless the admin list has already had them
+    const removed = new Set(file.removed || []);
     const merge = (base) => {
+        base = { ...base, items: base.items.filter(it => !removed.has(it.id)) };
         const seen = new Set([...(base.seen || []), ...base.items.map(it => it.id)]);
         return { ...base, items: [...base.items, ...file.items.filter(it => !seen.has(it.id))] };
     };

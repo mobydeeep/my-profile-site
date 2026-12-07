@@ -82,6 +82,9 @@
     let fileIds = [];
     function mergeNew(base, file) {
         if (!file || !Array.isArray(file.items)) return base;
+        // works.json "removed": works taken off the site, even if the admin list still has them
+        const removed = new Set(file.removed || []);
+        if (removed.size) base = { ...base, items: base.items.filter(it => !removed.has(it.id)) };
         fileIds = file.items.map(it => it.id);
         const seen = new Set([...(base.seen || []), ...base.items.map(it => it.id)]);
         const add = file.items.filter(it => !seen.has(it.id));

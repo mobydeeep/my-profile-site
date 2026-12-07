@@ -118,35 +118,6 @@
       "cta": "열어보기"
     },
     {
-      "id": "water-balloon",
-      "cat": "game",
-      "status": "private",
-      "feature": false,
-      "icon": "🎈",
-      "name": "물풍선 배틀",
-      "desc": "물풍선을 설치해 몬스터를 터트리는 1인용 아케이드 게임입니다.",
-      "tags": [
-        "Canvas",
-        "Arcade"
-      ],
-      "url": "",
-      "cta": "게임 시작"
-    },
-    {
-      "id": "timing-game",
-      "cat": "game",
-      "status": "private",
-      "feature": false,
-      "icon": "⏱️",
-      "name": "시간 맞추기 게임",
-      "desc": "목표 시간에 정확히 맞춰 멈추는 간단한 반응 게임입니다.",
-      "tags": [
-        "JavaScript"
-      ],
-      "url": "",
-      "cta": "게임 시작"
-    },
-    {
       "id": "time-echo",
       "cat": "game",
       "status": "live",
@@ -179,21 +150,6 @@
       "cta": "열어보기"
     },
     {
-      "id": "todo",
-      "cat": "app",
-      "status": "private",
-      "feature": false,
-      "icon": "✓",
-      "name": "투두 리스트",
-      "desc": "할 일 추가, 완료 체크, 삭제만 담은 깔끔한 할 일 관리 앱입니다.",
-      "tags": [
-        "HTML",
-        "CSS"
-      ],
-      "url": "",
-      "cta": "열어보기"
-    },
-    {
       "id": "github",
       "cat": "app",
       "status": "repo",
@@ -208,5 +164,10 @@
       "url": "https://github.com/mobydeeep",
       "cta": "둘러보기"
     }
+  ],
+  "removed": [
+    "timing-game",
+    "todo",
+    "water-balloon"
   ]
 }
