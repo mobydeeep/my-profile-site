@@ -104,18 +104,18 @@
     {
       "id": "pandora",
       "cat": "game",
-      "status": "private",
-      "feature": false,
-      "icon": "🏘️",
-      "name": "Project Pandora",
-      "desc": "주민들이 스스로 일하고, 사귀고, 나이 들어 가는 살아 있는 마을 시뮬레이션입니다.",
+      "status": "live",
+      "feature": true,
+      "icon": "🌍",
+      "name": "PROJECT PANDORA",
+      "desc": "자율적으로 살아가는 주민과 정착지, 기술 발전과 이주, 역사 기록을 관찰하고 평행세계를 실험하는 문명 시뮬레이션.",
       "tags": [
         "Canvas",
-        "FSM",
-        "AI"
+        "Simulation",
+        "Emergence"
       ],
-      "url": "",
-      "cta": "열어보기"
+      "url": "https://mobydeeep.github.io/my-profile-site/games/project-pandora/",
+      "cta": "세계 관찰하기"
     },
     {
       "id": "time-echo",
