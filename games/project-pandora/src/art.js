@@ -62,6 +62,41 @@ function drawTile(g, W, P, i) {
     for (let k = 0; k < 4; k++) { const r = hash(h + k * 13 + 7); const x = ox + (r % 14) + 1, y = oy + ((r >> 5) % 10) + 4; px(g, x, y - 3, s === 2 ? '#8a7a3a' : '#5a7a32', 1, 3); if (k % 2) px(g, x, y - 4, '#6a4a2a'); }
     return;
   }
+  if (t === T.DESERT) {
+    px(g, ox, oy, s === 3 ? '#e2cfa0' : '#e9c67c', S, S);
+    for (let k = 0; k < 3; k++) { const yy = oy + 3 + k * 5 + (h >> (k * 3)) % 2; for (let xx = 0; xx < 16; xx++) px(g, ox + xx, yy + Math.round(Math.sin((xx + h % 7) / 2.5)), '#d2a85e'); }
+    for (let k = 0; k < 4; k++) { const r = hash(h + k * 29); px(g, ox + (r % 16), oy + ((r >> 4) % 16), '#f6e2ae'); }
+    if (h % 11 === 0) { px(g, ox + 7, oy + 4, '#4f8a3a', 2, 10); px(g, ox + 8, oy + 4, '#6aa84a', 1, 9); px(g, ox + 4, oy + 7, '#4f8a3a', 2, 1); px(g, ox + 4, oy + 5, '#4f8a3a', 1, 3); px(g, ox + 10, oy + 8, '#4f8a3a', 2, 1); px(g, ox + 11, oy + 6, '#4f8a3a', 1, 3); px(g, ox + 6, oy + 14, '#b08a50', 4, 1); }
+    else if (h % 13 === 0) { px(g, ox + 4, oy + 10, '#b8a888', 5, 3); px(g, ox + 5, oy + 9, '#d8cba8', 3, 1); }
+    return;
+  }
+  if (t === T.SNOW) {
+    px(g, ox, oy, '#eef3f8', S, S);
+    for (let k = 0; k < 6; k++) { const r = hash(h + k * 37); px(g, ox + (r % 15), oy + ((r >> 4) % 16), '#d2deea', 2, 1); }
+    for (let k = 0; k < 3; k++) { const r = hash(h + k * 61 + 9); px(g, ox + (r % 16), oy + ((r >> 4) % 16), '#ffffff'); }
+    if (s === 1 && h % 4 === 0) { const r = hash(h + 5); px(g, ox + (r % 12) + 2, oy + ((r >> 4) % 10) + 3, '#8aa070', 2, 1); }
+    if (h % 9 === 0) { px(g, ox + 9, oy + 10, '#8a8a96', 4, 3); px(g, ox + 9, oy + 9, '#f4f8fc', 4, 1); }
+    return;
+  }
+  if (t === T.VOLCANO) {
+    px(g, ox, oy, '#3a2e30', S, S);
+    for (let yy = 0; yy < 14; yy++) { const w = Math.round(yy * .55) + 1; px(g, ox + 8 - w, oy + 1 + yy, '#5a4a48', w, 1); px(g, ox + 8, oy + 1 + yy, '#2a2024', w, 1); }
+    px(g, ox + 6, oy + 1, '#e8542e', 4, 2); px(g, ox + 7, oy + 1, '#ffd86a', 2, 1);
+    px(g, ox + 7, oy + 3, '#e8542e', 1, 4); px(g, ox + 9, oy + 3, '#c43a22', 1, 6); px(g, ox + 6, oy + 6, '#c43a22', 1, 3);
+    return;
+  }
+  if (t === T.JUNGLE) {
+    px(g, ox, oy, '#2f6a2a', S, S);
+    for (let k = 0; k < 6; k++) { const r = hash(h + k * 23); px(g, ox + (r % 16), oy + ((r >> 4) % 16), '#3e8a34'); }
+    px(g, ox + 7, oy + 11, '#5a3a20', 2, 5);
+    const cols = ['#1f5a24', '#2f7a30', '#4aa040'];
+    for (const [cx, cy, r] of [[5, 6, 4], [11, 6, 4], [8, 3, 4], [8, 8, 4]]) for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
+      if (xx * xx + yy * yy > r * r) continue; px(g, ox + cx + xx, oy + cy + yy, xx + yy > 1 ? cols[0] : xx + yy < -3 ? cols[2] : cols[1]);
+    }
+    px(g, ox + 3, oy + 9, '#3a7a2a', 1, 5); px(g, ox + 13, oy + 8, '#3a7a2a', 1, 4);
+    if (h % 5 === 0) px(g, ox + 10, oy + 5, '#f0a040', 2, 2);
+    return;
+  }
   if (t === T.SAND) { px(g, ox, oy, s === 3 ? '#e4e2d6' : '#e8d495', S, S); for (let k = 0; k < 6; k++) { const r = hash(h + k * 13); px(g, ox + (r % 16), oy + ((r >> 4) % 16), k < 3 ? '#cfb874' : '#f6e8b4'); } }
   else if (t === T.MOUNTAIN) {
     px(g, ox, oy, s === 3 ? '#c9d2de' : '#6f6f7c', S, S);
@@ -70,6 +105,11 @@ function drawTile(g, W, P, i) {
     if (W.caves && W.caves.some(c => c.mx === x && c.my === y)) { px(g, ox + 5, oy + 9, '#1b1424', 6, 6); px(g, ox + 6, oy + 8, '#1b1424', 4, 1); px(g, ox + 4, oy + 14, '#5a5a68', 8, 2); }
   } else {
     grassBase(g, ox, oy, s, h);
+    if (t === T.MEADOW) {
+      const FL = [['#f4d03f', '#f28fb5', '#ffffff', '#b58af0'], ['#ff7a5a', '#f4d03f', '#ffffff', '#6ab0f0'], ['#e8913e', '#c4622c', '#f4d03f', '#e8913e'], ['#ffffff', '#e9eff6', '#ffffff', '#cfd9e6']][s];
+      const n = s === 3 ? 3 : s === 2 ? 4 : 9;
+      for (let k = 0; k < n; k++) { const r = hash(h + k * 47 + 1), x = ox + 1 + (r % 14), y = oy + 1 + ((r >> 4) % 14); px(g, x, y, FL[k % 4]); if (s < 2) { px(g, x, y + 1, '#4a8f32'); if (k % 3 === 0) { px(g, x - 1, y, FL[k % 4]); px(g, x + 1, y, FL[k % 4]); px(g, x, y - 1, FL[k % 4]); px(g, x, y, '#ffe36a'); } } }
+    }
     if (t === T.FOREST) tree(g, ox, oy, s, h, W.wood[i] <= 2);
     if (t === T.HILL) {
       const rc = s === 3 ? '#b8c2cc' : '#8c8a84';

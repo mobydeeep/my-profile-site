@@ -13,6 +13,9 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch { } }
 };
 const SPEEDS = [0, 4, 20, 100, 400];
+// saves are compressed: big worlds would not fit the browser's storage otherwise
+const pack = (json) => typeof LZString !== 'undefined' ? 'LZ1' + LZString.compressToUTF16(json) : json;
+const unpack = (s) => s && s.startsWith('LZ1') ? LZString.decompressFromUTF16(s.slice(3)) : s;
 let speed = 1, acc = 0, last = performance.now(), running = false;
 let terrain = null, terrainSeason = -1;
 const cam = { x: 0, y: 0, z: 2, follow: false };
@@ -78,6 +81,16 @@ function draw(t) {
     const i = y * P.MAP_W + x; if (W.tile[i] > 1) continue;
     const h = Art.hash(i * 3 + ft); if (h % 7) continue;
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x * S + (h >> 3) % 13, y * S + (h >> 7) % 14, 2, 1);
+  }
+  // smoke and glow over burning mountains
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    if (W.tile[y * P.MAP_W + x] !== P.T.VOLCANO) continue;
+    const hot = W.active.eruption && Math.abs(W.active.eruption.x - x) + Math.abs(W.active.eruption.y - y) < 2;
+    for (let k = 0; k < (hot ? 7 : 3); k++) {
+      const ph = ((t / (hot ? 18 : 40) + k * 37) % 100) / 100, sx = x * S + 8 + Math.sin(ph * 6 + k) * 3 + ph * 6, sy = y * S + 1 - ph * (hot ? 40 : 22), r = 1 + ph * (hot ? 5 : 3);
+      ctx.fillStyle = hot && k % 2 ? `rgba(255,140,60,${.7 * (1 - ph)})` : `rgba(${hot ? 70 : 150},${hot ? 60 : 146},${hot ? 64 : 150},${.6 * (1 - ph)})`;
+      ctx.fillRect(Math.round(sx - r), Math.round(sy - r), Math.round(r * 2), Math.round(r * 2));
+    }
   }
   // objects sorted by depth
   const night = P.isNight(), objs = [];
@@ -179,6 +192,7 @@ function draw(t) {
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
   for (const v of W.vils) if (v.alive) label(`${v.name} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
+  if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
   if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
 }
 
@@ -270,11 +284,13 @@ function renderPanel(first) {
   let title = '', html = '';
   if (panel === 'people') {
     title = '주민';
-    const al = P.alive().sort((a, b) => a.vil - b.vil || (P.vilOf(b)?.leader === b.id) - (P.vilOf(a)?.leader === a.id) || a.born - b.born);
+    let vc = 0; const openVil = panelArg && panelArg.all;
+    const al = P.alive().slice().sort((a, b) => a.vil - b.vil || (P.vilOf(b)?.leader === b.id) - (P.vilOf(a)?.leader === a.id) || a.born - b.born);
     html += `<p class="hint">이름을 누르면 상태창이 열립니다.</p>`;
     let lastV = null;
     for (const p of al) {
-      if (p.vil !== lastV) { lastV = p.vil; const v = P.vilOf(p); html += `<h3>${esc(v ? v.name : '떠돌이')} <small>${P.members(v).length}명</small></h3>`; }
+      if (p.vil !== lastV) { lastV = p.vil; vc = 0; const v = P.vilOf(p); html += `<h3>${esc(v ? v.name : '떠돌이')} <small>${v ? P.members(v).length : ''}명</small></h3>`; }
+      if (++vc > 40 && p.id !== sel && openVil !== p.vil) { if (vc === 41) { const v = P.vilOf(p); html += `<button class="row" data-allvil="${p.vil}"><span><small>…${v ? P.members(v).length - 40 : ''}명 더 보기</small></span></button>`; } continue; }
       const act = p.act?.type === 'fest' ? P.FEST_TEXT[P.vilOf(p)?.fest?.k] || P.ACT_TEXT.fest : p.act?.type === 'habit' && p.habit ? P.HABITS[p.habit.k].act : P.ACT_TEXT[p.act?.type] || '쉬는 중';
       html += `<button class="row" data-person="${p.id}">${portrait(p, 2)}<span><b>${nameOf(p)}</b><small>${Math.floor(P.ageOf(p))}세 · ${P.JOBS[p.job] || ''} · ${act}</small></span>${p.grief > 0 ? '<em class="tag grief">상중</em>' : ''}${p.sick ? '<em class="tag sick">병</em>' : ''}${p.id === sel ? '<em class="tag">▶</em>' : ''}</button>`;
     }
@@ -566,12 +582,12 @@ function saveSlot() {
   const W = P.W, s = slots();
   const entry = { label: P.dateStr(P.day()), branch: W.branch, pop: P.alive().length, vils: W.vils.filter(v => v.alive).length, at: Date.now() };
   const key = 'pandora.slot.' + entry.at;
-  if (!store.set(key, P.serialize())) { alert('저장 공간이 부족합니다. 오래된 시점을 지워 주세요.'); return; }
+  if (!store.set(key, pack(P.serialize()))) { alert('저장 공간이 부족합니다. 오래된 시점을 지워 주세요.'); return; }
   s.unshift({ ...entry, key }); while (s.length > 3) { const old = s.pop(); store.del(old.key); }
   store.set('pandora.slots', JSON.stringify(s)); renderPanel(false);
 }
 function branchSlot(i) {
-  const s = slots()[i]; if (!s) return; const json = store.get(s.key); if (!json) return;
+  const s = slots()[i]; if (!s) return; const json = unpack(store.get(s.key)); if (!json) return;
   const n = (+store.get('pandora.branches') || 1) + 1; store.set('pandora.branches', String(n));
   P.branchFrom(json, n); afterLoad(); closePanel();
 }
@@ -589,17 +605,19 @@ function newWorld(seed, teller) {
   autosave();
 }
 let lastSaveDay = -1;
-function autosave() { if (P.W) { store.set('pandora.auto', P.serialize()); lastSaveDay = P.day(); } }
+let lastSaveAt = 0;
+function autosave() { if (P.W) { store.set('pandora.auto', pack(P.serialize())); lastSaveDay = P.day(); lastSaveAt = performance.now(); } }
 
 // ---------- main loop ----------
 function frame(now) {
   const dt = Math.min(100, now - last); last = now;
   if (running && P.W) {
     acc += dt / 1000 * SPEEDS[speed];
-    let n = 0; while (acc >= 1 && n < 60) { P.tick(); acc -= 1; n++; }
+    // keep the screen smooth: never spend more than ~12ms of a frame on the world
+    const t0 = performance.now(); let n = 0; while (acc >= 1 && n < 60 && performance.now() - t0 < 12) { P.tick(); acc -= 1; n++; }
     if (acc > 2) acc = 1;
     feed();
-    if (P.day() - lastSaveDay >= 6) autosave();
+    if (P.day() - lastSaveDay >= 6 && now - lastSaveAt > 60000) autosave();
   }
   msgStep(dt); docStep(dt); sndStep(dt);
   if (P.W) draw(now);
@@ -635,9 +653,12 @@ function tap(sx, sy) {
   if (best) { sel = best.id; openPanel('person', best.id); return; }
   for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
   sel = null; cam.follow = false;
+  const tx = Math.floor(wx / S), ty = Math.floor(wy / S);
+  if (tx >= 0 && ty >= 0 && tx < P.MAP_W && ty < P.MAP_H) { const i = ty * P.MAP_W + tx; tapInfo = { text: P.W.farm[i] ? '밭' : P.TERRAIN_NAMES[P.W.tile[i]], x: tx, y: ty, until: performance.now() + 1600 }; }
 }
+let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -646,6 +667,7 @@ document.addEventListener('click', (e) => {
   if (a.id === 'doc-btn' || a.id === 'doc-toggle') { setDoc(!doc.on); return; }
   if (a.id === 'snd-btn' || a.id === 'snd-toggle') { setSound(!snd.on); return; }
   if (a.id === 'ai-save') { const v = $('#ai-key').value.trim(); if (v) store.set('pandora.aikey', v); else store.del('pandora.aikey'); a.textContent = '저장됨'; return; }
+  if (a.dataset.allvil) { panelArg = { all: +a.dataset.allvil }; renderPanel(false); return; }
   if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
   else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
   else if (a.dataset.ev) { openPanel('chron', +a.dataset.ev); }
@@ -675,7 +697,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) autos
 // ---------- title screen ----------
 function start(mode) {
   const teller = document.querySelector('#title [data-tel].on')?.dataset.tel || 'classic';
-  if (mode === 'continue') { try { P.load(store.get('pandora.auto')); afterLoad(); } catch { newWorld(Math.floor(Math.random() * 99999), teller); } }
+  if (mode === 'continue') { try { P.load(unpack(store.get('pandora.auto'))); afterLoad(); } catch { newWorld(Math.floor(Math.random() * 99999), teller); } }
   else newWorld(parseInt($('#t-seed').value, 10) || Math.floor(Math.random() * 99999), teller);
   $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
   running = true; setSpeed(1);
