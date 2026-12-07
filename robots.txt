@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mobydeeep.github.io/my-profile-site/sitemap.xml

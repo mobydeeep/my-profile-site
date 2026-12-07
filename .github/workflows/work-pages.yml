@@ -1,0 +1,42 @@
+# Builds a page and a share image for every public work (w/<id>/, og/<id>.png).
+# Runs when the site changes, every 3 hours (to pick up changes saved from the admin screen), or by hand from the Actions tab.
+name: Work pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['w/**', 'og/**', 'sitemap.xml', 'robots.txt']
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: work-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk >/dev/null
+      - name: Build pages and images
+        run: node tools/build-pages.mjs
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A w og sitemap.xml robots.txt
+          if git diff --cached --quiet; then echo "No changes."; exit 0; fi
+          git commit -m "작업물 페이지·미리보기 이미지 갱신"
+          git push

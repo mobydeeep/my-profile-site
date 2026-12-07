@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOBYDEEEP</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#06122a">
+<script>
+// A work's link (w/<id>/) whose page isn't built yet: go to its card on the main page.
+(function () {
+  var p = location.pathname, i = p.indexOf('/w/');
+  if (i >= 0) {
+    var id = p.slice(i + 3).split('/')[0];
+    if (id) location.replace(p.slice(0, i + 1) + '?w=' + encodeURIComponent(id) + '#works');
+  }
+})();
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;display:grid;place-items:center;text-align:center;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;
+  color:#dce8ff;background:radial-gradient(circle at 50% 40%,#0b1d3a,#010308 70%)}
+b{display:block;font-family:Montserrat,sans-serif;font-weight:600;font-size:3rem;letter-spacing:.2em;color:#8dbcf0}
+p{margin:14px 0 26px;line-height:1.8;color:rgba(220,236,255,.75)}
+a{display:inline-block;padding:13px 22px;border-radius:999px;color:#fff;font-weight:800;text-decoration:none;background:linear-gradient(100deg,#0b1d3a,#2f6fc4 55%,#8dbcf0)}
+</style>
+</head>
+<body>
+<div><b>404 m</b><p>아직 아무도 내려오지 않은 바다예요.<br>찾는 곳이 여기는 아닌 것 같아요.</p><a href="/my-profile-site/">수면으로 돌아가기</a></div>
+</body>
+</html>

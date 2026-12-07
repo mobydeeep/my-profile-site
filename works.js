@@ -21,6 +21,7 @@
         private: { label: '비공개', cls: 'private', open: false },
         hidden: { label: '숨김', cls: 'private', open: false }
     };
+    const PUBLIC = new Set(['live', 'dev']);              // these get their own page: w/<id>/
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '';
     const store = {
@@ -40,8 +41,14 @@
         const go = linked
             ? `<span class="go">${esc(it.cta || '열어보기')} <i>→</i></span>`
             : `<span class="go muted">${it.status === 'private' ? '비공개 작업물' : '준비 중'}</span>`;
-        return `<${tag} class="card reveal tilt${it.feature ? ' feature' : ''}"${attrs} data-id="${esc(it.id)}">
-            <div class="card-top"><span class="icon">${esc(it.icon || '✦')}</span><span class="badge ${st.cls}">${st.label}</span></div>
+        const art = safeUrl(it.image)
+            ? `<img src="${esc(it.image)}" alt="" loading="lazy">`
+            : (window.MDCover ? MDCover.svg(it) : '');
+        const share = PUBLIC.has(it.status) && it.id !== 'github'
+            ? `<span class="share" role="button" tabindex="0" data-share="${esc(it.id)}" data-name="${esc(it.name)}" aria-label="${esc(it.name)} 링크 공유"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><em>링크 복사됨</em></span>`
+            : '';
+        return `<${tag} class="card reveal tilt${it.feature ? ' feature' : ''}"${attrs} data-id="${esc(it.id)}" data-status="${esc(it.status)}">
+            <div class="cover">${art}<span class="cover-label">${esc(window.MDCover ? MDCover.label(it) : '')}</span><span class="badge ${st.cls}">${st.label}</span>${share}</div>
             <h4>${esc(it.name)}</h4>
             <p>${esc(it.desc)}</p>
             <div class="tags">${(it.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
@@ -261,11 +268,44 @@
             b.addEventListener('click', () => b.closest('dialog').close()));
     }
 
+    // ---------- Share a work: its own page, w/<id>/ ----------
+    const pageUrl = (id) => new URL(`w/${encodeURIComponent(id)}/`, location.href.split(/[?#]/)[0].replace(/[^/]*$/, '')).href;
+    async function shareWork(btn) {
+        const url = pageUrl(btn.dataset.share), title = btn.dataset.name + ' — MOBYDEEEP';
+        if (navigator.share && matchMedia('(hover: none)').matches) {
+            try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        try { await navigator.clipboard.writeText(url); } catch {
+            const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select();
+            try { document.execCommand('copy'); } catch { } t.remove();
+        }
+        btn.classList.add('done'); setTimeout(() => btn.classList.remove('done'), 1600);
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-share]'); if (!b) return;
+        e.preventDefault(); e.stopPropagation(); shareWork(b);
+    }, true);
+    document.addEventListener('keydown', (e) => {
+        const b = e.target.closest && e.target.closest('[data-share]');
+        if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); shareWork(b); }
+    }, true);
+
+    // arriving from a work's page (?w=<id>): bring that card into view and light it up
+    function spotlight() {
+        const id = new URLSearchParams(location.search).get('w'); if (!id) return;
+        const el = document.querySelector(`.card[data-id="${CSS.escape(id)}"], [data-story="${CSS.escape(id)}"]`); if (!el) return;
+        setTimeout(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('spot'); setTimeout(() => el.classList.remove('spot'), 3600);
+        }, 500);
+    }
+
     // ---------- Start ----------
     load().then(d => {
         data = d;
         render(document.getElementById('works-dynamic'));
         secretEntry();
         boot();
+        spotlight();
     });
 })();
