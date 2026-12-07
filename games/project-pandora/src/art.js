@@ -1,0 +1,264 @@
+/* ============================================================
+ * PROJECT PANDORA — pixel art, drawn in code (no image files)
+ * 16x16 tiles that change with the seasons, and old-RPG style people:
+ * hair styles, job outfits, 4-direction walk cycles, tools and outlines.
+ * ============================================================ */
+const Art = (() => {
+'use strict';
+const S = 16;
+const OUT = '#1b1424';
+const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return (n ^ (n >>> 15)) >>> 0; };
+const shade = (hex, f) => {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+  return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+};
+function canvas(w, h) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  return c;
+}
+
+// ---------------- terrain ----------------
+const GRASS = [['#74c24c', '#5ea83e', '#92d862'], ['#5aa83c', '#4a8f32', '#79c24f'], ['#b2a44a', '#958a38', '#cdbd5e'], ['#e9eff6', '#cfd9e6', '#ffffff']];
+const LEAF = [['#3f9442', '#2c6e30', '#62b552'], ['#2f7a32', '#225c26', '#4a9a40'], ['#c4622c', '#93441e', '#e8913e'], ['#2a5e36', '#1d4627', '#e9eff6']];
+function px(g, x, y, c, w = 1, h = 1) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+function grassBase(g, ox, oy, s, h) {
+  const [b, d, l] = GRASS[s];
+  px(g, ox, oy, b, S, S);
+  for (let k = 0; k < 7; k++) { const r = hash(h + k * 977); px(g, ox + (r % 16), oy + ((r >> 4) % 16), k < 4 ? d : l); }
+  if (s === 1 || s === 0) for (let k = 0; k < 3; k++) { const r = hash(h + k * 31 + 5); const x = ox + (r % 14) + 1, y = oy + ((r >> 5) % 13) + 2; px(g, x, y, d); px(g, x, y - 1, d); }
+  if (s === 0 && h % 5 === 0) { const r = hash(h + 3); px(g, ox + (r % 14) + 1, oy + ((r >> 6) % 14) + 1, (r & 1) ? '#f4d03f' : '#f28fb5'); }
+}
+function tree(g, ox, oy, s, h, small) {
+  const [b, d, l] = LEAF[s], r = small ? 4 : 5, cx = ox + 8, cy = oy + (small ? 8 : 7);
+  px(g, ox + 7, oy + 11, '#6a4a2a', 2, 4); px(g, ox + 8, oy + 11, '#4e3520', 1, 4);
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    const dd = x * x + y * y; if (dd > r * r + 1) continue;
+    let c = b; if (x + y > r * .6) c = d; else if (x + y < -r * .7) c = l;
+    if (s === 3 && y < -r * .3 && dd < r * r) c = '#eef3f8';
+    px(g, cx + x, cy + y, c);
+  }
+  px(g, cx - r, cy, OUT); px(g, cx + r, cy, OUT); px(g, cx, cy - r - 1 + (small ? 1 : 0), shade(d, -.3));
+  if (s === 2 && h % 3 === 0) px(g, ox + (h % 12) + 2, oy + 14, '#d97a2e');
+}
+function drawTile(g, W, P, i) {
+  const s = P.seasonOf(P.day()), x = (i % P.MAP_W), y = (i / P.MAP_W) | 0, ox = x * S, oy = y * S, h = hash(i * 7 + 13), t = W.tile[i], T = P.T;
+  if (t === T.DEEP || t === T.WATER) {
+    const deep = t === T.DEEP; px(g, ox, oy, deep ? '#2b5aa6' : '#3d7fd2', S, S);
+    for (let k = 0; k < 3; k++) { const r = hash(h + k * 51); px(g, ox + (r % 12), oy + ((r >> 4) % 15), deep ? '#3a6cbc' : '#68a2ea', 3, 1); }
+    if (s === 3 && !deep && h % 3 === 0) px(g, ox + 2, oy + 3, '#b9d6f2', 6, 3);
+    // foam along the shore
+    const land = (dx, dy) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= P.MAP_W || ny >= P.MAP_H) return false; const tt = W.tile[ny * P.MAP_W + nx]; return tt !== T.WATER && tt !== T.DEEP; };
+    if (!deep) {
+      if (land(0, -1)) px(g, ox, oy, '#d6ecff', S, 1); if (land(0, 1)) px(g, ox, oy + 15, '#d6ecff', S, 1);
+      if (land(-1, 0)) px(g, ox, oy, '#d6ecff', 1, S); if (land(1, 0)) px(g, ox + 15, oy, '#d6ecff', 1, S);
+    }
+    return;
+  }
+  if (t === T.SAND) { px(g, ox, oy, s === 3 ? '#e4e2d6' : '#e8d495', S, S); for (let k = 0; k < 6; k++) { const r = hash(h + k * 13); px(g, ox + (r % 16), oy + ((r >> 4) % 16), k < 3 ? '#cfb874' : '#f6e8b4'); } }
+  else if (t === T.MOUNTAIN) {
+    px(g, ox, oy, s === 3 ? '#c9d2de' : '#6f6f7c', S, S);
+    for (let yy = 0; yy < 14; yy++) { const w = Math.round(yy * .55) + 1; px(g, ox + 8 - w, oy + 1 + yy, '#9a9aa8', w, 1); px(g, ox + 8, oy + 1 + yy, '#5a5a68', w, 1); }
+    px(g, ox + 6, oy + 1, '#f2f6fa', 4, 3); px(g, ox + 7, oy + 4, '#f2f6fa', 2, 1);
+  } else {
+    grassBase(g, ox, oy, s, h);
+    if (t === T.FOREST) tree(g, ox, oy, s, h, W.wood[i] <= 2);
+    if (t === T.HILL) {
+      const rc = s === 3 ? '#b8c2cc' : '#8c8a84';
+      px(g, ox + 2, oy + 8, rc, 6, 5); px(g, ox + 3, oy + 7, rc, 4, 1); px(g, ox + 3, oy + 8, shade(rc, .3), 2, 1); px(g, ox + 7, oy + 9, shade(rc, -.35), 1, 4);
+      px(g, ox + 9, oy + 4, rc, 5, 4); px(g, ox + 10, oy + 3, rc, 3, 1); px(g, ox + 10, oy + 4, shade(rc, .3), 2, 1); px(g, ox + 13, oy + 5, shade(rc, -.35), 1, 3);
+    }
+    if (W.stump[i] > 0 && t === T.GRASS) { px(g, ox + 6, oy + 9, '#7a5634', 4, 3); px(g, ox + 7, oy + 9, '#b08850', 2, 1); }
+    const f = W.farm[i];
+    if (f) {
+      px(g, ox + 1, oy + 1, s === 3 ? '#9a8878' : '#7a5434', 14, 14);
+      for (let r = 0; r < 4; r++) px(g, ox + 1, oy + 2 + r * 4, '#5e3f24', 14, 1);
+      if (f.st === 'sown') { const gh = Math.min(3, Math.floor(f.g / 30) + 1); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) px(g, ox + 2 + c * 4, oy + 2 + r * 4 - gh + 1, '#5fbf3a', 1, gh); }
+      if (f.st === 'ripe') for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { px(g, ox + 2 + c * 4, oy + r * 4, '#e3b746', 1, 3); px(g, ox + 2 + c * 4, oy + r * 4, '#f6d777'); }
+      if (s === 3) for (let k = 0; k < 5; k++) { const r = hash(h + k); px(g, ox + 1 + (r % 14), oy + 1 + ((r >> 4) % 14), '#eef3f8'); }
+    }
+    if (W.bush[i]) {
+      const bc = s === 3 ? '#6a5a4a' : s === 2 ? '#8a7a32' : '#3a8a3a';
+      for (let yy = -3; yy <= 3; yy++) for (let xx = -4; xx <= 4; xx++) if (xx * xx / 16 + yy * yy / 9 <= 1) px(g, ox + 8 + xx, oy + 10 + yy, (xx + yy > 1) ? shade(bc, -.3) : bc);
+      const spots = [[6, 9], [10, 8], [8, 11], [11, 11]];
+      for (let k = 0; k < Math.min(4, W.berry[i]); k++) { px(g, ox + spots[k][0], oy + spots[k][1], '#e23b52'); }
+    }
+  }
+}
+function buildTerrain(cache, W, P) {
+  const g = cache.getContext('2d');
+  for (let i = 0; i < W.tile.length; i++) drawTile(g, W, P, i);
+}
+
+// ---------------- people ----------------
+const OUTFIT = {
+  gather: { top: '#8a6a42', pants: '#4a3a2a' }, chop: { top: '#b23a34', pants: '#2f3a52', plaid: true }, farm: { top: '#6a9a3e', pants: '#6a5030', hat: 'straw' },
+  build: { top: '#d08a3a', pants: '#394a5e', apron: true, band: true }, explore: { top: '#3f7a5a', pants: '#5a4a32', hood: true },
+  lead: { top: '#6a42a0', pants: '#3a2a52', robe: true, crown: true }, elder: { top: '#77778a', pants: '#4a4a5a', robe: true, cane: true }, child: { top: '#e07a7a', pants: '#5a5a7a' }
+};
+const CHILD_TINT = ['#e07a7a', '#7ab0e0', '#e0c87a', '#9ad07a', '#c89ae0', '#7ad0c8'];
+const cache = new Map();
+function personSprite(p, P, frame, tool) {
+  const age = P.ageOf(p), kind = age < 14 ? 'child' : age >= 62 ? 'elder' : 'adult';
+  const job = kind === 'child' ? 'child' : kind === 'elder' ? 'elder' : (p.job || 'gather');
+  const sick = p.sick > 0, dir = p.dir;
+  const key = [p.look.skin, p.look.hair, p.look.style, p.look.tint, p.sex, kind, job, dir, frame, tool, sick].join('|');
+  if (cache.has(key)) return cache.get(key);
+  const grid = Array.from({ length: 16 }, () => new Array(16).fill(null));
+  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < 16 && y < 16) grid[y][x] = c; };
+  const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
+  const o = { ...OUTFIT[job] }; if (job === 'child') o.top = CHILD_TINT[p.look.tint % 6];
+  const skin = sick ? shade(p.look.skin, .25) : p.look.skin, skinD = shade(skin, -.18);
+  const hair = kind === 'elder' ? '#c9c9cf' : p.look.hair, hairD = shade(hair, -.3), hairL = shade(hair, .25);
+  const top = o.top, topD = shade(top, -.25), topL = shade(top, .2), pants = o.pants;
+  const skirt = (p.sex === 'f' && !['explore', 'build', 'chop'].includes(job) && kind !== 'child') || o.robe;
+  const side = dir === 1 || dir === 2;
+  // vertical layout: children are shorter, with a bigger head
+  const Y = kind === 'child' ? { h0: 4, h1: 9, b0: 10, b1: 12, l0: 13, l1: 14, f: 15 } : { h0: 2, h1: 7, b0: 8, b1: 12, l0: 13, l1: 14, f: 15 };
+  const walk = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+  // --- legs & feet ---
+  const boot = '#3b2a1c';
+  if (!side) {
+    const L = [5, 6], Rr = [9, 10];
+    const legTop = skirt ? Y.l1 : Y.l0;
+    for (const [xs, up] of [[L, walk === -1], [Rr, walk === 1]]) {
+      rect(xs[0], legTop, xs[1], Y.l1 - (up ? 1 : 0), pants); rect(xs[0], Y.f - (up ? 1 : 0), xs[1], Y.f - (up ? 1 : 0), boot);
+    }
+  } else {
+    const legTop = skirt ? Y.l1 : Y.l0;
+    if (walk === 0) { rect(7, legTop, 9, Y.l1, pants); rect(7, Y.f, 9, Y.f, boot); }
+    else { rect(5, legTop, 6, Y.l1, shade(pants, -.15)); rect(5, Y.f, 6, Y.f, boot); rect(9, legTop, 10, Y.l1, pants); rect(9, Y.f, 10, Y.f, boot); }
+  }
+  // --- body ---
+  const bx0 = side ? 5 : 4, bx1 = side ? 10 : 11;
+  rect(bx0, Y.b0, bx1, Y.b1 + (skirt ? 1 : 0), top);
+  for (let y = Y.b0; y <= Y.b1 + (skirt ? 1 : 0); y++) { set(bx1, y, topD); set(bx0 + (side ? 0 : 1), y, topL); }
+  if (o.plaid) for (let x = bx0; x <= bx1; x++) { set(x, Y.b0 + 1, topD); if (Y.b0 + 3 <= Y.b1) set(x, Y.b0 + 3, topD); }
+  if (o.apron && dir !== 3) rect(side ? 7 : 6, Y.b0 + 1, side ? 8 : 9, Y.b1, '#ecdcb8');
+  if (o.robe) { for (let x = bx0; x <= bx1; x++) set(x, Y.b1 + 1, shade(top, -.35)); if (!side) { set(7, Y.b0, '#f0c040'); set(8, Y.b0, '#f0c040'); } }
+  if (!skirt || o.robe) rect(bx0, Y.b1 - 1, bx1, Y.b1 - 1, o.robe ? '#f0c040' : '#4a3020');
+  if (!o.robe && skirt) rect(bx0, Y.b1 - 1, bx1, Y.b1 - 1, shade(top, -.4));
+  if (!side) set(7, Y.b0, skin), set(8, Y.b0, skin);                       // neck
+  // --- arms ---
+  if (!side) {
+    const lh = walk === 1 ? -1 : 0, rh = walk === -1 ? -1 : 0;
+    rect(3, Y.b0, 3, Y.b1 - 2 + lh, topD); set(3, Y.b1 - 1 + lh, skin);
+    rect(12, Y.b0, 12, Y.b1 - 2 + rh, topD); set(12, Y.b1 - 1 + rh, skin);
+  } else {
+    const ax = walk === 1 ? 6 : walk === -1 ? 9 : 7;
+    rect(ax, Y.b0 + 1, ax + 1, Y.b1 - 2, topD); set(ax, Y.b1 - 1, skin); set(ax + 1, Y.b1 - 1, skin);
+  }
+  // --- head ---
+  const h0 = Y.h0, h1 = Y.h1;
+  rect(5, h0, 10, h1, skin); rect(4, h0 + 2, 11, h1 - 1, skin);
+  for (let y = h0 + 1; y <= h1; y++) set(side ? (dir === 1 ? 10 : 5) : 11, y, skinD);
+  // hair
+  const style = kind === 'elder' && p.sex === 'm' ? 'bald' : p.look.style;
+  if (dir === 3) {
+    rect(4, h0, 11, h1, hair); rect(5, h0 - 1, 10, h0 - 1, hair); for (let y = h0; y <= h1; y++) set(11, y, hairD); set(6, h0, hairL);
+    if (style === 'long' || style === 'braid') rect(5, h1 + 1, 10, h1 + 3, hair);
+    if (style === 'pony') rect(7, h1 + 1, 8, h1 + 3, hairD);
+  } else if (side) {
+    const back = dir === 1 ? [8, 11] : [4, 7], face = dir === 1 ? 6 : 9;
+    rect(5, h0 - 1, 10, h0, hair); rect(back[0], h0 + 1, back[1], h0 + 3, hair); rect(4, h0, 11, h0 + 1, hair);
+    if (style === 'long' || style === 'bob' || style === 'braid') rect(back[0], h0 + 1, back[1], h1 + (style === 'bob' ? 0 : 2), hair);
+    if (style === 'pony') rect(dir === 1 ? 11 : 3, h0 + 2, dir === 1 ? 12 : 4, h0 + 5, hairD);
+    if (style === 'spiky') { set(6, h0 - 2, hair); set(9, h0 - 2, hair); }
+    if (style === 'bald') { rect(4, h0, 11, h0 + 1, skin); rect(back[0], h0 + 2, back[1], h0 + 3, hair); }
+    set(face, h0 + 3, '#2a1d1d'); set(face, h0 + 2, hairD);
+    set(dir === 1 ? 4 : 11, h0 + 4, skinD);                                  // nose
+    if (p.sex === 'f' || kind === 'child') set(face + (dir === 1 ? 1 : -1), h0 + 4, '#f2a6a0');
+  } else {
+    rect(5, h0 - 1, 10, h0 - 1, hair); rect(4, h0, 11, h0, hair); set(4, h0 + 1, hair); set(11, h0 + 1, hair);
+    if (style === 'short' || style === 'spiky' || style === 'messy' || style === 'pony') { rect(5, h0 + 1, 6, h0 + 1, hair); rect(9, h0 + 1, 10, h0 + 1, hair); }
+    if (style === 'messy') { set(7, h0 + 1, hair); set(4, h0 + 2, hair); }
+    if (style === 'spiky') { set(5, h0 - 2, hair); set(8, h0 - 2, hair); set(10, h0 - 2, hair); }
+    if (style === 'bob' || style === 'long' || style === 'braid') { rect(5, h0 + 1, 10, h0 + 1, hair); rect(4, h0 + 1, 4, h1 + (style === 'bob' ? 0 : 3), hair); rect(11, h0 + 1, 11, h1 + (style === 'bob' ? 0 : style === 'braid' ? 4 : 3), hair); }
+    if (style === 'braid') { set(12, h1 + 2, hairD); set(12, h1 + 3, hair); }
+    if (style === 'pony') { set(11, h0 + 2, hairD); set(12, h0 + 3, hairD); }
+    if (style === 'bald') { rect(5, h0 - 1, 10, h0 - 1, skin); rect(4, h0, 11, h0, skin); set(4, h0 + 1, hair); set(11, h0 + 1, hair); set(4, h0 + 2, hair); set(11, h0 + 2, hair); }
+    set(6, h0 - 1, hairL); set(7, h0 - 1, hairL);
+    const ey = h0 + 3; set(6, ey, '#2a1d1d'); set(9, ey, '#2a1d1d'); set(6, ey - 1, hairD === skin ? skinD : shade(skin, -.12)); set(9, ey - 1, shade(skin, -.12));
+    if (p.sex === 'f' || kind === 'child') { set(5, ey + 1, '#f2a6a0'); set(10, ey + 1, '#f2a6a0'); }
+    if (kind === 'elder' && p.sex === 'm') { rect(6, ey + 2, 9, h1 + 1, '#e4e4ea'); }   // beard
+  }
+  // headwear
+  if (o.hat === 'straw') { const c = '#e2c46a'; rect(3, h0, 12, h0, c); rect(5, h0 - 2, 10, h0 - 1, c); rect(5, h0 - 1, 10, h0 - 1, '#b8923a'); }
+  if (o.hood) { const c = top, cd = topD; rect(4, h0 - 1, 11, h0, c); set(4, h0 + 1, c); set(11, h0 + 1, c); set(4, h0 + 2, cd); set(11, h0 + 2, cd); if (dir === 3) rect(4, h0 - 1, 11, h1 + 2, c); if (side) rect(dir === 1 ? 8 : 4, h0 + 1, dir === 1 ? 11 : 7, h1, c); }
+  if (o.crown) { rect(5, h0 - 1, 10, h0 - 1, '#f0c040'); set(5, h0 - 2, '#f0c040'); set(10, h0 - 2, '#f0c040'); set(7, h0 - 2, '#f0c040'); set(8, h0 - 2, '#f0c040'); if (dir !== 3) set(7, h0 - 1, '#e23b52'); }
+  if (o.band && dir !== 3) rect(4, h0 + 1, 11, h0 + 1, '#c84a3a');
+  // outline
+  const filled = grid.map(r => r.map(c => !!c));
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (filled[y][x]) continue;
+    if ((y > 0 && filled[y - 1][x]) || (y < 15 && filled[y + 1][x]) || (x > 0 && filled[y][x - 1]) || (x < 15 && filled[y][x + 1])) grid[y][x] = OUT;
+  }
+  // tools (drawn over the outline, with their own dark edge)
+  const T = (pts) => { for (const [x, y, c] of pts) set(x, y, c); };
+  const wood = '#8a5a30', metal = '#c8d0d8', hand = side ? [dir === 1 ? 5 : 10, Y.b1 - 1] : [12, Y.b1 - 1 - (walk === -1 ? 1 : 0)];
+  const [hx, hy] = hand, up = frame === 1;
+  if (tool === 'axe') T(up ? [[hx, hy - 1, wood], [hx + (dir === 1 ? -1 : 1), hy - 2, wood], [hx + (dir === 1 ? -2 : 2), hy - 3, wood], [hx + (dir === 1 ? -2 : 2), hy - 4, metal], [hx + (dir === 1 ? -3 : 3), hy - 4, metal], [hx + (dir === 1 ? -3 : 3), hy - 3, metal]] : [[hx, hy + 1, wood], [hx + (dir === 1 ? -1 : 1), hy + 1, wood], [hx + (dir === 1 ? -2 : 2), hy + 1, metal], [hx + (dir === 1 ? -2 : 2), hy, metal], [hx + (dir === 1 ? -2 : 2), hy + 2, metal]]);
+  if (tool === 'hoe') T([[hx, hy - (up ? 2 : 0), wood], [hx, hy - (up ? 3 : 1), wood], [hx, hy - (up ? 4 : 2), wood], [hx + (dir === 1 ? -1 : 1), hy - (up ? 4 : 2), metal], [hx + (dir === 1 ? -1 : 1), hy - (up ? 3 : 1), metal]]);
+  if (tool === 'hammer') T([[hx, hy - (up ? 1 : 0), wood], [hx, hy - (up ? 2 : 1), wood], [hx - 1, hy - (up ? 3 : 2), '#7a7a86'], [hx, hy - (up ? 3 : 2), '#7a7a86'], [hx + 1, hy - (up ? 3 : 2), '#7a7a86']]);
+  if (tool === 'rod') { const d = dir === 1 ? -1 : 1; T([[hx, hy, wood], [hx + d, hy - 1, wood], [hx + 2 * d, hy - 2, wood], [hx + 3 * d, hy - 3, wood], [hx + 3 * d, hy - 2, '#e8e8f0'], [hx + 3 * d, hy - 1, '#e8e8f0']]); }
+  if (tool === 'basket') T([[hx - 1, hy, '#b0804a'], [hx, hy, '#c8965a'], [hx + 1, hy, '#b0804a'], [hx - 1, hy + 1, '#8a6034'], [hx, hy + 1, '#b0804a'], [hx + 1, hy + 1, '#8a6034'], [hx, hy - 1, '#e23b52']]);
+  if (tool === 'wood') T([[hx - 1, hy, '#8a5a30'], [hx, hy, '#a8743a'], [hx + 1, hy, '#8a5a30'], [hx - 1, hy - 1, '#a8743a'], [hx, hy - 1, '#8a5a30'], [hx + 1, hy - 1, '#a8743a']]);
+  if (o.cane && kind === 'elder' && dir !== 3) { const cx = side ? (dir === 1 ? 4 : 11) : 13; for (let y = Y.b0 + 2; y <= 15; y++) set(cx, y, '#7a5030'); set(cx, Y.b0 + 1, '#5a3a20'); }
+  const c = canvas(16, 16), g = c.getContext('2d');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (grid[y][x]) { g.fillStyle = grid[y][x]; g.fillRect(x, y, 1, 1); }
+  if (cache.size > 3000) cache.clear();
+  cache.set(key, c);
+  return c;
+}
+
+// ---------------- buildings ----------------
+function building(g, b, x, y, t, color, lit) {
+  const P = (dx, dy, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x + dx, y + dy, w, h); };
+  if (b.type === 'hut') {
+    for (let r = 0; r < 10; r++) { const w = 2 + r; P(8 - w / 2, 2 + r, r % 3 === 2 ? '#a8843e' : '#cba45a', w, 1); }
+    P(3, 12, '#9a7a3a', 10, 3); P(7, 11, '#3a2a1a', 3, 4); P(2, 15, OUT, 12, 1);
+    if (lit) P(8, 12, '#ffcf5a', 1, 2);
+  } else if (b.type === 'house') {
+    P(2, 8, '#c89a64', 12, 7); P(2, 8, '#8a6034', 1, 7); P(13, 8, '#8a6034', 1, 7); P(2, 11, '#8a6034', 12, 1);
+    for (let r = 0; r < 7; r++) P(1 + (6 - r), 1 + r, color, 14 - 2 * (6 - r), 1);
+    P(1, 7, shade(color, -.35), 14, 1); P(7, 1, shade(color, .3), 2, 1);
+    P(6, 11, '#5a3a20', 3, 4); P(10, 9, lit ? '#ffd86a' : '#3a3a4a', 2, 2); P(3, 9, lit ? '#ffd86a' : '#3a3a4a', 2, 2);
+    P(1, 15, OUT, 14, 1);
+  } else if (b.type === 'granary') {
+    P(1, 7, '#9a9aa4', 14, 8); for (let k = 0; k < 4; k++) P(1 + k * 4, 10 + (k % 2), '#7a7a86', 3, 1);
+    for (let r = 0; r < 7; r++) P(7 - r, r, color, 2 + 2 * r, 1); P(0, 7, shade(color, -.4), 16, 1);
+    P(6, 11, '#5a3a20', 4, 4); P(11, 12, '#e3b746', 3, 3); P(12, 11, '#f6d777', 1, 1); P(0, 15, OUT, 16, 1);
+  } else if (b.type === 'fire') {
+    for (const [dx, dy] of [[4, 12], [6, 13], [9, 13], [11, 12], [5, 11], [10, 11]]) P(dx, dy, '#8a8a92', 2, 2);
+    P(6, 12, '#5a3a20', 4, 1);
+    const f = t % 3;
+    P(6, 8 - f, '#e8542e', 4, 4 + f); P(7, 7 - f, '#f6a12e', 2, 5 + f); P(7, 9, '#ffe36a', 2, 3);
+  }
+}
+function banner(g, v, x, y, t) {
+  const sway = Math.round(Math.sin(t / 300 + v.id) * 1);
+  g.fillStyle = '#5a3a20'; g.fillRect(x + 7, y - 6, 1, 20);
+  g.fillStyle = v.color; g.fillRect(x + 8, y - 6 + sway * 0, 7, 5); g.fillStyle = shade(v.color, -.3); g.fillRect(x + 8, y - 2, 7, 1);
+  g.fillStyle = '#f0c040'; g.fillRect(x + 7, y - 7, 1, 1);
+}
+function stock(g, v, x, y) {
+  const crates = Math.min(3, Math.ceil(v.stock.wood / 15)), sacks = Math.min(4, Math.ceil(v.stock.food / 12));
+  for (let k = 0; k < crates; k++) { g.fillStyle = '#9a6a3a'; g.fillRect(x + 1 + k * 4, y + 11, 4, 4); g.fillStyle = '#6a4424'; g.fillRect(x + 1 + k * 4, y + 13, 4, 1); }
+  for (let k = 0; k < sacks; k++) { g.fillStyle = '#d8c08a'; g.fillRect(x + 2 + k * 3, y + 7 + (k % 2), 3, 4); g.fillStyle = '#b09860'; g.fillRect(x + 2 + k * 3, y + 7 + (k % 2), 3, 1); }
+}
+
+// ---------------- emote balloons ----------------
+const ICON = {
+  '♥': ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], '!': ['..r..', '..r..', '..r..', '.....', '..r..'],
+  '…': ['.....', '.....', '.....', '.....', 'k.k.k'], 'z': ['bbbb.', '..b..', '.b...', 'bbbb.', '.....'], '💢': ['r.r.r', '.rrr.', 'rr.rr', '.rrr.', 'r.r.r']
+};
+function balloon(g, e, x, y) {
+  const icon = ICON[e]; if (!icon) return;
+  g.fillStyle = OUT; g.fillRect(x - 1, y - 1, 9, 9); g.fillStyle = '#fff'; g.fillRect(x, y, 7, 7); g.fillRect(x + 2, y + 7, 2, 1);
+  const col = { r: '#e23b52', k: '#2a2a3a', b: '#3a7ad8' };
+  icon.forEach((row, yy) => [...row].forEach((c, xx) => { if (c !== '.') { g.fillStyle = col[c]; g.fillRect(x + 1 + xx, y + 1 + yy, 1, 1); } }));
+}
+
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon };
+})();
+if (typeof module !== 'undefined') module.exports = Art;

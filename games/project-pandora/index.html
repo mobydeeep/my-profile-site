@@ -1,21 +1,1882 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PROJECT PANDORA — Genesis</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0b141b;color:#e1e9dc;font:14px system-ui,sans-serif}header{padding:24px 4vw;border-bottom:1px solid #34443e}h1{font-size:clamp(24px,5vw,44px);letter-spacing:.14em;margin:5px 0}small, .muted{color:#9bac9e}button,input,select{font:inherit;color:inherit;background:#1d302e;border:1px solid #466155;border-radius:7px;padding:9px;cursor:pointer}button:hover{background:#345049}main{max-width:1500px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px}.panel{background:#14221f;border:1px solid #34443e;border-radius:12px;padding:14px;margin-bottom:12px}canvas{width:100%;height:auto;display:block;image-rendering:pixelated;background:#14394b;border-radius:8px}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{padding:12px;background:#1c302b;border-radius:8px}.stat b{display:block;font-size:22px;color:#e9ce8d}h2{font-size:16px;margin:0 0 10px}.log{max-height:330px;overflow:auto}.event{border-bottom:1px solid #30443b;padding:8px 0;line-height:1.5}.event small{display:block}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:10px}a{color:#a9cbbb}#person{line-height:1.65}#compare{white-space:pre-line}input{width:130px}@media(max-width:850px){main{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}} </style></head><body><header><small>MOBYDEEEP / WORLD LAB / GENESIS 0.1</small><h1>PROJECT PANDORA</h1><p>우리는 세계를 만들지만, 그 세계의 역사를 쓰지는 않는다.</p><a href="../../">← Portfolio</a></header><main><section><div class="panel"><div class="stats" id="stats"></div><div class="toolbar"><button id="pause">일시정지</button><select id="speed" aria-label="시간 속도"><option value="1">1×</option><option value="5">5×</option><option value="20">20×</option><option value="100">100×</option></select><button id="step">하루 진행</button><input id="seed" value="pandora" aria-label="세계 시드"><button id="new">새 세계</button></div><canvas id="map" width="800" height="480" aria-label="세계 지도"></canvas><div class="legend">🌊 바다　🌲 숲　⛰ 산　🟩 초원　🟨 농지　● 주민　■ 정착지</div><p class="muted">지도 위 주민을 클릭해 생애를 관찰하세요. 세계는 개입 없이 진행됩니다.</p></div><div class="panel"><h2>세계 실험실</h2><div class="toolbar"><button id="save">저장</button><button id="load">불러오기</button><button id="fork">현재 세계 분기</button><button id="swap">세계 전환</button><button id="dry">가뭄 실험</button><button id="export">JSON 내보내기</button></div><div id="compare" class="muted">분기하면 동일한 세계에서 서로 다른 역사를 관찰할 수 있습니다.</div><div id="notice" role="status"></div></div></section><aside><div class="panel"><h2>주민 관찰</h2><div id="person" class="muted">지도에서 주민을 선택하세요.</div></div><div class="panel"><h2>정착지 · 사회</h2><div id="towns"></div></div><div class="panel"><h2>세계 연대기</h2><div id="log" class="log"></div></div></aside></main><script>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>PROJECT PANDORA — 스스로 역사를 쓰는 세계</title>
+<meta name="description" content="인간이 개입하지 않아도 스스로 변화하고 발전하는 가상세계. 사람들이 일하고 사랑하고 늙어 가며, 마을과 기술과 역사가 저절로 생겨납니다.">
+<meta name="theme-color" content="#0c1440">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PROJECT PANDORA — 스스로 역사를 쓰는 세계">
+<meta property="og:description" content="우리는 세계를 만들지만, 그 세계의 역사를 쓰지는 않는다.">
+<meta property="og:image" content="https://mobydeeep.github.io/my-profile-site/og/pandora.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0c1440;color:#f4f6ff;font-family:Galmuri11,"Galmuri11",DungGeunMo,monospace;-webkit-font-smoothing:none;font-size:13px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:#ffe58a;text-decoration:none}a:hover{text-decoration:underline}a.dead{color:#9aa0c0}
+#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
+.pix{image-rendering:pixelated}
+/* classic RPG window */
+.win{background:linear-gradient(180deg,#24318a 0%,#141d5c 60%,#0e1546 100%);border:2px solid #eef0ff;outline:2px solid #05071a;border-radius:6px;box-shadow:inset 0 0 0 2px #3b4fb0,0 6px 0 rgba(0,0,0,.35)}
+#hud-top{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:5}
+#hud-top .win{pointer-events:auto}
+#date-win{padding:7px 12px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;max-width:62vw}
+#date-win b{font-weight:400;font-family:Galmuri14,Galmuri11,monospace;font-size:14px;color:#ffe58a}
+#date-win span{color:#cfd6ff;font-size:12px}
+#speed-win{display:flex;padding:3px;gap:2px;align-self:flex-start}
+#speed-win button{min-width:34px;height:30px;padding:0 6px;border-radius:4px;font-size:11px;color:#9aa6e8}
+#speed-win button.on{background:#eef0ff;color:#141d5c}
+#hud-bottom{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;z-index:5;pointer-events:none}
+#hud-bottom .win{pointer-events:auto}
+.cmd{display:grid;grid-template-columns:1fr;padding:6px 4px;min-width:108px}
+.cmd button{text-align:left;padding:6px 10px 6px 22px;position:relative;font-size:14px}
+.cmd button::before{content:"▶";position:absolute;left:6px;top:7px;font-size:10px;visibility:hidden;color:#ffe58a}
+.cmd button:hover::before,.cmd button:focus-visible::before{visibility:visible}
+body.panel-open .cmd button.cur::before{visibility:visible}
+#msg-win{flex:1;min-height:76px;max-width:760px;margin:0 auto;padding:10px 16px 12px;position:relative;cursor:pointer;text-align:left}
+#msg-date{display:block;font-size:11px;color:#9aa6e8;margin-bottom:4px}
+#msg-text{font-size:15px;line-height:1.6;word-break:keep-all;min-height:24px}
+#msg-win.big #msg-text{color:#ffe58a}
+#msg-win .cursor{position:absolute;right:12px;bottom:6px;font-style:normal;font-size:11px;color:#ffe58a;opacity:0}
+#msg-win.done .cursor{opacity:1;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+/* panels */
+#panel{position:fixed;z-index:8;top:calc(60px + env(safe-area-inset-top));right:8px;bottom:calc(100px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 16px));display:flex;flex-direction:column}
+#panel[hidden]{display:none}
+#panel header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 6px;border-bottom:2px solid #3b4fb0}
+#panel h2{font-weight:400;font-family:Galmuri14,Galmuri11,monospace;font-size:16px;color:#ffe58a}
+#panel-close{font-size:15px;padding:2px 6px}
+#panel-body{overflow:auto;padding:10px 14px 16px;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+#panel-body::-webkit-scrollbar{width:8px}#panel-body::-webkit-scrollbar-thumb{background:#3b4fb0;border-radius:4px}
+#panel h3{font-weight:400;font-size:14px;color:#ffe58a;margin:12px 0 6px}#panel h3 small{color:#9aa6e8;font-size:11px;margin-left:4px}
+#panel h4{font-weight:400;font-size:13px;color:#8fd0ff;margin:14px 0 6px;border-bottom:1px dashed #3b4fb0;padding-bottom:3px}
+#panel p{line-height:1.6;margin:3px 0}
+.dim{color:#9aa6e8}.bad{color:#ff8a8a}.good{color:#9ae58a}.hint{color:#9aa6e8;font-size:12px}
+.row{display:flex;gap:10px;align-items:center;width:100%;padding:5px 6px;border-radius:4px;text-align:left}
+.row:hover{background:rgba(255,255,255,.08)}.row span{display:flex;flex-direction:column;flex:1;gap:2px}.row small{color:#9aa6e8;font-size:11px}.row.dead{opacity:.7}
+.tag{font-style:normal;font-size:10px;padding:1px 5px;border:1px solid #9aa6e8;border-radius:3px;color:#cfd6ff}.tag.sick{border-color:#7ac24a;color:#9ae58a}
+.status{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.frame{background:#0b1230;border:2px solid #eef0ff;border-radius:4px;box-shadow:inset 0 0 0 2px #3b4fb0;padding:4px;flex:none}
+.bar{display:grid;grid-template-columns:40px 1fr 30px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.bar i{height:9px;background:#0b1230;border:1px solid #eef0ff;display:block}.bar b{display:block;height:100%}.bar em{font-style:normal;text-align:right;color:#cfd6ff}
+dl{display:grid;grid-template-columns:52px 1fr;gap:4px 8px;margin:6px 0;line-height:1.5}dt{color:#8fd0ff}dd{word-break:keep-all}
+.thoughts li{list-style:none;color:#e8e2c8;margin:3px 0;line-height:1.5}
+.rels li{list-style:none;margin:3px 0}.hearts{color:#ff7a9a;letter-spacing:1px;margin-left:6px}
+.life li{list-style:none;padding:5px 0 5px 10px;border-left:2px solid #3b4fb0;line-height:1.5}.life time{display:block;color:#9aa6e8;font-size:11px}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{border:2px solid #eef0ff;background:#0e1546;padding:7px 12px;border-radius:4px;font-size:13px}
+.btn:hover{background:#eef0ff;color:#141d5c}.btn.sm{padding:3px 8px;font-size:11px}.btn.ghost{border-color:#5a6ab8;color:#9aa6e8}
+.tabs{display:flex;gap:6px;margin-bottom:6px}.tabs button{padding:4px 10px;border:1px solid #5a6ab8;border-radius:4px;color:#9aa6e8}.tabs button.on{background:#eef0ff;color:#141d5c;border-color:#eef0ff}
+.year{border-top:2px solid #3b4fb0;padding-top:10px}
+.ev{padding:6px 0 6px 10px;border-left:3px solid #3b4fb0;margin:4px 0}.ev time{font-size:11px;color:#9aa6e8}.ev p{line-height:1.55;word-break:keep-all}
+.ev.imp3{border-left-color:#ffe58a}.ev.imp3 p{color:#ffe58a}.ev.imp1 p{color:#cfd6ff}
+.ev.flash{animation:fl 1.6s 2}@keyframes fl{50%{background:rgba(255,229,138,.18)}}
+.cause{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.cause a{font-size:11px;color:#ff9a7a;border:1px solid #6a3a5a;padding:1px 6px;border-radius:3px}
+.vil{border:1px solid #3b4fb0;border-radius:4px;padding:6px 10px;margin:8px 0}.vil h3{margin:2px 0 4px}.vil h3 i{display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid #fff}
+.techs em{font-style:normal;font-size:11px;border:1px solid #8fd0ff;color:#8fd0ff;padding:1px 6px;border-radius:3px;margin:2px 4px 2px 0;display:inline-block}
+.mem li{list-style:none;font-size:12px;color:#ffb0b0;margin:2px 0}
+#pop-chart{width:100%;height:auto;border:1px solid #3b4fb0;margin:6px 0}
+.slots{margin-top:8px}.slots li{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 0;border-bottom:1px dashed #3b4fb0}.slots small{color:#9aa6e8;flex:1}.slots span{display:flex;gap:6px}
+.choices{display:grid;gap:6px}.choice{text-align:left;border:1px solid #5a6ab8;border-radius:4px;padding:8px 10px}.choice b{font-weight:400;color:#ffe58a;display:block}.choice small{color:#cfd6ff;line-height:1.5}.choice.on{border-color:#ffe58a;background:rgba(255,229,138,.1)}
+.row2{display:flex;gap:8px}.row2 input{flex:1;min-width:0;background:#0b1230;border:2px solid #eef0ff;color:#fff;font:inherit;padding:6px 8px;border-radius:4px}
+.help li{margin:3px 0 3px 16px}
+details summary{cursor:pointer;color:#9aa6e8;margin-top:12px}
+/* title */
+#title{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,rgba(12,20,64,.55),rgba(5,7,26,.92));transition:opacity .8s}
+#title.gone{opacity:0;pointer-events:none}
+.t-box{width:min(520px,calc(100vw - 32px));padding:28px 24px 22px;text-align:center}
+.t-box h1{font-weight:400;font-family:Galmuri14,Galmuri11,monospace;font-size:clamp(26px,7vw,40px);letter-spacing:.08em;color:#ffe58a;text-shadow:3px 3px 0 #05071a}
+.t-box .sub{margin-top:6px;color:#8fd0ff;letter-spacing:.2em;font-size:12px}
+.t-box blockquote{margin:18px auto 20px;color:#cfd6ff;line-height:1.9;font-size:13px}
+.t-menu{display:grid;gap:8px;max-width:280px;margin:0 auto}
+.t-menu button.big{font-size:16px;padding:10px;border:2px solid #eef0ff;border-radius:4px;background:#0e1546}
+.t-menu button.big:hover{background:#eef0ff;color:#141d5c}
+.t-opts{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;font-size:12px;color:#9aa6e8}
+.t-opts button{border:1px solid #5a6ab8;padding:3px 9px;border-radius:3px;color:#cfd6ff}.t-opts button.on{background:#eef0ff;color:#141d5c}
+.t-opts input{width:84px;background:#0b1230;border:1px solid #5a6ab8;color:#fff;font:inherit;padding:3px 6px;border-radius:3px}
+.t-foot{margin-top:16px;font-size:11px}.t-foot a{color:#9aa6e8}
+@media (max-width:720px){
+  #hud-top{left:6px;right:6px}
+  #date-win{padding:6px 9px;max-width:none;flex:1}
+  #date-win b{font-size:13px}
+  #speed-win button{min-width:28px;height:26px;padding:0 3px;font-size:10px}
+  #hud-bottom{flex-direction:column-reverse;align-items:stretch;left:6px;right:6px}
+  .cmd{grid-template-columns:repeat(4,1fr);padding:3px}
+  .cmd button{text-align:center;padding:8px 2px;font-size:13px}
+  .cmd button::before{display:none}
+  #msg-win{min-height:70px;width:100%;padding:8px 12px 10px}
+  #msg-text{font-size:14px}
+  #panel{left:6px;right:6px;width:auto;top:auto;bottom:calc(6px + env(safe-area-inset-bottom));height:72vh}
+  body.panel-open #hud-bottom{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="판도라 세계 지도"></canvas>
+<div id="hud-top">
+  <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span></div>
+  <div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div>
+</div>
+<div id="hud-bottom">
+  <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="opts">설정</button></div>
+  <div class="win" id="msg-win" role="status" aria-live="polite"><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
+</div>
+<section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>
+<div id="title">
+  <div class="win t-box">
+    <h1>PROJECT PANDORA</h1>
+    <p class="sub">A WORLD THAT WRITES ITS OWN HISTORY</p>
+    <blockquote>우리는 세계를 만들지만,<br>그 세계의 역사를 쓰지는 않는다.<br><span class="dim">단지 최초의 조건을 주고, 펼쳐지는 모든 것을 지켜볼 뿐.</span></blockquote>
+    <div class="t-menu"><button class="big" id="t-continue" hidden>▶ 이어서 지켜보기</button><button class="big" id="t-new">▶ 새 세계 만들기</button></div>
+    <div class="t-opts">이야기꾼 <button data-tel="calm">평온</button><button data-tel="classic" class="on">고전</button><button data-tel="chaos">혼돈</button> · 씨앗 <input id="t-seed" inputmode="numeric" aria-label="세계 씨앗"></div>
+    <p class="t-foot"><a href="../../w/pandora/">← MOBYDEEEP 작업물로</a></p>
+  </div>
+</div>
+<script>/* ============================================================
+ * PROJECT PANDORA — simulation core (no DOM)
+ * 99% code: terrain, needs, schedules, families, villages, technology,
+ * a storyteller, and a chronicle where every event remembers its causes.
+ * ============================================================ */
+const Pandora = (() => {
 'use strict';
-const $=id=>document.getElementById(id), W=100,H=60,S=8,ctx=$('map').getContext('2d');let w,other=null,paused=false,selected=null,frame=0;
-const names=['아린','엘리온','미라','루카','노아','세린','카엘','이안','리오','리아','아델','테오','유나','레온','소라','에린'],colors=['#e7c77c','#88d9bf','#e99484','#b7a7ef'];
-function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0||1}
-function rnd(){let x=w.rng;x^=x<<13;x^=x>>>17;x^=x<<5;w.rng=x>>>0;return w.rng/4294967296}
-function int(n){return Math.floor(rnd()*n)}function clamp(x,a,b){return Math.max(a,Math.min(b,x))}function tile(x,y){return w.tiles[y*W+x]}function date(d=w.day){return (Math.floor(d/360)+1)+'년 '+(Math.floor(d%360/30)+1)+'월 '+(d%30+1)+'일'}
-function event(msg,cause=''){w.events.push({day:w.day,msg,cause});if(w.events.length>600)w.events.shift()}
-function memory(p,msg){p.mem.push({day:w.day,msg});if(p.mem.length>80)p.mem.shift()}
-function spawn(t,age=0,parents=[]){let p={id:++w.next,name:names[int(names.length)]+' '+w.next,x:t.x,y:t.y,town:t.id,age:age*360,food:70,energy:85,hp:100,ambition:int(100),curiosity:int(100),social:int(100),job:['농부','채집가','목수','연구자'][int(4)],action:'정착',parents,partner:null,mem:[],alive:true};memory(p,age?'초기 정착민으로 합류':'출생');w.people.push(p);return p}
-function town(x,y){let t={id:w.towns.length+1,name:['에덴','루멘','아르카','노바','솔라','베일'][w.towns.length%6]+' '+(w.towns.length+1),x,y,food:250,wood:50,tech:0,leader:null,price:1,unrest:0,lastMigration:-100};w.towns.push(t);event(t.name+' 정착지 건설');return t}
-function make(seed){w={version:1,seed,rng:hash(seed),day:0,next:0,tiles:[],people:[],towns:[],events:[],dry:0,label:'원본 세계'};other=null;selected=null;let phase=rnd()*6.28;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let nx=(x-W/2)/(W/2),ny=(y-H/2)/(H/2),e=.85-nx*nx*.84-ny*ny*.94+Math.sin(x*.13+phase)*.14+Math.cos(y*.17+phase)*.12+rnd()*.09;let type=e<.12?0:e>.86?3:rnd()<.37?2:1;w.tiles.push({type,food:type===2?8:4})}for(let i=0;i<3;i++){let x=30+i*20,y=25+int(12);while(tile(x,y).type===0||tile(x,y).type===3){x=20+int(60);y=15+int(30)}let t=town(x,y);for(let j=0;j<18;j++)spawn(t,16+int(30));}event('최초의 54명이 세계에 도착했다.');draw()}
-function live(t){return w.people.filter(p=>p.alive&&p.town===t.id)}
-function day(){w.day++;let season=Math.floor(w.day%360/90),rain=w.dry>0?.24:season===3?.6:season===1?1.35:1;if(w.dry>0&&--w.dry===0)event('가뭄 종료','강수량 회복');for(let t of w.towns){let ps=live(t),n=ps.length;if(!n)continue;let farm=ps.filter(p=>p.job==='농부'&&p.age>=16*360&&p.hp>20).length, gather=ps.filter(p=>p.job==='채집가'&&p.age>=16*360&&p.hp>20).length;t.food=Math.min(n*45+300,t.food+(farm*3.5+gather*2.5)*rain*(1+t.tech*.16));t.wood+=ps.filter(p=>p.job==='목수').length*.18;t.price=clamp(n*12/Math.max(1,t.food),.5,20);t.unrest=clamp(t.unrest+(t.price>3?.7:-.25),0,100);if(w.day%30===0){let research=ps.filter(p=>p.job==='연구자').length;if(research&&t.food>n*10&&rnd()<Math.min(.8,research*.08)&&t.tech<5){t.tech++;event(t.name+' · '+['','농업 개선','저장 기술','문자','금속 가공','관개'][t.tech]+' 발전','식량 잉여와 연구 활동')}let leader=ps.filter(p=>p.age>=16*360).sort((a,b)=>b.ambition-a.ambition)[0];if(leader&&t.leader!==leader.id){t.leader=leader.id;event(t.name+'의 지도자 '+leader.name+' 선출');memory(leader,'지도자 선출')}}if(t.unrest>65&&n>12&&w.towns.length<8&&w.day-t.lastMigration>180){let x=clamp(t.x+int(25)-12,1,W-2),y=clamp(t.y+int(25)-12,1,H-2);if(tile(x,y).type===1||tile(x,y).type===2){let dest=town(x,y);t.lastMigration=w.day;t.unrest*=.5;let migrants=ps.sort((a,b)=>b.curiosity-a.curiosity).slice(0,Math.floor(n/4));for(let p of migrants){p.town=dest.id;p.x=x;p.y=y;memory(p,'식량난으로 '+dest.name+' 이주')}event(migrants.length+'명 집단 이주','식량 부족 → 물가 상승 → 사회 불만')}}}
-for(let p of w.people.slice()){if(!p.alive)continue;let t=w.towns[p.town-1];p.age++;p.food-=9;p.energy=clamp(p.energy+(p.energy<30?12:-3),0,100);if(p.food<80&&t.food>=1){t.food-=1;p.food+=10;p.action='식사'}else p.action=p.energy<35?'휴식':p.age<16*360?'성장':p.job;p.food=clamp(p.food,0,100);p.hp=clamp(p.hp+(p.food<20?-.9:.15),0,100);let x=clamp(p.x+int(3)-1,Math.max(0,t.x-7),Math.min(W-1,t.x+7)),y=clamp(p.y+int(3)-1,Math.max(0,t.y-7),Math.min(H-1,t.y+7));if(tile(x,y).type!==0&&tile(x,y).type!==3){p.x=x;p.y=y}if(p.hp<=0||(p.age>65*360&&rnd()<.0008*(p.age/360-64))){p.alive=false;memory(p,p.hp<=0?'기아로 사망':'노령으로 사망');event(p.name+' 사망',p.hp<=0?'식량 부족':'노화');continue}if(w.day%30===0&&p.age>=18*360&&p.age<45*360&&p.partner===null){let q=live(t).find(q=>q.id!==p.id&&q.partner===null&&q.age>=18*360&&q.age<45*360&&!q.parents.includes(p.id)&&!p.parents.includes(q.id)&&!q.parents.some(id=>p.parents.includes(id)));if(q&&rnd()<.12){p.partner=q.id;q.partner=p.id;memory(p,q.name+'와 가족 형성');memory(q,p.name+'와 가족 형성')}}if(w.day%30===0&&p.partner>p.id&&p.age<45*360&&p.age>=18*360&&t.food>live(t).length*15&&w.people.filter(q=>q.alive).length<350&&rnd()<.045){let q=w.people.find(q=>q.id===p.partner);if(q?.alive&&q.town===p.town&&q.age<45*360){let c=spawn(t,0,[p.id,q.id]);memory(p,c.name+' 출생');memory(q,c.name+' 출생');event(c.name+' 출생')}}}
-if(w.day%360===0)event('새로운 해가 시작됐다.','생존 주민 '+w.people.filter(p=>p.alive).length+'명');}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function draw(){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let a=tile(x,y);ctx.fillStyle=['#194158','#648b55','#365f46','#8b8d83'][a.type];ctx.fillRect(x*S,y*S,S,S);if(a.type===2){ctx.fillStyle='#294c37';ctx.fillRect(x*S+2,y*S+1,3,5)}if(a.type===3){ctx.fillStyle='#bac0b1';ctx.fillRect(x*S+3,y*S+1,3,3)}}for(let t of w.towns){ctx.fillStyle='#c5ad68';ctx.globalAlpha=.4;ctx.fillRect((t.x-3)*S,(t.y-3)*S,7*S,7*S);ctx.globalAlpha=1;ctx.fillStyle=colors[(t.id-1)%4];ctx.fillRect(t.x*S-3,t.y*S-3,14,14);ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(t.name,t.x*S+12,t.y*S-5)}for(let p of w.people){if(!p.alive)continue;ctx.fillStyle=p.id===selected?'#fff':colors[(p.town-1)%4];ctx.fillRect(p.x*S+2,p.y*S+2,4,4);if(p.id===selected){ctx.strokeStyle='#fff';ctx.strokeRect(p.x*S-3,p.y*S-3,14,14)}}let alive=w.people.filter(p=>p.alive);$('stats').innerHTML=[['세계력',date()],['생존 인구',alive.length],['정착지',w.towns.filter(t=>live(t).length).length],['계절',['봄','여름','가을','겨울'][Math.floor(w.day%360/90)]]].map(a=>'<div class="stat"><small>'+a[0]+'</small><b>'+a[1]+'</b></div>').join('');$('towns').innerHTML=w.towns.map(t=>'<div class="event"><b>'+t.name+'</b> · '+live(t).length+'명<br>식량 '+Math.floor(t.food)+' · 기술 '+t.tech+' · 물가 '+t.price.toFixed(1)+' · 불만 '+Math.floor(t.unrest)+'%</div>').join('');$('log').innerHTML=w.events.slice(-30).reverse().map(e=>'<div class="event"><small>'+date(e.day)+'</small>'+esc(e.msg)+(e.cause?'<small>원인: '+esc(e.cause)+'</small>':'')+'</div>').join('');let p=w.people.find(p=>p.id===selected);$('person').innerHTML=p?'<b>'+esc(p.name)+'</b> · '+Math.floor(p.age/360)+'세 · '+(p.alive?p.job:'사망')+'<br>행동: '+p.action+'<br>건강 '+Math.floor(p.hp)+' · 포만 '+Math.floor(p.food)+' · 체력 '+p.energy+'<br>야망 '+p.ambition+' · 호기심 '+p.curiosity+'<br>가족: '+(p.partner?w.people.find(q=>q.id===p.partner)?.name:'없음')+'<hr>'+p.mem.slice().reverse().map(m=>'<small>'+date(m.day)+'</small> '+esc(m.msg)).join('<br>'):'지도에서 주민을 선택하세요.';$('compare').textContent=other?w.label+' · '+date()+' · '+alive.length+'명\n'+other.label+' · '+date(other.day)+' · '+other.people.filter(p=>p.alive).length+'명':w.label+' · 분기 가능';}
-$('map').onclick=e=>{let r=$('map').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;let p=w.people.filter(p=>p.alive).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(p&&Math.hypot(p.x-x,p.y-y)<5){selected=p.id;draw()}};$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'재생':'일시정지'};$('step').onclick=()=>{day();draw()};$('new').onclick=()=>{if(confirm('현재 세계를 새로 생성할까요?'))make($('seed').value||'pandora')};$('fork').onclick=()=>{if(other&&!confirm('기존 분기를 덮어쓸까요?'))return;other=JSON.parse(JSON.stringify(w));other.label='분기 세계';w.label='원본 세계';draw()};$('swap').onclick=()=>{if(other){[w,other]=[other,w];selected=null;draw()}};$('dry').onclick=()=>{w.dry=180;event('실험: 180일 가뭄 시작','관찰자 개입');draw()};function notice(s){$('notice').textContent=s}$('save').onclick=()=>{try{localStorage.setItem('pandora-v1',JSON.stringify({w,other}));notice('저장 완료')}catch(e){notice('저장 실패: 브라우저 용량 확인')}};$('load').onclick=()=>{try{let s=JSON.parse(localStorage.getItem('pandora-v1'));if(!s||s.w.version!==1)throw Error();w=s.w;other=s.other;selected=null;$('seed').value=w.seed;draw();notice('불러오기 완료')}catch(e){notice('저장된 세계가 없습니다.')}};$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({w,other},null,2)],{type:'application/json'}));a.download='pandora-world.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};make('pandora');setInterval(()=>{if(!paused){for(let i=0;i<Number($('speed').value);i++)day();draw()}},350);
-</script></body></html>
+const MAP_W = 72, MAP_H = 48;
+const TPD = 144;                 // ticks per day (10 minutes each)
+const DPS = 6, DPY = 24;         // days per season, days per year
+const SEASONS = ['봄', '여름', '가을', '겨울'];
+const T = { DEEP: 0, WATER: 1, SAND: 2, GRASS: 3, FOREST: 4, HILL: 5, MOUNTAIN: 6 };
+const TECH = {
+  fire:    { name: '불', verb: '불을 피우는 법을 알아냈다' },
+  tools:   { name: '돌 도구', verb: '돌을 갈아 도구를 만들었다' },
+  wood:    { name: '목조 건축', verb: '나무로 튼튼한 집을 짓는 법을 깨우쳤다' },
+  farming: { name: '농업', verb: '씨앗을 심어 거두는 법을 알아냈다' },
+  storage: { name: '곡물 창고', verb: '곡식을 오래 보관하는 창고를 고안했다' },
+  writing: { name: '문자', verb: '기억을 글자로 새기는 법을 만들었다' }
+};
+const JOBS = { gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', lead: '지도자', child: '아이', elder: '노인' };
+
+let W = null;                                   // the current world (plain JSON-able object)
+const ephemeral = { dirty: [], feed: [] };     // not saved: tiles to redraw, events for the UI
+
+// ---------- random (state lives in the world, so snapshots replay and branches diverge) ----------
+function R() { let t = W.rs = (W.rs + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const RI = (a, b) => a + Math.floor(R() * (b - a + 1));
+const pick = (a) => a[Math.floor(R() * a.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const idx = (x, y) => y * MAP_W + x;
+const inb = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;
+const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
+
+// ---------- time ----------
+const day = () => Math.floor(W.tick / TPD);
+const hour = () => (W.tick % TPD) / 6;
+const yearOf = (d) => Math.floor(d / DPY) + 1;
+const seasonOf = (d) => Math.floor((d % DPY) / DPS);
+const sdayOf = (d) => (d % DPS) + 1;
+const dateStr = (d) => `세계력 ${yearOf(d)}년 ${SEASONS[seasonOf(d)]} ${sdayOf(d)}일`;
+const ageOf = (p) => ((p.alive ? day() : p.died) - p.born) / DPY;
+const isNight = () => { const h = hour(); return h >= 21 || h < 5.5; };
+
+// ---------- names ----------
+const N1 = ['엘', '카', '도', '미', '세', '바', '루', '아', '테', '하', '이', '오', '레', '나', '시', '유', '라', '베', '키', '모', '소', '진', '한', '리', '에', '가', '로', '사'];
+const N2 = ['리', '라', '로', '엔', '이', '아', '르', '민', '델', '시', '나', '', '', ''];
+const N3 = ['온', '아', '란', '르', '나', '스', '엘', '안', '린', '오', '드', '', '', '', '', ''];
+function personName() { let n = pick(N1) + pick(N2) + pick(N3); if (n.length < 2) n += pick(['온', '아', '린', '오']); return n; }
+const V1 = ['푸른', '검은', '붉은', '은빛', '고요한', '바람', '안개', '소금', '늑대', '달빛', '새벽', '깊은', '하얀', '숨은'];
+const V2 = ['물가', '언덕', '숲', '골', '나루', '들', '바위', '샘', '둔덕', '여울'];
+function villageName() { for (let i = 0; i < 20; i++) { const n = pick(V1) + pick(V2); if (!W.vils.some(v => v.name === n)) return n; } return pick(V1) + pick(V2) + W.vid; }
+const ROOF = ['#b5523b', '#3b6fb5', '#8a4bb5', '#3b9a6a', '#c9862e', '#a33b6f', '#5a6a7a', '#2e8a9a'];
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? a : b; };
+const 이가 = (w) => w + josa(w, '이', '가'), 을를 = (w) => w + josa(w, '을', '를'), 과와 = (w) => w + josa(w, '과', '와'), 은는 = (w) => w + josa(w, '은', '는');
+function dirWord(dx, dy) {
+  const a = Math.atan2(dy, dx) * 180 / Math.PI;
+  const D = ['동', '남동', '남', '남서', '서', '북서', '북', '북동'];
+  return D[(Math.round(a / 45) + 8) % 8];
+}
+
+// ---------- terrain ----------
+function makeNoise(seed) {
+  let s = seed >>> 0; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  const perm = new Uint8Array(512); for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  const g = (h, x, y) => ((h & 1) ? -x : x) + ((h & 2) ? -y : y);
+  const L = (t, a, b) => a + t * (b - a);
+  const n2 = (x, y) => {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255; x -= Math.floor(x); y -= Math.floor(y);
+    const u = x * x * (3 - 2 * x), v = y * y * (3 - 2 * y), a = perm[X] + Y, b = perm[X + 1] + Y;
+    return L(v, L(u, g(perm[a], x, y), g(perm[b], x - 1, y)), L(u, g(perm[a + 1], x, y - 1), g(perm[b + 1], x - 1, y - 1)));
+  };
+  return (x, y, oct) => { let f = 1, a = 1, s2 = 0, n = 0; for (let o = 0; o < oct; o++) { s2 += a * n2(x * f, y * f); n += a; a *= .5; f *= 2; } return s2 / n; };
+}
+function genTerrain() {
+  const N = makeNoise(W.seed), M = makeNoise(W.seed ^ 0x9e3779b9);
+  const n = MAP_W * MAP_H, hs = new Float32Array(n);
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    const nx = x / MAP_W - .5, ny = y / MAP_H - .5;
+    const d = Math.sqrt(nx * nx * 1.1 + ny * ny * 1.6) * 2;
+    hs[idx(x, y)] = N(x / 15, y / 15, 5) * 1.2 + .55 - d * .6;
+  }
+  const sorted = Array.from(hs).sort((a, b) => a - b), q = (p) => sorted[Math.floor(p * (n - 1))];
+  const tD = q(.18), tW = q(.27), tS = q(.31), tH = q(.85), tM = q(.94);
+  W.tile = new Array(n); W.wood = new Array(n).fill(0); W.bush = new Array(n).fill(0); W.berry = new Array(n).fill(0);
+  W.farm = new Array(n).fill(null); W.fish = new Array(n).fill(0); W.bld = new Array(n).fill(-1); W.stump = new Array(n).fill(0); W.height = Array.from(hs, v => Math.round(v * 1000) / 1000);
+  for (let i = 0; i < n; i++) {
+    const e = hs[i], x = i % MAP_W, y = (i / MAP_W) | 0;
+    W.tile[i] = e < tD ? T.DEEP : e < tW ? T.WATER : e < tS ? T.SAND : e < tH ? (M(x / 9, y / 9, 3) > .06 ? T.FOREST : T.GRASS) : e < tM ? T.HILL : T.MOUNTAIN;
+  }
+  // rivers run downhill from the highlands to the sea
+  const highs = []; for (let i = 0; i < n; i++) if (W.tile[i] === T.HILL || W.tile[i] === T.MOUNTAIN) highs.push(i);
+  for (let r = 0; r < 3 && highs.length; r++) {
+    let i = pick(highs), steps = 0; const seen = new Set();
+    while (steps++ < 160) {
+      seen.add(i); const x = i % MAP_W, y = (i / MAP_W) | 0;
+      if (W.tile[i] === T.WATER || W.tile[i] === T.DEEP) break;
+      if (steps > 1) W.tile[i] = T.WATER;
+      let best = -1, bh = Infinity;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const j = idx(nx, ny); if (seen.has(j)) continue;
+        const hh = hs[j] + R() * .04; if (hh < bh) { bh = hh; best = j; }
+      }
+      if (best < 0) break; i = best;
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (W.tile[i] === T.FOREST) W.wood[i] = RI(3, 6);
+    if (W.tile[i] === T.GRASS && R() < .06) { W.bush[i] = 1; W.berry[i] = RI(1, 4); }
+  }
+  for (let i = 0; i < n; i++) if (passable(i % MAP_W, (i / MAP_W) | 0) && nearWater(i % MAP_W, (i / MAP_W) | 0)) W.fish[i] = 2;
+}
+const passable = (x, y) => { if (!inb(x, y)) return false; const t = W.tile[idx(x, y)]; return t !== T.DEEP && t !== T.WATER && t !== T.MOUNTAIN; };
+const stepCost = (i) => { const t = W.tile[i]; return t === T.FOREST ? 2 : t === T.HILL ? 3 : t === T.SAND ? 1.3 : 1; };
+const nearWater = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (inb(nx, ny) && W.tile[idx(nx, ny)] === T.WATER) return true; } return false; };
+function setTile(i, t) { W.tile[i] = t; ephemeral.dirty.push(i); }
+
+// ---------- pathfinding (A*, 4 directions like an old RPG) ----------
+function findPath(sx, sy, tx, ty, maxN = 3500) {
+  if (!passable(tx, ty)) {
+    let best = null, bd = 1e9;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const nx = tx + dx, ny = ty + dy; if (passable(nx, ny)) { const d = dist(sx, sy, nx, ny); if (d < bd) { bd = d; best = [nx, ny]; } }
+    }
+    if (!best) return null; [tx, ty] = best;
+  }
+  if (sx === tx && sy === ty) return [];
+  const start = idx(sx, sy), goal = idx(tx, ty);
+  const g = new Map([[start, 0]]), from = new Map(), heap = [[dist(sx, sy, tx, ty), start]];
+  const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  let n = 0;
+  while (heap.length && n++ < maxN) {
+    const [, cur] = pop(); if (cur === goal) break;
+    const cx = cur % MAP_W, cy = (cur / MAP_W) | 0, cg = g.get(cur);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy; if (!passable(nx, ny)) continue;
+      const ni = idx(nx, ny), ng = cg + stepCost(ni);
+      if (ng < (g.get(ni) ?? Infinity)) { g.set(ni, ng); from.set(ni, cur); push([ng + dist(nx, ny, tx, ty), ni]); }
+    }
+  }
+  if (!from.has(goal)) return null;
+  const path = []; for (let c = goal; c !== start; c = from.get(c)) path.push([c % MAP_W, (c / MAP_W) | 0]);
+  return path.reverse();
+}
+
+// ---------- chronicle ----------
+function addEvent(type, text, o = {}) {
+  const e = { id: ++W.eid, d: day(), tk: W.tick, type, text, imp: o.imp || 1, who: o.who || [], v: o.v ?? -1, causes: (o.causes || []).filter(Boolean), x: o.x, y: o.y };
+  W.events.push(e); ephemeral.feed.push(e);
+  if (W.events.length > 2400) { const cut = W.events.findIndex(ev => ev.imp === 1); if (cut >= 0) W.events.splice(cut, 1); else W.events.shift(); }
+  return e;
+}
+const eventById = (id) => W.events.find(e => e.id === id);
+function life(p, text) { p.life.push({ d: day(), text }); if (p.life.length > 40) p.life.splice(1, 1); }
+function remember(p, text, imp = 1, who = -1) {
+  p.mem.push({ d: day(), text, imp, who });
+  if (p.mem.length > 30) {               // forget the least important, oldest memory
+    let worst = 0, ws = Infinity;
+    p.mem.forEach((m, i) => { const s = m.imp * 10 - (day() - m.d) * .2; if (s < ws) { ws = s; worst = i; } });
+    p.mem.splice(worst, 1);
+  }
+}
+function emote(p, e, t = 24) { p.emote = e; p.emoteT = t; }
+
+// ---------- people ----------
+const SKIN = ['#f6d2b3', '#eebd98', '#d19a6f', '#a8714a', '#7a4e33'];
+const HAIR = ['#2b1d14', '#4a2e1e', '#7a4a26', '#a8743a', '#d9b06a', '#e8dcb0', '#7a2d1f', '#2a2a3a'];
+function makePerson(o) {
+  const sex = o.sex || (R() < .5 ? 'm' : 'f');
+  const tr = () => clamp(.5 + (R() - .5) * .9, 0, 1);
+  const mix = (k) => o.parents ? clamp((o.parents[0].traits[k] + o.parents[1].traits[k]) / 2 + (R() - .5) * .4, 0, 1) : tr();
+  const p = {
+    id: ++W.pid, name: personName(), sex, born: day() - Math.round((o.age || 0) * DPY) - RI(0, DPY - 1),
+    traits: { curious: mix('curious'), brave: mix('brave'), social: mix('social'), diligent: mix('diligent'), kind: mix('kind') },
+    health: 100, hunger: RI(60, 90), energy: RI(60, 90), social: RI(50, 80),
+    skill: { gather: R() * .3, chop: R() * .3, farm: R() * .3, build: R() * .3 },
+    inv: { food: 0, wood: 0, stone: 0 }, x: o.x, y: o.y, fx: o.x, fy: o.y, path: null, act: null,
+    home: -1, vil: o.vil, partner: -1, parents: o.parents ? o.parents.map(q => q.id) : [], kids: [], rel: {},
+    mem: [], life: [], thoughts: [], news: [], job: '', goal: '', sick: 0, cared: false, preg: 0, alive: true, died: 0, cause: '',
+    dir: 0, step: 0, emote: '', emoteT: 0, chrono: R() * 1.2 - .6, harm: '', moved: 0,
+    look: {
+      skin: o.parents ? pick(o.parents).look.skin : pick(SKIN), hair: o.parents ? pick(o.parents).look.hair : pick(HAIR),
+      style: sex === 'f' ? pick(['long', 'pony', 'bob', 'braid']) : pick(['short', 'spiky', 'messy', 'short']), tint: RI(0, 5)
+    }
+  };
+  W.people.push(p);
+  return p;
+}
+const byId = (id) => W.people.find(p => p.id === id);
+const alive = () => W.people.filter(p => p.alive);
+const vilOf = (p) => W.vils.find(v => v.id === p.vil);
+const members = (v) => W.people.filter(p => p.alive && p.vil === v.id);
+const aff = (a, b) => a.rel[b.id] || 0;
+const hearts = (a, b) => clamp(Math.floor(aff(a, b) / 20), 0, 5);
+function addAff(a, b, d) {
+  const before = hearts(a, b);
+  a.rel[b.id] = clamp(aff(a, b) + d, -100, 100);
+  return [before, hearts(a, b)];
+}
+
+// ---------- villages & buildings ----------
+function makeVillage(x, y, o = {}) {
+  const v = {
+    id: ++W.vid, name: o.name || villageName(), x, y, founded: day(), stock: { food: o.food || 0, wood: o.wood || 0, stone: 0 },
+    leader: -1, tech: o.tech ? [...o.tech] : [], base: {}, grudges: [], alive: true, color: o.color || pick(ROOF), parent: o.parent ?? -1,
+    famine: 0, famineDays: 0, gathered: 0, woodTotal: 0, queue: [], pop: 0, deadPop: 0
+  };
+  W.vils.push(v);
+  return v;
+}
+const has = (v, t) => v && v.tech.includes(t);
+const perCap = (v) => { const m = members(v); return m.length ? (v.stock.food + m.reduce((s, p) => s + p.inv.food, 0)) / m.length : 0; };
+function placeBuilding(type, x, y, v) {
+  const b = { id: ++W.bid, type, x, y, vil: v.id, d: day() };
+  W.blds.push(b); W.bld[idx(x, y)] = b.id; ephemeral.dirty.push(idx(x, y));
+  if (W.bush[idx(x, y)]) { W.bush[idx(x, y)] = 0; W.berry[idx(x, y)] = 0; }
+  return b;
+}
+const bldById = (id) => W.blds.find(b => b.id === id);
+function freeSpot(v, rMin, rMax, ok = () => true) {
+  for (let tries = 0; tries < 80; tries++) {
+    const r = RI(rMin, rMax), a = R() * Math.PI * 2;
+    const x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+    if (!inb(x, y)) continue; const i = idx(x, y), t = W.tile[i];
+    if ((t !== T.GRASS && t !== T.SAND) || W.bld[i] >= 0 || W.farm[i] || dist(x, y, v.x, v.y) < 2) continue;
+    if (W.vils.some(o => o.alive && o.x === x && o.y === y)) continue;
+    if (!ok(x, y)) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+// ---------- world creation ----------
+function create(seed, teller = 'classic') {
+  W = {
+    v: 1, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
+    pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
+    weather: '맑음', active: {}, calm: 0, extinct: false
+  };
+  genTerrain();
+  // the first humans gather where water, wood and open land meet
+  let best = null, bs = -1;
+  for (let k = 0; k < 600; k++) {
+    const x = RI(8, MAP_W - 9), y = RI(6, MAP_H - 7); if (W.tile[idx(x, y)] !== T.GRASS) continue;
+    let s = 0;
+    for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+      if (!inb(x + dx, y + dy)) continue; const t = W.tile[idx(x + dx, y + dy)];
+      s += t === T.WATER ? .6 : t === T.FOREST ? .8 : t === T.GRASS ? 1 : 0; if (W.bush[idx(x + dx, y + dy)]) s += 2;
+    }
+    if (s > bs) { bs = s; best = [x, y]; }
+  }
+  const v = makeVillage(best[0], best[1], { food: 14 });
+  addEvent('genesis', `세계가 깨어났다. ${v.name} 근처의 들판에 최초의 사람들이 모여들었다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  const spawn = () => { for (let i = 0; i < 40; i++) { const x = v.x + RI(-3, 3), y = v.y + RI(-3, 3); if (passable(x, y)) return [x, y]; } return [v.x, v.y]; };
+  const firsts = [];
+  for (let c = 0; c < 3; c++) {
+    const [x1, y1] = spawn(), [x2, y2] = spawn();
+    const a = makePerson({ sex: 'm', age: RI(18, 34), x: x1, y: y1, vil: v.id }), b = makePerson({ sex: 'f', age: RI(18, 32), x: x2, y: y2, vil: v.id });
+    a.partner = b.id; b.partner = a.id; a.rel[b.id] = 70; b.rel[a.id] = 70; firsts.push(a, b);
+  }
+  for (let c = 0; c < 2; c++) { const [x, y] = spawn(); firsts.push(makePerson({ age: RI(16, 26), x, y, vil: v.id })); }
+  for (const p of firsts) {
+    life(p, `${v.name}의 들판에서 깨어난 최초의 사람 가운데 하나`);
+    for (const q of firsts) if (q !== p && !p.rel[q.id]) p.rel[q.id] = RI(5, 30);
+    if (p.partner >= 0) life(p, `${과와(byId(p.partner).name)} 함께 살기 시작함`);
+  }
+  assignJobs(v); return W;
+}
+
+// ---------- actions ----------
+function setAct(p, type, tx, ty, work, data = {}) {
+  const path = (tx === p.x && ty === p.y) ? [] : findPath(p.x, p.y, tx, ty);
+  if (path === null) return false;
+  p.path = path; p.act = { type, tx, ty, work, at: path.length === 0, data, t0: W.tick };
+  return true;
+}
+function nearestTile(cx, cy, r, test) {
+  let best = null, bd = 1e9;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const x = cx + dx, y = cy + dy; if (!inb(x, y)) continue;
+    const d = Math.abs(dx) + Math.abs(dy); if (d >= bd || !test(x, y, idx(x, y))) continue; bd = d; best = [x, y];
+  }
+  return best;
+}
+const reserved = new Map();     // tile -> person id (ephemeral)
+function tileFree(i, p) { const r = reserved.get(i); return r === undefined || r === p.id || !byId(r)?.alive; }
+
+function actSleep(p, v) {
+  const h = p.home >= 0 && bldById(p.home);
+  if (h) return setAct(p, 'sleep', h.x, h.y, 0);
+  const fire = W.blds.find(b => b.vil === v.id && b.type === 'fire');
+  const c = fire || v; const s = nearestTile(c.x, c.y, 3, (x, y) => passable(x, y) && (x !== c.x || y !== c.y) && R() < .5) || [c.x, c.y];
+  return setAct(p, 'sleep', s[0], s[1], 0);
+}
+function actEat(p, v) {
+  if (p.inv.food >= 1) { p.act = { type: 'eat', tx: p.x, ty: p.y, work: 2, at: true, data: { src: 'inv' } }; p.path = []; return true; }
+  if (v.stock.food >= 1) return setAct(p, 'eat', v.x, v.y, 2, { src: 'stock' });
+  return actForage(p, v, true);
+}
+function actForage(p, v, eatNow = false) {
+  const b = nearestTile(p.x, p.y, 16, (x, y, i) => W.berry[i] >= 1 && tileFree(i, p) && dist(x, y, v.x, v.y) < 22);
+  if (b) { reserved.set(idx(b[0], b[1]), p.id); return setAct(p, 'forage', b[0], b[1], 6, { eatNow }); }
+  const s = nearestTile(v.x, v.y, 14, (x, y, i) => W.fish[i] >= 1 && passable(x, y) && tileFree(i, p));
+  if (s) { reserved.set(idx(s[0], s[1]), p.id); return setAct(p, 'fish', s[0], s[1], 9, { eatNow }); }
+  return false;
+}
+function actDeliver(p, v) { return setAct(p, 'deliver', v.x, v.y, 1); }
+function actChop(p, v) {
+  const t = nearestTile(v.x, v.y, 18, (x, y, i) => W.tile[i] === T.FOREST && W.wood[i] > 0 && tileFree(i, p));
+  if (!t) return false; reserved.set(idx(t[0], t[1]), p.id);
+  return setAct(p, 'chop', t[0], t[1], has(v, 'tools') ? 6 : 9);
+}
+function actQuarry(p, v) {
+  const t = nearestTile(v.x, v.y, 20, (x, y, i) => W.tile[i] === T.HILL && tileFree(i, p));
+  if (!t) return false; reserved.set(idx(t[0], t[1]), p.id);
+  return setAct(p, 'quarry', t[0], t[1], 10);
+}
+function actBuild(p, v) {
+  const job = v.queue.find(q => q.started || (v.stock.wood >= q.wood && v.stock.stone >= q.stone));
+  if (!job) return false;
+  if (!job.started) { v.stock.wood -= job.wood; v.stock.stone -= job.stone; job.started = true; }
+  return setAct(p, 'build', job.x, job.y, 4, { q: job.qid });
+}
+function farmTask(v, p) {
+  const s = seasonOf(day()); let best = null, bs = -1;
+  for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+    const x = v.x + dx, y = v.y + dy; if (!inb(x, y)) continue; const i = idx(x, y), f = W.farm[i];
+    if (!f || f.vil !== v.id || !tileFree(i, p)) continue;
+    const sc = f.st === 'ripe' ? 3 : (f.st === 'plowed' && s <= 1) ? 2 : (f.st === 'sown' && !f.tend) ? 1 : 0;
+    if (sc > bs) { bs = sc; best = [x, y, f.st]; }
+  }
+  if (bs > 0) return best;
+  const want = Math.ceil(members(v).length * .32);
+  const count = W.farm.filter(f => f && f.vil === v.id).length;
+  if (count < want && s <= 1) {
+    const sp = freeSpot(v, 2, 7, (x, y) => !nearWater(x, y) || R() < .5); if (sp) return [sp[0], sp[1], 'new'];
+  }
+  return null;
+}
+function actFarm(p, v) {
+  const t = farmTask(v, p); if (!t) return false;
+  reserved.set(idx(t[0], t[1]), p.id);
+  return setAct(p, 'farm', t[0], t[1], t[2] === 'ripe' ? 8 : 6, { kind: t[2] });
+}
+function actSocial(p, v) {
+  let best = null, bs = -1e9;
+  for (const q of W.people) {
+    if (!q.alive || q === p || q.vil !== p.vil || (q.act && q.act.type === 'sleep' && q.act.at)) continue;
+    const d = dist(p.x, p.y, q.x, q.y); if (d > 26) continue;
+    const s = aff(p, q) + R() * 30 - d * 1.5 + (q.partner === p.id ? 20 : 0); if (s > bs) { bs = s; best = q; }
+  }
+  if (!best) return setAct(p, 'idle', v.x + RI(-1, 1), v.y + RI(-1, 1), RI(4, 10));
+  return setAct(p, 'social', best.x, best.y, 6, { with: best.id });
+}
+function actIdle(p, v) {
+  const t = nearestTile(p.x, p.y, 3, (x, y) => passable(x, y) && R() < .25) || [p.x, p.y];
+  return setAct(p, 'idle', t[0], t[1], RI(3, 9));
+}
+function actPlay(p, v) {
+  const c = p.home >= 0 ? bldById(p.home) || v : v;
+  const t = nearestTile(c.x, c.y, 4, (x, y) => passable(x, y) && R() < .2) || [c.x, c.y];
+  return setAct(p, 'play', t[0], t[1], RI(4, 10));
+}
+function actExplore(p, v) {
+  for (let k = 0; k < 12; k++) {
+    const a = R() * Math.PI * 2, r = RI(14, 30), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+    if (passable(x, y) && W.tile[idx(x, y)] !== T.HILL) return setAct(p, 'explore', x, y, 4);
+  }
+  return false;
+}
+function actCare(p) {
+  const sick = W.people.find(q => q.alive && q.sick > 0 && !q.cared && q.vil === p.vil && q !== p && (q.partner === p.id || p.kids.includes(q.id) || q.kids.includes(p.id) || aff(p, q) >= 40));
+  if (!sick) return false;
+  return setAct(p, 'care', sick.x, sick.y, 8, { who: sick.id });
+}
+
+const ACT_TEXT = {
+  sleep: '잠을 자는 중', eat: '밥을 먹는 중', forage: '열매를 따는 중', fish: '물고기를 잡는 중', deliver: '모은 것을 나르는 중',
+  chop: '나무를 베는 중', quarry: '돌을 캐는 중', build: '집을 짓는 중', farm: '밭일을 하는 중', social: '이야기하러 가는 중',
+  idle: '쉬는 중', play: '뛰어노는 중', explore: '미지의 땅을 탐험하는 중', care: '아픈 이를 돌보는 중', walk: '걷는 중'
+};
+
+function choose(p) {
+  const v = vilOf(p), age = ageOf(p), adult = age >= 14, elder = age >= 60, h = hour();
+  const night = h >= 21 + p.chrono || h < 5.5 + p.chrono;
+  const work = h >= 7 + p.chrono && h < 18;                       // Ultima-style daily schedule
+  const evening = h >= 18 && h < 21;
+  const o = [];
+  const add = (s, f) => { if (s > 0) o.push([s * (.85 + R() * .3), f]); };
+  const invTotal = p.inv.food + p.inv.wood + p.inv.stone;
+  add((night ? 90 : 0) + (p.energy < 25 ? 70 : 0) + (p.energy < 8 ? 120 : 0) - p.energy * .3, () => actSleep(p, v));
+  if (p.hunger < 55) add((60 - p.hunger) * 2 + (p.hunger < 20 ? 90 : 0) + (h >= 6 && h < 8 || h >= 12 && h < 13 || h >= 18 && h < 19.5 ? 25 : 0), () => actEat(p, v));
+  if (invTotal >= 1) add(invTotal >= 3 ? 95 : 45, () => actDeliver(p, v));
+  if (adult && !night) {
+    const pc = perCap(v), foodNeed = clamp(1 - pc / 6, -.6, 1), w = (work ? 18 : -10) + p.traits.diligent * 14 - (elder ? 20 : 0) - (p.preg ? 15 : 0);
+    const job = p.job, winterSoon = seasonOf(day()) === 2 ? 15 : 0;
+    add(w + 10 + foodNeed * 60 + winterSoon + (job === 'gather' ? 20 : 0) + (p.prudent ? 10 : 0), () => actForage(p, v));
+    if (has(v, 'farming')) add(w + 12 + foodNeed * 30 + (job === 'farm' ? 30 : 0), () => actFarm(p, v));
+    const woodNeed = clamp((v.queue.reduce((s, q) => s + (q.started ? 0 : q.wood), 0) + 10 - v.stock.wood) / 12, -.5, 1);
+    add(w - 5 + woodNeed * 55 + (job === 'chop' ? 20 : 0), () => actChop(p, v));
+    if (v.queue.some(q => !q.started && q.stone > v.stock.stone)) add(w + 20 + (job === 'chop' ? 10 : 0), () => actQuarry(p, v));
+    if (v.queue.length) add(w + 30 + (job === 'build' ? 40 : 0), () => actBuild(p, v));
+    if (job === 'explore' && (!p.lastExplore || day() - p.lastExplore > 3)) add(w + 50 + p.traits.curious * 30, () => actExplore(p, v));
+    if (p.traits.kind > .45) add(30 + p.traits.kind * 40, () => actCare(p));
+  }
+  if (!adult && !night) add(40, () => actPlay(p, v));
+  add((65 - p.social) * 1.1 + (evening ? 35 : 0) + p.traits.social * 15 - (work && adult ? 12 : 0), () => actSocial(p, v));
+  add(18, () => actIdle(p, v));
+  o.sort((a, b) => b[0] - a[0]);
+  for (const [, f] of o) { if (f()) return; }
+  p.act = { type: 'idle', tx: p.x, ty: p.y, work: 6, at: true, data: {} }; p.path = [];
+}
+
+function finishAct(p) {
+  const a = p.act, v = vilOf(p); if (!a) return;
+  const i = idx(a.tx, a.ty);
+  if (reserved.get(i) === p.id) reserved.delete(i);
+  switch (a.type) {
+    case 'eat': {
+      if (a.data.src === 'stock') { if (v.stock.food < 1) break; v.stock.food -= 1; } else if (a.data.src === 'inv') p.inv.food -= 1;
+      const before = p.hunger; p.hunger = clamp(p.hunger + (has(v, 'fire') ? 45 : 36), 0, 100);
+      if (before < 12) remember(p, '굶주리다 겨우 먹을 것을 얻었다', 2);
+      break;
+    }
+    case 'forage': {
+      const got = Math.min(W.berry[i], 1 + (has(v, 'tools') && R() < .5 ? 1 : 0));
+      if (got > 0) { W.berry[i] -= got; ephemeral.dirty.push(i); p.skill.gather = Math.min(1, p.skill.gather + .01); }
+      p.inv.food += got;
+      if (a.data.eatNow && p.inv.food >= 1) { p.act = { type: 'eat', tx: p.x, ty: p.y, work: 2, at: true, data: { src: 'inv' } }; p.path = []; return; }
+      break;
+    }
+    case 'fish': {
+      const got = W.fish[i] >= 1 && R() < (.45 + p.skill.gather * .25 + (has(v, 'tools') ? .2 : 0)) * (seasonOf(day()) === 3 ? .6 : 1) ? 1 : 0;
+      W.fish[i] -= got;
+      p.inv.food += got; p.skill.gather = Math.min(1, p.skill.gather + .006);
+      if (a.data.eatNow && p.inv.food >= 1) { p.act = { type: 'eat', tx: p.x, ty: p.y, work: 2, at: true, data: { src: 'inv' } }; p.path = []; return; }
+      break;
+    }
+    case 'deliver':
+      v.stock.food += p.inv.food; v.stock.wood += p.inv.wood; v.stock.stone += p.inv.stone; v.gathered += p.inv.food; v.woodTotal += p.inv.wood;
+      p.inv.food = p.inv.wood = p.inv.stone = 0; break;
+    case 'chop':
+      if (W.tile[i] === T.FOREST && W.wood[i] > 0) {
+        W.wood[i]--; p.inv.wood += 1 + (R() < p.skill.chop ? 1 : 0); p.skill.chop = Math.min(1, p.skill.chop + .01);
+        if (W.wood[i] <= 0) { setTile(i, T.GRASS); W.stump[i] = RI(30, 50); }
+      }
+      break;
+    case 'quarry': p.inv.stone += 1; break;
+    case 'build': {
+      const q = v.queue.find(j => j.qid === a.data.q); if (!q) break;
+      q.prog += 4 * (1 + p.skill.build) * (has(v, 'tools') ? 1.4 : 1); p.skill.build = Math.min(1, p.skill.build + .01);
+      if (q.prog >= q.need) completeBuild(v, q, p); else { p.act = null; setAct(p, 'build', q.x, q.y, 4, { q: q.qid }); return; }
+      break;
+    }
+    case 'farm': {
+      let f = W.farm[i]; const k = a.data.kind;
+      if (k === 'new' && !f && W.bld[i] < 0 && (W.tile[i] === T.GRASS || W.tile[i] === T.SAND)) { W.farm[i] = { vil: v.id, st: 'plowed', g: 0, tend: false }; W.bush[i] = 0; ephemeral.dirty.push(i); }
+      else if (f && f.st === 'plowed' && seasonOf(day()) <= 1) { f.st = 'sown'; f.g = 0; ephemeral.dirty.push(i); }
+      else if (f && f.st === 'sown') { f.tend = true; }
+      else if (f && f.st === 'ripe') {
+        const y = Math.round((2 + p.skill.farm * 2.5) * (W.active.bounty ? 1.5 : 1) * (W.active.drought ? .6 : 1));
+        p.inv.food += y; f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i);
+      }
+      p.skill.farm = Math.min(1, p.skill.farm + .012);
+      break;
+    }
+    case 'social': {
+      const q = byId(a.data.with); if (q && q.alive && dist(p.x, p.y, q.x, q.y) <= 2) interact(p, q);
+      break;
+    }
+    case 'care': {
+      const q = byId(a.data.who);
+      if (q && q.alive && q.sick > 0) { q.cared = true; q.health = Math.min(100, q.health + 6); addAff(q, p, 10); remember(q, `${이가(p.name)} 아픈 나를 돌봐 주었다`, 2, p.id); emote(q, '♥'); }
+      break;
+    }
+    case 'explore': {
+      p.lastExplore = day();
+      const sc = siteScore(a.tx, a.ty);
+      const far = W.vils.every(o => !o.alive || dist(o.x, o.y, a.tx, a.ty) > 12);
+      if (sc > 70 && far && !W.sites.some(s => dist(s.x, s.y, a.tx, a.ty) < 8)) {
+        const s = { id: ++W.sid, x: a.tx, y: a.ty, score: Math.round(sc), by: p.id, d: day(), taken: false };
+        W.sites.push(s); p.news.push(s.id);
+        const dw = dirWord(a.tx - v.x, a.ty - v.y);
+        addEvent('discover', `탐험가 ${이가(p.name)} ${dw}쪽에서 살기 좋은 땅을 발견했다.`, { imp: 2, who: [p.id], v: v.id, x: a.tx, y: a.ty });
+        life(p, `${dw}쪽에서 살기 좋은 새 땅을 발견함`); remember(p, `${dw}쪽에 살기 좋은 땅이 있다`, 3); emote(p, '!');
+      }
+      break;
+    }
+  }
+  p.act = null; p.path = null;
+}
+function siteScore(x, y) {
+  let s = 0;
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const i = idx(nx, ny), t = W.tile[i];
+    s += t === T.GRASS ? 1 : t === T.FOREST ? .9 : t === T.WATER ? .5 : t === T.SAND ? .3 : 0; if (W.bush[i]) s += 2;
+  }
+  return s;
+}
+function completeBuild(v, q, p) {
+  v.queue = v.queue.filter(j => j !== q);
+  if (q.type === 'upgrade') {
+    const b = bldById(q.target); if (b) { b.type = 'house'; ephemeral.dirty.push(idx(b.x, b.y)); }
+    addEvent('build', `${v.name}에 나무로 지은 첫 집이 섰다.`, { imp: W.blds.filter(x => x.type === 'house' && x.vil === v.id).length === 1 ? 2 : 1, who: [p.id], v: v.id, x: q.x, y: q.y });
+    return;
+  }
+  const b = placeBuilding(q.type, q.x, q.y, v);
+  if (q.type === 'hut' || q.type === 'house') {
+    const fam = q.family.map(byId).filter(x => x && x.alive);
+    for (const m of fam) { m.home = b.id; if (m.id === q.family[0]) life(m, `${v.name}에 우리 가족의 ${q.type === 'hut' ? '움막' : '집'}을 지음`); }
+    addEvent('build', `${v.name}에 ${fam[0] ? fam[0].name + ' 가족의 ' : ''}${q.type === 'hut' ? '움막' : '집'}이 지어졌다.`, { imp: 1, who: [p.id], v: v.id, x: q.x, y: q.y });
+  } else if (q.type === 'fire') addEvent('build', `${v.name} 한가운데 모닥불이 지펴졌다. 밤에도 마을이 밝다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
+  else if (q.type === 'granary') addEvent('build', `${v.name}에 곡물 창고가 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
+}
+
+function interact(a, b) {
+  const compat = 1 - Math.abs(a.traits.social - b.traits.social) * .5 - Math.abs(a.traits.kind - b.traits.kind) * .5;
+  const stressed = a.hunger < 25 || b.hunger < 25 || a.energy < 15;
+  let d;
+  if (stressed && R() < .3 + (1 - a.traits.kind) * .2) {
+    d = -RI(6, 14); emote(a, '💢'); emote(b, '💢');
+    remember(a, `${과와(b.name)} 크게 다퉜다`, 2, b.id); remember(b, `${과와(a.name)} 크게 다퉜다`, 2, a.id);
+  } else {
+    d = compat * 8 - 1.5 + a.traits.kind * 3 + (R() - .5) * 4; emote(a, '…', 18); emote(b, '…', 18);
+    if (R() < .15) remember(a, `${과와(b.name)} 즐겁게 이야기를 나눴다`, 1, b.id);
+  }
+  const [h0, h1] = addAff(a, b, d); const [g0, g1] = addAff(b, a, d * .85);
+  a.social = clamp(a.social + 32, 0, 100); b.social = clamp(b.social + 28, 0, 100);
+  // news travels from mouth to mouth
+  for (const n of a.news) if (!b.news.includes(n) && R() < .5) b.news.push(n);
+  for (const n of b.news) if (!a.news.includes(n) && R() < .5) a.news.push(n);
+  if ((a.sick > 0 && !b.sick && R() < .15) || (b.sick > 0 && !a.sick && R() < .15)) { const t = a.sick ? b : a; t.sick = RI(60, 160); t.severe = R() < .2; t.harm = '역병'; }
+  // heart events (Stardew style): crossing 2 and 4 hearts
+  for (const lvl of [2, 4]) if (h0 < lvl && h1 >= lvl && g1 >= lvl - 1) heartEvent(a, b, lvl);
+}
+const PLACES = ['물가에서', '모닥불 곁에서', '들꽃 핀 언덕에서', '나무 그늘 아래서', '해 지는 들판에서'];
+function heartEvent(a, b, lvl) {
+  const place = has(vilOf(a), 'fire') ? pick(PLACES) : pick(PLACES.filter(x => !x.includes('모닥불')));
+  const text = lvl === 2 ? `♥ ${과와(a.name)} ${b.name}, ${place} 오래 이야기를 나누며 가까워졌다.` : `♥♥ ${과와(a.name)} ${b.name}, ${place} 서로에게 가장 소중한 사람이 되었다.`;
+  addEvent('heart', text, { imp: 2, who: [a.id, b.id], v: a.vil, x: a.x, y: a.y });
+  remember(a, `${b.name}${josa(b.name, '과', '와')} ${place} 함께한 시간`, 3, b.id); remember(b, `${a.name}${josa(a.name, '과', '와')} ${place} 함께한 시간`, 3, a.id);
+  emote(a, '♥', 40); emote(b, '♥', 40);
+}
+
+// ---------- per tick ----------
+function sheltered(p) {
+  if (p.home >= 0) { const h = bldById(p.home); if (h && h.x === p.x && h.y === p.y) return true; }
+  return W.blds.some(b => b.type === 'fire' && dist(b.x, b.y, p.x, p.y) <= 3);
+}
+function updPerson(p) {
+  p.fx = p.x; p.fy = p.y;
+  if (p.emoteT > 0 && --p.emoteT === 0) p.emote = '';
+  const sleeping = p.act && p.act.type === 'sleep' && p.act.at;
+  p.hunger -= .17 * (p.preg ? 1.2 : 1) * (ageOf(p) < 14 ? .75 : 1) * (seasonOf(day()) === 3 ? (W.active.harsh ? 1.4 : 1.2) : 1);
+  if (!sleeping) p.energy -= .1;
+  p.social -= .035 * (.5 + p.traits.social);
+  if (p.hunger <= 0) { p.hunger = 0; p.health -= .28; p.harm = '굶주림'; }
+  else if (p.hunger > 35 && p.energy > 15 && !p.sick) p.health = Math.min(100, p.health + .03);
+  if (p.energy < 0) p.energy = 0; if (p.social < 0) p.social = 0;
+  if (p.sick > 0) { p.sick--; const frail = ageOf(p) < 6 || ageOf(p) > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail; if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
+  if (seasonOf(day()) === 3 && isNight() && !sheltered(p)) { p.health -= W.active.harsh ? .14 : .05; if (p.health < 60) p.harm = '추위'; }
+  if (p.health <= 0) { die(p, p.harm || '알 수 없는 이유'); return; }
+  if (!p.act) choose(p);
+  const a = p.act; if (!a) return;
+  if (!a.at) {
+    if (a.type === 'social' && W.tick % 6 === 0) {             // the friend may have moved
+      const q = byId(a.data.with);
+      if (!q || !q.alive) { p.act = null; return; }
+      if (dist(q.x, q.y, a.tx, a.ty) > 2) { const np = findPath(p.x, p.y, q.x, q.y, 1500); if (np) { p.path = np; a.tx = q.x; a.ty = q.y; } }
+      if (dist(p.x, p.y, q.x, q.y) <= 1) { a.at = true; p.path = []; }
+    }
+    if (p.path && p.path.length) {
+      const [nx, ny] = p.path.shift();
+      if (!passable(nx, ny)) { p.act = null; p.path = null; return; }
+      p.dir = ny > p.y ? 0 : ny < p.y ? 3 : nx < p.x ? 1 : 2; p.x = nx; p.y = ny; p.step++; p.moved = W.tick;
+      if (!p.path.length) a.at = true;
+      return;
+    }
+    a.at = true;
+  }
+  if (a.type === 'sleep') {
+    p.energy = Math.min(100, p.energy + .85);
+    if (W.tick % 30 === 0) emote(p, 'z', 20);
+    const h = hour(); if ((h >= 5.5 + p.chrono && h < 20 && p.energy > 80) || (p.energy >= 100 && !isNight()) || p.hunger < 12) finishAct(p);
+    return;
+  }
+  if (W.tick - a.t0 > TPD * 1.5) { finishAct(p); return; }       // never get stuck
+  if (--a.work <= 0) finishAct(p);
+}
+
+function die(p, cause, o = {}) {
+  p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null;
+  const v = vilOf(p), age = Math.floor(ageOf(p));
+  const causes = [];
+  if (cause === '굶주림' && v && v.famine) causes.push(v.famine);
+  if (cause === '역병' && W.active.plague) causes.push(W.active.plague.id);
+  if (cause === '추위' && W.active.harsh) causes.push(W.active.harsh.id);
+  if (o.cause) causes.push(o.cause);
+  const words = { '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '혹독한 추위 속에', '노환': '천수를 누리고', '부상': '부상을 이기지 못하고' };
+  const isLeader = v && v.leader === p.id;
+  addEvent('death', `${isLeader ? v.name + '의 지도자 ' : ''}${이가(p.name)} ${words[cause] || ''} 세상을 떠났다. (${age}세)`, { imp: isLeader ? 3 : 2, who: [p.id], v: p.vil, causes, x: p.x, y: p.y });
+  life(p, `${words[cause] || ''} 세상을 떠남 (${age}세)`);
+  if (v) { v.stock.food += p.inv.food; v.stock.wood += p.inv.wood; if (isLeader) v.leader = -1; v.deadPop++; }
+  for (const q of W.people) {
+    if (!q.alive) continue;
+    const kin = q.partner === p.id || q.kids.includes(p.id) || p.kids.includes(q.id);
+    if (kin || aff(q, p) >= 50) {
+      q.social = Math.max(0, q.social - 30); remember(q, `${이가(p.name)} 세상을 떠났다`, kin ? 3 : 2, p.id); emote(q, '…', 40);
+      if (kin) life(q, `${q.partner === p.id ? '배우자' : p.kids.includes(q.id) ? (p.sex === 'm' ? '아버지' : '어머니') : '자식'} ${을를(p.name)} 잃음`);
+      if (q.partner === p.id) q.partner = -1;
+    }
+  }
+}
+
+// ---------- per day ----------
+function newDay() {
+  const d = day(), s = seasonOf(d);
+  if (d % DPS === 0) {
+    ephemeral.dirty.push(-1);                                      // whole map changes colour
+    if (W.active.drought && d >= W.active.drought.until) { addEvent('weather', '긴 가뭄이 끝나고 마침내 비가 내렸다.', { imp: 2, causes: [W.active.drought.id] }); W.active.drought = null; }
+    if (W.active.bounty && d >= W.active.bounty.until) W.active.bounty = null;
+    if (s !== 3 && W.active.harsh) W.active.harsh = null;
+    if (W.active.plague && d >= W.active.plague.until) W.active.plague = null;
+  }
+  if (d % DPY === 0 && d > 0) yearEnd(yearOf(d) - 1);
+  // weather
+  const rainP = [.35, .25, .3, .0][s] * (W.active.drought ? .15 : 1);
+  W.weather = s === 3 ? (R() < .45 ? '눈' : R() < .5 ? '흐림' : '맑음') : R() < rainP ? (s === 1 && R() < .2 ? '폭풍' : '비') : R() < .3 ? '흐림' : '맑음';
+  const rain = W.weather === '비' || W.weather === '폭풍';
+  // nature regrows
+  for (let i = 0; i < W.tile.length; i++) {
+    if (W.bush[i] && W.berry[i] < 4) {
+      const g = [.3, .28, .14, 0][s] * (rain ? 1.3 : 1) * (W.active.drought ? .25 : 1) * (W.active.bounty ? 2 : 1);
+      if (R() < g) { W.berry[i]++; ephemeral.dirty.push(i); }
+    }
+    if (W.fish[i] < 2 && (W.fish[i] > 0 || nearWater(i % MAP_W, (i / MAP_W) | 0)) && R() < (W.active.drought ? .05 : seasonOf(day()) === 3 ? .08 : .2)) W.fish[i]++;
+    if (W.stump[i] > 0 && --W.stump[i] === 0 && W.tile[i] === T.GRASS && W.bld[i] < 0 && !W.farm[i]) { setTile(i, T.FOREST); W.wood[i] = 3; }
+    else if (W.tile[i] === T.FOREST && W.wood[i] < 6 && R() < .04) W.wood[i]++;
+    else if (W.tile[i] === T.GRASS && !W.bush[i] && W.bld[i] < 0 && !W.farm[i] && s === 0 && R() < .0025) { W.bush[i] = 1; W.berry[i] = 1; ephemeral.dirty.push(i); }
+    const f = W.farm[i];
+    if (f) {
+      if (f.st === 'sown') {
+        const g = [10, 15, 9, 0][s] * (rain ? 1.3 : 1) * (W.active.drought ? .2 : 1) * (f.tend ? 1.25 : .8) * (W.active.bounty ? 1.3 : 1);
+        f.g += g; f.tend = false; if (f.g >= 100) f.st = 'ripe'; ephemeral.dirty.push(i);
+        if (s === 3) { f.st = 'plowed'; f.g = 0; }
+      } else if (f.st === 'ripe' && s === 3 && R() < .3) { f.st = 'plowed'; f.g = 0; ephemeral.dirty.push(i); }
+    }
+  }
+  // stores have limits: what doesn't fit rots away
+  for (const v of W.vils) if (!v.alive) continue; else {
+    const n = Math.max(1, members(v).length), granary = W.blds.some(b => b.vil === v.id && b.type === 'granary');
+    const cap = n * (granary ? 10 : 6) + 8;
+    v.stock.food *= granary ? .985 : .96; if (v.stock.food > cap) v.stock.food -= (v.stock.food - cap) * .35;
+    const wcap = 25 + v.queue.reduce((a, q) => a + (q.started ? 0 : q.wood + 2), 0); if (v.stock.wood > wcap) v.stock.wood -= (v.stock.wood - wcap) * .2;
+  }
+  // people
+  for (const p of W.people) {
+    if (!p.alive) continue;
+    const age = ageOf(p);
+    if (age >= 55 && R() < Math.pow((age - 55) / 28, 3) * .25 + .0015) { die(p, '노환'); continue; }
+    if (p.preg > 0 && --p.preg === 0) birth(p);
+    if ((p.id + d) % 6 === 0) reflect(p);
+    if (Math.abs(age - 14) < 1 / DPY + 1e-9 && age >= 14) { life(p, '어른이 됨'); }
+  }
+  if (W.active.plague) for (const p of W.people) if (p.alive && p.sick > 0 && R() < .35) {
+    const q = pick(members(vilOf(p)) || []); if (q && !q.sick && q !== p) { q.sick = RI(80, 200); q.severe = R() < .25; q.harm = '역병'; }
+  }
+  for (const v of W.vils) if (v.alive) villageDay(v);
+  courtship();
+  storyteller();
+  if (d % 2 === 0) { W.pop.push([d, alive().length, W.vils.filter(v => v.alive).length]); if (W.pop.length > 800) W.pop.splice(0, 2).length; }
+  if (!alive().length && !W.extinct) { W.extinct = true; addEvent('end', '마지막 사람이 숨을 거두었다. 세계는 다시 고요해졌다.', { imp: 3 }); }
+}
+
+function birth(m) {
+  const f = byId(m.partner) || byId(m.lastPartner);
+  const v = vilOf(m);
+  const c = makePerson({ x: m.x, y: m.y, vil: m.vil, parents: f ? [m, f] : [m, m], age: 0 });
+  c.born = day(); c.home = m.home;
+  m.kids.push(c.id); if (f) f.kids.push(c.id);
+  c.rel[m.id] = 60; m.rel[c.id] = 80; if (f) { c.rel[f.id] = 60; f.rel[c.id] = 80; }
+  const first = W.people.filter(p => p.vil === m.vil && p.parents.length).length === 1;
+  const parents = f && f !== m ? `${과와(m.name)} ${f.name}의` : `${m.name}의`;
+  addEvent('birth', `${parents} ${c.sex === 'm' ? '아들' : '딸'} ${이가(c.name)} 태어났다.`, { imp: first ? 3 : 1, who: [c.id, m.id], v: m.vil, x: m.x, y: m.y });
+  life(c, `${v ? v.name + '에서 ' : ''}${parents} ${c.sex === 'm' ? '아들' : '딸'}로 태어남`);
+  life(m, `${c.sex === 'm' ? '아들' : '딸'} ${c.name} 출산`); if (f) life(f, `${c.sex === 'm' ? '아들' : '딸'} ${c.name} 얻음`);
+  emote(m, '♥', 40);
+}
+function courtship() {
+  const singles = W.people.filter(p => p.alive && p.partner < 0 && ageOf(p) >= 17 && ageOf(p) < 50);
+  for (const p of singles) {
+    if (p.partner >= 0 || R() > .25) continue;
+    let best = null, bs = 54;
+    for (const q of singles) {
+      if (q === p || q.partner >= 0 || q.vil !== p.vil || Math.abs(ageOf(q) - ageOf(p)) > 15) continue;
+      if (p.parents.some(x => q.parents.includes(x))) continue;
+      const same = q.sex === p.sex; if (same && R() > .08) continue;
+      const s = Math.min(aff(p, q), aff(q, p)); if (s > bs) { bs = s; best = q; }
+    }
+    if (best) {
+      p.partner = best.id; best.partner = p.id; p.lastPartner = best.id; best.lastPartner = p.id;
+      addEvent('marry', `♥ ${과와(p.name)} ${best.name}, 평생을 함께하기로 약속했다.`, { imp: 2, who: [p.id, best.id], v: p.vil, x: p.x, y: p.y });
+      life(p, `${best.name}${josa(best.name, '과', '와')} 혼인`); life(best, `${p.name}${josa(p.name, '과', '와')} 혼인`);
+      emote(p, '♥', 60); emote(best, '♥', 60);
+      const ph = p.home >= 0 ? p.home : best.home; if (ph >= 0) { p.home = best.home = ph; }
+    }
+  }
+  // births
+  const pop = alive().length;
+  for (const p of W.people) {
+    if (!p.alive || p.sex !== 'f' || p.preg || p.partner < 0) continue;
+    const q = byId(p.partner); if (!q || q.sex !== 'm') continue;
+    const age = ageOf(p); if (age < 18 || age > 42) continue;
+    const v = vilOf(p), kids = p.kids.filter(k => byId(k)?.alive).length;
+    const chance = (p.home >= 0 ? .08 : .04) * (perCap(v) >= 1.2 ? 1 : .3) * (kids >= 5 ? .2 : 1) * (pop > 150 ? .05 : 1) * (p.health > 60 ? 1 : .3);
+    if (R() < chance) p.preg = 4;
+  }
+}
+function reflect(p) {
+  if (ageOf(p) < 10) return;
+  const th = [];
+  let best = null, bv = 39, worst = null, wv = -29;
+  for (const [id, a] of Object.entries(p.rel)) { const q = byId(+id); if (!q || !q.alive) continue; if (a > bv) { bv = a; best = q; } if (a < wv) { wv = a; worst = q; } }
+  if (best) th.push(`${은는(best.name)} 믿을 수 있는 사람이다.`);
+  if (worst) th.push(`${과와(worst.name)}는 아무래도 맞지 않는다.`);
+  const recent = p.mem.filter(m => day() - m.d < 12);
+  if (recent.filter(m => m.text.includes('굶주')).length >= 1) { th.push('먹을 것을 더 모아 두어야 한다.'); p.prudent = true; }
+  const loss = recent.find(m => m.text.includes('세상을 떠났다')); if (loss) th.push(`${loss.text.replace(/[이가] 세상을 떠났다$/, '')}… 보고 싶다.`);
+  if (p.news.length && p.traits.curious > .55) { const s = W.sites.find(x => x.id === p.news[p.news.length - 1] && !x.taken); if (s) th.push(`${dirWord(s.x - p.x, s.y - p.y)}쪽 땅이 궁금하다.`); }
+  if (!th.length) th.push(pick(['오늘도 무사히 지나갔다.', '바람 냄새가 바뀌었다.', '내일은 더 많이 거둘 수 있을까.']));
+  p.thoughts = th.slice(0, 3);
+}
+
+function villageDay(v) {
+  const m = members(v); v.pop = m.length;
+  if (!m.length) { if (v.alive) { v.alive = false; addEvent('fall', `${v.name}에는 이제 아무도 남지 않았다.`, { imp: 3, v: v.id, causes: [v.famine].filter(Boolean), x: v.x, y: v.y }); } return; }
+  assignJobs(v);
+  // leader
+  if (m.length >= 4 && (v.leader < 0 || !byId(v.leader)?.alive || byId(v.leader).vil !== v.id)) electLeader(v);
+  // build plans
+  const fams = families(v);
+  for (const f of fams) {
+    if (f.home >= 0) continue;
+    if (v.queue.some(q => q.family && q.family.includes(f.head.id))) continue;
+    const house = has(v, 'wood');
+    const sp = freeSpot(v, 2, 6); if (!sp) continue;
+    v.queue.push({ qid: ++W.bid * 1000, type: house ? 'house' : 'hut', x: sp[0], y: sp[1], wood: house ? 6 : 3, stone: 0, need: house ? 40 : 18, prog: 0, family: f.ids });
+  }
+  if (has(v, 'fire') && !W.blds.some(b => b.vil === v.id && b.type === 'fire') && !v.queue.some(q => q.type === 'fire')) {
+    const sp = nearestTile(v.x, v.y, 2, (x, y, i) => (x !== v.x || y !== v.y) && (W.tile[i] === T.GRASS || W.tile[i] === T.SAND) && W.bld[i] < 0 && !W.farm[i]);
+    if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'fire', x: sp[0], y: sp[1], wood: 2, stone: 0, need: 6, prog: 0 });
+  }
+  if (has(v, 'storage') && !W.blds.some(b => b.vil === v.id && b.type === 'granary') && !v.queue.some(q => q.type === 'granary')) {
+    const sp = freeSpot(v, 2, 4); if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'granary', x: sp[0], y: sp[1], wood: 5, stone: 4, need: 40, prog: 0 });
+  }
+  if (has(v, 'wood') && !v.queue.some(q => q.type === 'upgrade')) {
+    const hut = W.blds.find(b => b.vil === v.id && b.type === 'hut');
+    if (hut) v.queue.push({ qid: ++W.bid * 1000, type: 'upgrade', target: hut.id, x: hut.x, y: hut.y, wood: 4, stone: 0, need: 24, prog: 0 });
+  }
+  techDay(v, m);
+  famineDay(v, m);
+  // homes of families that left
+  for (const p of m) if (p.home >= 0) { const b = bldById(p.home); if (!b || b.vil !== v.id) p.home = -1; }
+}
+function families(v) {
+  const m = members(v), seen = new Set(), out = [];
+  for (const p of m) {
+    if (seen.has(p.id) || ageOf(p) < 16) continue;
+    const ids = [p.id]; seen.add(p.id);
+    const q = p.partner >= 0 && byId(p.partner); if (q && q.alive && q.vil === v.id) { ids.push(q.id); seen.add(q.id); }
+    for (const k of p.kids) { const c = byId(k); if (c && c.alive && c.vil === v.id && ageOf(c) < 16 && !seen.has(k)) { ids.push(k); seen.add(k); } }
+    const home = ids.map(byId).find(x => x.home >= 0)?.home ?? -1;
+    if (home >= 0) for (const id of ids) byId(id).home = home;
+    if (ids.length >= 2 || ageOf(p) > 20) out.push({ head: p, ids, home });
+  }
+  return out;
+}
+function assignJobs(v) {
+  const m = members(v); const adults = m.filter(p => ageOf(p) >= 14 && ageOf(p) < 62);
+  for (const p of m) { const a = ageOf(p); if (a < 14) p.job = 'child'; else if (a >= 62) p.job = 'elder'; }
+  const fit = (p, k) => (p.skill[k] || 0) + (k === 'explore' ? p.traits.curious + p.traits.brave : p.traits.diligent * .3) + R() * .2;
+  const want = { explore: m.length >= 6 ? 1 : 0, farm: has(v, 'farming') ? Math.ceil(adults.length * .35) : 0, build: v.queue.length ? Math.min(2, Math.ceil(adults.length * .2)) : 0, chop: Math.ceil(adults.length * .2) };
+  const pool = adults.filter(p => p.id !== v.leader);
+  const before = new Map(pool.map(p => [p.id, p.job]));
+  for (const p of pool) p.job = 'gather';
+  for (const k of ['explore', 'farm', 'build', 'chop']) {
+    const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
+    for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
+  }
+  if (v.leader >= 0) { const l = byId(v.leader); if (l && l.alive) l.job = 'lead'; }
+  for (const p of pool) if (before.get(p.id) && before.get(p.id) !== p.job && R() < .5) life(p, `${JOBS[p.job]}${josa(JOBS[p.job], '이', '가')} 됨`);
+  for (const p of m) p.goal = goalOf(p, v);
+}
+function goalOf(p, v) {
+  const a = ageOf(p);
+  if (a < 14) return '무럭무럭 자라기';
+  if (v.famine) return '굶주림에서 살아남기';
+  if (p.job === 'lead') return `${v.name}을(를) 지키기`.replace('을(를)', josa(v.name, '을', '를'));
+  if (p.home < 0 && (p.partner >= 0 || p.kids.length)) return '우리 가족의 집 짓기';
+  if (p.job === 'explore') return '미지의 땅 탐험';
+  if (p.partner < 0 && a < 40) return '평생의 짝 찾기';
+  if (a >= 62) return '편안한 노후';
+  return { gather: '넉넉한 겨울 준비', chop: '튼튼한 집에 쓸 나무 모으기', farm: '올해의 풍년', build: '마을의 집 늘리기' }[p.job] || '하루하루 살아가기';
+}
+function electLeader(v, not = -1) {
+  const m = members(v).filter(p => ageOf(p) >= 20 && p.id !== not);
+  if (!m.length) return;
+  const all = members(v);
+  const score = (c) => all.reduce((s, q) => s + aff(q, c), 0) + c.traits.brave * 25 + c.traits.kind * 20 + Math.min(ageOf(c), 50) * .6;
+  const best = m.sort((a, b) => score(b) - score(a))[0];
+  const old = v.leader; v.leader = best.id; best.job = 'lead';
+  addEvent('leader', `${v.name} 사람들이 ${을를(best.name)} 지도자로 받들었다.`, { imp: 2, who: [best.id], v: v.id, x: v.x, y: v.y });
+  life(best, `${v.name}의 지도자가 됨`);
+  return old;
+}
+function techDay(v, m) {
+  if (m.length < 2) return;
+  const adults = m.filter(p => ageOf(p) >= 14);
+  if (!adults.length) return;
+  const s = seasonOf(day()), curious = adults.reduce((a, p) => a + p.traits.curious, 0) / adults.length;
+  const try_ = (k, chance, cause) => {
+    if (has(v, k) || R() > chance * (.6 + curious)) return;
+    let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
+    for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
+    v.tech.push(k);
+    addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH[k].verb}.`, { imp: 3, who: [who.id], v: v.id, causes: cause ? [cause] : [], x: v.x, y: v.y });
+    life(who, `${TECH[k].name}을(를) 처음 발견함`.replace('을(를)', josa(TECH[k].name, '을', '를'))); remember(who, `${TECH[k].name}의 비밀을 알아냈다`, 3); emote(who, '!', 50);
+  };
+  const age = (day() - v.founded) / DPY;
+  try_('fire', s >= 2 ? .05 : .004, W.active.harsh?.id);
+  if (has(v, 'fire')) try_('tools', v.woodTotal >= 40 ? .02 : .002);
+  if (has(v, 'tools')) try_('wood', v.woodTotal >= 120 ? .015 : .001);
+  if (has(v, 'fire') && W.vils.reduce((a, o) => Math.max(a, (day() - o.founded) / DPY), 0) >= 2) try_('farming', (perCap(v) < 2.5 ? .03 : .005) * (s <= 1 ? 1.5 : .4), v.famine || W.active.drought?.id);
+  if (has(v, 'farming') && has(v, 'wood')) try_('storage', W.farm.filter(f => f && f.vil === v.id).length >= 6 ? .02 : .002);
+  if (has(v, 'farming') && m.length >= 12 && v.leader >= 0) try_('writing', .006);
+  // ideas travel between friendly villages
+  for (const o of W.vils) {
+    if (o === v || !o.alive || relation(v, o) < 20 || dist(o.x, o.y, v.x, v.y) > 45) continue;
+    for (const k of o.tech) if (!has(v, k) && R() < .04) { v.tech.push(k); addEvent('spread', `${o.name}에서 전해진 ${TECH[k].name}의 지식이 ${v.name}에 퍼졌다.`, { imp: 2, v: v.id, x: v.x, y: v.y }); }
+  }
+}
+// what one village feels about another: a base bond, plus grudges remembered in writing or by those still alive
+function relation(a, b) {
+  let r = a.base[b.id] || 0;
+  for (const g of a.grudges) {
+    if (g.vs !== b.id) continue;
+    const years = (day() - g.d) / DPY;
+    const f = g.written ? .55 + .45 * Math.exp(-years / 40) : (g.wit.length ? g.wit.filter(id => byId(id)?.alive).length / g.wit.length : 0);
+    r += g.amt * f;
+  }
+  return r;
+}
+function famineDay(v, m) {
+  const pc = perCap(v), hungry = m.filter(p => p.hunger < 25).length;
+  if (!v.famine && pc < 1.4 && hungry >= Math.max(1, m.length * .15)) {
+    const causes = [W.active.drought?.id, W.active.harsh?.id, W.active.flood?.id].filter(Boolean);
+    const e = addEvent('famine', `${v.name}에 기근이 들었다. 곳간이 비고 사람들이 굶주린다.`, { imp: 3, v: v.id, causes, x: v.x, y: v.y });
+    v.famine = e.id; v.famineDays = 0;
+  } else if (v.famine && pc > 3 && hungry === 0) {
+    addEvent('famine-end', `${v.name}의 기근이 끝났다.`, { imp: 2, v: v.id, causes: [v.famine], x: v.x, y: v.y }); v.famine = 0;
+  }
+  if (!v.famine) { if (m.length > 22 && R() < .05) migrate(v, null); return; }
+  v.famineDays++;
+  // the people lose faith in the leader
+  if (v.famineDays >= 3 && v.leader >= 0 && R() < .18 && members(v).filter(p => ageOf(p) >= 20).length >= 2 && !(v.ousted && day() - v.ousted < DPY)) {
+    v.ousted = day();
+    const old = byId(v.leader); v.leader = -1;
+    if (old) { old.job = 'gather'; remember(old, '굶주린 사람들이 나를 따르지 않게 되었다', 3); life(old, '기근 속에 지도자 자리를 잃음'); }
+    electLeader(v, old ? old.id : -1);
+    const cur = byId(v.leader), e = W.events[W.events.length - 1];
+    if (cur && old && cur !== old && e.type === 'leader') { e.text = `굶주림에 지친 ${v.name} 사람들이 ${old.name} 대신 ${을를(cur.name)} 따르기 시작했다.`; e.causes = [v.famine]; e.imp = 3; }
+  }
+  // aid or raid from neighbours
+  if (R() < .35) {
+    for (const o of W.vils) {
+      if (o === v || !o.alive || dist(o.x, o.y, v.x, v.y) > 45) continue;
+      const opc = perCap(o), r = relation(o, v);
+      if (r >= 25 && opc >= 3.5) {
+        const amt = Math.min(12, o.stock.food * .25); o.stock.food -= amt; v.stock.food += amt;
+        o.base[v.id] = (o.base[v.id] || 0) + 5; v.base[o.id] = (v.base[o.id] || 0) + 12;
+        addEvent('aid', `${o.name}이(가) 굶주리는 ${v.name}에 곡식 ${Math.round(amt)}자루를 보냈다.`.replace('이(가)', josa(o.name, '이', '가')), { imp: 2, v: v.id, causes: [v.famine], x: o.x, y: o.y });
+        return;
+      }
+      if (relation(v, o) < 8 && opc >= 2.5 && R() < .45) { raid(v, o); return; }
+    }
+  }
+  if (v.famineDays >= 2 && R() < .25) migrate(v, v.famine);
+}
+function raid(a, b) {
+  const steal = Math.round(b.stock.food * .35); b.stock.food -= steal; a.stock.food += steal;
+  const hurt = [];
+  for (const side of [a, b]) for (const p of members(side).filter(q => ageOf(q) >= 16).sort(() => R() - .5).slice(0, RI(1, 2))) { p.health -= RI(20, 45); p.harm = '부상'; hurt.push(p.id); emote(p, '💢', 40); remember(p, `${side === a ? b.name : a.name} 사람들과 싸웠다`, 3); }
+  const writtenB = has(b, 'writing'), writtenA = has(a, 'writing');
+  b.grudges.push({ vs: a.id, d: day(), amt: -55, written: writtenB, wit: members(b).map(p => p.id), why: '약탈' });
+  a.grudges.push({ vs: b.id, d: day(), amt: -20, written: writtenA, wit: members(a).map(p => p.id), why: '맞서 싸움' });
+  const e = addEvent('raid', `굶주린 ${a.name} 사람들이 ${b.name}의 곳간을 습격해 곡식 ${steal}자루를 빼앗았다.`, { imp: 3, v: a.id, causes: [a.famine], who: hurt, x: b.x, y: b.y });
+  for (const p of members(b)) life(p, `${a.name}의 습격을 겪음`);
+  return e;
+}
+function migrate(v, cause) {
+  const fams = families(v).filter(f => f.ids.length >= 2 && f.head.id !== v.leader);
+  if (!fams.length) return;
+  const f = fams.sort((x, y) => (y.head.traits.brave + y.head.traits.curious) - (x.head.traits.brave + x.head.traits.curious))[0];
+  // where to: a site they've heard about, or somewhere promising
+  let site = W.sites.find(s => !s.taken && f.head.news.includes(s.id));
+  let target = site ? [site.x, site.y] : null;
+  if (!target) {
+    let best = null, bs = 0;
+    for (let k = 0; k < 60; k++) {
+      const a = R() * Math.PI * 2, r = RI(14, 32), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+      if (!passable(x, y) || W.tile[idx(x, y)] !== T.GRASS || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 12)) continue;
+      const sc = siteScore(x, y); if (sc > bs) { bs = sc; best = [x, y]; }
+    }
+    target = best;
+  }
+  if (!target || !findPath(v.x, v.y, target[0], target[1], 6000)) return;
+  if (site) site.taken = true;
+  const share = Math.min(v.stock.food * .2, f.ids.length * 3); v.stock.food -= share;
+  const nv = makeVillage(target[0], target[1], { tech: v.tech, parent: v.id, food: share });
+  nv.base[v.id] = 30; v.base[nv.id] = 30;
+  for (const id of f.ids) { const p = byId(id); p.vil = nv.id; p.home = -1; p.act = null; p.path = null; life(p, `${v.name}을(를) 떠나 ${nv.name}에 정착함`.replace('을(를)', josa(v.name, '을', '를'))); }
+  const dw = dirWord(nv.x - v.x, nv.y - v.y);
+  const e1 = addEvent('migrate', `${f.head.name} 가족 ${f.ids.length}명이 ${v.name}을(를) 떠나 ${dw}쪽으로 길을 나섰다.`.replace('을(를)', josa(v.name, '을', '를')), { imp: 3, who: f.ids, v: v.id, causes: cause ? [cause] : site ? [] : [], x: v.x, y: v.y });
+  addEvent('found', `새 마을 ${이가(nv.name)} 세워졌다.${site ? ` (${byId(site.by)?.name || '누군가'}의 탐험으로 알려진 땅)` : ''}`, { imp: 3, who: [f.head.id], v: nv.id, causes: [e1.id], x: nv.x, y: nv.y });
+  assignJobs(nv);
+}
+
+// ---------- storyteller (RimWorld-like pacing) ----------
+const TELLERS = {
+  calm: { name: '평온', desc: '고난은 드물고, 힘든 일 뒤에는 꼭 쉴 틈을 줍니다.', mtb: 9 },
+  classic: { name: '고전', desc: '긴장이 차오르고 가라앉기를 되풀이합니다. 평화가 길면 시련이 옵니다.', mtb: 8 },
+  chaos: { name: '혼돈', desc: '무엇이든, 언제든 일어납니다.', mtb: 5 }
+};
+function storyteller() {
+  const t = TELLERS[W.teller] || TELLERS.classic;
+  const d = day(), s = seasonOf(d);
+  const famines = W.vils.filter(v => v.alive && v.famine).length;
+  const deaths = W.events.filter(e => e.type === 'death' && d - e.d < 8).length;
+  const hardship = famines * 30 + deaths * 8;
+  W.calm++;
+  if (R() > 1 / t.mtb || !alive().length) return;
+  let neg = W.teller === 'chaos' ? .55 : W.teller === 'calm' ? (hardship > 10 ? .03 : .3) : (hardship > 20 ? .12 : clamp(.3 + W.calm * .03, .3, .75));
+  if (R() < neg) negative(s); else positive(s);
+}
+const cool = (k, years) => { W.cool = W.cool || {}; return !W.cool[k] || day() - W.cool[k] > years * DPY * (W.teller === 'chaos' ? .5 : W.teller === 'calm' ? 1.5 : 1); };
+function negative(s) {
+  const pop = alive().length, opts = [];
+  if (s <= 1 && !W.active.drought && cool('drought', 2.5)) opts.push('drought');
+  if (s === 2 && !W.active.harsh && cool('harsh', 2)) opts.push('harsh');
+  if (pop >= 9 && !W.active.plague && cool('plague', 4)) opts.push('plague');
+  if (s === 0 && W.farm.some(f => f) && cool('flood', 3)) opts.push('flood');
+  if (W.active.drought && s === 1 && cool('wildfire', 3)) opts.push('wildfire');
+  if (!opts.length) return;
+  W.calm = 0;
+  const k = pick(opts), d = day(); W.cool[k] = d;
+  if (k === 'drought') { const e = addEvent('drought', '하늘이 메말랐다. 긴 가뭄이 시작되었다.', { imp: 3 }); W.active.drought = { id: e.id, until: d + DPS + RI(0, 3) }; }
+  if (k === 'harsh') { const e = addEvent('harsh', '북쪽에서 매서운 바람이 분다. 혹독한 겨울이 다가온다.', { imp: 3 }); W.active.harsh = { id: e.id }; }
+  if (k === 'plague') {
+    const e = addEvent('plague', '정체 모를 기침병이 돌기 시작했다.', { imp: 3 });
+    W.active.plague = { id: e.id, until: d + DPS };
+    for (const p of alive().sort(() => R() - .5).slice(0, RI(2, 4))) { p.sick = RI(90, 240); p.severe = R() < .3; p.harm = '역병'; remember(p, '열이 나고 기침이 멈추지 않는다', 2); }
+  }
+  if (k === 'flood') {
+    let lost = 0; for (let i = 0; i < W.farm.length; i++) if (W.farm[i] && nearWaterR(i, 2) && R() < .7) { W.farm[i] = null; ephemeral.dirty.push(i); lost++; }
+    const e = addEvent('flood', `강물이 넘쳐 밭 ${lost}뙈기가 물에 잠겼다.`, { imp: lost ? 3 : 2 }); W.active.flood = { id: e.id };
+  }
+  if (k === 'wildfire') {
+    const f = []; for (let i = 0; i < W.tile.length; i++) if (W.tile[i] === T.FOREST) f.push(i);
+    if (!f.length) return; let c = pick(f), burned = 0; const q = [c], seen = new Set([c]);
+    while (q.length && burned < 40) { const i = q.shift(); if (W.tile[i] !== T.FOREST) continue; setTile(i, T.GRASS); W.wood[i] = 0; W.stump[i] = RI(40, 70); burned++;
+      const x = i % MAP_W, y = (i / MAP_W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, y + dy); if (inb(x + dx, y + dy) && !seen.has(j) && R() < .75) { seen.add(j); q.push(j); } } }
+    addEvent('wildfire', `메마른 숲에 불이 붙어 나무 ${burned}그루가 타 버렸다.`, { imp: 3, causes: [W.active.drought.id], x: c % MAP_W, y: (c / MAP_W) | 0 });
+  }
+}
+const nearWaterR = (i, r) => { const x = i % MAP_W, y = (i / MAP_W) | 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inb(x + dx, y + dy) && W.tile[idx(x + dx, y + dy)] === T.WATER) return true; return false; };
+function positive(s) {
+  const opts = [];
+  if (cool('wanderer', 1.5)) opts.push('wanderer');
+  if (s <= 2 && cool('bounty', 1.5)) opts.push('bounty', 'bounty');
+  if (!opts.length) return;
+  const k = pick(opts), d = day(); W.cool = W.cool || {}; W.cool[k] = d;
+  if (k === 'bounty') { const e = addEvent('bounty', '들판에 열매가 주렁주렁 열렸다. 풍요로운 계절이다.', { imp: 2 }); W.active.bounty = { id: e.id, until: d + DPS }; }
+  if (k === 'wanderer') {
+    const vs = W.vils.filter(v => v.alive); if (!vs.length) return; const v = pick(vs);
+    const n = RI(1, 2); const ps = [];
+    for (let i = 0; i < n; i++) {
+      const edge = nearestTile(v.x + RI(-12, 12), v.y + RI(-12, 12), 6, (x, y) => passable(x, y)) || [v.x, v.y];
+      const p = makePerson({ age: RI(16, 40), x: edge[0], y: edge[1], vil: v.id }); ps.push(p);
+      life(p, `먼 곳에서 떠돌다 ${v.name}에 합류함`);
+      for (const q of members(v)) { q.rel[p.id] = RI(-5, 15); p.rel[q.id] = RI(0, 20); }
+    }
+    addEvent('wanderer', `낯선 떠돌이 ${ps.map(p => p.name).join(', ')}${ps.length > 1 ? '이' : josa(ps[0].name, '이', '가')} ${v.name}에 찾아와 함께 살기로 했다.`, { imp: 2, who: ps.map(p => p.id), v: v.id, x: v.x, y: v.y });
+  }
+}
+
+// ---------- years and their names ----------
+const YEAR_NAMES = { drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+function yearEnd(y) {
+  const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
+  const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
+  let name = '고요한 해', key = null;
+  const tech = top.find(e => e.type === 'tech');
+  const plagueDeaths = W.events.some(e => yearOf(e.d) === y && e.type === 'death' && e.text.includes('역병'));
+  const bad = top.find(e => ['famine', 'raid', 'fall', 'wildfire'].includes(e.type) || (e.type === 'plague' && plagueDeaths)) || top.find(e => ['migrate', 'found'].includes(e.type));
+  const pickE = bad || tech || top[0];
+  if (pickE) { key = pickE.type; name = pickE.type === 'tech' ? `${Object.values(TECH).find(t => pickE.text.includes(t.verb))?.name || '발견'}의 해` : YEAR_NAMES[pickE.type] || '고요한 해'; }
+  W.years.push({ y, name, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
+}
+
+// ---------- the loop ----------
+function tick() {
+  if (W.extinct) { W.tick++; return; }
+  W.tick++;
+  if (W.tick % TPD === 0) newDay();
+  for (const p of W.people) if (p.alive) updPerson(p);
+}
+
+// ---------- snapshots & branches ----------
+function serialize() { return JSON.stringify(W); }
+function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function branchFrom(json, n) {
+  load(json); W.branch = n; W.rs = (W.rs ^ (Date.now() & 0x7fffffff) ^ (n * 2654435761)) | 0;
+  addEvent('branch', `— 이 시점에서 평행세계 #${n}이 갈라져 나왔다. —`, { imp: 3 });
+  return W;
+}
+
+return {
+  MAP_W, MAP_H, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT,
+  get W() { return W; }, ephemeral,
+  create, tick, serialize, load, branchFrom,
+  day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa
+};
+})();
+if (typeof module !== 'undefined') module.exports = Pandora;
+</script>
+<script>/* ============================================================
+ * PROJECT PANDORA — pixel art, drawn in code (no image files)
+ * 16x16 tiles that change with the seasons, and old-RPG style people:
+ * hair styles, job outfits, 4-direction walk cycles, tools and outlines.
+ * ============================================================ */
+const Art = (() => {
+'use strict';
+const S = 16;
+const OUT = '#1b1424';
+const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return (n ^ (n >>> 15)) >>> 0; };
+const shade = (hex, f) => {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+  return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+};
+function canvas(w, h) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  return c;
+}
+
+// ---------------- terrain ----------------
+const GRASS = [['#74c24c', '#5ea83e', '#92d862'], ['#5aa83c', '#4a8f32', '#79c24f'], ['#b2a44a', '#958a38', '#cdbd5e'], ['#e9eff6', '#cfd9e6', '#ffffff']];
+const LEAF = [['#3f9442', '#2c6e30', '#62b552'], ['#2f7a32', '#225c26', '#4a9a40'], ['#c4622c', '#93441e', '#e8913e'], ['#2a5e36', '#1d4627', '#e9eff6']];
+function px(g, x, y, c, w = 1, h = 1) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+function grassBase(g, ox, oy, s, h) {
+  const [b, d, l] = GRASS[s];
+  px(g, ox, oy, b, S, S);
+  for (let k = 0; k < 7; k++) { const r = hash(h + k * 977); px(g, ox + (r % 16), oy + ((r >> 4) % 16), k < 4 ? d : l); }
+  if (s === 1 || s === 0) for (let k = 0; k < 3; k++) { const r = hash(h + k * 31 + 5); const x = ox + (r % 14) + 1, y = oy + ((r >> 5) % 13) + 2; px(g, x, y, d); px(g, x, y - 1, d); }
+  if (s === 0 && h % 5 === 0) { const r = hash(h + 3); px(g, ox + (r % 14) + 1, oy + ((r >> 6) % 14) + 1, (r & 1) ? '#f4d03f' : '#f28fb5'); }
+}
+function tree(g, ox, oy, s, h, small) {
+  const [b, d, l] = LEAF[s], r = small ? 4 : 5, cx = ox + 8, cy = oy + (small ? 8 : 7);
+  px(g, ox + 7, oy + 11, '#6a4a2a', 2, 4); px(g, ox + 8, oy + 11, '#4e3520', 1, 4);
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    const dd = x * x + y * y; if (dd > r * r + 1) continue;
+    let c = b; if (x + y > r * .6) c = d; else if (x + y < -r * .7) c = l;
+    if (s === 3 && y < -r * .3 && dd < r * r) c = '#eef3f8';
+    px(g, cx + x, cy + y, c);
+  }
+  px(g, cx - r, cy, OUT); px(g, cx + r, cy, OUT); px(g, cx, cy - r - 1 + (small ? 1 : 0), shade(d, -.3));
+  if (s === 2 && h % 3 === 0) px(g, ox + (h % 12) + 2, oy + 14, '#d97a2e');
+}
+function drawTile(g, W, P, i) {
+  const s = P.seasonOf(P.day()), x = (i % P.MAP_W), y = (i / P.MAP_W) | 0, ox = x * S, oy = y * S, h = hash(i * 7 + 13), t = W.tile[i], T = P.T;
+  if (t === T.DEEP || t === T.WATER) {
+    const deep = t === T.DEEP; px(g, ox, oy, deep ? '#2b5aa6' : '#3d7fd2', S, S);
+    for (let k = 0; k < 3; k++) { const r = hash(h + k * 51); px(g, ox + (r % 12), oy + ((r >> 4) % 15), deep ? '#3a6cbc' : '#68a2ea', 3, 1); }
+    if (s === 3 && !deep && h % 3 === 0) px(g, ox + 2, oy + 3, '#b9d6f2', 6, 3);
+    // foam along the shore
+    const land = (dx, dy) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= P.MAP_W || ny >= P.MAP_H) return false; const tt = W.tile[ny * P.MAP_W + nx]; return tt !== T.WATER && tt !== T.DEEP; };
+    if (!deep) {
+      if (land(0, -1)) px(g, ox, oy, '#d6ecff', S, 1); if (land(0, 1)) px(g, ox, oy + 15, '#d6ecff', S, 1);
+      if (land(-1, 0)) px(g, ox, oy, '#d6ecff', 1, S); if (land(1, 0)) px(g, ox + 15, oy, '#d6ecff', 1, S);
+    }
+    return;
+  }
+  if (t === T.SAND) { px(g, ox, oy, s === 3 ? '#e4e2d6' : '#e8d495', S, S); for (let k = 0; k < 6; k++) { const r = hash(h + k * 13); px(g, ox + (r % 16), oy + ((r >> 4) % 16), k < 3 ? '#cfb874' : '#f6e8b4'); } }
+  else if (t === T.MOUNTAIN) {
+    px(g, ox, oy, s === 3 ? '#c9d2de' : '#6f6f7c', S, S);
+    for (let yy = 0; yy < 14; yy++) { const w = Math.round(yy * .55) + 1; px(g, ox + 8 - w, oy + 1 + yy, '#9a9aa8', w, 1); px(g, ox + 8, oy + 1 + yy, '#5a5a68', w, 1); }
+    px(g, ox + 6, oy + 1, '#f2f6fa', 4, 3); px(g, ox + 7, oy + 4, '#f2f6fa', 2, 1);
+  } else {
+    grassBase(g, ox, oy, s, h);
+    if (t === T.FOREST) tree(g, ox, oy, s, h, W.wood[i] <= 2);
+    if (t === T.HILL) {
+      const rc = s === 3 ? '#b8c2cc' : '#8c8a84';
+      px(g, ox + 2, oy + 8, rc, 6, 5); px(g, ox + 3, oy + 7, rc, 4, 1); px(g, ox + 3, oy + 8, shade(rc, .3), 2, 1); px(g, ox + 7, oy + 9, shade(rc, -.35), 1, 4);
+      px(g, ox + 9, oy + 4, rc, 5, 4); px(g, ox + 10, oy + 3, rc, 3, 1); px(g, ox + 10, oy + 4, shade(rc, .3), 2, 1); px(g, ox + 13, oy + 5, shade(rc, -.35), 1, 3);
+    }
+    if (W.stump[i] > 0 && t === T.GRASS) { px(g, ox + 6, oy + 9, '#7a5634', 4, 3); px(g, ox + 7, oy + 9, '#b08850', 2, 1); }
+    const f = W.farm[i];
+    if (f) {
+      px(g, ox + 1, oy + 1, s === 3 ? '#9a8878' : '#7a5434', 14, 14);
+      for (let r = 0; r < 4; r++) px(g, ox + 1, oy + 2 + r * 4, '#5e3f24', 14, 1);
+      if (f.st === 'sown') { const gh = Math.min(3, Math.floor(f.g / 30) + 1); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) px(g, ox + 2 + c * 4, oy + 2 + r * 4 - gh + 1, '#5fbf3a', 1, gh); }
+      if (f.st === 'ripe') for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { px(g, ox + 2 + c * 4, oy + r * 4, '#e3b746', 1, 3); px(g, ox + 2 + c * 4, oy + r * 4, '#f6d777'); }
+      if (s === 3) for (let k = 0; k < 5; k++) { const r = hash(h + k); px(g, ox + 1 + (r % 14), oy + 1 + ((r >> 4) % 14), '#eef3f8'); }
+    }
+    if (W.bush[i]) {
+      const bc = s === 3 ? '#6a5a4a' : s === 2 ? '#8a7a32' : '#3a8a3a';
+      for (let yy = -3; yy <= 3; yy++) for (let xx = -4; xx <= 4; xx++) if (xx * xx / 16 + yy * yy / 9 <= 1) px(g, ox + 8 + xx, oy + 10 + yy, (xx + yy > 1) ? shade(bc, -.3) : bc);
+      const spots = [[6, 9], [10, 8], [8, 11], [11, 11]];
+      for (let k = 0; k < Math.min(4, W.berry[i]); k++) { px(g, ox + spots[k][0], oy + spots[k][1], '#e23b52'); }
+    }
+  }
+}
+function buildTerrain(cache, W, P) {
+  const g = cache.getContext('2d');
+  for (let i = 0; i < W.tile.length; i++) drawTile(g, W, P, i);
+}
+
+// ---------------- people ----------------
+const OUTFIT = {
+  gather: { top: '#8a6a42', pants: '#4a3a2a' }, chop: { top: '#b23a34', pants: '#2f3a52', plaid: true }, farm: { top: '#6a9a3e', pants: '#6a5030', hat: 'straw' },
+  build: { top: '#d08a3a', pants: '#394a5e', apron: true, band: true }, explore: { top: '#3f7a5a', pants: '#5a4a32', hood: true },
+  lead: { top: '#6a42a0', pants: '#3a2a52', robe: true, crown: true }, elder: { top: '#77778a', pants: '#4a4a5a', robe: true, cane: true }, child: { top: '#e07a7a', pants: '#5a5a7a' }
+};
+const CHILD_TINT = ['#e07a7a', '#7ab0e0', '#e0c87a', '#9ad07a', '#c89ae0', '#7ad0c8'];
+const cache = new Map();
+function personSprite(p, P, frame, tool) {
+  const age = P.ageOf(p), kind = age < 14 ? 'child' : age >= 62 ? 'elder' : 'adult';
+  const job = kind === 'child' ? 'child' : kind === 'elder' ? 'elder' : (p.job || 'gather');
+  const sick = p.sick > 0, dir = p.dir;
+  const key = [p.look.skin, p.look.hair, p.look.style, p.look.tint, p.sex, kind, job, dir, frame, tool, sick].join('|');
+  if (cache.has(key)) return cache.get(key);
+  const grid = Array.from({ length: 16 }, () => new Array(16).fill(null));
+  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < 16 && y < 16) grid[y][x] = c; };
+  const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
+  const o = { ...OUTFIT[job] }; if (job === 'child') o.top = CHILD_TINT[p.look.tint % 6];
+  const skin = sick ? shade(p.look.skin, .25) : p.look.skin, skinD = shade(skin, -.18);
+  const hair = kind === 'elder' ? '#c9c9cf' : p.look.hair, hairD = shade(hair, -.3), hairL = shade(hair, .25);
+  const top = o.top, topD = shade(top, -.25), topL = shade(top, .2), pants = o.pants;
+  const skirt = (p.sex === 'f' && !['explore', 'build', 'chop'].includes(job) && kind !== 'child') || o.robe;
+  const side = dir === 1 || dir === 2;
+  // vertical layout: children are shorter, with a bigger head
+  const Y = kind === 'child' ? { h0: 4, h1: 9, b0: 10, b1: 12, l0: 13, l1: 14, f: 15 } : { h0: 2, h1: 7, b0: 8, b1: 12, l0: 13, l1: 14, f: 15 };
+  const walk = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+  // --- legs & feet ---
+  const boot = '#3b2a1c';
+  if (!side) {
+    const L = [5, 6], Rr = [9, 10];
+    const legTop = skirt ? Y.l1 : Y.l0;
+    for (const [xs, up] of [[L, walk === -1], [Rr, walk === 1]]) {
+      rect(xs[0], legTop, xs[1], Y.l1 - (up ? 1 : 0), pants); rect(xs[0], Y.f - (up ? 1 : 0), xs[1], Y.f - (up ? 1 : 0), boot);
+    }
+  } else {
+    const legTop = skirt ? Y.l1 : Y.l0;
+    if (walk === 0) { rect(7, legTop, 9, Y.l1, pants); rect(7, Y.f, 9, Y.f, boot); }
+    else { rect(5, legTop, 6, Y.l1, shade(pants, -.15)); rect(5, Y.f, 6, Y.f, boot); rect(9, legTop, 10, Y.l1, pants); rect(9, Y.f, 10, Y.f, boot); }
+  }
+  // --- body ---
+  const bx0 = side ? 5 : 4, bx1 = side ? 10 : 11;
+  rect(bx0, Y.b0, bx1, Y.b1 + (skirt ? 1 : 0), top);
+  for (let y = Y.b0; y <= Y.b1 + (skirt ? 1 : 0); y++) { set(bx1, y, topD); set(bx0 + (side ? 0 : 1), y, topL); }
+  if (o.plaid) for (let x = bx0; x <= bx1; x++) { set(x, Y.b0 + 1, topD); if (Y.b0 + 3 <= Y.b1) set(x, Y.b0 + 3, topD); }
+  if (o.apron && dir !== 3) rect(side ? 7 : 6, Y.b0 + 1, side ? 8 : 9, Y.b1, '#ecdcb8');
+  if (o.robe) { for (let x = bx0; x <= bx1; x++) set(x, Y.b1 + 1, shade(top, -.35)); if (!side) { set(7, Y.b0, '#f0c040'); set(8, Y.b0, '#f0c040'); } }
+  if (!skirt || o.robe) rect(bx0, Y.b1 - 1, bx1, Y.b1 - 1, o.robe ? '#f0c040' : '#4a3020');
+  if (!o.robe && skirt) rect(bx0, Y.b1 - 1, bx1, Y.b1 - 1, shade(top, -.4));
+  if (!side) set(7, Y.b0, skin), set(8, Y.b0, skin);                       // neck
+  // --- arms ---
+  if (!side) {
+    const lh = walk === 1 ? -1 : 0, rh = walk === -1 ? -1 : 0;
+    rect(3, Y.b0, 3, Y.b1 - 2 + lh, topD); set(3, Y.b1 - 1 + lh, skin);
+    rect(12, Y.b0, 12, Y.b1 - 2 + rh, topD); set(12, Y.b1 - 1 + rh, skin);
+  } else {
+    const ax = walk === 1 ? 6 : walk === -1 ? 9 : 7;
+    rect(ax, Y.b0 + 1, ax + 1, Y.b1 - 2, topD); set(ax, Y.b1 - 1, skin); set(ax + 1, Y.b1 - 1, skin);
+  }
+  // --- head ---
+  const h0 = Y.h0, h1 = Y.h1;
+  rect(5, h0, 10, h1, skin); rect(4, h0 + 2, 11, h1 - 1, skin);
+  for (let y = h0 + 1; y <= h1; y++) set(side ? (dir === 1 ? 10 : 5) : 11, y, skinD);
+  // hair
+  const style = kind === 'elder' && p.sex === 'm' ? 'bald' : p.look.style;
+  if (dir === 3) {
+    rect(4, h0, 11, h1, hair); rect(5, h0 - 1, 10, h0 - 1, hair); for (let y = h0; y <= h1; y++) set(11, y, hairD); set(6, h0, hairL);
+    if (style === 'long' || style === 'braid') rect(5, h1 + 1, 10, h1 + 3, hair);
+    if (style === 'pony') rect(7, h1 + 1, 8, h1 + 3, hairD);
+  } else if (side) {
+    const back = dir === 1 ? [8, 11] : [4, 7], face = dir === 1 ? 6 : 9;
+    rect(5, h0 - 1, 10, h0, hair); rect(back[0], h0 + 1, back[1], h0 + 3, hair); rect(4, h0, 11, h0 + 1, hair);
+    if (style === 'long' || style === 'bob' || style === 'braid') rect(back[0], h0 + 1, back[1], h1 + (style === 'bob' ? 0 : 2), hair);
+    if (style === 'pony') rect(dir === 1 ? 11 : 3, h0 + 2, dir === 1 ? 12 : 4, h0 + 5, hairD);
+    if (style === 'spiky') { set(6, h0 - 2, hair); set(9, h0 - 2, hair); }
+    if (style === 'bald') { rect(4, h0, 11, h0 + 1, skin); rect(back[0], h0 + 2, back[1], h0 + 3, hair); }
+    set(face, h0 + 3, '#2a1d1d'); set(face, h0 + 2, hairD);
+    set(dir === 1 ? 4 : 11, h0 + 4, skinD);                                  // nose
+    if (p.sex === 'f' || kind === 'child') set(face + (dir === 1 ? 1 : -1), h0 + 4, '#f2a6a0');
+  } else {
+    rect(5, h0 - 1, 10, h0 - 1, hair); rect(4, h0, 11, h0, hair); set(4, h0 + 1, hair); set(11, h0 + 1, hair);
+    if (style === 'short' || style === 'spiky' || style === 'messy' || style === 'pony') { rect(5, h0 + 1, 6, h0 + 1, hair); rect(9, h0 + 1, 10, h0 + 1, hair); }
+    if (style === 'messy') { set(7, h0 + 1, hair); set(4, h0 + 2, hair); }
+    if (style === 'spiky') { set(5, h0 - 2, hair); set(8, h0 - 2, hair); set(10, h0 - 2, hair); }
+    if (style === 'bob' || style === 'long' || style === 'braid') { rect(5, h0 + 1, 10, h0 + 1, hair); rect(4, h0 + 1, 4, h1 + (style === 'bob' ? 0 : 3), hair); rect(11, h0 + 1, 11, h1 + (style === 'bob' ? 0 : style === 'braid' ? 4 : 3), hair); }
+    if (style === 'braid') { set(12, h1 + 2, hairD); set(12, h1 + 3, hair); }
+    if (style === 'pony') { set(11, h0 + 2, hairD); set(12, h0 + 3, hairD); }
+    if (style === 'bald') { rect(5, h0 - 1, 10, h0 - 1, skin); rect(4, h0, 11, h0, skin); set(4, h0 + 1, hair); set(11, h0 + 1, hair); set(4, h0 + 2, hair); set(11, h0 + 2, hair); }
+    set(6, h0 - 1, hairL); set(7, h0 - 1, hairL);
+    const ey = h0 + 3; set(6, ey, '#2a1d1d'); set(9, ey, '#2a1d1d'); set(6, ey - 1, hairD === skin ? skinD : shade(skin, -.12)); set(9, ey - 1, shade(skin, -.12));
+    if (p.sex === 'f' || kind === 'child') { set(5, ey + 1, '#f2a6a0'); set(10, ey + 1, '#f2a6a0'); }
+    if (kind === 'elder' && p.sex === 'm') { rect(6, ey + 2, 9, h1 + 1, '#e4e4ea'); }   // beard
+  }
+  // headwear
+  if (o.hat === 'straw') { const c = '#e2c46a'; rect(3, h0, 12, h0, c); rect(5, h0 - 2, 10, h0 - 1, c); rect(5, h0 - 1, 10, h0 - 1, '#b8923a'); }
+  if (o.hood) { const c = top, cd = topD; rect(4, h0 - 1, 11, h0, c); set(4, h0 + 1, c); set(11, h0 + 1, c); set(4, h0 + 2, cd); set(11, h0 + 2, cd); if (dir === 3) rect(4, h0 - 1, 11, h1 + 2, c); if (side) rect(dir === 1 ? 8 : 4, h0 + 1, dir === 1 ? 11 : 7, h1, c); }
+  if (o.crown) { rect(5, h0 - 1, 10, h0 - 1, '#f0c040'); set(5, h0 - 2, '#f0c040'); set(10, h0 - 2, '#f0c040'); set(7, h0 - 2, '#f0c040'); set(8, h0 - 2, '#f0c040'); if (dir !== 3) set(7, h0 - 1, '#e23b52'); }
+  if (o.band && dir !== 3) rect(4, h0 + 1, 11, h0 + 1, '#c84a3a');
+  // outline
+  const filled = grid.map(r => r.map(c => !!c));
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (filled[y][x]) continue;
+    if ((y > 0 && filled[y - 1][x]) || (y < 15 && filled[y + 1][x]) || (x > 0 && filled[y][x - 1]) || (x < 15 && filled[y][x + 1])) grid[y][x] = OUT;
+  }
+  // tools (drawn over the outline, with their own dark edge)
+  const T = (pts) => { for (const [x, y, c] of pts) set(x, y, c); };
+  const wood = '#8a5a30', metal = '#c8d0d8', hand = side ? [dir === 1 ? 5 : 10, Y.b1 - 1] : [12, Y.b1 - 1 - (walk === -1 ? 1 : 0)];
+  const [hx, hy] = hand, up = frame === 1;
+  if (tool === 'axe') T(up ? [[hx, hy - 1, wood], [hx + (dir === 1 ? -1 : 1), hy - 2, wood], [hx + (dir === 1 ? -2 : 2), hy - 3, wood], [hx + (dir === 1 ? -2 : 2), hy - 4, metal], [hx + (dir === 1 ? -3 : 3), hy - 4, metal], [hx + (dir === 1 ? -3 : 3), hy - 3, metal]] : [[hx, hy + 1, wood], [hx + (dir === 1 ? -1 : 1), hy + 1, wood], [hx + (dir === 1 ? -2 : 2), hy + 1, metal], [hx + (dir === 1 ? -2 : 2), hy, metal], [hx + (dir === 1 ? -2 : 2), hy + 2, metal]]);
+  if (tool === 'hoe') T([[hx, hy - (up ? 2 : 0), wood], [hx, hy - (up ? 3 : 1), wood], [hx, hy - (up ? 4 : 2), wood], [hx + (dir === 1 ? -1 : 1), hy - (up ? 4 : 2), metal], [hx + (dir === 1 ? -1 : 1), hy - (up ? 3 : 1), metal]]);
+  if (tool === 'hammer') T([[hx, hy - (up ? 1 : 0), wood], [hx, hy - (up ? 2 : 1), wood], [hx - 1, hy - (up ? 3 : 2), '#7a7a86'], [hx, hy - (up ? 3 : 2), '#7a7a86'], [hx + 1, hy - (up ? 3 : 2), '#7a7a86']]);
+  if (tool === 'rod') { const d = dir === 1 ? -1 : 1; T([[hx, hy, wood], [hx + d, hy - 1, wood], [hx + 2 * d, hy - 2, wood], [hx + 3 * d, hy - 3, wood], [hx + 3 * d, hy - 2, '#e8e8f0'], [hx + 3 * d, hy - 1, '#e8e8f0']]); }
+  if (tool === 'basket') T([[hx - 1, hy, '#b0804a'], [hx, hy, '#c8965a'], [hx + 1, hy, '#b0804a'], [hx - 1, hy + 1, '#8a6034'], [hx, hy + 1, '#b0804a'], [hx + 1, hy + 1, '#8a6034'], [hx, hy - 1, '#e23b52']]);
+  if (tool === 'wood') T([[hx - 1, hy, '#8a5a30'], [hx, hy, '#a8743a'], [hx + 1, hy, '#8a5a30'], [hx - 1, hy - 1, '#a8743a'], [hx, hy - 1, '#8a5a30'], [hx + 1, hy - 1, '#a8743a']]);
+  if (o.cane && kind === 'elder' && dir !== 3) { const cx = side ? (dir === 1 ? 4 : 11) : 13; for (let y = Y.b0 + 2; y <= 15; y++) set(cx, y, '#7a5030'); set(cx, Y.b0 + 1, '#5a3a20'); }
+  const c = canvas(16, 16), g = c.getContext('2d');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (grid[y][x]) { g.fillStyle = grid[y][x]; g.fillRect(x, y, 1, 1); }
+  if (cache.size > 3000) cache.clear();
+  cache.set(key, c);
+  return c;
+}
+
+// ---------------- buildings ----------------
+function building(g, b, x, y, t, color, lit) {
+  const P = (dx, dy, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x + dx, y + dy, w, h); };
+  if (b.type === 'hut') {
+    for (let r = 0; r < 10; r++) { const w = 2 + r; P(8 - w / 2, 2 + r, r % 3 === 2 ? '#a8843e' : '#cba45a', w, 1); }
+    P(3, 12, '#9a7a3a', 10, 3); P(7, 11, '#3a2a1a', 3, 4); P(2, 15, OUT, 12, 1);
+    if (lit) P(8, 12, '#ffcf5a', 1, 2);
+  } else if (b.type === 'house') {
+    P(2, 8, '#c89a64', 12, 7); P(2, 8, '#8a6034', 1, 7); P(13, 8, '#8a6034', 1, 7); P(2, 11, '#8a6034', 12, 1);
+    for (let r = 0; r < 7; r++) P(1 + (6 - r), 1 + r, color, 14 - 2 * (6 - r), 1);
+    P(1, 7, shade(color, -.35), 14, 1); P(7, 1, shade(color, .3), 2, 1);
+    P(6, 11, '#5a3a20', 3, 4); P(10, 9, lit ? '#ffd86a' : '#3a3a4a', 2, 2); P(3, 9, lit ? '#ffd86a' : '#3a3a4a', 2, 2);
+    P(1, 15, OUT, 14, 1);
+  } else if (b.type === 'granary') {
+    P(1, 7, '#9a9aa4', 14, 8); for (let k = 0; k < 4; k++) P(1 + k * 4, 10 + (k % 2), '#7a7a86', 3, 1);
+    for (let r = 0; r < 7; r++) P(7 - r, r, color, 2 + 2 * r, 1); P(0, 7, shade(color, -.4), 16, 1);
+    P(6, 11, '#5a3a20', 4, 4); P(11, 12, '#e3b746', 3, 3); P(12, 11, '#f6d777', 1, 1); P(0, 15, OUT, 16, 1);
+  } else if (b.type === 'fire') {
+    for (const [dx, dy] of [[4, 12], [6, 13], [9, 13], [11, 12], [5, 11], [10, 11]]) P(dx, dy, '#8a8a92', 2, 2);
+    P(6, 12, '#5a3a20', 4, 1);
+    const f = t % 3;
+    P(6, 8 - f, '#e8542e', 4, 4 + f); P(7, 7 - f, '#f6a12e', 2, 5 + f); P(7, 9, '#ffe36a', 2, 3);
+  }
+}
+function banner(g, v, x, y, t) {
+  const sway = Math.round(Math.sin(t / 300 + v.id) * 1);
+  g.fillStyle = '#5a3a20'; g.fillRect(x + 7, y - 6, 1, 20);
+  g.fillStyle = v.color; g.fillRect(x + 8, y - 6 + sway * 0, 7, 5); g.fillStyle = shade(v.color, -.3); g.fillRect(x + 8, y - 2, 7, 1);
+  g.fillStyle = '#f0c040'; g.fillRect(x + 7, y - 7, 1, 1);
+}
+function stock(g, v, x, y) {
+  const crates = Math.min(3, Math.ceil(v.stock.wood / 15)), sacks = Math.min(4, Math.ceil(v.stock.food / 12));
+  for (let k = 0; k < crates; k++) { g.fillStyle = '#9a6a3a'; g.fillRect(x + 1 + k * 4, y + 11, 4, 4); g.fillStyle = '#6a4424'; g.fillRect(x + 1 + k * 4, y + 13, 4, 1); }
+  for (let k = 0; k < sacks; k++) { g.fillStyle = '#d8c08a'; g.fillRect(x + 2 + k * 3, y + 7 + (k % 2), 3, 4); g.fillStyle = '#b09860'; g.fillRect(x + 2 + k * 3, y + 7 + (k % 2), 3, 1); }
+}
+
+// ---------------- emote balloons ----------------
+const ICON = {
+  '♥': ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], '!': ['..r..', '..r..', '..r..', '.....', '..r..'],
+  '…': ['.....', '.....', '.....', '.....', 'k.k.k'], 'z': ['bbbb.', '..b..', '.b...', 'bbbb.', '.....'], '💢': ['r.r.r', '.rrr.', 'rr.rr', '.rrr.', 'r.r.r']
+};
+function balloon(g, e, x, y) {
+  const icon = ICON[e]; if (!icon) return;
+  g.fillStyle = OUT; g.fillRect(x - 1, y - 1, 9, 9); g.fillStyle = '#fff'; g.fillRect(x, y, 7, 7); g.fillRect(x + 2, y + 7, 2, 1);
+  const col = { r: '#e23b52', k: '#2a2a3a', b: '#3a7ad8' };
+  icon.forEach((row, yy) => [...row].forEach((c, xx) => { if (c !== '.') { g.fillStyle = col[c]; g.fillRect(x + 1 + xx, y + 1 + yy, 1, 1); } }));
+}
+
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon };
+})();
+if (typeof module !== 'undefined') module.exports = Art;
+</script>
+<script>/* ============================================================
+ * PROJECT PANDORA — screen, camera and RPG windows
+ * ============================================================ */
+(() => {
+'use strict';
+const P = Pandora, S = Art.S;
+const $ = (s) => document.querySelector(s);
+const view = $('#view'), ctx = view.getContext('2d');
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch { } }
+};
+const SPEEDS = [0, 4, 20, 100, 400];
+let speed = 1, acc = 0, last = performance.now(), running = false;
+let terrain = null, terrainSeason = -1;
+const cam = { x: 0, y: 0, z: 2, follow: false };
+let sel = null;                                           // selected person id
+let dpr = 1, VW = 0, VH = 0;
+
+// ---------- canvas & camera ----------
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  VW = view.clientWidth; VH = view.clientHeight;
+  view.width = Math.round(VW * dpr); view.height = Math.round(VH * dpr);
+}
+function clampCam() {
+  const ww = P.MAP_W * S, wh = P.MAP_H * S, hw = VW / cam.z / 2, hh = VH / cam.z / 2;
+  cam.x = ww < hw * 2 ? ww / 2 : Math.min(Math.max(cam.x, hw - S * 2), ww - hw + S * 2);
+  cam.y = wh < hh * 2 ? wh / 2 : Math.min(Math.max(cam.y, hh - S * 3), wh - hh + S * 4);
+}
+const toWorld = (sx, sy) => [(sx - VW / 2) / cam.z + cam.x, (sy - VH / 2) / cam.z + cam.y];
+function zoomTo(z, sx = VW / 2, sy = VH / 2) {
+  z = Math.min(5, Math.max(1, Math.round(z)));
+  if (z === cam.z) return;
+  const [wx, wy] = toWorld(sx, sy); cam.z = z;
+  cam.x = wx - (sx - VW / 2) / cam.z; cam.y = wy - (sy - VH / 2) / cam.z; clampCam();
+}
+function centerOn(x, y) { cam.x = x * S + S / 2; cam.y = y * S + S / 2; clampCam(); }
+
+// ---------- terrain cache ----------
+function rebuildTerrain() {
+  if (!terrain) terrain = Art.canvas(P.MAP_W * S, P.MAP_H * S);
+  Art.buildTerrain(terrain, P.W, P); terrainSeason = P.seasonOf(P.day());
+}
+function flushDirty() {
+  const d = P.ephemeral.dirty; if (!d.length) return;
+  if (d.includes(-1) || P.seasonOf(P.day()) !== terrainSeason) { d.length = 0; rebuildTerrain(); return; }
+  const g = terrain.getContext('2d'), seen = new Set();
+  for (const i of d) { if (seen.has(i)) continue; seen.add(i); Art.drawTile(g, P.W, P, i); }
+  d.length = 0;
+}
+
+// ---------- drawing ----------
+function personTool(p) {
+  const a = p.act; if (!a) return '';
+  if (a.at && a.work > 0) return { chop: 'axe', farm: 'hoe', build: 'hammer', fish: 'rod', forage: 'basket', quarry: 'hammer' }[a.type] || '';
+  if (p.inv.food >= 1) return 'basket'; if (p.inv.wood >= 1) return 'wood';
+  return '';
+}
+function draw(t) {
+  const W = P.W; if (!W) return;
+  flushDirty();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#2b5aa6'; ctx.fillRect(0, 0, view.width, view.height);
+  if (sel && cam.follow) { const p = P.byId(sel); if (p && p.alive) { const fr = Math.min(1, acc); cam.x += ((p.fx + (p.x - p.fx) * fr) * S + 8 - cam.x) * .15; cam.y += ((p.fy + (p.y - p.fy) * fr) * S + 8 - cam.y) * .15; clampCam(); } }
+  const k = cam.z * dpr, ox = Math.round(view.width / 2 - cam.x * k), oy = Math.round(view.height / 2 - cam.y * k);
+  ctx.setTransform(k, 0, 0, k, ox, oy);
+  ctx.drawImage(terrain, 0, 0);
+  // visible window in tiles
+  const [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(VW, VH);
+  const tx0 = Math.max(0, Math.floor(x0 / S) - 1), ty0 = Math.max(0, Math.floor(y0 / S) - 1), tx1 = Math.min(P.MAP_W - 1, Math.ceil(x1 / S) + 1), ty1 = Math.min(P.MAP_H - 1, Math.ceil(y1 / S) + 2);
+  // water sparkle
+  const ft = Math.floor(t / 400);
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    const i = y * P.MAP_W + x; if (W.tile[i] > 1) continue;
+    const h = Art.hash(i * 3 + ft); if (h % 7) continue;
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x * S + (h >> 3) % 13, y * S + (h >> 7) % 14, 2, 1);
+  }
+  // objects sorted by depth
+  const night = P.isNight(), objs = [];
+  for (const b of W.blds) if (b.x >= tx0 && b.x <= tx1 && b.y >= ty0 && b.y <= ty1) objs.push([b.y + .1, 'b', b]);
+  for (const v of W.vils) if (v.alive && v.x >= tx0 - 2 && v.x <= tx1 + 2 && v.y >= ty0 - 2 && v.y <= ty1 + 2) objs.push([v.y, 'v', v]);
+  const fr = Math.min(1, acc);
+  for (const p of W.people) {
+    if (!p.alive) continue;
+    if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = W.blds.find(b => b.id === p.home); if (h && h.x === p.x && h.y === p.y) continue; }
+    if (p.x < tx0 - 1 || p.x > tx1 + 1 || p.y < ty0 - 1 || p.y > ty1 + 1) continue;
+    objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
+  }
+  objs.sort((a, b) => a[0] - b[0]);
+  const occupied = new Set(); for (const p of W.people) if (p.alive && p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
+  for (const [, kind, o] of objs) {
+    if (kind === 'b') {
+      const v = W.vils.find(x => x.id === o.vil) || { color: '#888' };
+      Art.building(ctx, o, o.x * S, o.y * S - (o.type === 'fire' ? 0 : 2), Math.floor(t / 140), v.color, night && (occupied.has(o.id) || o.type === 'granary' && false));
+    } else if (kind === 'v') {
+      Art.stock(ctx, o, o.x * S, o.y * S); Art.banner(ctx, o, o.x * S, o.y * S - 4, t);
+    } else {
+      const p = o, wx = (p.fx + (p.x - p.fx) * fr) * S, wy = (p.fy + (p.y - p.fy) * fr) * S;
+      const moving = p.fx !== p.x || p.fy !== p.y, working = p.act && p.act.at && p.act.work > 0 && p.act.type !== 'sleep' && p.act.type !== 'eat';
+      const frame = moving ? 1 + (Math.floor(t / 160) % 2) : working ? (Math.floor(t / 220) % 2) : 0;
+      if (p.id === sel) { ctx.fillStyle = 'rgba(255,230,90,.85)'; ctx.fillRect(wx + 3, wy + 15, 10, 1); ctx.fillRect(wx + 2, wy + 14, 1, 1); ctx.fillRect(wx + 13, wy + 14, 1, 1); }
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(wx + 4, wy + 14, 8, 2);
+      ctx.drawImage(Art.personSprite(p, P, frame, personTool(p)), Math.round(wx), Math.round(wy - 3));
+      if (p.emote) Art.balloon(ctx, p.emote, Math.round(wx + 9), Math.round(wy - 12));
+      else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 11), Math.round(wy - 4), 2, 2); }
+    }
+  }
+  // night: darkness with warm light around fires and lived-in houses
+  const h = P.hour(), dark = h >= 20 || h < 6 ? (h >= 21.5 || h < 4.5 ? .62 : .38) : h >= 18.5 ? .18 : h < 7 ? .2 : 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (dark > 0) {
+    if (!draw.light) draw.light = Art.canvas(1, 1);
+    const L = draw.light; if (L.width !== view.width || L.height !== view.height) { L.width = view.width; L.height = view.height; }
+    const g = L.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, L.width, L.height);
+    g.fillStyle = `rgba(10,14,46,${dark})`; g.fillRect(0, 0, L.width, L.height);
+    g.globalCompositeOperation = 'destination-out';
+    const glow = (wx, wy, r, a) => { const sx = ox + wx * k, sy = oy + wy * k, rr = r * k; const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); };
+    for (const b of W.blds) {
+      if (b.type === 'fire') glow(b.x * S + 8, b.y * S + 9, 46 + Math.sin(t / 120) * 3, .95);
+      else if (occupied.has(b.id)) glow(b.x * S + 8, b.y * S + 10, 16, .8);
+    }
+    ctx.drawImage(L, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of W.blds) if (b.type === 'fire') { const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S + 9) * k, rr = 30 * k; const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, `rgba(255,150,60,${.25 * dark})`); gr.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = gr; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // weather
+  const wthr = W.weather;
+  if (wthr === '비' || wthr === '폭풍' || wthr === '눈') {
+    const n = wthr === '눈' ? 70 : wthr === '폭풍' ? 160 : 90;
+    for (let i = 0; i < n; i++) {
+      const hh = Art.hash(i * 7919), sp = wthr === '눈' ? .03 : .5;
+      const x = ((hh % 1000) / 1000 * VW + (wthr === '눈' ? Math.sin(t / 900 + i) * 12 : -t * .12)) % VW, y = (((hh >> 10) % 1000) / 1000 * VH + t * sp) % VH;
+      const X = ((x % VW) + VW) % VW * dpr, Y = y * dpr;
+      if (wthr === '눈') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(X, Y, 2 * dpr, 2 * dpr); }
+      else { ctx.fillStyle = 'rgba(190,215,255,.55)'; ctx.fillRect(X, Y, 1 * dpr, 6 * dpr); }
+    }
+    if (wthr === '폭풍' && Math.floor(t / 90) % 53 === 0) { ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, 0, view.width, view.height); }
+  }
+  // labels
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
+  const label = (text, wx, wy, color = '#fff') => {
+    const sx = ox + wx * k, sy = oy + wy * k; const w = ctx.measureText(text).width + 8 * dpr;
+    ctx.fillStyle = 'rgba(8,12,32,.78)'; ctx.fillRect(sx - w / 2, sy - 15 * dpr, w, 15 * dpr);
+    ctx.fillStyle = color; ctx.fillText(text, sx, sy - 2 * dpr);
+  };
+  for (const v of W.vils) if (v.alive) label(`${v.name} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, '#ffe58a');
+  if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 14 : 4)); }
+}
+
+// ---------- HUD ----------
+const WEATHER_ICON = { '맑음': '☀', '흐림': '☁', '비': '☂', '폭풍': '⚡', '눈': '❄' };
+let hudT = 0;
+function hud() {
+  const W = P.W, d = P.day(), h = P.hour();
+  $('#d-date').textContent = P.dateStr(d);
+  $('#d-time').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  $('#d-weather').textContent = `${WEATHER_ICON[W.weather] || ''} ${W.weather}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}`;
+  $('#d-pop').textContent = `인구 ${P.alive().length} · 마을 ${W.vils.filter(v => v.alive).length}${W.branch > 1 ? ` · 평행세계 #${W.branch}` : ''}`;
+}
+
+// ---------- message window (typewriter) ----------
+const msgQ = [];
+let msgCur = null, msgPos = 0, msgHold = 0, msgTimer = 0;
+function feed() {
+  const f = P.ephemeral.feed; if (!f.length) return;
+  for (const e of f) if (e.imp >= 2) msgQ.push(e);
+  f.length = 0;
+  while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
+}
+function msgStep(dt) {
+  if (!msgCur) {
+    if (!msgQ.length) return;
+    msgCur = msgQ.shift(); msgPos = 0; msgHold = 0;
+    $('#msg-date').textContent = P.dateStr(msgCur.d);
+    $('#msg-win').dataset.ev = msgCur.id; $('#msg-win').classList.toggle('big', msgCur.imp >= 3);
+  }
+  const txt = msgCur.text;
+  if (msgPos < txt.length) {
+    msgTimer += dt; const step = 28;
+    while (msgTimer > step && msgPos < txt.length) { msgTimer -= step; msgPos++; }
+    $('#msg-text').textContent = txt.slice(0, msgPos);
+    $('#msg-win').classList.remove('done');
+  } else {
+    $('#msg-win').classList.add('done');
+    msgHold += dt;
+    const hold = msgQ.length ? 1600 : 4000;
+    if (msgHold > hold) msgCur = null;
+  }
+}
+
+// ---------- panels ----------
+let panel = null, panelArg = null, panelT = 0;
+function openPanel(kind, arg) { panel = kind; panelArg = arg; renderPanel(true); $('#panel').hidden = false; document.body.classList.add('panel-open'); }
+function closePanel() { panel = null; $('#panel').hidden = true; document.body.classList.remove('panel-open'); }
+const personLink = (id) => { const p = P.byId(id); return p ? `<a href="#" data-person="${p.id}" class="${p.alive ? '' : 'dead'}">${esc(p.name)}</a>` : ''; };
+const villageLink = (id) => { const v = P.W.vils.find(x => x.id === id); return v ? `<a href="#" data-vil="${v.id}" class="${v.alive ? '' : 'dead'}">${esc(v.name)}</a>` : ''; };
+function bar(label, v, color) { return `<div class="bar"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, v))}%;background:${color}"></b></i><em>${Math.round(v)}</em></div>`; }
+function portrait(p, scale = 5) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const dir = p.dir; p.dir = 0; c.getContext('2d').drawImage(Art.personSprite(p, P, 0, ''), 0, 0); p.dir = dir;
+  return `<img class="pix" src="${c.toDataURL()}" width="${16 * scale}" height="${16 * scale}" alt="">`;
+}
+const TRAIT_WORDS = { curious: ['호기심 많음', '무덤덤함'], brave: ['용감함', '조심스러움'], social: ['사교적', '내성적'], diligent: ['부지런함', '느긋함'], kind: ['다정함', '차가움'] };
+function traitText(p) {
+  return Object.entries(p.traits).map(([k, v]) => [k, v]).filter(([, v]) => v > .68 || v < .32).sort((a, b) => Math.abs(b[1] - .5) - Math.abs(a[1] - .5)).slice(0, 3).map(([k, v]) => TRAIT_WORDS[k][v > .5 ? 0 : 1]).join(', ') || '평범함';
+}
+function renderPanel(first) {
+  const W = P.W, body = $('#panel-body');
+  const keepScroll = !first ? body.scrollTop : 0;
+  let title = '', html = '';
+  if (panel === 'people') {
+    title = '주민';
+    const al = P.alive().sort((a, b) => a.vil - b.vil || (P.vilOf(b)?.leader === b.id) - (P.vilOf(a)?.leader === a.id) || a.born - b.born);
+    html += `<p class="hint">이름을 누르면 상태창이 열립니다.</p>`;
+    let lastV = null;
+    for (const p of al) {
+      if (p.vil !== lastV) { lastV = p.vil; const v = P.vilOf(p); html += `<h3>${esc(v ? v.name : '떠돌이')} <small>${P.members(v).length}명</small></h3>`; }
+      html += `<button class="row" data-person="${p.id}">${portrait(p, 2)}<span><b>${esc(p.name)}</b><small>${Math.floor(P.ageOf(p))}세 · ${P.JOBS[p.job] || ''} · ${P.ACT_TEXT[p.act?.type] || '쉬는 중'}</small></span>${p.sick ? '<em class="tag sick">병</em>' : ''}${p.id === sel ? '<em class="tag">▶</em>' : ''}</button>`;
+    }
+    const dead = W.people.filter(p => !p.alive).slice(-30).reverse();
+    if (dead.length) html += `<details><summary>세상을 떠난 이들 (${W.people.filter(p => !p.alive).length})</summary>${dead.map(p => `<button class="row dead" data-person="${p.id}"><span><b>${esc(p.name)}</b><small>${P.dateStr(p.died)} · ${Math.floor(P.ageOf(p))}세 · ${esc(p.cause)}</small></span></button>`).join('')}</details>`;
+  } else if (panel === 'person') {
+    const p = P.byId(panelArg); if (!p) return closePanel();
+    const v = W.vils.find(x => x.id === p.vil);
+    title = '상태창';
+    const partner = p.partner >= 0 ? personLink(p.partner) : '없음';
+    const kids = p.kids.map(personLink).join(', ') || '없음', parents = p.parents.filter((x, i, a) => a.indexOf(x) === i).map(personLink).join(', ') || '최초의 사람';
+    const rels = Object.entries(p.rel).map(([id, a]) => [+id, a]).filter(([id]) => P.byId(id)).sort((a, b) => b[1] - a[1]);
+    const relHtml = rels.slice(0, 4).map(([id, a]) => `<li>${personLink(id)} <span class="hearts">${'♥'.repeat(Math.max(0, Math.min(5, Math.floor(a / 20))))}${'♡'.repeat(5 - Math.max(0, Math.min(5, Math.floor(a / 20))))}</span></li>`).join('') + (rels.length && rels[rels.length - 1][1] < -25 ? `<li>${personLink(rels[rels.length - 1][0])} <span class="bad">사이가 나쁨</span></li>` : '');
+    html += `<div class="status"><div class="frame">${portrait(p, 5)}</div><div><h3>${esc(p.name)} <small>#${String(p.id).padStart(6, '0')}</small></h3>
+      <p>${Math.floor(P.ageOf(p))}세 · ${p.sex === 'm' ? '남' : '여'} · ${P.JOBS[p.job] || ''}${p.alive ? '' : ' · <span class="bad">고인</span>'}</p>
+      <p>${v ? villageLink(v.id) : ''}</p><p class="dim">성격: ${traitText(p)}</p></div></div>`;
+    if (p.alive) {
+      html += bar('건강', p.health, '#e05a5a') + bar('포만', p.hunger, '#e0a83a') + bar('기력', p.energy, '#4ab0e0') + bar('교류', p.social, '#8ad04a');
+      html += `<dl><dt>지금</dt><dd>${P.ACT_TEXT[p.act?.type] || '쉬는 중'}${p.sick ? ' · <span class="bad">앓는 중</span>' : ''}${p.preg ? ' · 아이를 가짐' : ''}</dd><dt>목표</dt><dd>${esc(p.goal)}</dd></dl>`;
+      if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
+    } else html += `<dl><dt>떠난 날</dt><dd>${P.dateStr(p.died)} · ${esc(p.cause)}</dd></dl>`;
+    html += `<h4>가족</h4><dl><dt>부모</dt><dd>${parents}</dd><dt>배우자</dt><dd>${partner}</dd><dt>자녀</dt><dd>${kids}</dd></dl>`;
+    if (relHtml) html += `<h4>인연</h4><ul class="rels">${relHtml}</ul>`;
+    html += `<h4>생애 기록</h4><ol class="life">${p.life.map(l => `<li><time>${P.dateStr(l.d)}</time>${esc(l.text)}</li>`).join('')}</ol>`;
+    if (p.alive) html += `<div class="acts"><button class="btn" data-follow="${p.id}">${cam.follow && sel === p.id ? '따라가기 끄기' : '따라가기'}</button><button class="btn" data-goto="${p.id}">지도에서 보기</button></div>`;
+  } else if (panel === 'chron') {
+    title = '연대기';
+    const all = panelArg === 'all';
+    html += `<div class="tabs"><button class="${all ? '' : 'on'}" data-chron="main">중요한 일</button><button class="${all ? 'on' : ''}" data-chron="all">모든 일</button></div>`;
+    const evs = W.events.filter(e => all || e.imp >= 2).slice().reverse();
+    let lastY = null;
+    for (const e of evs.slice(0, 400)) {
+      const y = P.yearOf(e.d);
+      if (y !== lastY) { lastY = y; const yn = W.years.find(x => x.y === y); html += `<h3 class="year">세계력 ${y}년 <small>${yn ? esc(yn.name) : '지금'}</small></h3>`; }
+      const causes = e.causes.map(id => P.eventById(id)).filter(Boolean);
+      html += `<div class="ev imp${e.imp}" id="ev-${e.id}"><time>${P.SEASONS[P.seasonOf(e.d)]} ${P.sdayOf(e.d)}일</time><p>${linkify(e)}</p>${causes.length ? `<div class="cause">${causes.map(c => `<a href="#" data-ev="${c.id}">← ${esc(shortText(c))}</a>`).join('')}</div>` : ''}</div>`;
+    }
+  } else if (panel === 'world') {
+    title = '세계';
+    const vs = W.vils.filter(v => v.alive);
+    html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · 지금까지 ${W.people.length}명이 태어나거나 찾아왔다</p>`;
+    html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
+    for (const v of W.vils.filter(v => v.alive)) {
+      const leader = v.leader >= 0 ? personLink(v.leader) : '없음';
+      const rel = W.vils.filter(o => o !== v && o.alive).map(o => [o, P.relation(v, o)]).filter(([, r]) => Math.abs(r) >= 10);
+      const grudges = v.grudges.filter(g => W.vils.find(o => o.id === g.vs));
+      html += `<div class="vil"><h3><i style="background:${v.color}"></i>${villageLink(v.id)} <small>${P.dateStr(v.founded).replace('세계력 ', '')} 세움</small></h3>
+        <p>주민 ${P.members(v).length} · 지도자 ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}</p>
+        <p>곡식 ${Math.floor(v.stock.food)} · 나무 ${Math.floor(v.stock.wood)} · 돌 ${Math.floor(v.stock.stone)}</p>
+        <p class="techs">${v.tech.map(k => `<em>${P.TECH[k].name}</em>`).join('') || '<span class="dim">아직 아무것도 모른다</span>'}</p>
+        ${rel.length ? `<p>${rel.map(([o, r]) => `${villageLink(o.id)} <span class="${r < 0 ? 'bad' : 'good'}">${r < 0 ? '적대' : '우호'} ${Math.round(r)}</span>`).join(' · ')}</p>` : ''}
+        ${grudges.length ? `<ul class="mem">${grudges.slice(-3).map(g => { const o = W.vils.find(x => x.id === g.vs); const yrs = Math.floor((P.day() - g.d) / P.DPY); const wit = g.wit.filter(id => P.byId(id)?.alive).length; return `<li>${esc(o.name)}과의 ${esc(g.why)} (${yrs}년 전) — ${g.written ? '글로 기록되어 잊히지 않음' : `기억하는 이 ${wit}명`}</li>`; }).join('')}</ul>` : ''}
+      </div>`;
+    }
+    const gone = W.vils.filter(v => !v.alive); if (gone.length) html += `<p class="dim">사라진 마을: ${gone.map(v => esc(v.name)).join(', ')}</p>`;
+    html += timelineHtml();
+  } else if (panel === 'opts') {
+    title = '설정';
+    html += `<h4>이야기꾼</h4><p class="dim">세계에 어떤 사건이 얼마나 자주 찾아올지 정합니다.</p><div class="choices">${Object.entries(P.TELLERS).map(([k, t]) => `<button class="choice ${W.teller === k ? 'on' : ''}" data-teller="${k}"><b>${t.name}</b><small>${t.desc}</small></button>`).join('')}</div>
+      <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
+      <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
+      <h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도</li></ul>
+      <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
+  }
+  $('#panel-title').textContent = title; body.innerHTML = html;
+  if (panel === 'world') popChart();
+  if (!first) body.scrollTop = keepScroll;
+  if (first && panel === 'chron' && typeof panelArg === 'number') { const el = document.getElementById('ev-' + panelArg); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
+}
+function shortText(e) { return e.text.length > 26 ? e.text.slice(0, 25) + '…' : e.text; }
+function linkify(e) {
+  let t = esc(e.text);
+  for (const id of e.who) { const p = P.byId(id); if (p) t = t.replace(esc(p.name), personLink(id)); }
+  return t;
+}
+function popChart() {
+  const c = document.getElementById('pop-chart'); if (!c) return;
+  const g = c.getContext('2d'), data = P.W.pop; g.fillStyle = '#0b1230'; g.fillRect(0, 0, 320, 80);
+  if (data.length < 2) return;
+  const max = Math.max(10, ...data.map(d => d[1]));
+  g.strokeStyle = '#2a3a6a'; for (let y = 0; y < 80; y += 20) { g.fillStyle = '#16204a'; g.fillRect(0, y, 320, 1); }
+  g.fillStyle = '#8ad04a';
+  data.forEach((d, i) => { const x = Math.floor(i / (data.length - 1) * 316) + 2, y = 76 - Math.round(d[1] / max * 70); g.fillRect(x, y, 2, 2); });
+  g.fillStyle = '#ffe58a'; g.font = '10px Galmuri11, monospace'; g.fillText(`최대 ${max}명`, 6, 12);
+}
+
+// ---------- timelines: save points & parallel worlds ----------
+function slots() { try { return JSON.parse(store.get('pandora.slots') || '[]'); } catch { return []; } }
+function timelineHtml() {
+  const s = slots();
+  return `<h4>평행세계</h4><p class="dim">지금 순간을 저장해 두었다가, 그 순간으로 돌아가 다른 역사를 시작할 수 있습니다. 같은 시점에서 갈라져도 우연이 달라져 다른 이야기가 펼쳐집니다.</p>
+    <button class="btn" id="save-slot">지금 시점 저장하기</button>
+    ${s.length ? `<ul class="slots">${s.map((x, i) => `<li><b>${esc(x.label)}</b><small>평행세계 #${x.branch} · 인구 ${x.pop} · 마을 ${x.vils}</small><span><button class="btn sm" data-branch="${i}">여기서 분기</button><button class="btn sm ghost" data-delslot="${i}">삭제</button></span></li>`).join('')}</ul>` : '<p class="dim">저장된 시점이 없습니다.</p>'}`;
+}
+function saveSlot() {
+  const W = P.W, s = slots();
+  const entry = { label: P.dateStr(P.day()), branch: W.branch, pop: P.alive().length, vils: W.vils.filter(v => v.alive).length, at: Date.now() };
+  const key = 'pandora.slot.' + entry.at;
+  if (!store.set(key, P.serialize())) { alert('저장 공간이 부족합니다. 오래된 시점을 지워 주세요.'); return; }
+  s.unshift({ ...entry, key }); while (s.length > 3) { const old = s.pop(); store.del(old.key); }
+  store.set('pandora.slots', JSON.stringify(s)); renderPanel(false);
+}
+function branchSlot(i) {
+  const s = slots()[i]; if (!s) return; const json = store.get(s.key); if (!json) return;
+  const n = (+store.get('pandora.branches') || 1) + 1; store.set('pandora.branches', String(n));
+  P.branchFrom(json, n); afterLoad(); closePanel();
+}
+
+// ---------- world lifecycle ----------
+function afterLoad() {
+  rebuildTerrain(); msgQ.length = 0; msgCur = null; sel = null; cam.follow = false;
+  const v = P.W.vils.find(x => x.alive) || P.W.vils[0]; if (v) centerOn(v.x, v.y);
+  const last = P.W.events.slice(-1)[0]; if (last) { msgQ.push(last); }
+  hud();
+}
+function newWorld(seed, teller) {
+  P.create(seed, teller || 'classic'); afterLoad();
+  const v = P.W.vils[0]; centerOn(v.x, v.y);
+  autosave();
+}
+let lastSaveDay = -1;
+function autosave() { if (P.W) { store.set('pandora.auto', P.serialize()); lastSaveDay = P.day(); } }
+
+// ---------- main loop ----------
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (running && P.W) {
+    acc += dt / 1000 * SPEEDS[speed];
+    let n = 0; while (acc >= 1 && n < 60) { P.tick(); acc -= 1; n++; }
+    if (acc > 2) acc = 1;
+    feed();
+    if (P.day() - lastSaveDay >= 6) autosave();
+  }
+  msgStep(dt);
+  if (P.W) draw(now);
+  if ((hudT += dt) > 200) { hudT = 0; if (P.W) hud(); if (panel && panel !== 'chron' && panel !== 'opts' && (panelT += 200) > 1000) { panelT = 0; renderPanel(false); } }
+  requestAnimationFrame(frame);
+}
+function setSpeed(s) { speed = s; document.querySelectorAll('#speed-win button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+
+// ---------- input ----------
+const pointers = new Map(); let drag = null, pinch = null;
+view.addEventListener('pointerdown', (e) => {
+  view.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; drag = null; }
+});
+view.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const z = Math.round(pinch.z * d / pinch.d); if (z !== cam.z) zoomTo(z, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return; }
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; cam.follow = false; } if (drag.moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); } }
+});
+const up = (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (drag && !drag.moved && pointers.size === 0) tap(e.clientX, e.clientY);
+  if (pointers.size === 0) drag = null;
+};
+view.addEventListener('pointerup', up); view.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); drag = null; pinch = null; });
+view.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(cam.z + (e.deltaY < 0 ? 1 : -1), e.clientX, e.clientY); }, { passive: false });
+function tap(sx, sy) {
+  const r = view.getBoundingClientRect(); const [wx, wy] = toWorld(sx - r.left, sy - r.top);
+  let best = null, bd = 14 * 14;
+  for (const p of P.alive()) { const dx = p.x * S + 8 - wx, dy = p.y * S + 5 - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
+  if (best) { sel = best.id; openPanel('person', best.id); return; }
+  for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
+  sel = null; cam.follow = false;
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],#save-slot,#new-world,#panel-close,#msg-win,[data-p],[data-s]');
+  if (!a) return;
+  if (a.matches('a')) e.preventDefault();
+  if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
+  else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.ev) { openPanel('chron', +a.dataset.ev); }
+  else if (a.dataset.follow) { const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
+  else if (a.dataset.goto) { const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.chron) { panelArg = a.dataset.chron; renderPanel(true); }
+  else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }
+  else if (a.dataset.branch !== undefined) branchSlot(+a.dataset.branch);
+  else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
+  else if (a.id === 'save-slot') saveSlot();
+  else if (a.id === 'new-world') { const seed = parseInt($('#seed-in').value, 10) || Math.floor(Math.random() * 99999); newWorld(seed, P.W.teller); closePanel(); }
+  else if (a.id === 'panel-close') closePanel();
+  else if (a.id === 'msg-win') { const id = +a.dataset.ev; openPanel('chron', id || 'main'); }
+  else if (a.dataset.p) { if (panel === a.dataset.p) closePanel(); else openPanel(a.dataset.p, a.dataset.p === 'chron' ? 'main' : null); }
+  else if (a.dataset.s !== undefined) setSpeed(+a.dataset.s);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input')) return;
+  if (e.key === ' ') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+  if (e.key >= '1' && e.key <= '4') setSpeed(+e.key);
+  if (e.key === 'Escape') closePanel();
+});
+addEventListener('resize', () => { resize(); clampCam(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+
+// ---------- title screen ----------
+function start(mode) {
+  const teller = document.querySelector('#title [data-tel].on')?.dataset.tel || 'classic';
+  if (mode === 'continue') { try { P.load(store.get('pandora.auto')); afterLoad(); } catch { newWorld(Math.floor(Math.random() * 99999), teller); } }
+  else newWorld(parseInt($('#t-seed').value, 10) || Math.floor(Math.random() * 99999), teller);
+  $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
+  running = true; setSpeed(1);
+}
+$('#t-new').addEventListener('click', () => start('new'));
+if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); }
+document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
+$('#t-seed').value = Math.floor(Math.random() * 99999);
+
+resize();
+// a quiet world turns behind the title screen
+P.create(Math.floor(Math.random() * 99999), 'classic'); rebuildTerrain(); cam.z = innerWidth < 720 ? 2 : 3;
+{ const v = P.W.vils[0]; centerOn(v.x, v.y); }
+running = false;
+const idle = () => { if (!running && P.W) { for (let i = 0; i < 2; i++) P.tick(); P.ephemeral.feed.length = 0; } if (!running) setTimeout(idle, 60); };
+idle();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -169,5 +169,24 @@
     "timing-game",
     "todo",
     "water-balloon"
+  ],
+  "overrides": [
+    {
+      "id": "pandora",
+      "set": {
+        "status": "dev",
+        "feature": true,
+        "name": "PROJECT PANDORA",
+        "desc": "자율적으로 살아가는 주민과 정착지, 기술 발전과 이주, 역사 기록을 관찰하고 평행세계를 실험하는 문명 시뮬레이션.",
+        "tags": [
+          "Canvas",
+          "Simulation",
+          "Emergence"
+        ],
+        "url": "https://mobydeeep.github.io/my-profile-site/games/project-pandora/",
+        "cta": "세계 관찰하기"
+      },
+      "at": "2026-12-07T15:00:00Z"
+    }
   ]
 }

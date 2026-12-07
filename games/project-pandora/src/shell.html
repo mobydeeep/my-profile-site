@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>PROJECT PANDORA — 스스로 역사를 쓰는 세계</title>
+<meta name="description" content="인간이 개입하지 않아도 스스로 변화하고 발전하는 가상세계. 사람들이 일하고 사랑하고 늙어 가며, 마을과 기술과 역사가 저절로 생겨납니다.">
+<meta name="theme-color" content="#0c1440">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PROJECT PANDORA — 스스로 역사를 쓰는 세계">
+<meta property="og:description" content="우리는 세계를 만들지만, 그 세계의 역사를 쓰지는 않는다.">
+<meta property="og:image" content="https://mobydeeep.github.io/my-profile-site/og/pandora.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0c1440;color:#f4f6ff;font-family:Galmuri11,"Galmuri11",DungGeunMo,monospace;-webkit-font-smoothing:none;font-size:13px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:#ffe58a;text-decoration:none}a:hover{text-decoration:underline}a.dead{color:#9aa0c0}
+#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
+.pix{image-rendering:pixelated}
+/* classic RPG window */
+.win{background:linear-gradient(180deg,#24318a 0%,#141d5c 60%,#0e1546 100%);border:2px solid #eef0ff;outline:2px solid #05071a;border-radius:6px;box-shadow:inset 0 0 0 2px #3b4fb0,0 6px 0 rgba(0,0,0,.35)}
+#hud-top{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:5}
+#hud-top .win{pointer-events:auto}
+#date-win{padding:7px 12px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;max-width:62vw}
+#date-win b{font-weight:400;font-family:Galmuri14,Galmuri11,monospace;font-size:14px;color:#ffe58a}
+#date-win span{color:#cfd6ff;font-size:12px}
+#speed-win{display:flex;padding:3px;gap:2px;align-self:flex-start}
+#speed-win button{min-width:34px;height:30px;padding:0 6px;border-radius:4px;font-size:11px;color:#9aa6e8}
+#speed-win button.on{background:#eef0ff;color:#141d5c}
+#hud-bottom{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;z-index:5;pointer-events:none}
+#hud-bottom .win{pointer-events:auto}
+.cmd{display:grid;grid-template-columns:1fr;padding:6px 4px;min-width:108px}
+.cmd button{text-align:left;padding:6px 10px 6px 22px;position:relative;font-size:14px}
+.cmd button::before{content:"▶";position:absolute;left:6px;top:7px;font-size:10px;visibility:hidden;color:#ffe58a}
+.cmd button:hover::before,.cmd button:focus-visible::before{visibility:visible}
+body.panel-open .cmd button.cur::before{visibility:visible}
+#msg-win{flex:1;min-height:76px;max-width:760px;margin:0 auto;padding:10px 16px 12px;position:relative;cursor:pointer;text-align:left}
+#msg-date{display:block;font-size:11px;color:#9aa6e8;margin-bottom:4px}
+#msg-text{font-size:15px;line-height:1.6;word-break:keep-all;min-height:24px}
+#msg-win.big #msg-text{color:#ffe58a}
+#msg-win .cursor{position:absolute;right:12px;bottom:6px;font-style:normal;font-size:11px;color:#ffe58a;opacity:0}
+#msg-win.done .cursor{opacity:1;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+/* panels */
+#panel{position:fixed;z-index:8;top:calc(60px + env(safe-area-inset-top));right:8px;bottom:calc(100px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 16px));display:flex;flex-direction:column}
+#panel[hidden]{display:none}
+#panel header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 6px;border-bottom:2px solid #3b4fb0}
+#panel h2{font-weight:400;font-family:Galmuri14,Galmuri11,monospace;font-size:16px;color:#ffe58a}
+#panel-close{font-size:15px;padding:2px 6px}
+#panel-body{overflow:auto;padding:10px 14px 16px;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+#panel-body::-webkit-scrollbar{width:8px}#panel-body::-webkit-scrollbar-thumb{background:#3b4fb0;border-radius:4px}
+#panel h3{font-weight:400;font-size:14px;color:#ffe58a;margin:12px 0 6px}#panel h3 small{color:#9aa6e8;font-size:11px;margin-left:4px}
+#panel h4{font-weight:400;font-size:13px;color:#8fd0ff;margin:14px 0 6px;border-bottom:1px dashed #3b4fb0;padding-bottom:3px}
+#panel p{line-height:1.6;margin:3px 0}
+.dim{color:#9aa6e8}.bad{color:#ff8a8a}.good{color:#9ae58a}.hint{color:#9aa6e8;font-size:12px}
+.row{display:flex;gap:10px;align-items:center;width:100%;padding:5px 6px;border-radius:4px;text-align:left}
+.row:hover{background:rgba(255,255,255,.08)}.row span{display:flex;flex-direction:column;flex:1;gap:2px}.row small{color:#9aa6e8;font-size:11px}.row.dead{opacity:.7}
+.tag{font-style:normal;font-size:10px;padding:1px 5px;border:1px solid #9aa6e8;border-radius:3px;color:#cfd6ff}.tag.sick{border-color:#7ac24a;color:#9ae58a}
+.status{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.frame{background:#0b1230;border:2px solid #eef0ff;border-radius:4px;box-shadow:inset 0 0 0 2px #3b4fb0;padding:4px;flex:none}
+.bar{display:grid;grid-template-columns:40px 1fr 30px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.bar i{height:9px;background:#0b1230;border:1px solid #eef0ff;display:block}.bar b{display:block;height:100%}.bar em{font-style:normal;text-align:right;color:#cfd6ff}
+dl{display:grid;grid-template-columns:52px 1fr;gap:4px 8px;margin:6px 0;line-height:1.5}dt{color:#8fd0ff}dd{word-break:keep-all}
+.thoughts li{list-style:none;color:#e8e2c8;margin:3px 0;line-height:1.5}
+.rels li{list-style:none;margin:3px 0}.hearts{color:#ff7a9a;letter-spacing:1px;margin-left:6px}
+.life li{list-style:none;padding:5px 0 5px 10px;border-left:2px solid #3b4fb0;line-height:1.5}.life time{display:block;color:#9aa6e8;font-size:11px}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{border:2px solid #eef0ff;background:#0e1546;padding:7px 12px;border-radius:4px;font-size:13px}
+.btn:hover{background:#eef0ff;color:#141d5c}.btn.sm{padding:3px 8px;font-size:11px}.btn.ghost{border-color:#5a6ab8;color:#9aa6e8}
+.tabs{display:flex;gap:6px;margin-bottom:6px}.tabs button{padding:4px 10px;border:1px solid #5a6ab8;border-radius:4px;color:#9aa6e8}.tabs button.on{background:#eef0ff;color:#141d5c;border-color:#eef0ff}
+.year{border-top:2px solid #3b4fb0;padding-top:10px}
+.ev{padding:6px 0 6px 10px;border-left:3px solid #3b4fb0;margin:4px 0}.ev time{font-size:11px;color:#9aa6e8}.ev p{line-height:1.55;word-break:keep-all}
+.ev.imp3{border-left-color:#ffe58a}.ev.imp3 p{color:#ffe58a}.ev.imp1 p{color:#cfd6ff}
+.ev.flash{animation:fl 1.6s 2}@keyframes fl{50%{background:rgba(255,229,138,.18)}}
+.cause{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.cause a{font-size:11px;color:#ff9a7a;border:1px solid #6a3a5a;padding:1px 6px;border-radius:3px}
+.vil{border:1px solid #3b4fb0;border-radius:4px;padding:6px 10px;margin:8px 0}.vil h3{margin:2px 0 4px}.vil h3 i{display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid #fff}
+.techs em{font-style:normal;font-size:11px;border:1px solid #8fd0ff;color:#8fd0ff;padding:1px 6px;border-radius:3px;margin:2px 4px 2px 0;display:inline-block}
+.mem li{list-style:none;font-size:12px;color:#ffb0b0;margin:2px 0}
+#pop-chart{width:100%;height:auto;border:1px solid #3b4fb0;margin:6px 0}
+.slots{margin-top:8px}.slots li{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 0;border-bottom:1px dashed #3b4fb0}.slots small{color:#9aa6e8;flex:1}.slots span{display:flex;gap:6px}
+.choices{display:grid;gap:6px}.choice{text-align:left;border:1px solid #5a6ab8;border-radius:4px;padding:8px 10px}.choice b{font-weight:400;color:#ffe58a;display:block}.choice small{color:#cfd6ff;line-height:1.5}.choice.on{border-color:#ffe58a;background:rgba(255,229,138,.1)}
+.row2{display:flex;gap:8px}.row2 input{flex:1;min-width:0;background:#0b1230;border:2px solid #eef0ff;color:#fff;font:inherit;padding:6px 8px;border-radius:4px}
+.help li{margin:3px 0 3px 16px}
+details summary{cursor:pointer;color:#9aa6e8;margin-top:12px}
+/* title */
+#title{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,rgba(12,20,64,.55),rgba(5,7,26,.92));transition:opacity .8s}
+#title.gone{opacity:0;pointer-events:none}
+.t-box{width:min(520px,calc(100vw - 32px));padding:28px 24px 22px;text-align:center}
+.t-box h1{font-weight:400;font-family:Galmuri14,Galmuri11,monospace;font-size:clamp(26px,7vw,40px);letter-spacing:.08em;color:#ffe58a;text-shadow:3px 3px 0 #05071a}
+.t-box .sub{margin-top:6px;color:#8fd0ff;letter-spacing:.2em;font-size:12px}
+.t-box blockquote{margin:18px auto 20px;color:#cfd6ff;line-height:1.9;font-size:13px}
+.t-menu{display:grid;gap:8px;max-width:280px;margin:0 auto}
+.t-menu button.big{font-size:16px;padding:10px;border:2px solid #eef0ff;border-radius:4px;background:#0e1546}
+.t-menu button.big:hover{background:#eef0ff;color:#141d5c}
+.t-opts{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;font-size:12px;color:#9aa6e8}
+.t-opts button{border:1px solid #5a6ab8;padding:3px 9px;border-radius:3px;color:#cfd6ff}.t-opts button.on{background:#eef0ff;color:#141d5c}
+.t-opts input{width:84px;background:#0b1230;border:1px solid #5a6ab8;color:#fff;font:inherit;padding:3px 6px;border-radius:3px}
+.t-foot{margin-top:16px;font-size:11px}.t-foot a{color:#9aa6e8}
+@media (max-width:720px){
+  #hud-top{left:6px;right:6px}
+  #date-win{padding:6px 9px;max-width:none;flex:1}
+  #date-win b{font-size:13px}
+  #speed-win button{min-width:28px;height:26px;padding:0 3px;font-size:10px}
+  #hud-bottom{flex-direction:column-reverse;align-items:stretch;left:6px;right:6px}
+  .cmd{grid-template-columns:repeat(4,1fr);padding:3px}
+  .cmd button{text-align:center;padding:8px 2px;font-size:13px}
+  .cmd button::before{display:none}
+  #msg-win{min-height:70px;width:100%;padding:8px 12px 10px}
+  #msg-text{font-size:14px}
+  #panel{left:6px;right:6px;width:auto;top:auto;bottom:calc(6px + env(safe-area-inset-bottom));height:72vh}
+  body.panel-open #hud-bottom{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="판도라 세계 지도"></canvas>
+<div id="hud-top">
+  <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span></div>
+  <div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div>
+</div>
+<div id="hud-bottom">
+  <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="opts">설정</button></div>
+  <div class="win" id="msg-win" role="status" aria-live="polite"><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
+</div>
+<section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>
+<div id="title">
+  <div class="win t-box">
+    <h1>PROJECT PANDORA</h1>
+    <p class="sub">A WORLD THAT WRITES ITS OWN HISTORY</p>
+    <blockquote>우리는 세계를 만들지만,<br>그 세계의 역사를 쓰지는 않는다.<br><span class="dim">단지 최초의 조건을 주고, 펼쳐지는 모든 것을 지켜볼 뿐.</span></blockquote>
+    <div class="t-menu"><button class="big" id="t-continue" hidden>▶ 이어서 지켜보기</button><button class="big" id="t-new">▶ 새 세계 만들기</button></div>
+    <div class="t-opts">이야기꾼 <button data-tel="calm">평온</button><button data-tel="classic" class="on">고전</button><button data-tel="chaos">혼돈</button> · 씨앗 <input id="t-seed" inputmode="numeric" aria-label="세계 씨앗"></div>
+    <p class="t-foot"><a href="../../w/pandora/">← MOBYDEEEP 작업물로</a></p>
+  </div>
+</div>
+<script>/*SIM*/</script>
+<script>/*ART*/</script>
+<script>/*UI*/</script>
+</body>
+</html>

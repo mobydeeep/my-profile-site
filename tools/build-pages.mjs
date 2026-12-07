@@ -32,8 +32,12 @@ async function loadWorks() {
     const file = JSON.parse(await fs.readFile(path.join(ROOT, 'works.json'), 'utf8'));
     // same rule as the site: works added to works.json later are merged in, unless the admin list has already had them
     const removed = new Set(file.removed || []);
-    const merge = (base) => {
+    const merge = (base, savedAt) => {
         base = { ...base, items: base.items.filter(it => !removed.has(it.id)) };
+        for (const o of file.overrides || []) {
+            if (savedAt && savedAt >= o.at) continue;
+            base = { ...base, items: base.items.map(it => it.id === o.id ? { ...it, ...o.set } : it) };
+        }
         const seen = new Set([...(base.seen || []), ...base.items.map(it => it.id)]);
         return { ...base, items: [...base.items, ...file.items.filter(it => !seen.has(it.id))] };
     };
@@ -41,8 +45,9 @@ async function loadWorks() {
         const ctl = AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
         const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/meta/profile-works?key=${FB.apiKey}`, { signal: ctl });
         if (r.ok) {
-            const txt = (await r.json())?.fields?.json?.stringValue;
-            if (txt) { console.log('works: Firestore + new in works.json'); return merge(JSON.parse(txt)); }
+            const doc = await r.json();
+            const txt = doc?.fields?.json?.stringValue;
+            if (txt) { console.log('works: Firestore + works.json changes'); return merge(JSON.parse(txt), doc?.fields?.updatedAt?.stringValue || ''); }
         }
         console.log('works: Firestore answered', r.status);
     } catch (e) { console.log('works: Firestore unreachable,', e.message); }

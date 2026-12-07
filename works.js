@@ -80,8 +80,14 @@
     // Works added to works.json after the admin list was saved are merged in.
     // `seen` (kept with the admin list) remembers every id the admin has had, so a work deleted there stays deleted.
     let fileIds = [];
-    function mergeNew(base, file) {
+    function mergeNew(base, file, savedAt) {
         if (!file || !Array.isArray(file.items)) return base;
+        // works.json "overrides": a change made outside the admin screen. It applies until the admin list is saved
+        // after it (that save already carries the change, so the admin screen stays in charge).
+        for (const o of file.overrides || []) {
+            if (savedAt && savedAt >= o.at) continue;
+            base = { ...base, items: base.items.map(it => it.id === o.id ? { ...it, ...o.set } : it) };
+        }
         // works.json "removed": works taken off the site, even if the admin list still has them
         const removed = new Set(file.removed || []);
         if (removed.size) base = { ...base, items: base.items.filter(it => !removed.has(it.id)) };
@@ -94,7 +100,7 @@
         return { ...base, categories: cats, items: [...base.items, ...add] };
     }
     async function load() {
-        let saved = null, file = null;
+        let saved = null, file = null, savedAt = '';
         // 1) the list saved from the admin screen
         try {
             const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/${DOC.col}/${DOC.id}?key=${FB.apiKey}`, { cache: 'no-store' });
@@ -102,6 +108,7 @@
                 const doc = await r.json();
                 const txt = doc.fields && doc.fields.json && doc.fields.json.stringValue;
                 if (txt) saved = JSON.parse(txt);
+                savedAt = (doc.fields.updatedAt && doc.fields.updatedAt.stringValue) || '';
             }
         } catch { }
         // 2) the list shipped with the site
@@ -109,7 +116,7 @@
             const r = await fetch(`${FILE}?v=${Date.now()}`, { cache: 'no-store' });
             if (r.ok) file = await r.json();
         } catch { }
-        if (saved) return mergeNew(saved, file);
+        if (saved) return mergeNew(saved, file, savedAt);
         if (file) return file;
         return JSON.parse(document.getElementById('works-fallback').textContent);
     }
