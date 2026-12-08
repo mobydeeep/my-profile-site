@@ -879,7 +879,7 @@ const VENUES = {
 };
 const venueAct = (kind, v, seed) => { const L = VENUES[kind]; if (!L) return '쉬는'; const e = eraIdx(v); let pool = L[0][0][1]; for (const [from, xs] of L[0]) if (e >= from) pool = xs; return pool[seed % pool.length]; };
 function actLeisure(p, v, eveningNow) {
-  const opts = W.blds.filter(b => b.vil === v.id && b.type === 'inst' && VENUES[b.kind] && (VENUES[b.kind][1] === 'any' || (VENUES[b.kind][1] === 'eve') === eveningNow));
+  const opts = vilInsts(v).filter(b => VENUES[b.kind] && (VENUES[b.kind][1] === 'any' || (VENUES[b.kind][1] === 'eve') === eveningNow));
   if (!opts.length) return false;
   const b = opts[RI(0, opts.length - 1)];
   return setAct(p, 'leisure', b.x + RI(-2, 2), b.y + RI(1, 2), RI(6, 12), { b: b.id, kind: b.kind, s: RI(0, 99) });
@@ -925,7 +925,16 @@ const INST = {
   lab:     { era: [4, 5], name: [, , , , '연구소', '연구소'], pop: 50, ring: [.5, 1], job: 'researcher', staff: 2, icon: 'flask' },
 };
 const instName = (b, v) => { const k = INST[b.kind]; if (!k) return '시설'; const e = Math.max(k.era[0], Math.min(k.era[1], eraIdx(v || W.vils.find(x => x.id === b.vil)))); return k.name[e] || k.name.filter(Boolean).slice(-1)[0]; };
-const instsOf = (v, kind) => W.blds.filter(b => b.vil === v.id && b.type === 'inst' && (!kind || b.kind === kind));
+// each town's institutions, grouped once per change of the building list rather than searched for every person
+let instArr = null, instN = -1, instTk = -1, instBy = new Map();
+function vilInsts(v) {
+  if (instArr !== W.blds || instN !== W.blds.length || instTk !== W.tick) {
+    instArr = W.blds; instN = W.blds.length; instTk = W.tick; instBy = new Map();
+    for (const b of W.blds) if (b.type === 'inst') { let l = instBy.get(b.vil); if (!l) instBy.set(b.vil, l = []); l.push(b); }
+  }
+  return instBy.get(v.id) || [];
+}
+const instsOf = (v, kind) => kind ? vilInsts(v).filter(b => b.kind === kind) : vilInsts(v).slice();
 // how many of a kind a place of this size wants: one, and a second or third in a big city
 function instWant(v, kind) {
   const k = INST[kind], e = eraIdx(v), m = members(v).length;
@@ -935,7 +944,22 @@ function instWant(v, kind) {
   if (k.water && !W.blds.some(b => b.vil === v.id && nearWaterR(idx(b.x, b.y), 3)) && R() < .7) return 0;
   return 1 + (['school', 'clinic', 'guard', 'market', 'mart', 'pub'].includes(kind) ? Math.floor(m / 120) : 0);
 }
+// places outlive their age only so long: the market becomes a supermarket, the hunters' lodge and the totem are let go
+const INST_NEXT = { market: 'mart', inn: 'inn', smithy: null, lodge: null, totem: null, mill: null };
+function instAge(v) {
+  const e = eraIdx(v);
+  for (const b of W.blds) {
+    if (b.vil !== v.id || b.type !== 'inst' || !INST[b.kind]) continue;
+    const nx = INST_NEXT[b.kind], over = instsOf(v, b.kind).length > instWant(v, b.kind) + 2;   // too many of one kind: the least of them closes
+    if (over) { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); addEvent('build', `${v.name}의 ${instName(b, v)} 하나가 손님이 없어 문을 닫았다.`, { imp: 1, v: v.id, x: b.x, y: b.y }); return; }
+    if (e <= INST[b.kind].era[1] + (nx ? 0 : 1)) continue;
+    if (nx && INST[nx] && e >= INST[nx].era[0] && instsOf(v, nx).length < instWant(v, nx) + 1) { const old = instName(b, v); b.kind = nx; addEvent('build', `${v.name}의 ${old} 자리에 ${이가(instName(b, v))} 들어섰다.`, { imp: 1, v: v.id, x: b.x, y: b.y }); }
+    else { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); }
+    return;   // one a day is plenty
+  }
+}
 function instDay(v) {
+  if (R() < .05) instAge(v);
   if (v.queue.some(q => q.type === 'inst') || R() > .15) return;
   const R0 = townR(v);
   for (const kind of Object.keys(INST)) {
@@ -949,7 +973,7 @@ function instDay(v) {
 
 // a private venture: someone opens a shop or a pub with their own hands, beyond what the town planned
 function buildInst(v, kind, by) {
-  const k = INST[kind]; if (!k || v.queue.some(q => q.type === 'inst' && q.kind === kind)) return false;
+  const k = INST[kind]; if (!k || v.queue.some(q => q.type === 'inst' && q.kind === kind) || instsOf(v, kind).length >= instWant(v, kind) + 1) return false;
   const R0 = townR(v), sp = freeSpot(v, Math.max(2, Math.round(k.ring[0] * R0)), Math.max(3, Math.round(k.ring[1] * R0))) || freeSpot(v, 2, R0 + 2);
   if (!sp) return false;
   v.queue.push({ qid: ++W.bid * 1000, type: 'inst', kind, x: sp[0], y: sp[1], wood: 6, stone: 2, need: 40, prog: 0, by: by ? by.id : -1 });
