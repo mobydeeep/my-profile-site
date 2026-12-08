@@ -38,7 +38,8 @@ document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('
 $('#t-seed').value = Math.floor(Math.random() * 99999);
 { const m = location.hash.match(/seed=(\d+)/), t = location.hash.match(/tel=(\w+)/);
   if (m) $('#t-seed').value = m[1];
-  if (t) document.querySelectorAll('#title [data-tel]').forEach(b => b.classList.toggle('on', b.dataset.tel === t[1])); }
+  if (t) document.querySelectorAll('#title [data-tel]').forEach(b => b.classList.toggle('on', b.dataset.tel === t[1]));
+  for (const k of ['size', 'shape', 'start']) { const m2 = location.hash.match(new RegExp(k + '=(\\w+)')), el = document.getElementById('t-' + k); if (m2 && el) el.value = m2[1]; } }
 
 resize();
 // a quiet world turns behind the title screen

@@ -1,7 +1,7 @@
 // ui/60-share.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- sharing: a picture card, a book of the world's history, a link to the same land ----------
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
-const worldLink = () => `${location.href.split('#')[0]}#seed=${P.W.seed}&tel=${P.W.teller || 'classic'}`;
+const worldLink = () => { const o = P.W.opts || {}; return `${location.href.split('#')[0]}#seed=${P.W.seed}&tel=${P.W.teller || 'classic'}&size=${o.size || 'normal'}&shape=${o.shape || 'continent'}&start=${o.start || 'normal'}`; };
 function copyLink() {
   const url = worldLink(), m = $('#share-msg');
   const ok = () => { if (m) m.textContent = '링크를 복사했습니다. 이 링크로 열면 같은 씨앗이 채워진 채로 시작합니다.'; };

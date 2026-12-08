@@ -45,7 +45,7 @@ document.addEventListener('click', (e) => {
   if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
   else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { if (v.alive || !v.merged) { centerOn(v.x, v.y); cam.follow = false; } openPanel('vil', v.id); } }
   else if (a.dataset.gotoVil) { const v = P.W.vils.find(x => x.id === +a.dataset.gotoVil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
-  else if (a.dataset.miracle) { if (P.miracle(a.dataset.miracle, sel)) { feed(); renderPanel(false); } }
+  else if (a.dataset.miracle) { if (P.miracleCan(a.dataset.miracle, sel)) saveSlot(`갈림길: ${P.MIRACLES[a.dataset.miracle].name} 직전`); if (P.miracle(a.dataset.miracle, sel)) { feed(); renderPanel(false); if (a.dataset.miracle === 'bridge') { rebuildTerrain(); } } else if (a.dataset.miracle === 'bridge') toast('물에 막혀 오가지 못하는 이웃 마을이 없습니다. 다리를 놓을 곳이 없어요.'); }
   else if (a.dataset.clan) { openPanel('clan', +a.dataset.clan); }
   else if (a.dataset.faith) { openPanel('faith', +a.dataset.faith); }
   else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }

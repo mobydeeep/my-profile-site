@@ -3,7 +3,7 @@
 function slots() { try { return JSON.parse(store.get('pandora.slots') || '[]'); } catch { return []; } }
 function timelineHtml() {
   const s = slots();
-  return `<h4>평행세계</h4><p class="dim">지금 순간을 저장해 두었다가, 그 순간으로 돌아가 다른 역사를 시작할 수 있습니다. 같은 시점에서 갈라져도 우연이 달라져 다른 이야기가 펼쳐집니다.</p>
+  return `<h4>평행세계</h4><p class="dim">지금 순간을 저장해 두었다가, 그 순간으로 돌아가 다른 역사를 시작할 수 있습니다. 손길을 내리기 직전에는 '갈림길'이 저절로 저장되어, 그 손길이 없었다면 어땠을지 시험해 볼 수 있습니다. 같은 시점에서 갈라져도 우연이 달라져 다른 이야기가 펼쳐집니다.</p>
     <button class="btn" id="save-slot">지금 시점 저장하기</button>
     <h4>세계 파일</h4><p class="dim">세계를 파일로 내려받아 두면 브라우저 기록을 지워도, 다른 기기에서도 이어서 볼 수 있습니다.</p>
     <div class="row2"><button class="btn" id="export-world">파일로 내보내기</button><label class="btn" for="import-world">파일 불러오기</label><input type="file" id="import-world" accept=".pandora,.json,application/json" hidden></div>
@@ -32,13 +32,18 @@ function importWorld(file) {
   rd.readAsText(file);
 }
 document.addEventListener('change', (e) => { if (e.target && e.target.id === 'import-world' && e.target.files[0]) importWorld(e.target.files[0]); });
-function saveSlot() {
+// note: a crossroads save is made automatically just before each gift from the sky, so "what if I hadn't?" can be tried
+function saveSlot(note) {
   const W = P.W, s = slots();
-  const entry = { label: P.dateStr(P.day()), branch: W.branch, pop: P.alive().length, vils: W.vils.filter(v => v.alive).length, at: Date.now() };
+  const entry = { label: P.dateStr(P.day()) + (note ? ` · ${note}` : ''), branch: W.branch, pop: P.alive().length, vils: W.vils.filter(v => v.alive).length, at: Date.now(), auto: !!note };
   const key = 'pandora.slot.' + entry.at;
   if (!store.set(key, pack(P.serialize()))) { alert('저장 공간이 부족합니다. 오래된 시점을 지워 주세요.'); return; }
-  s.unshift({ ...entry, key }); while (s.length > 3) { const old = s.pop(); store.del(old.key); }
-  store.set('pandora.slots', JSON.stringify(s)); renderPanel(false);
+  s.unshift({ ...entry, key });
+  // keep three of your own save points and the two latest crossroads
+  const own = s.filter(x => !x.auto), cross = s.filter(x => x.auto);
+  for (const old of [...own.slice(3), ...cross.slice(2)]) store.del(old.key);
+  const keep = new Set([...own.slice(0, 3), ...cross.slice(0, 2)]);
+  store.set('pandora.slots', JSON.stringify(s.filter(x => keep.has(x)))); if (!note) renderPanel(false);
 }
 function branchSlot(i) {
   const s = slots()[i]; if (!s) return; const json = unpack(store.get(s.key)); if (!json) return;
@@ -54,8 +59,9 @@ function afterLoad() {
   const last = P.W.events.slice(-1)[0]; if (last) { msgQ.push(last); }
   hud();
 }
-function newWorld(seed, teller) {
-  P.create(seed, teller || 'classic'); afterLoad();
+function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal') }; }
+function newWorld(seed, teller, opts) {
+  P.create(seed, teller || 'classic', opts || worldOpts()); afterLoad();
   const v = P.W.vils[0]; centerOn(v.x, v.y);
   autosave();
 }

@@ -102,10 +102,12 @@ function genTerrain() {
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
     const nx = x / MAP_W - .5, ny = y / MAP_H - .5;
     const d = Math.sqrt(nx * nx * 1.1 + ny * ny * 1.6) * 2;
-    hs[idx(x, y)] = N(x / 15, y / 15, 5) * 1.2 + .55 - d * .6;
+    const shape = (W.opts || {}).shape;
+    hs[idx(x, y)] = shape === 'islands' ? N(x / 11, y / 11, 5) * 1.6 + .3 - d * .25 + M(x / 5, y / 5, 2) * .25 : N(x / 15, y / 15, 5) * 1.2 + .55 - d * .6;
   }
   const sorted = Array.from(hs).sort((a, b) => a - b), q = (p) => sorted[Math.floor(p * (n - 1))];
-  const tD = q(.18), tW = q(.27), tS = q(.31), tH = q(.85), tM = q(.94);
+  const isl = (W.opts || {}).shape === 'islands';
+  const tD = q(isl ? .32 : .18), tW = q(isl ? .46 : .27), tS = q(isl ? .5 : .31), tH = q(.85), tM = q(.94);
   W.tile = new Array(n); W.wood = new Array(n).fill(0); W.bush = new Array(n).fill(0); W.berry = new Array(n).fill(0);
   W.farm = new Array(n).fill(null); W.fish = new Array(n).fill(0); W.bld = new Array(n).fill(-1); W.stump = new Array(n).fill(0); W.height = Array.from(hs, v => Math.round(v * 1000) / 1000);
   for (let i = 0; i < n; i++) {
@@ -117,7 +119,7 @@ function genTerrain() {
   for (let i = 0; i < n; i++) {
     const x = i % MAP_W, y = (i / MAP_W) | 0, t = W.tile[i];
     if (t !== T.GRASS && t !== T.FOREST && t !== T.SAND) continue;
-    const temp = y / MAP_H + CT(x / 22, y / 22, 3) * .5, wet = CW(x / 13, y / 13, 3), low = t !== T.SAND;
+    const shape = (W.opts || {}).shape, temp = y / MAP_H + CT(x / 22, y / 22, 3) * .5 + (shape === 'desert' ? .3 : shape === 'frozen' ? -.32 : 0), wet = CW(x / 13, y / 13, 3) - (shape === 'desert' ? .12 : 0), low = t !== T.SAND;
     if (temp < .16) W.tile[i] = t === T.FOREST && wet > 0 ? T.FOREST : T.SNOW;
     else if (temp > .84 && wet < -.02) W.tile[i] = T.DESERT;
     else if (low && temp > .74 && wet > .12) W.tile[i] = T.JUNGLE;
@@ -342,14 +344,16 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 }
 
 // ---------- world creation ----------
-function create(seed, teller = 'classic') {
-  MAP_W = 120; MAP_H = 76; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
+// opts: size small | normal | large, shape continent | islands | desert | frozen, start few | normal | many
+const MAP_SIZES = { small: [84, 54], normal: [120, 76], large: [156, 98] };
+function create(seed, teller = 'classic', opts = {}) {
+  [MAP_W, MAP_H] = MAP_SIZES[opts.size] || MAP_SIZES.normal; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
     v: 1, clans: [], cid: 0, mw: MAP_W, mh: MAP_H, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
     pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
     weather: '맑음', active: {}, calm: 0, extinct: false,
     animals: [], aid: 0, rumors: [], rid: 0, myths: [], mid: 0, places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [],
-    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}
+    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal' }
   };
   W.climate.until = DPY * RI(12, 25);
   genTerrain();
@@ -369,7 +373,7 @@ function create(seed, teller = 'classic') {
   addEvent('genesis', `세계가 깨어났다. ${v.name} 근처의 들판에 최초의 사람들이 모여들었다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
   const spawn = () => { for (let i = 0; i < 40; i++) { const x = v.x + RI(-3, 3), y = v.y + RI(-3, 3); if (passable(x, y)) return [x, y]; } return [v.x, v.y]; };
   const firsts = [];
-  for (let c = 0; c < 3; c++) {
+  for (let c = 0; c < ({ few: 2, many: 6 }[(W.opts || {}).start] || 3); c++) {
     const [x1, y1] = spawn(), [x2, y2] = spawn();
     const a = makePerson({ sex: 'm', age: RI(18, 34), x: x1, y: y1, vil: v.id }), b = makePerson({ sex: 'f', age: RI(18, 32), x: x2, y: y2, vil: v.id });
     a.partner = b.id; b.partner = a.id; a.rel[b.id] = 70; b.rel[a.id] = 70; firsts.push(a, b);
@@ -2614,7 +2618,9 @@ function vilStats(v) {
 // ---------- the hand from above: small nudges a watcher may give ----------
 const MIRACLES = {
   rain: { name: '비를 내린다', cd: 6, price: '물이 불어 강가 밭이 잠길 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다' }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
-  heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
+  heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' },
+  bless: { name: '한 사람을 축복한다', cd: 6, price: '이웃들이 그 사람을 시샘할 수 있다', target: true }, bridge: { name: '물 위에 다리를 놓는다', cd: 12, price: '다리를 건너 원한도 병도 오갈 수 있다' },
+  prophecy: { name: '예언을 꿈꾸게 한다', cd: 10, price: '예언이 빗나가면 믿음이 흔들린다' }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
 };
 // every gift from the sky leaves a debt; it may or may not be called in
 function miraclePrice(l) {
@@ -2638,6 +2644,19 @@ function miraclePrice(l) {
     p.traits.diligent = Math.max(0, p.traits.diligent - .15);
     for (const id of [p.partner, ...p.kids]) { const q = byId(id); if (q && q.alive) addAff(q, p, -12); }
     addEvent('price', `빛나는 꿈을 꾼 뒤로 ${은는(p.name)} 꿈에만 매달렸다. 가족들은 그가 멀어졌다고 느꼈다.`, { imp: 2, who: [p.id], v: p.vil, causes: ev });
+  } else if (m === 'bless' && R() < .55) {
+    const p = byId(l.p); if (!p || !p.alive) return;
+    const env = members(vilOf(p)).filter(q => q !== p && q.traits.jealous > .55 && ageOf(q) >= 16);
+    for (const q of env) addAff(q, p, -15);
+    if (env.length) addEvent('price', `하늘이 ${p.name}만 아끼는 것 같다며 ${env.slice(0, 2).map(q => q.name).join('·')} 들이 수군거렸다.`, { imp: 2, who: [p.id, ...env.slice(0, 2).map(q => q.id)], v: p.vil, causes: ev });
+  } else if (m === 'bridge' && R() < .5) {
+    const a = W.vils.find(v => v.id === l.a), b = W.vils.find(v => v.id === l.b); if (!a || !b || !a.alive || !b.alive) return;
+    if (R() < .5) { a.grudges.push({ vs: b.id, d: day(), amt: -15, written: false, wit: members(a).slice(0, 4).map(q => q.id), why: '다리 건너 온 도둑' }); addEvent('price', `하늘다리를 건너온 ${b.name} 사람이 ${a.name}의 곡식을 훔쳐 달아났다.`, { imp: 2, v: a.id, causes: ev }); }
+    else { for (const q of members(a).slice(0, 2)) { q.sick = RI(60, 120); q.harm = '열병'; } addEvent('price', `하늘다리를 건너 ${b.name}의 열병이 ${a.name}까지 번졌다.`, { imp: 2, v: a.id, causes: ev }); }
+  } else if (m === 'prophecy') {
+    const pr = W.prophecies.find(x => x.ev === l.pr); if (!pr || pr.done) { if (pr) addEvent('price', '하늘이 보낸 예언이 들어맞자, 사람들의 믿음이 한층 깊어졌다.', { imp: 2, causes: ev }); for (const p of alive()) if (pr) p.traits.faithful = Math.min(1, p.traits.faithful + .03); return; }
+    for (const p of alive()) p.traits.faithful = Math.max(0, p.traits.faithful - .06);
+    addEvent('price', `"${pr.words}" — 하늘이 보낸 예언은 빗나갔다. 사람들은 사당 앞을 그냥 지나치기 시작했다.`, { imp: 2, causes: ev });
   } else if (m === 'calm' && R() < .6) {
     let n = 0; for (const [a, b, amt] of l.old || []) { const A = W.vils.find(v => v.id === a); if (A && A.alive) { A.base[b] = (A.base[b] || 0) + amt * .6; n++; } }
     if (n) addEvent('price', '고요한 밤에 눌러 두었던 미움이 몇 해 만에 다시 고개를 들었다. 오래된 일들이 다시 입에 올랐다.', { imp: 2, causes: ev });
@@ -2668,11 +2687,51 @@ function achDay() {
   for (const [k, name, desc, test] of ACH) if (!W.ach[k] && test()) { W.ach[k] = yearOf(day()); addEvent('ach', `도전 과제 달성 — 「${name}」 ${desc}.`, { imp: 2 }); ephemeral.ach = (ephemeral.ach || []).concat(k); }
 }
 function miracleReady(k) { const last = (W.miracle || {})[k]; return last == null || day() - last >= MIRACLES[k].cd; }
+// the narrowest water between two nearby villages that cannot reach each other on foot
+function bridgePlan() {
+  const live = W.vils.filter(v => v.alive); let best = null;
+  for (const a of live) for (const b of live) {
+    if (a.id >= b.id || dist(a.x, a.y, b.x, b.y) > 40 || findPath(a.x, a.y, b.x, b.y, 4000)) continue;
+    const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)); let wet = 0; const line = [];
+    for (let s = 0; s <= n; s++) { const x = Math.round(a.x + (b.x - a.x) * s / n), y = Math.round(a.y + (b.y - a.y) * s / n), i = idx(x, y); line.push(i); if (W.tile[i] <= T.WATER) wet++; }
+    if (wet && (!best || wet < best.wet)) best = { a, b, line, wet };
+  }
+  return best && best.wet <= 14 ? best : null;
+}
+function miracleCan(k, target) {
+  if (k === 'bless') { const p = byId(target); return !!(p && p.alive); }
+  if (k === 'bridge') return !!bridgePlan();
+  return true;
+}
 function miracle(k, target) {
-  if (!MIRACLES[k] || !miracleReady(k)) return false;
+  if (!MIRACLES[k] || !miracleReady(k) || !miracleCan(k, target)) return false;
   W.miracle = W.miracle || {}; W.miracle[k] = day(); W.divine = (W.divine || 0) + 1;
   const d = day(), ev0 = W.eid + 1;
   const debt = { d: d + (k === 'calm' ? DPY * RI(2, 4) : k === 'bounty' ? DPY : k === 'heal' ? RI(DPS, DPY) : k === 'wanderer' ? RI(3, 10) : RI(DPS / 2, DPS * 2)), k: 'price', m: k, ev: ev0, p: target };
+  if (k === 'bless') {
+    const p = byId(target); if (!p || !p.alive) return false;
+    p.health = 100; p.sick = 0; p.traits.diligent = Math.min(1, p.traits.diligent + .1); for (const kk of Object.keys(p.skill)) p.skill[kk] = Math.min(1, p.skill[kk] + .15);
+    W.blessed = W.blessed || {}; W.blessed[p.id] = day();
+    emote(p, '✦', 80); life(p, '하늘의 축복을 받음'); remember(p, '온몸에 따스한 빛이 스며드는 꿈을 꾸었다', 3);
+    addEvent('miracle', `${p.name}에게 알 수 없는 빛이 내렸다. 그날부터 손대는 일마다 술술 풀렸다.`, { imp: 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
+    debt.p = p.id;
+  }
+  if (k === 'bridge') {
+    const best = bridgePlan();
+    for (const i of best.line) if (W.tile[i] <= T.WATER) { geo(i, T.SAND); if (W.road) { W.road[i] = 1; W.wear[i] = 60; } }
+    best.a.base[best.b.id] = (best.a.base[best.b.id] || 0) + 10; best.b.base[best.a.id] = (best.b.base[best.a.id] || 0) + 10;
+    addEvent('miracle', `밤사이 ${과와(best.a.name)} ${best.b.name} 사이 물 위로 모래톱이 솟아 길이 났다. 사람들은 그것을 '하늘다리'라 불렀다.`, { imp: 3, x: best.a.x, y: best.a.y });
+    debt.a = best.a.id; debt.b = best.b.id;
+  }
+  if (k === 'prophecy') {
+    const prophet = alive().filter(p => ageOf(p) >= 18).sort((a, b) => b.traits.faithful - a.traits.faithful)[0]; if (!prophet) return false;
+    const kk = pick(['drought', 'plague', 'harsh', 'flood', 'eclipse', 'bounty']);
+    const words = { drought: '하늘이 마를 것이다', plague: '검은 기침이 온다', harsh: '얼음의 겨울이 온다', flood: '강이 들판을 삼킬 것이다', eclipse: '한낮에 해가 사라질 것이다', bounty: '들판이 넘치도록 거둘 것이다' }[kk];
+    const e = addEvent('prophecy', `${이가(prophet.name)} 꿈에서 깨어 외쳤다. "두 해 안에 ${words}."`, { imp: 3, who: [prophet.id], v: prophet.vil, x: prophet.x, y: prophet.y });
+    W.prophecies.push({ pid: prophet.id, k: kk, until: day() + DPY * 2, ev: e.id, done: false, words, sky: true });
+    prophet.rare = prophet.rare || 'prophet'; life(prophet, `"${words}"라고 예언함`);
+    debt.d = day() + DPY * 2 + 1; debt.pr = e.id;
+  }
   if (k === 'calm') debt.old = W.vils.flatMap(v => W.vils.filter(o => o !== v && (v.base[o.id] || 0) < -10).map(o => [v.id, o.id, v.base[o.id]]));
   later(debt);
   if (W.divine === 8) { addEvent('price', '사람들이 스스로 애쓰기보다 하늘만 올려다보기 시작했다.', { imp: 2 }); for (const p of alive()) p.traits.diligent = Math.max(0, p.traits.diligent - .05); }
@@ -3155,7 +3214,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
