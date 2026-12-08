@@ -32,6 +32,10 @@ document.addEventListener('input', (e) => {
   peopleQ = e.target.value; const pos = e.target.selectionStart; renderPanel(false);
   const el = $('#people-q'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch { } }
 });
+// how two places feel about each other, in words rather than a number pinned at the end of its scale
+function relWord(r) {
+  return r <= -70 ? '<span class="bad">철천지원수</span>' : r <= -40 ? '<span class="bad">원한이 깊음</span>' : r <= -15 ? '서먹함' : r < 15 ? '그저 그럼' : r < 40 ? '<span class="good">가까움</span>' : r < 70 ? '<span class="good">아주 가까움</span>' : '<span class="good">형제 같은 사이</span>';
+}
 function renderPanel(first) {
   const W = P.W, body = $('#panel-body');
   const keepScroll = !first ? body.scrollTop : 0;
@@ -145,12 +149,12 @@ function renderPanel(first) {
         const war = P.warOf(v, o), pact = P.pactOf(v, o), truce = P.truceOf(v, o), route = W.routes.find(r => (r.a === v.id && r.b === o.id) || (r.a === o.id && r.b === v.id));
         const lord = v.lord === o.id ? '이곳이 곡식을 바침' : o.lord === v.id ? '이곳에 곡식을 바침' : '';
         const r = Math.round(P.relation(v, o));
-        const tag = war ? '<span class="bad">전쟁 중</span>' : pact ? '<span class="good">동맹</span>' : truce ? '<span class="dim">휴전</span>' : r <= -40 ? '<span class="bad">원한</span>' : r >= 30 ? '<span class="good">가까움</span>' : '';
+        const tag = war ? '<span class="bad">전쟁 중</span>' : pact ? '<span class="good">동맹</span>' : truce ? '<span class="dim">휴전</span>' : '';
         if (!war && !pact && !truce && !lord && !route && Math.abs(r) < 30) return null;
         const goods = route && route.g ? Object.entries(route.g).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => P.GOODS[k]).join('·') : '';
-        return [war ? 0 : pact ? 1 : lord ? 2 : truce ? 3 : 4, -Math.abs(r), `<li>${villageLink(o.id)} ${tag}${lord ? ` <span class="dim">${lord}</span>` : ''}${route ? ` <span class="dim">· 교역 ${route.n}번${goods ? ` (${goods})` : ''}</span>` : ''} <span class="dim">· 마음 ${r > 0 ? '+' : ''}${r}</span></li>`];
+        return [war ? 0 : pact ? 1 : lord ? 2 : truce ? 3 : 4, -Math.abs(r), `<li>${villageLink(o.id)} ${tag}${lord ? ` <span class="dim">${lord}</span>` : ''}${route ? ` <span class="dim">· 교역 ${route.n}번${goods ? ` (${goods})` : ''}</span>` : ''} <span class="dim" title="마음 ${r > 0 ? '+' : ''}${r}">· ${relWord(r)}</span></li>`];
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
-      html += `<h4>이웃과의 관계</h4><p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
+      html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
     const evs = W.events.filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
@@ -215,6 +219,8 @@ function renderPanel(first) {
       const named = W.years.filter(y => y.name).slice(-12).reverse();
       if (named.length) html += `<h4>최근의 해들</h4><p>${named.map(y => `${y.y}년 「${esc(y.name)}」`).join(' · ')}</p>`;
     } else {
+    { const cnt = {}; for (const v of W.vils) if (v.alive) { const e = Art.eraOf(v, P); cnt[e] = (cnt[e] || 0) + 1; }
+      html += `<p class="eras">${P.ERAS.filter(e => cnt[e]).map(e => `<span class="era-chip">${P.ERA_NAMES[e]} ${cnt[e]}곳</span>`).join('')}</p><p class="hint">시대는 마을마다 다릅니다. 화면 위쪽과 연표의 시대는 가장 앞선 마을을 따르고, 건물·옷차림·소리는 각 마을의 시대를 따릅니다.</p>`; }
     html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
     html += `<h4>세계 지도</h4><p class="share"><button class="btn sm" data-wmap="1">관계</button><button class="btn sm" data-wmap="2">신앙</button><button class="btn sm" data-wmap="0">땅만</button></p><canvas id="world-map" class="pix" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas><p class="hint">관계: 금빛 점선 교역 · 초록 동맹 · 빨강 전쟁 · 회색 조공. 신앙: 같은 색은 같은 신을 믿는 마을.</p>`;
     const clans = (W.clans || []).map(c => [c, P.alive().filter(p => p.clan === c.id).length]).filter(([, n]) => n >= 3).sort((a, b) => (b[0].fame * 3 + b[1]) - (a[0].fame * 3 + a[1])).slice(0, 6);
@@ -260,7 +266,7 @@ function renderPanel(first) {
       <h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
-  $('#panel-title').textContent = title; body.innerHTML = html;
+  $('#panel-title').textContent = title; body.innerHTML = html; document.querySelectorAll('.pmenu [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
   if (panel === 'world') { if (panelArg === 'hist') eraChart(); else { popChart(); worldMap(MINI.wmap ?? 1); } }
   if (!first) body.scrollTop = keepScroll;
   if (first && panel === 'chron' && typeof panelArg === 'number') { const el = document.getElementById('ev-' + panelArg); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }

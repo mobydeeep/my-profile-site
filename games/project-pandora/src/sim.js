@@ -948,7 +948,9 @@ function tidyDay() {
   if (W.clanRel && day() % DPY === 0) for (const k in W.clanRel) { const r = W.clanRel[k]; if (r.feud && day() - r.feud.d > DPY * 50) { r.feud = null; const [a, b] = k.split('-').map(Number), A = W.clans.find(c => c.id === a), B = W.clans.find(c => c.id === b); if (A && B) addEvent('clan', `오십 년이 흘렀다. ${A.name} 가문과 ${B.name} 가문의 젊은이들은 왜 서로를 미워해야 하는지 더는 알지 못했다.`, { imp: 2 }); } }
   for (const v of W.vils) {
     if (!v.alive) continue;
-    for (const k in v.base) { const b = v.base[k]; v.base[k] = b > 100 ? 100 : b < -100 ? -100 : b; }
+    // feelings between places fade a little every year unless something renews them, so they never pin at the top
+    const fade = day() % DPY === 0 ? .93 : 1;
+    for (const k in v.base) { const b = v.base[k] * fade; v.base[k] = b > 100 ? 100 : b < -100 ? -100 : b; }
     const n = members(v).length;
     v.stock.wood = Math.min(v.stock.wood, 60 + n * 10);
     v.stock.stone = Math.min(v.stock.stone, 40 + n * 8);
@@ -2373,6 +2375,7 @@ function ideaDay(v) {
   v.idea = k; v.ideaD = day();
   addEvent('idea', `${v.name}에서 ${IDEAS[k].name} 사상이 일어났다. '${IDEAS[k].text}'고 ${who ? `${이가(who.name)} 외치자` : '누군가 외치자'} 많은 이가 고개를 끄덕였다.`, { imp: 3, who: who ? [who.id] : [], v: v.id, x: v.x, y: v.y });
 }
+const wearyOf = (v) => W.weary && W.weary[v.id] > day();
 function truceOf(a, b) { return (W.truces || []).find(t => ((t.a === a.id && t.b === b.id) || (t.a === b.id && t.b === a.id)) && t.until > day()); }
 function pactOf(a, b) { return W.pacts.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); }
 function warOf(a, b) { return W.wars.find(x => !x.over && ((x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id))); }
@@ -2397,7 +2400,7 @@ function diploDay() {
     if (warOf(a, a)) continue;
     const L = byId(a.leader);
     for (const b of vs) {
-      if (a === b || warOf(a, b) || pactOf(a, b) || truceOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
+      if (a === b || warOf(a, b) || pactOf(a, b) || truceOf(a, b) || a.lord === b.id || b.lord === a.id || wearyOf(a) || wearyOf(b)) continue;
       const pa = members(a).length, pb = members(b).length;
       if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool("war" + a.id, 6)) {
         W.cool['war' + a.id] = day();
@@ -2446,6 +2449,8 @@ function battle(a, b, w) {
     w.over = true;
     const crush = members(win).length > members(lose).length * 1.8;
     W.truces = W.truces || []; W.truces = W.truces.filter(t => t.until > day()); W.truces.push({ a: a.id, b: b.id, until: day() + DPY * 12 });
+    // a war leaves both sides tired of fighting anyone for a while
+    W.weary = W.weary || {}; for (const x of [a, b]) W.weary[x.id] = Math.max(W.weary[x.id] || 0, day() + DPY * RI(6, 10));
     if (crush && lose === b) { b.lord = a.id; addEvent('peace', `싸움이 끝났다. ${이가(b.name)} ${a.name}에 해마다 곡식을 바치기로 했다.`, { imp: 3, v: b.id, causes: [e.id] }); }
     else addEvent('peace', `${과와(a.name)} ${b.name}의 싸움이 끝났다. 두 마을은 지쳐 칼을 내려놓았다.`, { imp: 3, v: a.id, causes: [e.id] });
     for (const p of W.people) if (p.alive && p.captive && (p.captive === a.id || p.captive === b.id) && R() < .5) { const home = W.vils.find(v => v.id === p.captive); if (home && home.alive) { p.vil = home.id; bump(); p.home = -1; p.captive = 0; life(p, '포로에서 풀려나 고향으로 돌아옴'); addEvent('captive', `포로였던 ${이가(p.name)} 고향 ${home.name}으로 돌아왔다.`, { imp: 2, who: [p.id], v: home.id }); } }
@@ -2892,9 +2897,17 @@ function yearEnd(y) {
   const plagueDeaths = W.events.some(e => yearOf(e.d) === y && e.type === 'death' && e.text.includes('역병'));
   const bad = top.find(e => ['fleet', 'meteor', 'eclipse', 'volcano', 'war', 'quake', 'climate'].includes(e.type)) || top.find(e => ['famine', 'raid', 'fall', 'wildfire', 'coup', 'split', 'annex', 'locust', 'battle'].includes(e.type) || (e.type === 'plague' && plagueDeaths)) || top.find(e => ['myth', 'prophecy', 'duel', 'pact', 'exile', 'comet', 'migrate', 'found'].includes(e.type));
   const pickE = bad || tech || top[0];
-  if (pickE) { key = pickE.type; name = pickE.type === 'tech' ? `${Object.values(TECH).find(t => pickE.text.includes(t.verb))?.name || '발견'}의 해` : YEAR_NAMES[pickE.type] || '고요한 해'; }
+  const nameOf = (e) => e.type === 'tech' ? `${Object.values(TECH).find(t => e.text.includes(t.verb))?.name || '발견'}의 해` : YEAR_NAMES[e.type] || null;
+  if (pickE) { key = pickE.type; name = nameOf(pickE) || '고요한 해'; }
+  // the same name year after year reads like a stuck record: prefer another big thing of the year, else count the run
+  const prev = W.years[W.years.length - 1]; let base = name, run = 1;
+  if (prev && (prev.base || prev.name) === name) {
+    const alt = [...top, ...evs.filter(e => e.imp === 2)].map(e => [e, nameOf(e)]).find(([, n]) => n && n !== name);
+    if (alt) { key = alt[0].type; base = name = alt[1]; }
+    else { run = (prev.run || 1) + 1; name = `${name} · ${run}년째`; }
+  }
   achDay();
-  W.years.push({ y, name, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
+  W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
   // a small yearly snapshot for the history replay: where villages stood, how big, which age; and the railways
   W.hist = W.hist || [];
   W.hist.push({ y, v: W.vils.filter(v => v.alive).map(v => [v.x, v.y, members(v).length, eraIdx(v), v.id, v.city ? 1 : 0]), r: W.rails.filter(r => r.done).map(r => [r.a, r.b]),
@@ -2958,7 +2971,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

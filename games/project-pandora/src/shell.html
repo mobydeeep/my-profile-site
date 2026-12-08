@@ -52,6 +52,8 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 .clan-tree{overflow:auto;max-height:340px;background:rgba(0,0,20,.25);border:1px solid #3a4170;padding:4px}.clan-tree svg{display:block}.lifeline{display:block;max-width:420px}
 .share{display:flex;flex-wrap:wrap;gap:6px}
 .t-msg{max-width:420px;margin:8px auto;color:#ffb0a0;font-size:14px;line-height:1.5}
+.pmenu{display:none}@media (max-width:720px){.pmenu{display:flex;gap:4px;padding:4px 8px 6px;border-bottom:1px solid #3a4170}.pmenu button{flex:1;padding:7px 2px;font-size:13px;background:rgba(20,26,70,.9);color:#cfd6ff;border:1px solid #4a5290}.pmenu button.on{background:#ffe58a;color:#1a1420}}
+.eras{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.era-chip{padding:1px 8px;border:1px solid #5a6290;background:rgba(20,26,70,.7);font-size:12px}
 .toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);padding:10px 14px;background:rgba(14,18,52,.96);color:#ffe58a;border:2px solid #ffe58a;font-size:14px;line-height:1.5;transition:opacity .8s;pointer-events:none}.toast.out{opacity:0}@media (max-width:720px){.toast{bottom:auto;top:12px}}
 .mir{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.mir .price{color:#c49aa0;font-size:12px}.ach{list-style:none;padding:0;margin:0}.ach li{margin:3px 0;color:#9aa0c8}.ach li.done b{color:#ffe58a}
 #replay{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(4,6,20,.85);padding:12px}
@@ -178,7 +180,7 @@ body.doc #view{cursor:default}
 <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
 <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>
-<section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>
+<section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><nav class="pmenu" aria-label="다른 창으로"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="hand">손길</button><button data-p="opts">설정</button></nav><div id="panel-body"></div></section>
 <div id="title">
   <div class="win t-box">
     <h1>PROJECT PANDORA</h1>
