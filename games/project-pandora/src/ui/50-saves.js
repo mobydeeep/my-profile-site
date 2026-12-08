@@ -32,7 +32,7 @@ function importWorld(file) {
   };
   rd.readAsText(file);
 }
-document.addEventListener('change', (e) => { if (e.target && e.target.id === 'import-world' && e.target.files[0]) importWorld(e.target.files[0]); });
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'import-world' && e.target.files[0]) importWorld(e.target.files[0]); if (e.target && e.target.matches && e.target.matches('[data-cmdjob]') && e.target.value) { if (P.command(sel, 'job', e.target.value)) { toast('직업을 바꿨습니다.'); renderPanel(false); } } });
 // note: a crossroads save is made automatically just before each gift from the sky, so "what if I hadn't?" can be tried
 function saveSlot(note) {
   const W = P.W, s = slots();

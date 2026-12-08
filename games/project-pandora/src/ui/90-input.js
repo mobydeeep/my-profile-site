@@ -31,7 +31,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-cmd],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -45,6 +45,7 @@ document.addEventListener('click', (e) => {
   if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
   else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { if (v.alive || !v.merged) { centerOn(v.x, v.y); cam.follow = false; } openPanel('vil', v.id); } }
   else if (a.dataset.gotoVil) { const v = P.W.vils.find(x => x.id === +a.dataset.gotoVil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.cmd) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; const ok = P.command(sel, a.dataset.cmd, at[0], at[1]); toast(ok ? ({ go: '그 사람이 길을 나섭니다.', work: '일하러 갑니다.', rest: '쉬러 갑니다.', meet: '아끼는 이를 찾아갑니다.', found: '새 마을이 세워졌습니다!' })[a.dataset.cmd] : ({ go: '그곳에는 갈 수 없습니다.', found: '그곳에는 마을을 세울 수 없습니다. 다른 마을과 조금 떨어진 풀밭을 화면 가운데에 두세요.' })[a.dataset.cmd] || '지금은 따르지 않습니다.'); if (ok) { feed(); renderPanel(false); } }
   else if (a.dataset.miracle) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; if (P.miracleCan(a.dataset.miracle, sel, at)) saveSlot(`갈림길: ${P.MIRACLES[a.dataset.miracle].name} 직전`); if (P.miracle(a.dataset.miracle, sel, at)) { feed(); renderPanel(false); if (['bridge', 'fill', 'grove', 'land'].includes(a.dataset.miracle)) { rebuildTerrain(); MINI.day = -1; } } else if (a.dataset.miracle === 'bridge') toast('물에 막혀 오가지 못하는 이웃 마을이 없습니다. 다리를 놓을 곳이 없어요.'); }
   else if (a.dataset.clan) { openPanel('clan', +a.dataset.clan); }
   else if (a.dataset.faith) { openPanel('faith', +a.dataset.faith); }
