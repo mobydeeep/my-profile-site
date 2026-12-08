@@ -73,6 +73,11 @@ ok(W.blds.some(b => b.type === 'inst'), 'institutions exist');
   }
 }
 
+// ---- fire: a house catches, people run to it, and it is either saved or lost
+{ const vb = big(), h = W.blds.find(b => b.vil === vb.id && (b.type === 'house' || b.type === 'hut'));
+  if (h) { const f = P.startFire(h, 'test'); ok(!!f, 'a fire starts'); ok(P.alive().some(q => q.act && q.act.type === 'douse'), 'someone runs to the fire'); for (let i = 0; i < 200; i++) P.tick(); ok(!(W.fires || []).some(x => x.b === h.id), 'the fire ends one way or another'); } }
+// ---- money and classes
+ok(P.alive().some(q => (q.coin || 0) > 0), 'work pays');
 // ---- vehicles: long trips in later ages are ridden
 ok(P.RIDES.car[0] > 1 && P.RIDES.horse[0] > 1, 'vehicles are faster than walking');
 

@@ -61,6 +61,15 @@ function fx(kind, x, y) {
   if (kind === 'meteor') { shake = 16; if (snd.on && snd.ac) try { tone(900, 60, 1.1, .35, 'sine', 0, snd.fx); tone(70, 25, 1, .6, 'sawtooth', .5, snd.fx); } catch { } }
 }
 function drawFx(t, ox, oy, k) {
+  // houses on fire: flickering tongues and a column of smoke, so a fire can be found by eye
+  for (const f of P.W.fires || []) {
+    const b = P.W.blds.find(x => x.id === f.b); if (!b) continue;
+    const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S) * k;
+    if (sx < -60 || sy < -80 || sx > view.width + 60 || sy > view.height + 60) continue;
+    for (let j = 0; j < 7; j++) { const ph = t / 90 + j * 1.7, fx2 = sx + Math.sin(ph) * 7 * k + (j - 3) * 3 * k, h = (8 + (Math.sin(ph * 1.3) + 1) * 6) * k;
+      ctx.fillStyle = j % 2 ? 'rgba(255,200,60,.85)' : 'rgba(240,90,30,.85)'; ctx.beginPath(); ctx.moveTo(fx2 - 3 * k, sy); ctx.lineTo(fx2, sy - h); ctx.lineTo(fx2 + 3 * k, sy); ctx.fill(); }
+    for (let j = 0; j < 5; j++) { const q = ((t / 1400 + j / 5) % 1); ctx.fillStyle = `rgba(80,80,90,${.45 * (1 - q)})`; ctx.beginPath(); ctx.arc(sx + Math.sin(q * 6 + j) * 6 * k, sy - 20 * k - q * 50 * k, (4 + q * 8) * k, 0, Math.PI * 2); ctx.fill(); }
+  }
   for (let i = fxs.length - 1; i >= 0; i--) {
     const f = fxs[i], age = t - f.t0, sx = ox + (f.x * S + 8) * k, sy = oy + (f.y * S + 8) * k;
     if (age > 1400) { fxs.splice(i, 1); continue; }

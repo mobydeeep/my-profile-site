@@ -154,7 +154,12 @@ function renderPanel(first) {
     if (p.alive) {
       html += bar('건강', p.health, '#e05a5a') + bar('포만', p.hunger, '#e0a83a') + bar('기력', p.energy, '#4ab0e0') + bar('교류', p.social, '#8ad04a');
       const act = P.actText(p) ? esc(P.actText(p)) : p.act?.type === 'fest' ? P.FEST_TEXT[v?.fest?.k] || P.ACT_TEXT.fest : p.act?.type === 'habit' && p.habit ? P.HABITS[p.habit.k].act : P.ACT_TEXT[p.act?.type] || '쉬는 중';
-      html += `<dl><dt>지금</dt><dd>${act}${p.sick ? ' · <span class="bad">앓는 중</span>' : ''}${p.preg ? ' · 아이를 가짐' : ''}${p.grief > 0 ? ' · <span class="dim">상중</span>' : ''}</dd><dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
+      html += `<dl><dt>지금</dt><dd>${act}${p.sick ? ' · <span class="bad">앓는 중</span>' : ''}${p.preg ? ' · 아이를 가짐' : ''}${p.grief > 0 ? ' · <span class="dim">상중</span>' : ''}</dd>${(() => { const wb = P.workOf(p), cls = P.classOf(p), out = [];
+        if (wb) out.push(`<dt>일터</dt><dd>${esc(P.instName(wb, v))}${P.ownerOf(wb) === p ? ' <b>(주인)</b>' : P.ownerOf(wb) ? ` · 주인 ${personLink(P.ownerOf(wb).id)}` : ''}</dd>`);
+        if (cls) out.push(`<dt>살림</dt><dd>${P.CLASS_NAME[cls]} <span class="dim">(${Math.round(p.coin || 0)}${P.coinName(v)})</span></dd>`);
+        if (p.schooled && !p.grad && P.ageOf(p) < 19) out.push(`<dt>학교</dt><dd>${Math.max(1, Math.floor(P.ageOf(p)) - 6)}학년${p.teacher != null && P.byId(p.teacher) ? ` · 선생님 ${personLink(p.teacher)}` : ''}</dd>`);
+        if (p.jail > P.day()) out.push(`<dt>처지</dt><dd class="bad">감옥에 갇힘 (${Math.ceil((p.jail - P.day()) / P.DPY * 4)}철 남음)</dd>`);
+        return out.join(''); })()}<dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
       if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
       html += `<h4>신의 손 <small>이 사람을 움직입니다</small></h4><div class="cmds">
         <button class="btn" data-cmd="go">🎯 보낼 곳 고르기 (G)</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
@@ -243,7 +248,7 @@ function renderPanel(first) {
     if (v.alive) { const war = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id));
       html += `<h4>마을에 내리는 뜻</h4><div class="cmds"><button class="btn" data-vcmd="fest">잔치를 열게 하기</button><button class="btn" data-vcmd="go">🎯 모두 한곳으로 모으기</button><button class="btn" data-vcmd="work">모두 일하러</button><button class="btn" data-vcmd="rest">쉬는 날 주기</button>${war ? '<button class="btn" data-vcmd="peace">싸움 멈추기</button>' : ''}</div>`; }
     { const ins = W.blds.filter(b => b.vil === v.id && b.type === 'inst');
-      if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; return `<li><b>${esc(P.instName(b, v))}</b>${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
+      if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; const own = P.ownerOf(b); return `<li><b>${esc(P.instName(b, v))}</b>${own ? ` <span class="dim">· 주인 ${personLink(own.id)}</span>` : ''}${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
     const relics = (W.relics || []).filter(r => r.vil === v.id);
     if (relics.length) html += `<h4>${v.museum ? '박물관' : '옛 물건'} <small>${relics.length}점</small></h4><p>${relics.map(r => `'${esc(r.name)}' <span class="dim">(옛 ${esc(r.fromName)}, ${r.y}년)</span>`).join(' · ')}</p>`;
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
@@ -368,7 +373,7 @@ function renderPanel(first) {
       const lord = v.lord >= 0 && W.vils.find(o => o.id === v.lord);
       const eth = P.ethosWords(v);
       html += `<div class="vil"><h3><i style="background:${v.color}"></i>${villageLink(v.id)} <small>${P.dateStr(v.founded).replace('세계력 ', '')} 세움</small></h3>
-        <p>주민 ${P.members(v).length} · ${P.leaderTitle(v)} ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}${v.dogs ? ' · 개를 기름' : ''}</p>
+        ${v.product ? `<p class="dim">이름난 것: ${esc(v.product)}</p>` : ''}<p>주민 ${P.members(v).length} · ${P.leaderTitle(v)} ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}${v.dogs ? ' · 개를 기름' : ''}</p>
         <p>곡식 ${Math.floor(v.stock.food)} · 나무 ${Math.floor(v.stock.wood)} · 돌 ${Math.floor(v.stock.stone)}${v.spec ? ` · 특산 ${esc(v.spec)}` : ''}</p>
         ${eth.length ? `<p class="dim">기질: ${eth.join(', ')}</p>` : ''}
         ${myth ? `<p>믿음: <a href="#" data-faith="${myth.id}">'${esc(myth.name)}'</a> <span class="dim">— ${esc(myth.taboo.text)}</span></p>` : ''}
