@@ -252,7 +252,7 @@ function renderPanel(first) {
     if (wtab === 'rec') html += recordsHtml();
     else if (wtab === 'hist') {
       html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas><p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
-      <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
+      <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="gif-btn">움직이는 그림(4초)</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
       const named = W.years.filter(y => y.name).slice(-12).reverse();
       if (named.length) html += `<h4>최근의 해들</h4><p>${named.map(y => `${y.y}년 「${esc(y.name)}」`).join(' · ')}</p>`;
     } else {

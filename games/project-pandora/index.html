@@ -5109,7 +5109,7 @@ function renderPanel(first) {
     if (wtab === 'rec') html += recordsHtml();
     else if (wtab === 'hist') {
       html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas><p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
-      <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
+      <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="gif-btn">움직이는 그림(4초)</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
       const named = W.years.filter(y => y.name).slice(-12).reverse();
       if (named.length) html += `<h4>최근의 해들</h4><p>${named.map(y => `${y.y}년 「${esc(y.name)}」`).join(' · ')}</p>`;
     } else {
@@ -5538,6 +5538,51 @@ function historyBook() {
   h += `<p class="meta" style="margin-top:3em">PROJECT PANDORA에서 ${new Date().toLocaleDateString('ko-KR')}에 엮음.</p></html>`;
   download(new Blob([h], { type: 'text/html' }), `판도라 역사책 씨앗${W.seed} ${yr}년.html`);
 }
+// ---------- a few seconds of the world as a moving picture (a small GIF encoder, no libraries) ----------
+function gifEncode(frames, w, h, delayCs) {
+  const out = []; const b = (x) => out.push(x & 255), w16 = (x) => { b(x); b(x >> 8); }, str = (t) => { for (const c of t) b(c.charCodeAt(0)); };
+  // fixed palette: 6x7x6 colour cube (252) plus 4 greys
+  const pal = []; for (let r = 0; r < 6; r++) for (let g = 0; g < 7; g++) for (let bl = 0; bl < 6; bl++) pal.push([r * 51, Math.round(g * 42.5), bl * 51]); for (const v of [32, 96, 160, 224]) pal.push([v, v, v]);
+  str('GIF89a'); w16(w); w16(h); b(0xf7); b(0); b(0); for (const [r, g, bl] of pal) { b(r); b(g); b(bl); }
+  str('!'); b(0xff); b(11); str('NETSCAPE2.0'); b(3); b(1); w16(0); b(0);
+  for (const px of frames) {
+    b(0x21); b(0xf9); b(4); b(0); w16(delayCs); b(0); b(0);
+    b(0x2c); w16(0); w16(0); w16(w); w16(h); b(0);
+    const idx = new Uint8Array(w * h);
+    for (let i = 0, j = 0; i < idx.length; i++, j += 4) idx[i] = Math.round(px[j] / 51) * 42 + Math.round(px[j + 1] / 42.5) * 6 + Math.round(px[j + 2] / 51);
+    // LZW with 8-bit minimum code size, codes packed into sub-blocks of up to 255 bytes
+    b(8); const bytes = []; let cur = 0, nb = 0; const emit = (code, size) => { cur |= code << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>>= 8; nb -= 8; } };
+    const CLEAR = 256, END = 257; let dict = new Map(), next = 258, size = 9; emit(CLEAR, size);
+    let prefix = idx[0];
+    for (let i = 1; i < idx.length; i++) {
+      const k = idx[i], key = prefix * 4096 + k;
+      if (dict.has(key)) { prefix = dict.get(key); continue; }
+      emit(prefix, size);
+      if (next < 4096) { dict.set(key, next++); if (next > (1 << size) && size < 12) size++; }
+      else { emit(CLEAR, size); dict = new Map(); next = 258; size = 9; }
+      prefix = k;
+    }
+    emit(prefix, size); emit(END, size); if (nb > 0) bytes.push(cur & 255);
+    for (let i = 0; i < bytes.length; i += 255) { const n = Math.min(255, bytes.length - i); b(n); for (let k = 0; k < n; k++) b(bytes[i + k]); }
+    b(0);
+  }
+  b(0x3b); return new Uint8Array(out);
+}
+let gifBusy = false;
+function recordGif() {
+  if (gifBusy) return; gifBusy = true;
+  const m = $('#share-msg'); closePanel(); if (!speed) setSpeed(2);
+  const w = Math.min(480, Math.round(view.width / Math.max(1, view.width / 480))), h = Math.round(w * view.height / view.width);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false;
+  const frames = []; toast('● 4초 동안 지금 화면을 담습니다…');
+  const iv = setInterval(() => {
+    g.drawImage(view, 0, 0, w, h); frames.push(g.getImageData(0, 0, w, h).data);
+    if (frames.length >= 32) {
+      clearInterval(iv);
+      setTimeout(() => { try { const bytes = gifEncode(frames, w, h, 12); download(new Blob([bytes], { type: 'image/gif' }), `판도라 ${P.yearOf(P.day())}년.gif`); toast('움직이는 그림을 저장했습니다.'); } catch (e) { toast('움직이는 그림을 만들지 못했습니다.'); } gifBusy = false; void m; }, 30);
+    }
+  }, 125);
+}
 // ---------- goals ever reached, across every world this browser has watched ----------
 function goalsEver() { try { return new Set(JSON.parse(store.get('pandora.goals') || '[]')); } catch { return new Set(); } }
 function goalToast() {
@@ -5792,7 +5837,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -5828,6 +5873,7 @@ document.addEventListener('click', (e) => {
   else if (a.id === 'replay-btn') replay();
   else if (a.dataset.wmap !== undefined) { MINI.wmap = +a.dataset.wmap; worldMap(MINI.wmap); }
   else if (a.id === 'card-btn') sceneCard();
+  else if (a.id === 'gif-btn') recordGif();
   else if (a.id === 'book-btn') historyBook();
   else if (a.id === 'link-btn') copyLink();
   else if (a.id === 'new-world') { const seed = parseInt($('#seed-in').value, 10) || Math.floor(Math.random() * 99999); newWorld(seed, P.W.teller); closePanel(); }
