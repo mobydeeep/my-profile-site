@@ -48,6 +48,7 @@ function branchSlot(i) {
 
 // ---------- world lifecycle ----------
 function afterLoad() {
+  setTimeout(lineChip, 0);
   rebuildTerrain(); msgQ.length = 0; msgCur = null; sel = null; cam.follow = false;
   const v = P.W.vils.find(x => x.alive) || P.W.vils[0]; if (v) centerOn(v.x, v.y);
   const last = P.W.events.slice(-1)[0]; if (last) { msgQ.push(last); }

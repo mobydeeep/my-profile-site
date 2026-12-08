@@ -9,6 +9,8 @@ function personTool(p) {
 }
 function draw(t) {
   const W = P.W; if (!W) return;
+  const speech = [], season = P.seasonOf(P.day());
+  Art.setSnow(season === 3 && W.climate.k !== 'hot');
   flushDirty();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#2b5aa6'; ctx.fillRect(0, 0, view.width, view.height);
@@ -95,7 +97,8 @@ function draw(t) {
       if (p.dog) { ctx.drawImage(Art.animalSprite('dog', p.dir === 1 ? 1 : 2, moving ? Math.floor(t / 150) % 2 : 0), Math.round(wx + (p.dir === 1 ? 9 : -9)), Math.round(wy + 2)); }
       const spr = Art.personSpriteAny(p, P, dfr, personTool(p), moving || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce;
       ctx.drawImage(spr, Math.round(wx), top);
-      if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
+      if (p.say && !(p.say.d > 0) && cam.z >= 2) speech.push([p.say.t, wx + 8, top - 2, p.id === sel]);
+      else if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }
     }
   }
@@ -134,6 +137,23 @@ function draw(t) {
     ctx.strokeStyle = gr; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - L, cy - L * .45); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2 * dpr, cy - 2 * dpr, 4 * dpr, 4 * dpr);
   }
+  // seasons in the air: petals in spring, leaves in autumn; puddles after rain; a brown dusk under smog
+  if (cam.z >= 1.5 && (season === 0 || season === 2) && W.weather !== '폭풍') {
+    const n = season === 0 ? 18 : 26;
+    for (let i = 0; i < n; i++) {
+      const hh = Art.hash(i * 104729 + 7), x = ((hh % 1000) / 1000 * VW + Math.sin(t / 1300 + i) * 30 + t * .02) % VW, y = (((hh >> 10) % 1000) / 1000 * VH + t * .025) % VH;
+      ctx.fillStyle = season === 0 ? 'rgba(255,190,215,.85)' : ['rgba(230,140,50,.85)', 'rgba(200,90,40,.85)', 'rgba(240,190,70,.85)'][i % 3];
+      ctx.fillRect(((x % VW) + VW) % VW * dpr, y * dpr, 2 * dpr, (season === 0 ? 2 : 3) * dpr);
+    }
+  }
+  if (W.weather === '비' || W.lastRain && P.day() - W.lastRain < 2) {
+    ctx.fillStyle = 'rgba(120,160,220,.28)';
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      const i = y * P.MAP_W + x; if (Art.hash(i * 31 + 5) % 23 || W.tile[i] <= P.T.WATER || W.bld[i] >= 0) continue;
+      const sx = ox + (x * S + 4) * k, sy = oy + (y * S + 10) * k; ctx.beginPath(); ctx.ellipse(sx + 4 * k, sy, 5 * k, 2 * k, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  if ((W.smog || 0) > 15) { const h = P.hour(); if ((h > 16.5 && h < 19.5) || (h > 5 && h < 7)) { const gr = ctx.createLinearGradient(0, 0, 0, view.height); gr.addColorStop(0, `rgba(150,90,50,${Math.min(.35, W.smog / 200)})`); gr.addColorStop(1, 'rgba(150,90,50,0)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, view.width, view.height); } }
   // weather
   const wthr = W.weather;
   if (wthr === '비' || wthr === '폭풍' || wthr === '눈') {
@@ -155,6 +175,21 @@ function draw(t) {
     ctx.fillStyle = 'rgba(8,12,32,.78)'; ctx.fillRect(sx - w / 2, sy - 15 * dpr, w, 15 * dpr);
     ctx.fillStyle = color; ctx.fillText(text, sx, sy - 2 * dpr);
   };
+  // overheard words: a few at a time, nearest the middle of the screen first
+  if (speech.length) {
+    const cx = view.width / 2, cy = view.height / 2;
+    speech.sort((a, b) => b[3] - a[3] || Math.hypot(ox + a[1] * k - cx, oy + a[2] * k - cy) - Math.hypot(ox + b[1] * k - cx, oy + b[2] * k - cy));
+    ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
+    for (const [text, wx, wy] of speech.slice(0, 7)) {
+      const sx = ox + wx * k, sy = oy + wy * k, w = ctx.measureText(text).width + 10 * dpr, h = 16 * dpr;
+      if (sx < -w || sx > view.width + w || sy < 0 || sy > view.height + h) continue;
+      ctx.fillStyle = 'rgba(255,253,240,.95)'; ctx.fillRect(sx - w / 2, sy - h - 5 * dpr, w, h);
+      ctx.fillStyle = 'rgba(30,24,40,.9)'; ctx.fillRect(sx - w / 2, sy - h - 5 * dpr, w, dpr); ctx.fillRect(sx - w / 2, sy - 5 * dpr, w, dpr);
+      ctx.fillStyle = 'rgba(255,253,240,.95)'; ctx.beginPath(); ctx.moveTo(sx - 4 * dpr, sy - 5 * dpr); ctx.lineTo(sx, sy); ctx.lineTo(sx + 3 * dpr, sy - 5 * dpr); ctx.fill();
+      ctx.fillStyle = '#2a2030'; ctx.fillText(text, sx, sy - 8 * dpr);
+    }
+    ctx.textBaseline = 'bottom';
+  }
   if (cam.z >= 2) {
     ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
     for (const pl of W.places || []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }

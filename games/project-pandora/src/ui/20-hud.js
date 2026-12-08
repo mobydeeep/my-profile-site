@@ -37,12 +37,19 @@ function aiAutoStep() {
   aiAutoBusy = true; aiAutoLast = performance.now();
   aiRun('moment', id, null).finally(() => { aiAutoBusy = false; const e = P.eventById(id), t = P.W.ai && P.W.ai['moment' + id]; if (e && t) msgQ.unshift({ ...e, text: '✦ ' + t, imp: 2 }); });
 }
+function lineChip() {
+  const b = $('#line-btn'), L = P.W && P.W.line; if (!b) return;
+  if (!L || L.over) { b.hidden = true; return; }
+  const p = P.byId(L.id); b.hidden = !p; if (p) b.textContent = `☍ ${L.gen}대째 · ${p.name}`;
+}
 function feed() {
   aiAutoStep();
   const f = P.ephemeral.feed; if (!f.length) return;
   for (const e of f) { if (e.type === 'chapter' && e.era) chapter(e);
     if (e.imp >= 3 && MOMENTS.has(e.type) && aiAutoQ.length < 4) aiAutoQ.push(e.id);
-    if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
+    const L = P.W.line, mine = L && !L.over && (e.who || []).includes(L.id);
+    if (e.type === 'line' && L) { if (!L.over) { sel = L.id; cam.follow = true; } lineChip(); }
+    if (e.imp >= 2 || (mine && e.type !== 'place')) msgQ.push(mine && e.imp < 2 ? { ...e, imp: 2 } : e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
   while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
 }

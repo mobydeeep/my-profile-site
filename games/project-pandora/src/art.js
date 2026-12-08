@@ -336,18 +336,24 @@ function balloon(g, e, x, y) {
 }
 
 // ---------------- animals ----------------
+const AN_EXTRA = { sheep: { body: '#f2efe6', dark: '#3a3440', belly: '#d8d2c4' } };
 const AN = {
   deer: { body: '#a8743a', dark: '#7a4e24', belly: '#e8d4b0' }, rabbit: { body: '#e8e4dc', dark: '#b8b0a4', belly: '#ffffff' },
   wolf: { body: '#7a7a86', dark: '#4a4a56', belly: '#b8b8c4' }, bear: { body: '#5a3a24', dark: '#3a2414', belly: '#7a5a3a' }, dog: { body: '#c8964a', dark: '#8a6430', belly: '#f0dcb0' }
 };
 function animalSprite(k, dir, frame) {
   const key = 'a|' + k + dir + frame; if (cache.has(key)) return cache.get(key);
-  const c = canvas(16, 16), g = c.getContext('2d'), C = AN[k];
+  const c = canvas(16, 16), g = c.getContext('2d'), C = AN[k] || AN_EXTRA[k];
   const P = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const flip = dir === 1;
   g.save(); if (flip) { g.translate(16, 0); g.scale(-1, 1); }
   const leg = frame ? 1 : 0;
-  if (k === 'rabbit') {
+  if (k === 'sheep') {
+    const S2 = AN_EXTRA.sheep;
+    P(3, 7, S2.body, 9, 6); P(4, 6, S2.body, 3, 1); P(8, 6, S2.body, 3, 1); P(2, 8, S2.body, 1, 4); P(3, 12, S2.belly, 9, 1);
+    P(11, 7, S2.dark, 3, 3); P(13, 8, '#f2efe6'); P(11, 6, S2.dark, 1, 1);
+    P(4, 13, S2.dark, 1, 2 - leg); P(6, 13, S2.dark, 1, 1 + leg); P(9, 13, S2.dark, 1, 2 - leg); P(11, 13, S2.dark, 1, 1 + leg);
+  } else if (k === 'rabbit') {
     P(5, 10, C.body, 6, 4); P(9, 8, C.body, 3, 3); P(10, 5, C.body, 1, 3); P(11, 5, C.dark, 1, 3); P(11, 9, '#1b1424'); P(4, 11, '#fff', 1, 2); P(6, 14, C.dark, 2, 1); P(9, 14 - leg, C.dark, 2, 1);
   } else if (k === 'deer' || k === 'wolf' || k === 'dog') {
     const small = k === 'dog';
@@ -448,7 +454,7 @@ let packReady = false;
 const packLoad = PACK ? PandoraArt.load().then(() => { packReady = true; }) : Promise.resolve();
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const HAIR_MAP = { short: 'short', spiky: 'spiky', messy: 'messy', long: 'long', braid: 'long', bob: 'short', pony: 'bun' };
-const JOB_MAP = { farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader', factory: 'worker', rail: 'worker', office: 'merchant', engineer: 'scholar' };
+const JOB_MAP = { healer: 'scholar', teacher: 'scholar', smith: 'crafter', farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader', factory: 'worker', rail: 'worker', office: 'merchant', engineer: 'scholar' };
 const eraCache = new Map();
 function eraOf(v, P) {
   if (!v) return 'stone';
@@ -560,11 +566,27 @@ function frameCanvas(sheet, name) {
   const [sx, sy, w, h] = PandoraArt.frame(sheet, name); c = canvas(w, h); c.getContext('2d').drawImage(PandoraArt.images[sheet], sx, sy, w, h, 0, 0, w, h);
   FRAMES.set(k, c); return c;
 }
+// winter: the top edge of every roof catches snow (worked out once per sprite, then cached)
+const snowCache = new WeakMap(); let snowOn = false;
+function setSnow(on) { snowOn = on; }
+function snowOf(c) {
+  let s = snowCache.get(c); if (s) return s;
+  s = canvas(c.width, c.height); const g = s.getContext('2d'); g.drawImage(c, 0, 0);
+  try {
+    const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+    for (let x = 0; x < c.width; x++) {
+      let y = 0; while (y < c.height && a[(y * c.width + x) * 4 + 3] < 40) y++;
+      for (let k = 0; k < 2 && y + k < c.height; k++) { const o = ((y + k) * c.width + x) * 4; if (a[o + 3] < 40) break; a[o] = 246 - k * 14; a[o + 1] = 248 - k * 12; a[o + 2] = 255; }
+    }
+    g.putImageData(d, 0, 0);
+  } catch { }
+  snowCache.set(c, s); return s;
+}
 function buildingAny(g, b, v, P, x, y, t, lit) {
   if (!(PACK && packReady)) return building(g, b, x, y - (b.type === 'fire' ? 0 : 2), t, v ? v.color : '#888', lit);
   const era = eraOf(v, P), color = v ? v.color : '#888888', cx = x + 8, by = y + 16;
   g.imageSmoothingEnabled = false;
-  const put = (c, dy = 1) => { const cc = lit ? litOf(c) : c; g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
+  const put = (c, dy = 1) => { let cc = lit ? litOf(c) : c; if (snowOn && b.type !== 'fire') cc = snowOf(cc); g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
   if (b.type === 'hut') return put(roofed('hut', color));
   if (b.type === 'house') return put(roofed('house_' + (era === 'stone' ? 'medieval' : era), color));
   if (b.type === 'granary') return put(roofed('store_' + era, color));
@@ -590,7 +612,7 @@ function iconURL(name) {
   iconCache.set(name, u); return u;
 }
 
-return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, sapling,
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, setSnow, sapling,
   PACK, ready: () => packReady, trainCar, eraFor, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

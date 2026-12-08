@@ -7,7 +7,7 @@ const HABIT_NOW = { dawn: '오늘도 새벽 강가를 거닌다.', dusk: '오늘
 const ACT_SENT = { sleep: '곤히 잠들어 있다.', eat: '밥을 먹고 있다.', forage: '열매를 따고 있다.', fish: '물가에서 물고기를 기다린다.', deliver: '모은 것을 마을로 나른다.', chop: '도끼질 소리가 숲에 울린다.', quarry: '돌을 캐고 있다.', build: '집을 짓고 있다.', farm: '밭을 일구고 있다.', social: '누군가를 찾아 걸어간다.', idle: '잠시 쉬고 있다.', play: '정신없이 뛰어논다.', explore: '아무도 가 보지 않은 땅으로 걸어간다.', care: '아픈 이의 곁을 지킨다.', hunt: '숨을 죽이고 사냥감을 쫓는다.', trade: '짐을 지고 이웃 마을로 향한다.', steal: '아무도 없는 곳간 쪽을 기웃거린다.', gaze: '하늘을 멍하니 올려다본다.', sitwater: '물가에 가만히 앉아 있다.', wander: '괜히 마을을 서성인다.', hum: '흥얼거리며 걷는다.', story: '아이들에게 옛이야기를 들려준다.', listen: '노인의 옛이야기에 귀를 기울인다.', pray: '하늘에 무언가를 빌고 있다.', mad: '혼잣말을 하며 서성인다.' };
 function docCaption(p, line) {
   const v = P.vilOf(p), age = Math.floor(P.ageOf(p));
-  const who = `${p.nick ? p.nick + ' ' : ''}${p.name}, ${age < 1 ? '갓난아기' : age + '세'}${age >= 14 && age < 62 ? ' ' + (P.JOBS[p.job] || '') : ''}${v ? ' · ' + v.name : ''}`;
+  const who = `${p.nick ? p.nick + ' ' : ''}${p.name}, ${age < 1 ? '갓난아기' : age + '세'}${age >= 14 && age < 62 ? ' ' + (P.jobName(p) || '') : ''}${v ? ' · ' + v.name : ''}`;
   let sit = line;
   if (!sit) {
     const a = p.act?.type, f = v?.fest;
@@ -132,7 +132,7 @@ function aiFacts(kind, id) {
   if (kind === 'life' || kind === 'voice') {
     const p = P.byId(id); if (!p) return null;
     const v = W.vils.find(x => x.id === p.vil);
-    return [`이름: ${p.name}${p.nick ? ` (별명: ${p.nick})` : ''}`, `성별: ${p.sex === 'm' ? '남' : '여'}, 나이: ${Math.floor(P.ageOf(p))}세, 마을: ${v ? v.name : '없음'}, 직업: ${P.JOBS[p.job] || ''}`,
+    return [`이름: ${p.name}${p.nick ? ` (별명: ${p.nick})` : ''}`, `성별: ${p.sex === 'm' ? '남' : '여'}, 나이: ${Math.floor(P.ageOf(p))}세, 마을: ${v ? v.name : '없음'}, 직업: ${P.jobName(p) || ''}`,
       `성격: ${traitText(p)}`, p.dream ? `꿈: ${P.DREAMS[p.dream.k]?.text} (${{ on: '꿈꾸는 중', done: '이룸', lost: '접음', unmet: '이루지 못함' }[p.dream.st]})` : '',
       `생애 기록:\n${p.life.map(l => `- 세계력 ${P.yearOf(l.d)}년: ${l.text}`).join('\n')}`,
       p.diary?.length ? `최근 일기:\n${p.diary.slice(-5).map(d => `- ${d.t}`).join('\n')}` : '', p.thoughts?.length ? `요즘 생각: ${p.thoughts.join(' / ')}` : '',
@@ -142,7 +142,7 @@ function aiFacts(kind, id) {
     const e = P.eventById(id); if (!e) return null;
     const v = W.vils.find(x => x.id === e.v), causes = (e.causes || []).map(P.eventById).filter(Boolean);
     const near = W.events.filter(x => x.v === e.v && x.imp >= 2 && x.d <= e.d && x.d >= e.d - P.DPY && x.id !== e.id).slice(-5);
-    const who = (e.who || []).map(P.byId).filter(Boolean).map(p => `${p.name}(${Math.floor(P.ageOf(p))}세, ${P.JOBS[p.job] || ''}, 성격: ${traitText(p)})`);
+    const who = (e.who || []).map(P.byId).filter(Boolean).map(p => `${p.name}(${Math.floor(P.ageOf(p))}세, ${P.jobName(p) || ''}, 성격: ${traitText(p)})`);
     return [`사건: ${e.text}`, `때: ${P.dateStr(e.d)}`, v ? `곳: ${v.name} (${P.ERA_NAMES[Art.eraOf(v, P)]} 시대, 주민 ${P.members(v).length}명)` : '', who.length ? `사람: ${who.join(', ')}` : '',
       causes.length ? `계기: ${causes.map(c => c.text).join(' / ')}` : '', near.length ? `그 무렵의 일:\n${near.map(x => '- ' + x.text).join('\n')}` : ''].filter(Boolean).join('\n');
   }

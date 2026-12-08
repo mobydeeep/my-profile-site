@@ -40,7 +40,7 @@ const ERA_NAMES = { stone: '원시', ancient: '고대', medieval: '중세', indu
 const ERA_TECH = [['ai', 'future'], ['electric', 'modern'], ['steam', 'industrial'], ['iron', 'medieval'], ['writing', 'ancient']];
 const LANDMARK = { ancient: 'temple', medieval: 'tower', industrial: 'factory', modern: 'tower2', future: 'spire' };
 const LANDMARK_NAMES = { temple: '신전', tower: '성탑', factory: '공장', station: '기차역', tower2: '아파트', spire: '유리 탑' };
-const JOBS = { factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
+const JOBS = { healer: '약초꾼', teacher: '훈장', smith: '대장장이', factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
 
 let W = null;                                   // the current world (plain JSON-able object)
 const ephemeral = { dirty: [], feed: [] };     // not saved: tiles to redraw, events for the UI
@@ -560,7 +560,7 @@ function choose(p) {
   p.act = { type: 'idle', tx: p.x, ty: p.y, work: 6, at: true, data: {} }; p.path = [];
 }
 // later-age work: go to the factory, station, office tower or spire and put in hours
-const WORKPLACE = { factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
+const WORKPLACE = { healer: ['shrine', 'house', 'hut'], teacher: ['temple', 'house', 'hut'], smith: ['house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
 function actWork(p, v) {
   let b = null;
   for (const t of WORKPLACE[p.job]) { b = W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
@@ -645,7 +645,7 @@ function finishAct(p) {
         const ch = .3 + p.traits.brave * .15 + (p.skill.hunt || 0) * .35 + (has(v, 'tools') ? .1 : 0) + (has(v, 'metal') ? .12 : 0) - (an.k === 'wolf' ? .25 : 0);
         p.skill.hunt = Math.min(1, (p.skill.hunt || 0) + .02);
         if (R() < ch) {
-          an.dead = true; W.animals = W.animals.filter(x => x !== an); p.inv.food += ANIMAL[an.k].food;
+          an.dead = true; W.animals = W.animals.filter(x => x !== an); p.inv.food += ANIMAL[an.k].food; W.hunted = W.hunted || {}; W.hunted[an.k] = (W.hunted[an.k] || 0) + 1;
           if (an.k === 'deer' && !v.firstHunt) { v.firstHunt = true; addEvent('hunt', `${v.name}의 ${이가(p.name)} 처음으로 사슴을 잡아 어깨에 메고 돌아왔다.`, { imp: 2, who: [p.id], v: v.id, x: p.x, y: p.y }); life(p, '마을에서 처음으로 사슴을 사냥함'); }
           if (an.k === 'wolf') { giveNick(p, '늑대잡이'); dreamCheck(p, 'hunt'); life(p, '늑대를 사냥함'); }
           emote(p, '!', 24);
@@ -655,8 +655,11 @@ function finishAct(p) {
     }
     case 'work': {
       // wages buy food from far away; factories also turn out building materials
-      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4 }[p.job] || 1;
+      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8 }[p.job] || 1;
       v.stock.food += pay * (1 + ei * .2);
+      if (p.job === 'healer') { const s = members(v).find(q => q.sick > 0); if (s) { s.sick = Math.max(0, s.sick - 25); if (s.sick === 0 && R() < .3) { remember(s, `${이가(p.name)} 약을 달여 주어 나았다`, 2, p.id); addAff(s, p, 6); } } }
+      if (p.job === 'teacher') { for (const c of members(v)) if (ageOf(c) < 14 && ageOf(c) >= 6) { const k = pick(['build', 'farm', 'gather']); c.skill[k] = Math.min(1, (c.skill[k] || 0) + .01); if (R() < .01) remember(c, `${p.name} 선생님에게 글자를 배웠다`, 1, p.id); } }
+      if (p.job === 'smith') { v.stock.stone = Math.max(0, v.stock.stone - .3); for (const q of members(v)) if (q.job === 'hunt' || q.job === 'farm') q.skill[q.job] = Math.min(1, (q.skill[q.job] || 0) + .002); }
       if (p.job === 'factory') { v.stock.wood += 1; v.stock.stone += .6; }
       p.skill.build = Math.min(1, p.skill.build + .004);
       if (R() < .02) remember(p, { factory: '하루 종일 기계 소리를 들었다', rail: '기차가 제시간에 떠났다', office: '서류 더미에 파묻혀 하루를 보냈다', engineer: '새 기계가 처음으로 움직였다' }[p.job] || '하루 일을 마쳤다', 1);
@@ -750,18 +753,43 @@ function completeBuild(v, q, p) {
   else if (LANDMARK_NAMES[q.type]) addEvent('build', `${v.name}에 ${LANDMARK_NAMES[q.type]}${josa(LANDMARK_NAMES[q.type], '이', '가')} 우뚝 섰다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
 }
 
+// a few words over their heads, so the village can be overheard
+const TALK = {
+  any: ['오늘 날씨 좋네', '배고프지 않아?', '어제 꿈을 꿨어', '애들이 많이 컸네', '요즘 어때?', '좀 쉬었다 하자', '저기 봐!', '별일 없지?'],
+  rain: ['비가 그치질 않네', '우산이 있으면 좋을 텐데', '밭이 좀 젖겠어'], snow: ['손이 꽁꽁 얼었어', '눈사람 만들자', '장작 더 있나?'], 폭풍: ['바람이 무서워', '문 꼭 닫아'],
+  hungry: ['배가 너무 고파', '창고에 뭐 좀 남았나?'], tired: ['졸려 죽겠어', '오늘은 일찍 자야지'],
+  stone: ['사슴 발자국을 봤어', '불씨 꺼트리지 마', '저 산 너머엔 뭐가 있을까'], ancient: ['새 글자를 배웠어', '신전에 다녀왔어', '돌 쌓는 거 힘들다'],
+  medieval: ['성벽이 더 높아졌네', '시장에 소금 들어왔대', '대장간 불이 밤새 켜져 있더라'], industrial: ['기차 시간 늦겠다', '공장 굴뚝 연기 봐', '신문 봤어?'],
+  modern: ['회의가 길어지네', '전화 좀 해 줘', '퇴근하고 뭐 해?'], future: ['오늘 하늘 화면 예쁘다', '탑 꼭대기 가 봤어?', '기계가 다 알아서 해 주네'],
+  love: ['오늘도 고마워', '같이 걸을래?', '보고 싶었어'], fight: ['네 탓이잖아!', '그만 좀 해!', '다시는 말 안 해'], quarrel: ['그건 아니지', '흥', '말이 안 통하네'],
+  kids: ['술래잡기 하자!', '내가 먼저야!', '저기까지 달리기!', '벌레 잡았다!'], old: ['내가 젊었을 땐 말이야…', '허리가 쑤시는구먼', '옛날엔 여기 아무것도 없었지'],
+};
+function say(p, kind, delay = 0) {
+  const v = vilOf(p), age = ageOf(p), w = W.weather === '비' ? 'rain' : W.weather === '눈' ? 'snow' : W.weather === '폭풍' ? '폭풍' : null;
+  let pool = TALK[kind] || null;
+  if (!pool) {
+    const opts = [TALK.any, TALK[ERAS[eraIdx(v)]]];
+    if (w) opts.push(TALK[w], TALK[w]); if (p.hunger < 30) opts.push(TALK.hungry); if (p.energy < 25) opts.push(TALK.tired);
+    if (age < 13) opts.splice(0, opts.length, TALK.kids); else if (age >= 60 && R() < .5) opts.push(TALK.old, TALK.old);
+    const news = (v && W.events.filter(e => e.v === v.id && e.imp >= 2).slice(-1)[0]);
+    if (news && day() - news.d < 3 && R() < .35) { p.say = { t: `${news.text.split(/[.,—]/)[0].slice(0, 18)}…래`, n: 70, d: delay }; return; }
+    pool = pick(opts.filter(Boolean));
+  }
+  p.say = { t: pick(pool), n: 70, d: delay };
+}
 function interact(a, b) {
   const compat = 1 - Math.abs(a.traits.social - b.traits.social) * .5 - Math.abs(a.traits.kind - b.traits.kind) * .5;
   const stressed = a.hunger < 25 || b.hunger < 25 || a.energy < 15;
   let d;
   if (stressed && R() < .3 + (1 - a.traits.kind) * .2) {
-    d = -RI(6, 14); emote(a, '💢'); emote(b, '💢');
+    d = -RI(6, 14); emote(a, '💢'); emote(b, '💢'); say(a, 'fight'); say(b, 'fight', 14);
     remember(a, `${과와(b.name)} 크게 다퉜다`, 2, b.id); remember(b, `${과와(a.name)} 크게 다퉜다`, 2, a.id);
   } else if (compat < .62 && R() < .14 + (1 - a.traits.kind) * .1) {
-    d = -RI(3, 9); emote(a, '💢', 16); a.dir = b.x < a.x ? 2 : 1; b.dir = a.x < b.x ? 2 : 1;      // they turn their backs on each other
+    d = -RI(3, 9); emote(a, '💢', 16); say(a, 'quarrel'); a.dir = b.x < a.x ? 2 : 1; b.dir = a.x < b.x ? 2 : 1;      // they turn their backs on each other
     if (R() < .3) { remember(a, `${과와(b.name)} 말다툼을 했다`, 1, b.id); if (R() < .4) makeRumor('fight', a, b, true); }
   } else {
     d = compat * 8 - 1.5 + a.traits.kind * 3 + (R() - .5) * 4; emote(a, '…', 18); emote(b, '…', 18);
+    if (R() < .5) { const lovers = a.partner === b.id; say(a, lovers && R() < .6 ? 'love' : null); if (R() < .7) say(b, lovers && R() < .6 ? 'love' : null, 16); }
     if (R() < .15) remember(a, `${과와(b.name)} 즐겁게 이야기를 나눴다`, 1, b.id);
   }
   const [h0, h1] = addAff(a, b, d); const [g0, g1] = addAff(b, a, d * .85);
@@ -796,6 +824,7 @@ function sheltered(p) {
 function updPerson(p) {
   p.fx = p.x; p.fy = p.y;
   if (p.emoteT > 0 && --p.emoteT === 0) p.emote = '';
+  if (p.say) { if (p.say.d > 0) p.say.d--; else if (--p.say.n <= 0) p.say = null; }
   const sleeping = p.act && p.act.type === 'sleep' && p.act.at;
   p.hunger -= .17 * (p.preg ? 1.2 : 1) * (ageOf(p) < 14 ? .75 : 1) * (seasonOf(day()) === 3 ? (W.active.harsh ? 1.4 : 1.2) * (W.climate.k === 'cold' ? 1.1 : 1) : 1);
   if (!sleeping) p.energy -= .1;
@@ -848,9 +877,51 @@ function updPerson(p) {
 }
 
 function kinOfDead(p, f) { return f.dead.some(id => { const d = byId(id); return d && kinOf(p, d); }); }
+// ---------- childhood: first words, first friend, letters, a scraped knee, a small dream ----------
+const at = (p, y) => day() - p.born === y * DPY;   // exactly one day: the birthday
+function childhood(p, age) {
+  const v = vilOf(p); if (!v) return;
+  if (at(p, 1) && R() < .8) { const m = byId(p.parents.find(id => byId(id)?.sex === 'f')), f = byId(p.parents.find(id => byId(id)?.sex === 'm')); const w = pick([m && '엄마', f && '아빠', '맘마', '멍멍', '불'].filter(Boolean)); life(p, `첫마디는 '${w}'`); if (m && w === '엄마') remember(m, `${이가(p.name)} 처음으로 엄마라고 불렀다`, 3, p.id); }
+  if (at(p, 6)) {
+    const pals = members(v).filter(q => q !== p && ageOf(q) >= 4 && ageOf(q) < 10);
+    const f = pals.sort((a, b) => (b.rel[p.id] || 0) - (a.rel[p.id] || 0) || R() - .5)[0];
+    if (f) { life(p, `${과와(f.name)} 단짝이 됨`); addAff(p, f, 20); addAff(f, p, 18); remember(p, `${과와(f.name)} 해 질 때까지 뛰어놀았다`, 2, f.id); }
+  }
+  if (at(p, 8) && has(v, 'writing')) { const t = members(v).find(q => q.job === 'teacher'); life(p, t ? `${t.name} ${jobName(t)}에게 글을 깨침` : '어깨너머로 글을 깨침'); if (t) addAff(p, t, 8); }
+  if (at(p, 9) && R() < .35) { const what = pick(['나무에서 떨어져 무릎이 깨짐', '강가에서 길을 잃었다 밤늦게 돌아옴', '몰래 부엌의 꿀을 훔쳐 먹다 들킴', '처음으로 혼자 물고기를 잡음', '들개에게 쫓겨 울며 돌아옴']); life(p, what); }
+  if (at(p, 11) && R() < .5) {
+    const v2 = vilOf(p), hero = (W.heroes || []).find(h => h.vil === v2.id);
+    const dream = pick(['탐험가', '상인', '지도자', '이야기꾼', jobName({ job: pick(['healer', 'teacher', 'smith']), vil: p.vil })]);
+    const want = hero && R() < .5 ? `${hero.name} 같은 사람이 되고 싶어 함` : `커서 ${이가(dream)} 되고 싶어 함`;
+    life(p, want);
+  }
+}
+// ---------- one family line, followed through the generations ----------
+function setLine(id) {
+  const p = byId(id); if (!p || !p.alive) { W.line = null; return; }
+  W.line = { id, gen: 1, ids: [id], start: day(), root: id };
+}
+function passLine(p) {
+  const L = W.line; if (!L || L.id !== p.id) return;
+  const live = (ids) => ids.map(byId).filter(q => q && q.alive);
+  const kids = live(p.kids).sort((a, b) => a.born - b.born), grand = live(p.kids.flatMap(k => (byId(k) || { kids: [] }).kids)).sort((a, b) => a.born - b.born);
+  const sibs = live(p.parents.flatMap(x => (byId(x) || { kids: [] }).kids)).filter(q => q.id !== p.id), mate = live([p.partner]);
+  const kin = p.clan ? alive().filter(q => q.clan === p.clan && ageOf(q) >= 10).sort((a, b) => a.born - b.born) : [];
+  const pickFrom = [[kids, (q) => q.sex === 'm' ? '아들' : '딸'], [grand, (q) => q.sex === 'm' ? '손자' : '손녀'], [mate, () => '남은 짝'], [sibs, () => '형제'], [kin, () => '같은 가문의']];
+  for (const [list, word] of pickFrom) {
+    const h = list.find(q => ageOf(q) >= 14) || list[0];
+    if (!h) continue;
+    L.id = h.id; L.ids.push(h.id); if (list === kids || list === grand) L.gen++;
+    addEvent('line', `${p.name}의 이야기는 ${word(h)} ${h.name}에게 이어진다. (${L.gen}대째)`, { imp: 3, who: [h.id, p.id], v: h.vil, x: h.x, y: h.y });
+    return;
+  }
+  addEvent('line', `${p.name}${josa(p.name, '과', '와')} 함께 ${byId(L.root) ? byId(L.root).name + '에서 시작된 ' : ''}이야기 한 줄기가 끝났다. ${L.gen}대, ${Math.floor((day() - L.start) / DPY)}년의 이야기였다.`, { imp: 3, who: [p.id] });
+  L.over = true;
+}
 function die(p, cause, o = {}) {
   if (!p.alive) return;
   p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null; bump(); clanDeath(p); heroCheck(p);
+  passLine(p);
   const v = vilOf(p), age = Math.floor(ageOf(p));
   const causes = [];
   if (cause === '굶주림' && v && v.famine) causes.push(v.famine);
@@ -1018,6 +1089,7 @@ function newDay() {
   // weather
   const rainP = [.35, .25, .3, .0][s] * (W.active.drought ? .15 : 1);
   W.weather = s === 3 ? (R() < .45 ? '눈' : R() < .5 ? '흐림' : '맑음') : R() < rainP ? (s === 1 && R() < .2 ? '폭풍' : '비') : R() < .3 ? '흐림' : '맑음';
+  if (W.weather === '비' || W.weather === '폭풍') W.lastRain = day();
   const rain = W.weather === '비' || W.weather === '폭풍';
   // nature regrows
   for (let i = 0; i < W.tile.length; i++) {
@@ -1052,8 +1124,9 @@ function newDay() {
     if (age >= 55 && R() < Math.pow((age - 55) / 28, 3) * .25 + .0015) { die(p, '노환'); continue; }
     if (p.preg > 0 && --p.preg === 0) birth(p);
     if ((p.id + d) % 6 === 0) reflect(p);
-    if (Math.abs(age - 14) < 1 / DPY + 1e-9 && age >= 14) { life(p, '어른이 됨'); }
-    if (age >= 45 && age < 45 + 1 / DPY + 1e-9) life(p, '머리에 흰 서리가 내리기 시작함');
+    if (age < 14) childhood(p, age);
+    if (day() - p.born === 14 * DPY) { life(p, '어른이 됨'); }
+    if (day() - p.born === 45 * DPY) life(p, '머리에 흰 서리가 내리기 시작함');
   }
   if (W.active.plague) for (const p of W.people) if (p.alive && p.sick > 0 && R() < (tabooOf(vilOf(p), 'bury') ? .24 : .35) * (has(vilOf(p), 'medicine') ? .7 : 1)) {
     const q = pick(members(vilOf(p)) || []); if (q && !q.sick && q !== p) { q.sick = RI(80, 200); q.severe = R() < .25; q.harm = '역병'; }
@@ -1307,6 +1380,9 @@ function families(v) {
   }
   return out;
 }
+// some trades change their name with the age
+const JOB_BY_ERA = { healer: ['약초꾼', '약초꾼', '약사', '의사', '의사', '치유사'], teacher: ['훈장', '훈장', '스승', '교사', '교사', '길잡이'], smith: ['대장장이', '대장장이', '대장장이', '기계공', '기계공', '기계공'] };
+const jobName = (p) => JOB_BY_ERA[p.job] ? JOB_BY_ERA[p.job][eraIdx(vilOf(p))] || JOBS[p.job] : JOBS[p.job];
 function assignJobs(v) {
   const m = members(v); const adults = m.filter(p => ageOf(p) >= 14 && ageOf(p) < 62);
   for (const p of m) { const a = ageOf(p); if (a < 14) p.job = 'child'; else if (a >= 62) p.job = 'elder'; }
@@ -1322,8 +1398,12 @@ function assignJobs(v) {
   want.factory = hasB('factory') ? Math.ceil(adults.length * (ei >= 4 ? .12 : .25)) : 0;
   want.office = ei >= 4 && (hasB('tower2') || hasB('station') || v.city) ? Math.ceil(adults.length * (ei >= 5 ? .15 : .25)) : 0;
   want.engineer = ei >= 5 ? Math.ceil(adults.length * .2) : 0;
+  // trades that come with what a place knows: herb lore makes healers, letters make teachers, iron makes smiths
+  want.healer = has(v, 'medicine') && adults.length >= 8 ? (ei >= 4 ? 2 : 1) : 0;
+  want.teacher = has(v, 'writing') && m.filter(p => ageOf(p) < 14).length >= 4 ? (ei >= 3 ? 2 : 1) : 0;
+  want.smith = has(v, 'iron') && ei <= 3 && adults.length >= 8 ? 1 : 0;
   if (ei >= 3) want.gather = 0;
-  for (const k of ['explore', 'trade', 'hunt', 'rail', 'factory', 'office', 'engineer', 'farm', 'build', 'chop']) {
+  for (const k of ['explore', 'trade', 'hunt', 'healer', 'teacher', 'smith', 'rail', 'factory', 'office', 'engineer', 'farm', 'build', 'chop']) {
     const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
     for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
   }
@@ -1678,7 +1758,7 @@ function namePlace(x, y, kind, o = {}, ev) {
 }
 
 // ---------- animals ----------
-const ANIMAL = { deer: { name: '사슴', food: 4, step: 3 }, rabbit: { name: '토끼', food: 1, step: 2 }, wolf: { name: '늑대', food: 2, step: 2 }, bear: { name: '곰', food: 6, step: 4 } };
+const ANIMAL = { sheep: { name: '양', food: 3, step: 4 }, deer: { name: '사슴', food: 4, step: 3 }, rabbit: { name: '토끼', food: 1, step: 2 }, wolf: { name: '늑대', food: 2, step: 2 }, bear: { name: '곰', food: 6, step: 4 } };
 function spawnAnimal(k, x, y) { const a = { id: ++W.aid, k, x, y, fx: x, fy: y, dir: 0, born: day() - RI(0, DPY * 3), fed: day() }; W.animals.push(a); return a; }
 function randomLand(ok, avoid = 0, tries = 400) {
   for (let n = 0; n < tries; n++) {
@@ -1711,6 +1791,14 @@ function animalsTick() {
   for (const a of W.animals) {
     a.fx = a.x; a.fy = a.y;
     if (a.dead || (W.tick + a.id) % ANIMAL[a.k].step) continue;
+    if (a.k === 'sheep') {
+      // a village's flock grazes close to home and never runs from people
+      const v = W.vils.find(x => x.id === a.vil);
+      if (!v || !v.alive) { a.dead = true; continue; }
+      if (R() < .6) continue;
+      if (dist(a.x, a.y, v.x, v.y) > 6) stepAnimal(a, v.x, v.y); else stepAnimal(a, a.x + RI(-2, 2), a.y + RI(-2, 2));
+      continue;
+    }
     if (a.k === 'deer' || a.k === 'rabbit') {
       const p = nearestPerson(a.x, a.y, 3);
       if (p) { stepAnimal(a, p.x, p.y, true); continue; }
@@ -1721,7 +1809,7 @@ function animalsTick() {
       const hungry = day() - a.fed > 3;
       if (night || hungry) {
         let prey = null, pd = 10;
-        for (const b of W.animals) { if (b.dead || (b.k !== 'deer' && b.k !== 'rabbit')) continue; const d = dist(a.x, a.y, b.x, b.y); if (d < pd) { pd = d; prey = b; } }
+        for (const b of W.animals) { if (b.dead || (b.k !== 'deer' && b.k !== 'rabbit' && !(b.k === 'sheep' && !night))) continue; const d = dist(a.x, a.y, b.x, b.y); if (d < pd) { pd = d; prey = b; } }
         if (prey) { if (pd <= 1) { if (R() < .3) { prey.dead = true; a.fed = day(); } } else stepAnimal(a, prey.x, prey.y); continue; }
         if (night && day() - a.fed > 6 && R() < .35) {
           const p = nearestPerson(a.x, a.y, 9, q => !nearFire(q) && !(W.vils.find(v => v.id === q.vil)?.dogs && dist(vilOf(q).x, vilOf(q).y, q.x, q.y) < 8));
@@ -1766,6 +1854,19 @@ function bearAttack(a, p) {
   const e = addEvent('bear', killed ? `${이가(p.name)} 숲에서 마주친 곰을 쓰러뜨렸다. 마을 사람들이 몰려와 그 가죽을 구경했다.` : `${이가(p.name)} 숲에서 곰에게 습격당했다.`, { imp: 3, who: [p.id], v: p.vil, x: p.x, y: p.y });
   if (killed) { const v = vilOf(p); if (v) v.stock.food += 6; namePlace(p.x, p.y, 'wolf', { n: p.name }, e); }
 }
+// flocks: once a place can farm and store, some families keep sheep; the flock feeds them through the year
+function herdDay(s) {
+  for (const v of W.vils) {
+    if (!v.alive) continue;
+    const m = members(v).length, flock = W.animals.filter(a => a.k === 'sheep' && a.vil === v.id && !a.dead);
+    if (!has(v, 'farming') || !has(v, 'storage') || m < 10) continue;
+    if (!v.herd && R() < .05) { v.herd = day(); addEvent('herd', `${v.name} 사람들이 들판의 양을 붙잡아 울타리 안에 기르기 시작했다.`, { imp: 2, v: v.id, x: v.x, y: v.y }); }
+    if (!v.herd) continue;
+    const want = Math.min(8, 2 + Math.floor(m / 7));
+    if (flock.length < want && R() < .3) { const sp = freeSpot(v, 2, 5); if (sp) { const a = spawnAnimal('sheep', sp[0], sp[1]); a.vil = v.id; a.born = day(); } }
+    if (s === 2) v.stock.food += flock.length * 2;
+  }
+}
 function animalsDay() {
   const s = seasonOf(day()), cnt = (k) => W.animals.filter(a => a.k === k && !a.dead).length;
   let forest = 0; for (const t of W.tile) if (woods(t)) forest++;
@@ -1785,10 +1886,21 @@ function animalsDay() {
     if ((day() - a.born) / DPY > ({ rabbit: 4, bear: 22 }[a.k] || 11) && R() < .03) a.dead = true;
   }
   W.animals = W.animals.filter(a => !a.dead);
-  if (cnt('deer') < 3 && R() < .05) { const sp = randomLand(t => woods(t), 14); if (sp) for (let n = 0; n < 3; n++) spawnAnimal('deer', ...sp); }
+  herdDay(s);
+  // hunted out and fenced out: a wild kind can vanish from the world, and come back only if the woods do
+  W.gone = W.gone || {}; W.hunted = W.hunted || {};
+  for (const k of ['deer', 'wolf', 'bear']) {
+    const n = cnt(k), y = yearOf(day());
+    if (!W.gone[k] && n === 0 && (W.hunted[k] || 0) >= (k === 'deer' ? 25 : 4) && (forest < W.tile.length * .12 || W.vils.some(v => v.alive && eraIdx(v) >= 3))) {
+      W.gone[k] = y; addEvent('extinct', `마지막 ${ANIMAL[k].name}${josa(ANIMAL[k].name, '이', '가')} 사라졌다. 아이들은 ${ANIMAL[k].name}${josa(ANIMAL[k].name, '을', '를')} 이야기로만 듣게 되었다.`, { imp: 3 });
+    } else if (W.gone[k] && forest > W.tile.length * .2 && y - W.gone[k] > 30 && R() < .01) {
+      const sp = randomLand(t => woods(t), 16); if (sp) { const gone = y - W.gone[k]; for (let m = 0; m < 3; m++) spawnAnimal(k, ...sp); delete W.gone[k]; W.hunted[k] = 0; addEvent('extinct', `${gone}년 만에 숲으로 ${ANIMAL[k].name} 무리가 돌아왔다. 노인들이 눈을 비볐다.`, { imp: 3, x: sp[0], y: sp[1] }); }
+    }
+  }
+  if (cnt('deer') < 3 && !W.gone.deer && R() < .05) { const sp = randomLand(t => woods(t), 14); if (sp) for (let n = 0; n < 3; n++) spawnAnimal('deer', ...sp); }
   if (cnt('rabbit') < 3 && R() < .08) { const sp = randomLand(t => grassy(t), 10); if (sp) for (let n = 0; n < 3; n++) spawnAnimal('rabbit', ...sp); }
-  if (!cnt('wolf') && R() < .004) { const sp = randomLand(t => woods(t), 18); if (sp) { for (let n = 0; n < 3; n++) spawnAnimal('wolf', ...sp); addEvent('wolves', '먼 숲에서 늑대 울음소리가 다시 들려오기 시작했다.', { imp: 2, x: sp[0], y: sp[1] }); } }
-  if (!cnt('bear') && R() < .002) { const sp = randomLand(t => woods(t) || t === T.HILL, 20); if (sp) spawnAnimal('bear', ...sp); }
+  if (!cnt('wolf') && !W.gone.wolf && R() < .004) { const sp = randomLand(t => woods(t), 18); if (sp) { for (let n = 0; n < 3; n++) spawnAnimal('wolf', ...sp); addEvent('wolves', '먼 숲에서 늑대 울음소리가 다시 들려오기 시작했다.', { imp: 2, x: sp[0], y: sp[1] }); } }
+  if (!cnt('bear') && !W.gone.bear && R() < .002) { const sp = randomLand(t => woods(t) || t === T.HILL, 20); if (sp) spawnAnimal('bear', ...sp); }
 }
 function actHunt(p, v) {
   let best = null, bd = 15;
@@ -3043,7 +3155,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
