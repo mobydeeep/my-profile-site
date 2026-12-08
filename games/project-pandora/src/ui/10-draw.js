@@ -157,13 +157,14 @@ function draw(t) {
   // weather
   const wthr = W.weather;
   if (wthr === '비' || wthr === '폭풍' || wthr === '눈') {
-    const n = wthr === '눈' ? 70 : wthr === '폭풍' ? 160 : 90;
+    if (wthr !== '눈') { ctx.fillStyle = wthr === '폭풍' ? 'rgba(20,30,60,.28)' : 'rgba(40,55,90,.16)'; ctx.fillRect(0, 0, view.width, view.height); }   // a grey wet light
+    const n = wthr === '눈' ? 90 : wthr === '폭풍' ? 380 : 240;
     for (let i = 0; i < n; i++) {
       const hh = Art.hash(i * 7919), sp = wthr === '눈' ? .03 : .5;
       const x = ((hh % 1000) / 1000 * VW + (wthr === '눈' ? Math.sin(t / 900 + i) * 12 : -t * .12)) % VW, y = (((hh >> 10) % 1000) / 1000 * VH + t * sp) % VH;
       const X = ((x % VW) + VW) % VW * dpr, Y = y * dpr;
       if (wthr === '눈') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(X, Y, 2 * dpr, 2 * dpr); }
-      else { ctx.fillStyle = 'rgba(190,215,255,.55)'; ctx.fillRect(X, Y, 1 * dpr, 6 * dpr); }
+      else { ctx.fillStyle = 'rgba(200,222,255,.7)'; ctx.fillRect(X, Y, Math.max(1, 1.5 * dpr), 10 * dpr); ctx.fillRect(X - dpr, Y + 10 * dpr, Math.max(1, dpr), 3 * dpr); }
     }
     if (wthr === '폭풍' && Math.floor(t / 90) % 53 === 0) { ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, 0, view.width, view.height); }
   }

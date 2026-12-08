@@ -187,11 +187,11 @@ function renderPanel(first) {
   } else if (panel === 'chron') {
     title = '연대기';
     const tab = panelArg === 'all' ? 'all' : panelArg === 'legend' ? 'legend' : 'main';
-    html += `<div class="tabs"><button class="${tab === 'main' ? 'on' : ''}" data-chron="main">중요한 일</button><button class="${tab === 'all' ? 'on' : ''}" data-chron="all">모든 일</button><button class="${tab === 'legend' ? 'on' : ''}" data-chron="legend">전설과 신화</button></div>`;
+    html += `<div class="tabs"><button class="${tab === 'main' ? 'on' : ''}" data-chron="main">세계의 큰일</button><button class="${tab === 'all' ? 'on' : ''}" data-chron="all">모든 일</button><button class="${tab === 'legend' ? 'on' : ''}" data-chron="legend">전설과 신화</button></div>`;
     if (tab === 'legend') html += legendHtml();
     else {
       // the important list reaches back into the archive, so a long history keeps its old chapters here too
-      const evs = (tab === 'main' ? P.allEvents() : W.events).filter(e => tab === 'all' || e.imp >= 2).slice().reverse();
+      const evs = (tab === 'main' ? P.allEvents() : W.events).filter(e => tab === 'all' || worldNews(e)).slice().reverse();
       let lastY = null;
       for (const e of evs.slice(0, tab === 'main' ? 700 : 400)) {
         const y = P.yearOf(e.d);

@@ -43,6 +43,25 @@ function lineChip() {
   if (L.over) { b.hidden = false; b.textContent = '☍ 지난 이야기'; return; }
   const p = P.byId(L.id); b.hidden = !p; if (p) b.textContent = `☍ ${L.gen}대째 · ${p.name}`;
 }
+// what the whole world hears about, and what only reaches you when you are looking at those people
+const WORLD_NEWS = new Set(['war', 'battle', 'peace', 'pact', 'era', 'chapter', 'collapse', 'omen', 'plague', 'famine', 'drought', 'flood', 'quake', 'volcano', 'meteor', 'fleet', 'blackfever', 'eclipse', 'comet',
+  'found', 'city', 'rail', 'myth', 'idea', 'tech', 'coup', 'annex', 'exile', 'raid', 'hero', 'miracle', 'price', 'ach', 'extinct', 'migrate', 'fall', 'smog', 'green', 'forest', 'prophecy', 'harsh', 'climate', 'museum']);
+const PERSONAL = new Set(['affair', 'knight', 'teacher', 'mad', 'wolf', 'bear', 'migrate', 'heart', 'marry', 'birth', 'death', 'dream', 'absence', 'tree', 'rite', 'fest', 'wanderer', 'clan', 'herd', 'place', 'build', 'diary', 'grief', 'duel', 'nick', 'life', 'line', 'trade', 'ruin', 'faith', 'schism', 'spread', 'bounty', 'leader', 'discover']);
+function worldNews(e) {
+  if (e.type === 'death' || e.type === 'leader') { const p = P.byId((e.who || [])[0]); const big = p && ((P.W.heroes || []).some(h => h.id === p.id) || P.W.vils.some(v => v.alive && v.city && v.leader === p.id)); return e.imp >= 3 && !!big; }
+  if (e.type === 'ruin') return e.imp >= 3 && /도시|박물관/.test(e.text);   // only the great ruins of a fallen age
+  if (PERSONAL.has(e.type)) return false;
+  // some kinds only matter to the world at their largest: real alliances, statues of heroes, the hardest winters
+  const need = { pact: 3, hero: 3, harsh: 9, found: 3, prophecy: 3, fall: 3 }[e.type] || 2;
+  return WORLD_NEWS.has(e.type) ? e.imp >= need : e.imp >= 3;
+}
+function nearYou(e) {
+  const who = e.who || [], L = P.W.line, s = sel && P.byId(sel);
+  if (L && !L.over && who.includes(L.id)) return true;
+  if (s) { const fam = new Set([s.id, s.partner, ...s.kids, ...s.parents]); if (who.some(id => fam.has(id))) return true; }
+  if (panel === 'vil' && e.v === panelArg && e.imp >= 2) return true;
+  return false;
+}
 function feed() {
   aiAutoStep();
   const f = P.ephemeral.feed; if (!f.length) return;
@@ -50,7 +69,8 @@ function feed() {
     if (e.imp >= 3 && MOMENTS.has(e.type) && aiAutoQ.length < 4) aiAutoQ.push(e.id);
     const L = P.W.line, mine = L && !L.over && (e.who || []).includes(L.id);
     if (e.type === 'line' && L) { if (!L.over) { sel = L.id; cam.follow = true; } lineChip(); }
-    if (e.imp >= 2 || (mine && e.type !== 'place')) msgQ.push(mine && e.imp < 2 ? { ...e, imp: 2 } : e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
+    const near = e.type !== 'place' && nearYou(e);
+    if (worldNews(e) || near) msgQ.push(near && e.imp < 2 ? { ...e, imp: 2 } : e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
   while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
 }

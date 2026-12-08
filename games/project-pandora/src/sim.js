@@ -68,7 +68,16 @@ const isNight = () => { const h = hour(); return h >= 21 || h < 5.5; };
 const N1 = ['엘', '카', '도', '미', '세', '바', '루', '아', '테', '하', '이', '오', '레', '나', '시', '유', '라', '베', '키', '모', '소', '진', '한', '리', '에', '가', '로', '사'];
 const N2 = ['리', '라', '로', '엔', '이', '아', '르', '민', '델', '시', '나', '', '', ''];
 const N3 = ['온', '아', '란', '르', '나', '스', '엘', '안', '린', '오', '드', '', '', '', '', ''];
-function personName() { let n = pick(N1) + pick(N2) + pick(N3); if (n.length < 2) n += pick(['온', '아', '린', '오']); return n; }
+function personName() {
+  // no stammered names (아아, 카르르) and no names made only of soft vowels (아이오)
+  for (let k = 0; k < 20; k++) {
+    let n = pick(N1) + pick(N2) + pick(N3); if (n.length < 2) n += pick(['온', '린', '란', '엘']);
+    const ch = [...n]; if (ch.some((c, i) => i && c === ch[i - 1])) continue;
+    if (ch.every(c => '아이오우에으어애'.includes(c))) continue;
+    return n;
+  }
+  return pick(['아린', '도윤', '세라', '카엘', '미르']);
+}
 const V1 = ['푸른', '검은', '붉은', '은빛', '고요한', '바람', '안개', '소금', '늑대', '달빛', '새벽', '깊은', '하얀', '숨은'];
 const V2 = ['물가', '언덕', '숲', '골', '나루', '들', '바위', '샘', '둔덕', '여울'];
 function villageName() { for (let i = 0; i < 20; i++) { const n = pick(V1) + pick(V2); if (!W.vils.some(v => v.name === n)) return n; } return pick(V1) + pick(V2) + W.vid; }
@@ -1742,7 +1751,7 @@ function positive(s) {
       life(p, `먼 곳에서 떠돌다 ${v.name}에 합류함`);
       for (const q of members(v)) { q.rel[p.id] = RI(-5, 15); p.rel[q.id] = RI(0, 20); }
     }
-    addEvent('wanderer', `낯선 떠돌이 ${ps.map(p => p.name).join(', ')}${ps.length > 1 ? '이' : josa(ps[0].name, '이', '가')} ${v.name}에 찾아와 함께 살기로 했다.`, { imp: 2, who: ps.map(p => p.id), v: v.id, x: v.x, y: v.y });
+    addEvent('wanderer', `낯선 떠돌이 ${ps.map(p => p.name).join(', ')}${josa(ps[ps.length - 1].name, '이', '가')} ${v.name}에 찾아와 함께 살기로 했다.`, { imp: 2, who: ps.map(p => p.id), v: v.id, x: v.x, y: v.y });
   }
 }
 
@@ -1984,6 +1993,7 @@ function giveDream(p) {
 function dreamCheck(p, k, target) {
   if (!p || !p.dream || p.dream.st !== 'on' || p.dream.k !== k) return;
   if (k === 'revenge' && target !== undefined && p.dream.target !== target) return;
+  if (day() - p.dream.d < DPY * 3) return;   // a dream has to be carried a few years before it can come true
   p.dream.st = 'done'; p.dream.done = day();
   life(p, `꿈을 이룸 — ${DREAMS[k].done}`); remember(p, `오랜 꿈을 이뤘다. ${DREAMS[k].done}`, 3); emote(p, '!', 50);
   addEvent('dream', `${이가(p.name)} 오랜 꿈을 이뤘다 — ${DREAMS[k].done}.`, { imp: 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
@@ -2186,7 +2196,7 @@ function lifeStory(p) {
 function makeGrave(p) {
   const v = vilOf(p); if (!v || !v.alive) return null;
   if (!v.cem) { const r = tabooOf(v, 'bury') ? [9, 11] : [5, 7]; const sp = freeSpot(v, r[0], r[1]); if (!sp) return null; v.cem = { x: sp[0], y: sp[1] }; }
-  const sp = nearestTile(v.cem.x, v.cem.y, 3, (x, y, i) => buildable(W.tile[i]) && W.bld[i] < 0 && !W.farm[i] && !(x === v.x && y === v.y));
+  const sp = nearestTile(v.cem.x, v.cem.y, 3, (x, y, i) => buildable(W.tile[i]) && W.bld[i] < 0 && !W.farm[i] && !W.road[i] && W.wear[i] < 15 && !(x === v.x && y === v.y));
   if (!sp) return null;
   const old = W.blds.filter(b => b.type === 'grave' && b.vil === v.id);
   if (old.length >= 30) { const o = old[0]; W.blds = W.blds.filter(b => b !== o); W.bld[idx(o.x, o.y)] = -1; ephemeral.dirty.push(idx(o.x, o.y)); }
@@ -2391,7 +2401,9 @@ function makeMyth(v, domain, ev, founder) {
   const e = addEvent('myth', `${m.story} 그때부터 ${m.taboo.text}.`, { imp: 3, who: founder ? [founder.id] : [], v: v.id, causes: ev ? [ev.id] : [], x: v.x, y: v.y });
   if (old) {
     old.believers = old.believers.filter(x => x !== v.id);
-    for (const o of W.vils) if (o.alive && o !== v && o.faith === old.id) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'${josa(name, '을', '를')} 믿기 시작하자, ${o.name} 사람들이 등을 돌렸다.`, { imp: 2, v: o.id, causes: [e.id] }); }
+    const hurt = W.vils.filter(o => o.alive && o !== v && o.faith === old.id);
+    for (const o of hurt) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; }
+    if (hurt.length) addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'${josa(name, '을', '를')} 믿기 시작하자, ${hurt.slice(0, 3).map(o => o.name).join('·')}${hurt.length > 3 ? ` 등 ${hurt.length}곳` : ''} 사람들이 등을 돌렸다.`, { imp: 2, v: v.id, causes: [e.id] });
   }
   if (!v.queue.some(q => q.type === 'shrine') && !W.blds.some(b => b.vil === v.id && b.type === 'shrine')) { const sp = freeSpot(v, 2, 5); if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'shrine', x: sp[0], y: sp[1], wood: 4, stone: has(v, 'tools') ? 3 : 0, need: 26, prog: 0 }); }
   return m;
@@ -2402,7 +2414,7 @@ function faithDay(v) {
   if (recent && members(v).length >= 4) {
     const dom = DOMAIN_OF[recent.type], cur = v.faith >= 0 && W.myths.find(m => m.id === v.faith);
     const believer = adultsOf(v).sort((a, b) => b.traits.faithful - a.traits.faithful)[0];
-    if (believer && believer.traits.faithful > .62 && (!cur || (cur.domain !== dom && R() < .06)) && R() < (cur ? 1 : .3) && !(v.mythD && day() - v.mythD < DPY * 4)) { v.mythD = day(); makeMyth(v, dom, recent, believer); }
+    if (believer && believer.traits.faithful > .62 && (!cur || (cur.domain !== dom && R() < .02)) && R() < (cur ? 1 : .3) && !(v.mythD && day() - v.mythD < DPY * 12)) { v.mythD = day(); makeMyth(v, dom, recent, believer); }
   }
   // faith spreads along friendship
   if (v.faith >= 0 && R() < .02) for (const o of W.vils) { if (o === v || !o.alive || o.faith >= 0 || relation(v, o) < 25) continue; const m = W.myths.find(x => x.id === v.faith); if (!m) break; o.faith = m.id; m.believers.push(o.id); addEvent('faith', `${v.name}의 '${m.name}' 이야기가 ${o.name}에도 전해졌다.`, { imp: 2, v: o.id }); break; }
@@ -2425,7 +2437,7 @@ function fulfil(type, ev) {
     if (p && p.alive) {
       giveNick(p, '예언자'); const v = vilOf(p);
       for (const q of members(v)) addAff(q, p, 25);
-      if (v && (!v.faith || v.faith < 0 || R() < .5)) makeMyth(v, DOMAIN_OF[type] || 'star', e, p);
+      if (v && (!v.faith || v.faith < 0 || R() < .15)) makeMyth(v, DOMAIN_OF[type] || 'star', e, p);
       if (v && v.leader !== p.id && R() < .5) { const old = byId(v.leader); v.leader = p.id; p.job = 'lead'; addEvent('leader', `${v.name} 사람들이 예언자 ${을를(p.name)} 지도자로 받들었다.`, { imp: 3, who: [p.id], v: v.id, causes: [e.id] }); if (old) life(old, '예언자에게 자리를 내줌'); dreamCheck(p, 'lead'); }
       namePlace(p.x, p.y, 'prophecy', {}, e);
     }
@@ -2903,6 +2915,25 @@ const OMENS = [
   ['먼 도시에서 낯선 기침이 돈다는 소문이 철길을 타고 왔다.', '역에서 쓰러진 나그네가 열에 들떠 있었다.', '약사들이 처음 보는 병이라고 고개를 저었다.'],
   ['마을과 마을 사이 곡식 값이 하루가 다르게 뛰었다.', '창고 앞에서 고성이 오가는 날이 잦아졌다.', '지도자들이 서로를 믿지 않는다는 말이 돌았다.'],
 ];
+// a village down to a handful of old people for years is not a village: they move in with kin or the nearest town
+function emptyingDay() {
+  for (const v of W.vils) {
+    if (!v.alive) continue;
+    const m = members(v); if (m.length > 3) { v.fewSince = null; continue; }
+    const young = m.some(p => ageOf(p) < 40);
+    if (v.fewSince == null) { v.fewSince = day(); continue; }
+    if (day() - v.fewSince < DPY * (young ? 8 : 3)) continue;
+    const to = W.vils.filter(o => o.alive && o !== v && members(o).length >= 6).sort((a, b) => {
+      const kin = (o) => m.filter(p => members(o).some(q => p.parents.includes(q.id) || q.parents.includes(p.id) || p.kids.includes(q.id))).length;
+      return kin(b) - kin(a) || dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y);
+    })[0];
+    if (!to) continue;
+    for (const p of m) { p.vil = to.id; p.home = -1; p.act = null; p.path = null; life(p, `${v.name}을 떠나 ${to.name}에 몸을 의탁함`.replace(`${v.name}을`, 을를(v.name))); }
+    bump();
+    addEvent('fall', `${m.length ? `${v.name}에 마지막까지 남았던 ${m.map(p => p.name).join('·')}${josa(m[m.length - 1].name, '이', '가')} ${to.name}${josa(to.name, '으로', '로')} 옮겨 갔다. ` : ''}${v.name}은 이제 옛터로만 남는다.`.replace(`${v.name}은 이제`, `${은는(v.name)} 이제`), { imp: 2, v: to.id, x: v.x, y: v.y });
+    fallVillage(v, '사람이 떠나서');
+  }
+}
 function cycleCheck(y) {
   const live = W.vils.filter(v => v.alive); if (!live.length) return;
   const top = Math.max(...live.map(eraIdx));
@@ -2984,7 +3015,7 @@ function exploreFind(p, v, x, y) {
     const firstFind = !r.found.length; r.found.push(v.id);
     relicFind(p, v, r);
     if (!firstFind && !(r.written && has(v, 'writing'))) return true;
-    const e = addEvent('ruin', `탐험가 ${이가(p.name)} 옛 마을 ${r.name}의 무너진 터를 찾아냈다.`, { imp: firstFind ? 3 : 2, who: [p.id], v: v.id, x: r.x, y: r.y });
+    const e = addEvent('ruin', firstFind ? `탐험가 ${이가(p.name)} 옛 마을 ${r.name}의 무너진 터를 처음으로 찾아냈다.` : `탐험가 ${이가(p.name)} 옛 ${r.name} 터에 다녀왔다.`, { imp: firstFind ? 3 : 1, who: [p.id], v: v.id, x: r.x, y: r.y });
     life(p, `옛 마을 ${r.name}의 폐허를 찾아냄`); remember(p, `${r.name}의 폐허에서 오래된 집터를 보았다`, 3);
     dreamCheck(p, 'far');
     if (r.written && r.memo.length && has(v, 'writing')) {
@@ -3261,6 +3292,7 @@ function yearEnd(y) {
     else { run = (prev.run || 1) + 1; name = `${name} · ${run}년째`; }
   }
   cycleCheck(y);
+  emptyingDay();
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
