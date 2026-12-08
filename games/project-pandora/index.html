@@ -900,8 +900,9 @@ function finishAct(p) {
       if (sc > 70 && far && !W.sites.some(s => dist(s.x, s.y, a.tx, a.ty) < 8)) {
         const s = { id: ++W.sid, x: a.tx, y: a.ty, score: Math.round(sc), by: p.id, d: day(), taken: false };
         W.sites.push(s); p.news.push(s.id);
-        const dw = dirWord(a.tx - v.x, a.ty - v.y);
-        addEvent('discover', `탐험가 ${이가(p.name)} ${dw}쪽에서 살기 좋은 땅을 발견했다.`, { imp: 2, who: [p.id], v: v.id, x: a.tx, y: a.ty });
+        const dw = dirWord(a.tx - v.x, a.ty - v.y), again = p.lastFind != null && day() - p.lastFind < DPS;
+        p.lastFind = day();
+        addEvent('discover', again ? `탐험가 ${이가(p.name)} ${dw}쪽에서도 살기 좋은 땅을 한 곳 더 찾았다.` : `탐험가 ${이가(p.name)} ${dw}쪽에서 살기 좋은 땅을 발견했다.`, { imp: again ? 1 : 2, who: [p.id], v: v.id, x: a.tx, y: a.ty });
         life(p, `${dw}쪽에서 살기 좋은 새 땅을 발견함`); remember(p, `${dw}쪽에 살기 좋은 땅이 있다`, 3); emote(p, '!');
       }
       break;
@@ -932,7 +933,7 @@ function completeBuild(v, q, p) {
     addEvent('build', `${v.name}에 ${fam[0] ? fam[0].name + ' 가족의 ' : ''}${q.type === 'hut' ? '움막' : '집'}이 지어졌다.`, { imp: 1, who: [p.id], v: v.id, x: q.x, y: q.y });
   } else if (q.type === 'fire') addEvent('build', `${v.name} 한가운데 모닥불이 지펴졌다. 밤에도 마을이 밝다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
   else if (q.type === 'granary') addEvent('build', `${v.name}에 곡물 창고가 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
-  else if (q.type === 'shrine') { const m = W.myths.find(x => x.id === v.faith); addEvent('build', `${v.name}에 ${m ? `'${m.name}'을 모시는 ` : ''}작은 사당이 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y }); }
+  else if (q.type === 'shrine') { const m = W.myths.find(x => x.id === v.faith); addEvent('build', `${v.name}에 ${m ? `'${m.name}'${josa(m.name, '을', '를')} 모시는 ` : ''}작은 사당이 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y }); }
   else if (LANDMARK_NAMES[q.type]) addEvent('build', `${v.name}에 ${LANDMARK_NAMES[q.type]}${josa(LANDMARK_NAMES[q.type], '이', '가')} 우뚝 섰다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
 }
 
@@ -963,6 +964,10 @@ function interact(a, b) {
 }
 const PLACES = ['물가에서', '모닥불 곁에서', '들꽃 핀 언덕에서', '나무 그늘 아래서', '해 지는 들판에서'];
 function heartEvent(a, b, lvl) {
+  // the same moment is felt from both sides; tell it once
+  a.hearted = a.hearted || {}; b.hearted = b.hearted || {};
+  if ((a.hearted[b.id] || 0) >= lvl || (b.hearted[a.id] || 0) >= lvl) return;
+  a.hearted[b.id] = lvl; b.hearted[a.id] = lvl;
   const place = has(vilOf(a), 'fire') ? pick(PLACES) : pick(PLACES.filter(x => !x.includes('모닥불')));
   const text = lvl === 2 ? `♥ ${과와(a.name)} ${b.name}, ${place} 오래 이야기를 나누며 가까워졌다.` : `♥♥ ${과와(a.name)} ${b.name}, ${place} 서로에게 가장 소중한 사람이 되었다.`;
   addEvent('heart', text, { imp: 2, who: [a.id, b.id], v: a.vil, x: a.x, y: a.y });
@@ -1580,8 +1585,8 @@ function relation(a, b) {
     r += g.amt * f;
   }
   // shared belief draws people together; a rival one keeps them wary (less so in ages that care less)
-  if (a.faith >= 0 && b.faith >= 0) r += a.faith === b.faith ? 10 : (eraIdx(a) >= 4 ? -2 : -7);
-  if (a.idea && b.idea) r += a.idea === b.idea ? 8 : IDEAS[a.idea].vs === b.idea ? -12 : 0;
+  if (a.faith >= 0 && b.faith >= 0) r += a.faith === b.faith ? 10 : (eraIdx(a) >= 4 ? -1 : -3);
+  if (a.idea && b.idea) r += a.idea === b.idea ? 8 : IDEAS[a.idea].vs === b.idea ? -6 : 0;
   return Math.max(-100, Math.min(100, r));
 }
 function famineDay(v, m) {
@@ -1853,7 +1858,7 @@ function namePlace(x, y, kind, o = {}, ev) {
   if (W.places.some(pl => pl.name === name)) return null;
   const pl = { id: W.places.length + 1, x, y, name, d: day(), ev: ev ? ev.id : 0 };
   W.places.push(pl);
-  addEvent('place', `그 뒤로 사람들은 그곳을 '${name}'이라 불렀다.`, { imp: 2, causes: ev ? [ev.id] : [], x, y });
+  addEvent('place', `그 뒤로 사람들은 그곳을 '${name}'${josa(name, '이라', '라')} 불렀다.`, { imp: 2, causes: ev ? [ev.id] : [], x, y });
   return pl;
 }
 
@@ -2409,7 +2414,7 @@ function makeMyth(v, domain, ev, founder) {
   const e = addEvent('myth', `${m.story} 그때부터 ${m.taboo.text}.`, { imp: 3, who: founder ? [founder.id] : [], v: v.id, causes: ev ? [ev.id] : [], x: v.x, y: v.y });
   if (old) {
     old.believers = old.believers.filter(x => x !== v.id);
-    for (const o of W.vils) if (o.alive && o !== v && o.faith === old.id) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'을 믿기 시작하자, ${o.name} 사람들이 등을 돌렸다.`, { imp: 2, v: o.id, causes: [e.id] }); }
+    for (const o of W.vils) if (o.alive && o !== v && o.faith === old.id) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'${josa(name, '을', '를')} 믿기 시작하자, ${o.name} 사람들이 등을 돌렸다.`, { imp: 2, v: o.id, causes: [e.id] }); }
   }
   if (!v.queue.some(q => q.type === 'shrine') && !W.blds.some(b => b.vil === v.id && b.type === 'shrine')) { const sp = freeSpot(v, 2, 5); if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'shrine', x: sp[0], y: sp[1], wood: 4, stone: has(v, 'tools') ? 3 : 0, need: 26, prog: 0 }); }
   return m;
@@ -2587,7 +2592,7 @@ function diploDay() {
     for (const b of vs) {
       if (a === b || warOf(a, b) || pactOf(a, b) || truceOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
       const pa = members(a).length, pb = members(b).length;
-      if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool('war' + a.id, 6)) {
+      if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool("war" + a.id, 6)) {
         W.cool['war' + a.id] = day();
         const e = addEvent('war', `${이가(a.name)} ${b.name}에 싸움을 걸었다. 오랜 원한이 끝내 칼끝이 되었다.`, { imp: 3, v: a.id, causes: a.grudges.filter(g => g.vs === b.id).slice(-1).map(() => 0), x: b.x, y: b.y });
         W.wars.push({ a: a.id, b: b.id, d: day(), ev: e.id, battles: 0, over: false });
@@ -2795,7 +2800,7 @@ function mergeInto(big, small) {
 }
 // people gone for sixty years leave the save unless someone still tells their story
 function pruneDead() {
-  const gone = day() - DPY * 60; if (gone <= 0) return;
+  const gone = day() - DPY * 40; if (gone <= 0) return;
   const keep = new Set();
   for (const e of W.events) if (e.who) for (const id of e.who) keep.add(id);
   for (const x of W.prophecies) keep.add(x.pid);
@@ -2804,6 +2809,13 @@ function pruneDead() {
   const before = W.people.length;
   W.people = W.people.filter(p => p.alive || p.died >= gone || keep.has(p.id) || p.nick || p.rare);
   if (W.people.length !== before) { idN = -1; bump(); }
+  // the dead keep what their window shows (life, story, last diary pages, closest ties); the rest of their mind can go
+  for (const p of W.people) if (!p.alive && !p.slim && day() - p.died > DPY) {
+    p.mem = []; p.news = []; p.thoughts = []; p.heard = []; p.act = null; p.path = null;
+    if (p.diary && p.diary.length > 8) p.diary = p.diary.slice(-8);
+    p.rel = Object.fromEntries(Object.entries(p.rel).sort((a, b) => b[1] - a[1]).slice(0, 4));
+    p.slim = 1;
+  }
 }
 
 // ---------- ruins ----------
@@ -4220,7 +4232,7 @@ function flushDirty() {
   for (const i of d) { if (seen.has(i)) continue; seen.add(i); Art.drawTile(g, P.W, P, i); }
   d.length = 0;
 }
-
+// ui/10-draw.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- drawing ----------
 function personTool(p) {
   const a = p.act; if (!a) return '';
@@ -4387,7 +4399,7 @@ function draw(t) {
   if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
   if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
 }
-
+// ui/20-hud.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- HUD ----------
 const WEATHER_ICON = { '맑음': '☀', '흐림': '☁', '비': '☂', '폭풍': '⚡', '눈': '❄' };
 const WEATHER_PIX = { '맑음': 'sun', '흐림': 'cloudy', '비': 'rain', '폭풍': 'storm', '눈': 'snow' };
@@ -4466,7 +4478,7 @@ function msgFace(e) {
   const g = c.getContext('2d'); g.clearRect(0, 0, 32, 32); g.drawImage(pc, 0, 0);
   c.hidden = false; $('#msg-win').classList.add('face');
 }
-
+// ui/30-panels.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- panels ----------
 let panel = null, panelArg = null, panelT = 0;
 function openPanel(kind, arg) { panel = kind; panelArg = arg; renderPanel(true); $('#panel').hidden = false; document.body.classList.add('panel-open'); hint(kind); }
@@ -4672,13 +4684,19 @@ function renderPanel(first) {
     const best = goalsEver(); if (best.size) html += `<p class="dim">모든 세계를 통틀어 이룬 것: ${best.size}/${P.ACH.length}</p>`;
   } else if (panel === 'world') {
     title = '세계';
+    const wtab = panelArg === 'hist' ? 'hist' : 'world';
     const vs = W.vils.filter(v => v.alive);
     const cl = W.climate ? { cold: '추위의 시대', warm: '따뜻한 시대', normal: '고른 날씨' }[W.climate.k] : '';
     html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · ${cl}</p><p class="dim">지금까지 ${W.people.length}명이 태어나거나 찾아왔고, ${W.people.filter(p => !p.alive).length}명이 세상을 떠났다.</p>`;
-    html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
-    html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas><p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
-      <h4>세계 지도</h4><p class="share"><button class="btn sm" data-wmap="1">관계</button><button class="btn sm" data-wmap="2">신앙</button><button class="btn sm" data-wmap="0">땅만</button></p><canvas id="world-map" class="pix" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas><p class="hint">관계: 금빛 점선 교역 · 초록 동맹 · 빨강 전쟁 · 회색 조공. 신앙: 같은 색은 같은 신을 믿는 마을.</p>
+    html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button></div>`;
+    if (wtab === 'hist') {
+      html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas><p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
       <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
+      const named = W.years.filter(y => y.name).slice(-12).reverse();
+      if (named.length) html += `<h4>최근의 해들</h4><p>${named.map(y => `${y.y}년 「${esc(y.name)}」`).join(' · ')}</p>`;
+    } else {
+    html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
+    html += `<h4>세계 지도</h4><p class="share"><button class="btn sm" data-wmap="1">관계</button><button class="btn sm" data-wmap="2">신앙</button><button class="btn sm" data-wmap="0">땅만</button></p><canvas id="world-map" class="pix" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas><p class="hint">관계: 금빛 점선 교역 · 초록 동맹 · 빨강 전쟁 · 회색 조공. 신앙: 같은 색은 같은 신을 믿는 마을.</p>`;
     const clans = (W.clans || []).map(c => [c, P.alive().filter(p => p.clan === c.id).length]).filter(([, n]) => n >= 3).sort((a, b) => (b[0].fame * 3 + b[1]) - (a[0].fame * 3 + a[1])).slice(0, 6);
     if (clans.length) html += `<h4>이름난 가문</h4><p>${clans.map(([c, n]) => `<a href="#" data-clan="${c.id}">${esc(c.name)} 가문</a> <span class="dim">${n}명${c.leaders ? ` · 지도자 ${c.leaders}명` : ''}</span>`).join(' · ')}</p>`;
     const an = (W.animals || []).reduce((a, x) => (a[x.k] = (a[x.k] || 0) + 1, a), {});
@@ -4706,6 +4724,7 @@ function renderPanel(first) {
     if (wars.length) html += `<p class="bad">지금 싸우는 중: ${wars.map(w => `${esc(W.vils.find(v => v.id === w.a)?.name)} ⚔ ${esc(W.vils.find(v => v.id === w.b)?.name)}`).join(', ')}</p>`;
     const gone = W.vils.filter(v => !v.alive); if (gone.length) html += `<p class="dim">사라진 마을: ${gone.map(v => esc(v.name)).join(', ')}</p>`;
     html += timelineHtml();
+    }
   } else if (panel === 'opts') {
     title = '설정';
     const key = store.get('pandora.aikey') || '';
@@ -4722,7 +4741,7 @@ function renderPanel(first) {
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   $('#panel-title').textContent = title; body.innerHTML = html;
-  if (panel === 'world') { popChart(); eraChart(); worldMap(MINI.wmap ?? 1); }
+  if (panel === 'world') { if (panelArg === 'hist') eraChart(); else { popChart(); worldMap(MINI.wmap ?? 1); } }
   if (!first) body.scrollTop = keepScroll;
   if (first && panel === 'chron' && typeof panelArg === 'number') { const el = document.getElementById('ev-' + panelArg); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
@@ -4770,7 +4789,7 @@ function popChart() {
   data.forEach((d, i) => { const x = Math.floor(i / (data.length - 1) * 316) + 2, y = 76 - Math.round(d[1] / max * 70); g.fillRect(x, y, 2, 2); });
   g.fillStyle = '#ffe58a'; g.font = '10px Galmuri11, monospace'; g.fillText(`최대 ${max}명`, 6, 12);
 }
-
+// ui/40-doc-sound-ai.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- documentary mode ----------
 const doc = { on: false, t: 0, id: 0, q: [], shown: new Set() };
 const INTEREST = { fest: 3, mourn: 6, habit: 4, story: 4, listen: 2, hunt: 3, trade: 3, explore: 3, care: 4, gaze: 2, sitwater: 3, hum: 2, pray: 3, mad: 4, steal: 6, play: 1, build: 1 };
@@ -4833,13 +4852,29 @@ function sndInit() {
   const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (freq, type) => { const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = ac.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(master); src.start(); return g; };
   snd.rain = loop(1500, 'lowpass'); snd.wind = loop(320, 'lowpass'); snd.sea = loop(500, 'lowpass');
-  snd.beat = 0; return true;
+  snd.hum = loop(140, 'lowpass');                                     // factories and traffic: a low city murmur
+  // the far future hums a slow chord
+  snd.pad = ac.createGain(); snd.pad.gain.value = 0; snd.pad.connect(master);
+  for (const f of [110, 164.8, 220, 277.2]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = .07 + Math.random() * .05; lg.gain.value = 1.5; l.connect(lg); lg.connect(o.frequency); o.connect(snd.pad); o.start(); l.start(); }
+  snd.beat = 0; snd.dawn = -1; return true;
 }
 function tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
   const ac = snd.ac, t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o.connect(g); g.connect(snd.master); o.start(t); o.stop(t + dur + .02);
+}
+// each age has its own voice: drums and bone flutes, bells and hammers, whistles and engines, horns, soft machines
+const PENTA = [0, 2, 4, 7, 9, 12, 14];
+function eraVoice(e, notes, delay = 0) {
+  const base = [220, 247, 262, 294, 330, 349][e] || 262;
+  notes.forEach((n, i) => {
+    const f = base * Math.pow(2, PENTA[n % PENTA.length] / 12), t = delay + i * (e <= 1 ? .32 : e === 2 ? .26 : .22);
+    if (e <= 1) { tone(f * 2, f * 2 * .98, .42, .035, 'sine', t); tone(f * 4, f * 4, .2, .006, 'sine', t); }          // bone flute
+    else if (e === 2) { tone(f, f * .995, .6, .05, 'triangle', t); tone(f * 2, f * 2, .25, .012, 'sine', t); }        // lute pluck
+    else if (e <= 4) { tone(f, f, .9, .045, 'sine', t); tone(f * 2, f * 2, .5, .015, 'sine', t); tone(f * 3, f * 3, .3, .006, 'sine', t); } // piano-ish
+    else { tone(f, f * 1.003, 1.2, .03, 'sawtooth', t); tone(f * 1.5, f * 1.5, 1.0, .015, 'sine', t + .05); }        // synth
+  });
 }
 function sndStep(dt) {
   if (!snd.on || !snd.ac || !P.W) return;
@@ -4852,8 +4887,23 @@ function sndStep(dt) {
   snd.wind.gain.setTargetAtTime(W.weather === '눈' || W.weather === '폭풍' ? .18 : W.active.ash ? .1 : .03, now, .8);
   let sea = 0; for (let dy = -6; dy <= 6; dy += 3) for (let dx = -8; dx <= 8; dx += 4) { const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < P.MAP_W && y < P.MAP_H && W.tile[y * P.MAP_W + x] === 0) sea++; }
   snd.sea.gain.setTargetAtTime(Math.min(.12, sea * .02) * (.7 + .3 * Math.sin(now * .7)), now, .4);
+  // which age is the place the camera looks at living in?
+  let near = null, nd = 1e9; for (const v of W.vils) if (v.alive) { const d = Math.abs(v.x - cx) + Math.abs(v.y - cy); if (d < nd) { nd = d; near = v; } }
+  const e = near && nd < 22 ? P.ERAS.indexOf(Art.eraOf(near, P)) : -1, big = near ? P.members(near).length : 0, day_ = h >= 6 && h < 20;
+  snd.hum.gain.setTargetAtTime(e >= 3 && !paused ? Math.min(.09, big * .0012) * (e >= 5 ? .4 : day_ ? 1 : .5) : 0, now, 1.2);
+  snd.pad.gain.setTargetAtTime(e >= 5 && !paused ? .018 : 0, now, 2);
   if (paused || funeral) return;
   const k = dt / 1000, wet = W.weather === '비' || W.weather === '폭풍';
+  // a short phrase at first light, in the voice of the age
+  const dd = P.day(); if (h >= 6 && h < 6.6 && snd.dawn !== dd && e >= 0) { snd.dawn = dd; const n0 = Math.floor(Math.random() * 3); eraVoice(e, [n0, n0 + 2, n0 + 1, n0 + 4, n0 + 3].slice(0, e >= 3 ? 5 : 4)); }
+  if (e >= 0 && day_ && !wet) {
+    if (e <= 1 && Math.random() < k * .05) for (let i = 0; i < 4; i++) tone(90, 50, .25, .12, 'sine', i * .42 + (i % 2) * .1);                     // far drums
+    if (e === 2 && Math.random() < k * .25) tone(1800, 1700, .08, .02, 'square');                                                              // a smith's hammer
+    if (e === 2 && Math.abs(h - 12) < .05 && Math.random() < k * 6) { for (let i = 0; i < 3; i++) { tone(523, 520, 2.2, .05, 'sine', i * 1.1); tone(1310, 1300, 1.4, .015, 'sine', i * 1.1); } } // noon bells
+    if (e >= 3 && W.railT && Math.random() < k * .03) { let rail = false; for (let dy = -8; dy <= 8 && !rail; dy += 2) for (let dx = -10; dx <= 10; dx += 2) { const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < P.MAP_W && y < P.MAP_H && W.railT[y * P.MAP_W + x]) { rail = true; break; } } if (rail) { tone(660, 660, .5, .05, 'triangle'); tone(784, 784, .9, .05, 'triangle', .45); } } // whistle
+    if (e === 4 && Math.random() < k * .04) tone(420, 410, .3, .03, 'square');                                                                // a horn in the street
+    if (e >= 5 && Math.random() < k * .15) tone(1800 + Math.random() * 1600, 2400 + Math.random() * 1200, .06, .01, 'sine');                 // soft machine chirps
+  }
   if (h >= 5 && h < 18.5 && s !== 3 && !wet && Math.random() < k * (h < 8 ? 1.4 : .5)) { const f = 2200 + Math.random() * 1600, n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(f, f * (1.2 + Math.random() * .4), .07, .05, 'sine', i * .11); }
   if ((h >= 20 || h < 4.5) && (s === 1 || s === 2) && Math.random() < k * 2.2) for (let i = 0; i < 3; i++) tone(4300, 4200, .025, .012, 'square', i * .05);
   if ((h >= 21 || h < 4) && Math.random() < k * .03 && W.animals?.some(a => a.k === 'wolf')) { tone(420, 620, .5, .05, 'sine'); tone(620, 380, 1.2, .05, 'sine', .5); }
@@ -4915,7 +4965,7 @@ async function aiRun(kind, id, btn) {
     renderPanel(false);
   } catch (err) { if (btn) { btn.disabled = false; btn.textContent = '✦ 실패: ' + String(err.message || err).slice(0, 40); } }
 }
-
+// ui/50-saves.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- timelines: save points & parallel worlds ----------
 function slots() { try { return JSON.parse(store.get('pandora.slots') || '[]'); } catch { return []; } }
 function timelineHtml() {
@@ -4977,8 +5027,7 @@ function newWorld(seed, teller) {
 let lastSaveDay = -1;
 let lastSaveAt = 0;
 function autosave() { if (P.W) { store.set('pandora.auto', pack(P.serialize())); lastSaveDay = P.day(); lastSaveAt = performance.now(); } }
-
-// ---------- main loop ----------
+// ui/60-share.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- sharing: a picture card, a book of the world's history, a link to the same land ----------
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 const worldLink = () => `${location.href.split('#')[0]}#seed=${P.W.seed}&tel=${P.W.teller || 'classic'}`;
@@ -5064,6 +5113,7 @@ function hint(k) {
   if (seen[k] || !HINTS[k] || store.get('pandora.tips') !== 'done') return;
   seen[k] = 1; store.set('pandora.hints', JSON.stringify(seen)); toast(HINTS[k]);
 }
+// ui/70-history.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- clan genealogy: the house as a tree, roots at the top ----------
 function clanTree(c) {
   const W = P.W, M = W.people.filter(p => p.clan === c.id); if (!M.length) return '<p class="dim">남은 기록이 없습니다.</p>';
@@ -5106,6 +5156,7 @@ function lifeLine(p) {
   svg += `<text x="${W0 - 8}" y="42" font-size="9" text-anchor="end" fill="#9aa0c8">${p.alive ? '지금' : '떠남'} ${yrs}세</text>`;
   return `<svg class="lifeline" width="100%" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="생애 연표">${svg}</svg>`;
 }
+// ui/80-maps-loop.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- history replay: the world's years as a short film over today's land ----------
 const ERA_DOT = ['#c8a070', '#e8c060', '#a0b0d0', '#e07050', '#60c0f0', '#80f0f8'];
 const EV_MARK = { myth: ['#d0b0ff', '✧'], merge: ['#9ae0ff', '∞'], wildfire: ['#ff7a3a', '♨'], 'famine-end': ['#9ae06a', '✿'], coup: ['#ff8ab0', '♛'], annex: ['#c0a0a0', '⚑'], prophecy: ['#d0b0ff', '✧'], wanderer: ['#c8ccf0', '➜'], migrate: ['#8ad0ff', '➜'], war: ['#ff5a4a', '⚔'], battle: ['#ff5a4a', '⚔'], raid: ['#ff8a4a', '⚔'], plague: ['#9ae06a', '☠'], famine: ['#e0b04a', '☠'], drought: ['#e0b04a', '☀'], flood: ['#5ab0ff', '≈'], found: ['#7ad0ff', '⌂'], era: ['#ffe58a', '★'], tech: ['#ffe58a', '✦'], discover: ['#ffe58a', '✦'], hero: ['#ffd0f0', '♛'], leader: ['#ffd0f0', '♛'], volcano: ['#ff7a3a', '▲'], fall: ['#c0a0a0', '✕'], ruin: ['#c0a0a0', '✕'], peace: ['#9ae0ff', '☮'], pact: ['#9ae0ff', '☮'], smog: ['#a0a0a0', '☁'], clan: ['#f0c0ff', '♥'] };
@@ -5233,6 +5284,7 @@ document.addEventListener('click', (e) => {
   centerOn(Math.floor(x), Math.floor(y)); cam.follow = false;
 });
 let drawMs = 6;
+// ---------- main loop ----------
 function frame(now) {
   const dt = Math.min(100, now - last); last = now;
   if (running && P.W) {
@@ -5249,7 +5301,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function setSpeed(s) { speed = s; document.querySelectorAll('#speed-win button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
-
+// ui/90-input.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- input ----------
 const pointers = new Map(); let drag = null, pinch = null;
 view.addEventListener('pointerdown', (e) => {
@@ -5282,7 +5334,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -5304,6 +5356,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.follow) { const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
   else if (a.dataset.goto) { if (doc.on) setDoc(false); const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }
   else if (a.dataset.chron) { panelArg = a.dataset.chron; renderPanel(true); }
+  else if (a.dataset.wtab) { panelArg = a.dataset.wtab; renderPanel(true); }
   else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }
   else if (a.dataset.branch !== undefined) branchSlot(+a.dataset.branch);
   else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
@@ -5330,7 +5383,7 @@ document.addEventListener('keydown', (e) => {
 addEventListener('resize', () => { resize(); clampCam(); });
 // only a world that was actually started is saved; the quiet world behind the title screen must never overwrite the player's save
 document.addEventListener('visibilitychange', () => { if (document.hidden && running) autosave(); });
-
+// ui/99-title.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- title screen ----------
 function start(mode) {
   const teller = document.querySelector('#title [data-tel].on')?.dataset.tel || 'classic';

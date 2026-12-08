@@ -1,0 +1,79 @@
+// ui/20-hud.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
+// ---------- HUD ----------
+const WEATHER_ICON = { '맑음': '☀', '흐림': '☁', '비': '☂', '폭풍': '⚡', '눈': '❄' };
+const WEATHER_PIX = { '맑음': 'sun', '흐림': 'cloudy', '비': 'rain', '폭풍': 'storm', '눈': 'snow' };
+const cityLit = (v) => !!v && v.alive && P.ERAS.indexOf(Art.eraOf(v, P)) >= 3;
+function topEra() { let best = 0; for (const v of P.W.vils) if (v.alive) best = Math.max(best, P.ERAS.indexOf(Art.eraOf(v, P))); return P.ERAS[best]; }
+let hudT = 0;
+function hud() {
+  const W = P.W, d = P.day(), h = P.hour();
+  $('#d-date').textContent = P.dateStr(d);
+  $('#d-time').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  const wIcon = Art.iconURL(WEATHER_PIX[W.weather]), wText = `${W.weather}${(W.smog || 0) >= 40 ? ' · 매연' : ''}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}${W.active.ash ? ' · 잿빛 하늘' : ''}${W.climate && W.climate.k !== 'normal' ? (W.climate.k === 'cold' ? ' · 추위의 시대' : ' · 따뜻한 시대') : ''}`;
+  const wEl = $('#d-weather'); if (wEl.dataset.k !== W.weather + wText + !!wIcon) { wEl.dataset.k = W.weather + wText + !!wIcon; wEl.innerHTML = (wIcon ? `<img class="pix ico" src="${wIcon}" alt="">` : (WEATHER_ICON[W.weather] || '') + ' ') + esc(wText); }
+  const sp = P.spotlight(), spEl = $('#d-spot');
+  if (spEl) { const k = sp ? sp.id + '|' + d : ''; if (spEl.dataset.k !== k) { spEl.dataset.k = k; spEl.hidden = !sp; if (sp) { spEl.dataset.spot = sp.id; const u = Art.portraitURL(sp, P); spEl.innerHTML = `${u ? `<img class="pix" src="${u}" width="24" height="24" alt="">` : ''}<span>오늘의 인물 · <b>${esc(sp.nick ? sp.nick + ' ' : '')}${esc(sp.name)}</b></span>`; } } }
+  $('#d-pop').textContent = `${P.ERA_NAMES[topEra()]} 시대 · 인구 ${P.alive().length} · 마을 ${W.vils.filter(v => v.alive).length}${W.branch > 1 ? ` · 평행세계 #${W.branch}` : ''}`;
+}
+
+// ---------- message window (typewriter) ----------
+const msgQ = [];
+let msgCur = null, msgPos = 0, msgHold = 0, msgTimer = 0;
+// a new age: one full-screen title card, the way old RPGs opened a new chapter
+const CH_NO = { ancient: '제2장', medieval: '제3장', industrial: '제4장', modern: '제5장', future: '제6장' };
+function chapter(e) {
+  const el = $('#chapter'); if (!el) return;
+  el.querySelector('small').textContent = CH_NO[e.era] || '';
+  el.querySelector('b').textContent = `${P.ERA_NAMES[e.era]} 시대`;
+  el.querySelector('p').textContent = e.text.replace(/^[^.]*\.\s*/, '');
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(chapter.t); chapter.t = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 4200);
+}
+const MOMENTS = new Set(['chapter', 'city', 'rail', 'vote', 'knight', 'merge', 'strike', 'miracle', 'clan', 'war', 'end']);
+const aiAutoQ = []; let aiAutoBusy = false, aiAutoLast = 0;
+function aiAutoStep() {
+  if (aiAutoBusy || !aiAutoQ.length || store.get('pandora.aiauto') !== '1' || !store.get('pandora.aikey') || performance.now() - aiAutoLast < 20000) return;
+  const id = aiAutoQ.shift(); if (P.W.ai && P.W.ai['moment' + id]) return;
+  aiAutoBusy = true; aiAutoLast = performance.now();
+  aiRun('moment', id, null).finally(() => { aiAutoBusy = false; const e = P.eventById(id), t = P.W.ai && P.W.ai['moment' + id]; if (e && t) msgQ.unshift({ ...e, text: '✦ ' + t, imp: 2 }); });
+}
+function feed() {
+  aiAutoStep();
+  const f = P.ephemeral.feed; if (!f.length) return;
+  for (const e of f) { if (e.type === 'chapter' && e.era) chapter(e);
+    if (e.imp >= 3 && MOMENTS.has(e.type) && aiAutoQ.length < 4) aiAutoQ.push(e.id);
+    if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
+  f.length = 0;
+  while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
+}
+function msgStep(dt) {
+  if (!msgCur) {
+    if (!msgQ.length) return;
+    msgCur = msgQ.shift(); msgPos = 0; msgHold = 0;
+    $('#msg-date').textContent = P.dateStr(msgCur.d);
+    msgFace(msgCur);
+    $('#msg-win').dataset.ev = msgCur.id; $('#msg-win').classList.toggle('big', msgCur.imp >= 3);
+  }
+  const txt = msgCur.text;
+  if (msgPos < txt.length) {
+    msgTimer += dt; const step = 28;
+    while (msgTimer > step && msgPos < txt.length) { msgTimer -= step; msgPos++; }
+    $('#msg-text').textContent = txt.slice(0, msgPos);
+    $('#msg-win').classList.remove('done');
+  } else {
+    $('#msg-win').classList.add('done');
+    msgHold += dt;
+    const hold = msgQ.length ? 1600 : 4000;
+    if (msgHold > hold) msgCur = null;
+  }
+}
+
+const EVENT_MOOD = { death: 'sad', famine: 'sad', plague: 'sick', raid: 'angry', tech: 'happy', era: 'happy', heart: 'happy', leader: 'happy', discover: 'happy', found: 'happy', birth: 'happy', build: 'happy', wed: 'happy', marry: 'happy' };
+function msgFace(e) {
+  const c = $('#msg-face'); if (!c) return;
+  const p = e.who && e.who.length ? P.byId(e.who[0]) : null;
+  const pc = p ? Art.portraitCanvasOf(p, P, EVENT_MOOD[e.type] || 'normal') : null;
+  if (!pc) { c.hidden = true; $('#msg-win').classList.remove('face'); return; }
+  const g = c.getContext('2d'); g.clearRect(0, 0, 32, 32); g.drawImage(pc, 0, 0);
+  c.hidden = false; $('#msg-win').classList.add('face');
+}

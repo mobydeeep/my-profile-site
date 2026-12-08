@@ -707,8 +707,9 @@ function finishAct(p) {
       if (sc > 70 && far && !W.sites.some(s => dist(s.x, s.y, a.tx, a.ty) < 8)) {
         const s = { id: ++W.sid, x: a.tx, y: a.ty, score: Math.round(sc), by: p.id, d: day(), taken: false };
         W.sites.push(s); p.news.push(s.id);
-        const dw = dirWord(a.tx - v.x, a.ty - v.y);
-        addEvent('discover', `탐험가 ${이가(p.name)} ${dw}쪽에서 살기 좋은 땅을 발견했다.`, { imp: 2, who: [p.id], v: v.id, x: a.tx, y: a.ty });
+        const dw = dirWord(a.tx - v.x, a.ty - v.y), again = p.lastFind != null && day() - p.lastFind < DPS;
+        p.lastFind = day();
+        addEvent('discover', again ? `탐험가 ${이가(p.name)} ${dw}쪽에서도 살기 좋은 땅을 한 곳 더 찾았다.` : `탐험가 ${이가(p.name)} ${dw}쪽에서 살기 좋은 땅을 발견했다.`, { imp: again ? 1 : 2, who: [p.id], v: v.id, x: a.tx, y: a.ty });
         life(p, `${dw}쪽에서 살기 좋은 새 땅을 발견함`); remember(p, `${dw}쪽에 살기 좋은 땅이 있다`, 3); emote(p, '!');
       }
       break;
@@ -739,7 +740,7 @@ function completeBuild(v, q, p) {
     addEvent('build', `${v.name}에 ${fam[0] ? fam[0].name + ' 가족의 ' : ''}${q.type === 'hut' ? '움막' : '집'}이 지어졌다.`, { imp: 1, who: [p.id], v: v.id, x: q.x, y: q.y });
   } else if (q.type === 'fire') addEvent('build', `${v.name} 한가운데 모닥불이 지펴졌다. 밤에도 마을이 밝다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
   else if (q.type === 'granary') addEvent('build', `${v.name}에 곡물 창고가 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
-  else if (q.type === 'shrine') { const m = W.myths.find(x => x.id === v.faith); addEvent('build', `${v.name}에 ${m ? `'${m.name}'을 모시는 ` : ''}작은 사당이 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y }); }
+  else if (q.type === 'shrine') { const m = W.myths.find(x => x.id === v.faith); addEvent('build', `${v.name}에 ${m ? `'${m.name}'${josa(m.name, '을', '를')} 모시는 ` : ''}작은 사당이 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y }); }
   else if (LANDMARK_NAMES[q.type]) addEvent('build', `${v.name}에 ${LANDMARK_NAMES[q.type]}${josa(LANDMARK_NAMES[q.type], '이', '가')} 우뚝 섰다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
 }
 
@@ -770,6 +771,10 @@ function interact(a, b) {
 }
 const PLACES = ['물가에서', '모닥불 곁에서', '들꽃 핀 언덕에서', '나무 그늘 아래서', '해 지는 들판에서'];
 function heartEvent(a, b, lvl) {
+  // the same moment is felt from both sides; tell it once
+  a.hearted = a.hearted || {}; b.hearted = b.hearted || {};
+  if ((a.hearted[b.id] || 0) >= lvl || (b.hearted[a.id] || 0) >= lvl) return;
+  a.hearted[b.id] = lvl; b.hearted[a.id] = lvl;
   const place = has(vilOf(a), 'fire') ? pick(PLACES) : pick(PLACES.filter(x => !x.includes('모닥불')));
   const text = lvl === 2 ? `♥ ${과와(a.name)} ${b.name}, ${place} 오래 이야기를 나누며 가까워졌다.` : `♥♥ ${과와(a.name)} ${b.name}, ${place} 서로에게 가장 소중한 사람이 되었다.`;
   addEvent('heart', text, { imp: 2, who: [a.id, b.id], v: a.vil, x: a.x, y: a.y });
@@ -1387,8 +1392,8 @@ function relation(a, b) {
     r += g.amt * f;
   }
   // shared belief draws people together; a rival one keeps them wary (less so in ages that care less)
-  if (a.faith >= 0 && b.faith >= 0) r += a.faith === b.faith ? 10 : (eraIdx(a) >= 4 ? -2 : -7);
-  if (a.idea && b.idea) r += a.idea === b.idea ? 8 : IDEAS[a.idea].vs === b.idea ? -12 : 0;
+  if (a.faith >= 0 && b.faith >= 0) r += a.faith === b.faith ? 10 : (eraIdx(a) >= 4 ? -1 : -3);
+  if (a.idea && b.idea) r += a.idea === b.idea ? 8 : IDEAS[a.idea].vs === b.idea ? -6 : 0;
   return Math.max(-100, Math.min(100, r));
 }
 function famineDay(v, m) {
@@ -1660,7 +1665,7 @@ function namePlace(x, y, kind, o = {}, ev) {
   if (W.places.some(pl => pl.name === name)) return null;
   const pl = { id: W.places.length + 1, x, y, name, d: day(), ev: ev ? ev.id : 0 };
   W.places.push(pl);
-  addEvent('place', `그 뒤로 사람들은 그곳을 '${name}'이라 불렀다.`, { imp: 2, causes: ev ? [ev.id] : [], x, y });
+  addEvent('place', `그 뒤로 사람들은 그곳을 '${name}'${josa(name, '이라', '라')} 불렀다.`, { imp: 2, causes: ev ? [ev.id] : [], x, y });
   return pl;
 }
 
@@ -2216,7 +2221,7 @@ function makeMyth(v, domain, ev, founder) {
   const e = addEvent('myth', `${m.story} 그때부터 ${m.taboo.text}.`, { imp: 3, who: founder ? [founder.id] : [], v: v.id, causes: ev ? [ev.id] : [], x: v.x, y: v.y });
   if (old) {
     old.believers = old.believers.filter(x => x !== v.id);
-    for (const o of W.vils) if (o.alive && o !== v && o.faith === old.id) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'을 믿기 시작하자, ${o.name} 사람들이 등을 돌렸다.`, { imp: 2, v: o.id, causes: [e.id] }); }
+    for (const o of W.vils) if (o.alive && o !== v && o.faith === old.id) { o.base[v.id] = (o.base[v.id] || 0) - 15; v.base[o.id] = (v.base[o.id] || 0) - 10; addEvent('schism', `${이가(v.name)} '${old.name}' 대신 '${name}'${josa(name, '을', '를')} 믿기 시작하자, ${o.name} 사람들이 등을 돌렸다.`, { imp: 2, v: o.id, causes: [e.id] }); }
   }
   if (!v.queue.some(q => q.type === 'shrine') && !W.blds.some(b => b.vil === v.id && b.type === 'shrine')) { const sp = freeSpot(v, 2, 5); if (sp) v.queue.push({ qid: ++W.bid * 1000, type: 'shrine', x: sp[0], y: sp[1], wood: 4, stone: has(v, 'tools') ? 3 : 0, need: 26, prog: 0 }); }
   return m;
@@ -2394,7 +2399,7 @@ function diploDay() {
     for (const b of vs) {
       if (a === b || warOf(a, b) || pactOf(a, b) || truceOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
       const pa = members(a).length, pb = members(b).length;
-      if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool('war' + a.id, 6)) {
+      if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool("war" + a.id, 6)) {
         W.cool['war' + a.id] = day();
         const e = addEvent('war', `${이가(a.name)} ${b.name}에 싸움을 걸었다. 오랜 원한이 끝내 칼끝이 되었다.`, { imp: 3, v: a.id, causes: a.grudges.filter(g => g.vs === b.id).slice(-1).map(() => 0), x: b.x, y: b.y });
         W.wars.push({ a: a.id, b: b.id, d: day(), ev: e.id, battles: 0, over: false });
@@ -2602,7 +2607,7 @@ function mergeInto(big, small) {
 }
 // people gone for sixty years leave the save unless someone still tells their story
 function pruneDead() {
-  const gone = day() - DPY * 60; if (gone <= 0) return;
+  const gone = day() - DPY * 40; if (gone <= 0) return;
   const keep = new Set();
   for (const e of W.events) if (e.who) for (const id of e.who) keep.add(id);
   for (const x of W.prophecies) keep.add(x.pid);
@@ -2611,6 +2616,13 @@ function pruneDead() {
   const before = W.people.length;
   W.people = W.people.filter(p => p.alive || p.died >= gone || keep.has(p.id) || p.nick || p.rare);
   if (W.people.length !== before) { idN = -1; bump(); }
+  // the dead keep what their window shows (life, story, last diary pages, closest ties); the rest of their mind can go
+  for (const p of W.people) if (!p.alive && !p.slim && day() - p.died > DPY) {
+    p.mem = []; p.news = []; p.thoughts = []; p.heard = []; p.act = null; p.path = null;
+    if (p.diary && p.diary.length > 8) p.diary = p.diary.slice(-8);
+    p.rel = Object.fromEntries(Object.entries(p.rel).sort((a, b) => b[1] - a[1]).slice(0, 4));
+    p.slim = 1;
+  }
 }
 
 // ---------- ruins ----------

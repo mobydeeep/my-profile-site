@@ -1,0 +1,167 @@
+// ui/10-draw.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
+// ---------- drawing ----------
+function personTool(p) {
+  const a = p.act; if (!a) return '';
+  if (a.type === 'hunt') return 'spear';
+  if (a.at && a.work > 0) return { chop: 'axe', farm: 'hoe', build: 'hammer', fish: 'rod', forage: 'basket', quarry: 'hammer' }[a.type] || '';
+  if (p.inv.food >= 1) return 'basket'; if (p.inv.wood >= 1) return 'wood';
+  return '';
+}
+function draw(t) {
+  const W = P.W; if (!W) return;
+  flushDirty();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#2b5aa6'; ctx.fillRect(0, 0, view.width, view.height);
+  if (sel && cam.follow) { const p = P.byId(sel); if (p && p.alive) { const fr = Math.min(1, acc); cam.x += ((p.fx + (p.x - p.fx) * fr) * S + 8 - cam.x) * .15; cam.y += ((p.fy + (p.y - p.fy) * fr) * S + 8 - cam.y) * .15; clampCam(); } }
+  const k = cam.z * dpr, ox = Math.round(view.width / 2 - cam.x * k), oy = Math.round(view.height / 2 - cam.y * k);
+  ctx.setTransform(k, 0, 0, k, ox, oy);
+  ctx.drawImage(terrain, 0, 0);
+  // visible window in tiles
+  const [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(VW, VH);
+  const tx0 = Math.max(0, Math.floor(x0 / S) - 1), ty0 = Math.max(0, Math.floor(y0 / S) - 1), tx1 = Math.min(P.MAP_W - 1, Math.ceil(x1 / S) + 1), ty1 = Math.min(P.MAP_H - 1, Math.ceil(y1 / S) + 2);
+  // water sparkle
+  const ft = Math.floor(t / 400);
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    const i = y * P.MAP_W + x; if (W.tile[i] > 1) continue;
+    const h = Art.hash(i * 3 + ft); if (h % 7) continue;
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x * S + (h >> 3) % 13, y * S + (h >> 7) % 14, 2, 1);
+  }
+  // smoke and glow over burning mountains
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    if (W.tile[y * P.MAP_W + x] !== P.T.VOLCANO) continue;
+    const hot = W.active.eruption && Math.abs(W.active.eruption.x - x) + Math.abs(W.active.eruption.y - y) < 2;
+    for (let k = 0; k < (hot ? 7 : 3); k++) {
+      const ph = ((t / (hot ? 18 : 40) + k * 37) % 100) / 100, sx = x * S + 8 + Math.sin(ph * 6 + k) * 3 + ph * 6, sy = y * S + 1 - ph * (hot ? 40 : 22), r = 1 + ph * (hot ? 5 : 3);
+      ctx.fillStyle = hot && k % 2 ? `rgba(255,140,60,${.7 * (1 - ph)})` : `rgba(${hot ? 70 : 150},${hot ? 60 : 146},${hot ? 64 : 150},${.6 * (1 - ph)})`;
+      ctx.fillRect(Math.round(sx - r), Math.round(sy - r), Math.round(r * 2), Math.round(r * 2));
+    }
+  }
+  // objects sorted by depth
+  const night = P.isNight(), objs = [];
+  for (const b of W.blds) if (b.x >= tx0 - 2 && b.x <= tx1 + 2 && b.y >= ty0 && b.y <= ty1 + 6) objs.push([b.y + .1, 'b', b]);
+  for (const v of W.vils) if (v.alive && v.x >= tx0 - 2 && v.x <= tx1 + 2 && v.y >= ty0 - 2 && v.y <= ty1 + 2) objs.push([v.y, 'v', v]);
+  const fr = Math.min(1, acc);
+  for (const a of W.animals || []) if (a.x >= tx0 - 1 && a.x <= tx1 + 1 && a.y >= ty0 - 1 && a.y <= ty1 + 1) objs.push([a.fy + (a.y - a.fy) * fr + .15, 'a', a]);
+  for (const sp of W.saplings || []) { const x = sp.i % P.MAP_W, y = (sp.i / P.MAP_W) | 0; if (W.tile[sp.i] === 3 && x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1) objs.push([y, 's', [x, y]]); }
+  const bmap = new Map(); for (const b of W.blds) bmap.set(b.id, b);
+  for (const p of P.alive()) {
+    if (p.x < tx0 - 1 || p.x > tx1 + 1 || p.y < ty0 - 1 || p.y > ty1 + 1) continue;
+    if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = bmap.get(p.home); if (h && h.x === p.x && h.y === p.y) continue; }
+    objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
+  }
+  // trains: an engine and two cars along the line
+  for (const r of W.rails || []) {
+    if (!r.done) continue;
+    const end = r.path.length - 1, head = Math.max(0, Math.min(end, r.t + r.dir * .16 * fr));
+    for (let k = 0; k < 3; k++) {
+      const tt = head - r.dir * k * 1.05; if (tt < 0 || tt > end) continue;
+      const i0 = Math.floor(tt), i1 = Math.min(end, i0 + 1), f = tt - i0, a0 = r.path[i0], a1 = r.path[i1];
+      const x = (a0 % P.MAP_W) * (1 - f) + (a1 % P.MAP_W) * f, y = ((a0 / P.MAP_W) | 0) * (1 - f) + ((a1 / P.MAP_W) | 0) * f;
+      if (x < tx0 - 1 || x > tx1 + 1 || y < ty0 - 1 || y > ty1 + 1) continue;
+      const nb = r.path[Math.min(end, i0 + 1)] === a0 ? r.path[Math.max(0, i0 - 1)] : r.path[Math.min(end, i0 + 1)];
+      const horiz = Math.abs((nb % P.MAP_W) - (a0 % P.MAP_W)) >= Math.abs(((nb / P.MAP_W) | 0) - ((a0 / P.MAP_W) | 0));
+      objs.push([y + .12, 't', { x, y, k, horiz, r }]);
+    }
+  }
+  objs.sort((a, b) => a[0] - b[0]);
+  const vilMap = new Map(W.vils.map(v => [v.id, v]));
+  const occupied = new Set(); if (night) for (const p of P.alive()) if (p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
+  for (const [, kind, o] of objs) {
+    if (kind === 'b') {
+      const v = vilMap.get(o.vil);
+      Art.buildingAny(ctx, o, v, P, o.x * S, o.y * S, Math.floor(t / 140), night && o.type !== 'fire' && (occupied.has(o.id) || o.type === 'shrine' || cityLit(v)));
+    } else if (kind === 'a') {
+      const a = o, wx = (a.fx + (a.x - a.fx) * fr) * S, wy = (a.fy + (a.y - a.fy) * fr) * S, mv = a.fx !== a.x || a.fy !== a.y;
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(wx + 4, wy + 14, 8, 2);
+      ctx.drawImage(Art.animalSprite(a.k, a.dir, mv ? Math.floor(t / 180) % 2 : 0), Math.round(wx), Math.round(wy - 2));
+    } else if (kind === 's') {
+      Art.sapling(ctx, o[0] * S, o[1] * S);
+    } else if (kind === 't') {
+      const va = vilMap.get(o.r.a), vb = vilMap.get(o.r.b);
+      const era = Math.max(P.ERAS.indexOf(Art.eraOf(va, P)), P.ERAS.indexOf(Art.eraOf(vb, P)));
+      Art.trainCar(ctx, o.x * S, o.y * S, o.k, o.horiz, era, t);
+    } else if (kind === 'v') {
+      Art.stock(ctx, o, o.x * S, o.y * S); Art.banner(ctx, o, o.x * S, o.y * S - 4, t);
+    } else {
+      const p = o, wx = (p.fx + (p.x - p.fx) * fr) * S, wy = (p.fy + (p.y - p.fy) * fr) * S;
+      const moving = p.fx !== p.x || p.fy !== p.y, working = p.act && p.act.at && p.act.work > 0 && p.act.type !== 'sleep' && p.act.type !== 'eat';
+      const frame = moving ? 1 + (Math.floor(t / 160) % 2) : working ? (Math.floor(t / 220) % 2) : 0;
+      if (p.id === sel) { ctx.fillStyle = 'rgba(255,230,90,.85)'; ctx.fillRect(wx + 3, wy + 15, 10, 1); ctx.fillRect(wx + 2, wy + 14, 1, 1); ctx.fillRect(wx + 13, wy + 14, 1, 1); }
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(wx + 4, wy + 14, 8, 2);
+      const fv = p.act && p.act.type === 'fest' && p.act.at ? P.vilOf(p)?.fest : null;
+      const dance = !!fv && fv.k !== 'funeral' && fv.k !== 'rain';
+      const bounce = dance ? (Math.floor(t / 200 + p.id) % 2) * 2 : 0;
+      const dfr = dance ? 1 + Math.floor(t / 260 + p.id) % 2 : frame;
+      if (p.dog) { ctx.drawImage(Art.animalSprite('dog', p.dir === 1 ? 1 : 2, moving ? Math.floor(t / 150) % 2 : 0), Math.round(wx + (p.dir === 1 ? 9 : -9)), Math.round(wy + 2)); }
+      const spr = Art.personSpriteAny(p, P, dfr, personTool(p), moving || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce;
+      ctx.drawImage(spr, Math.round(wx), top);
+      if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
+      else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }
+    }
+  }
+  // night: darkness with warm light around fires and lived-in houses
+  const h = P.hour(), ecl = W.eclipse && W.tick >= W.eclipse.t0 && W.tick <= W.eclipse.t1;
+  const dark = Math.max(h >= 20 || h < 6 ? (h >= 21.5 || h < 4.5 ? .62 : .38) : h >= 18.5 ? .18 : h < 7 ? .2 : 0, ecl ? .58 : 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (dark > 0) {
+    if (!draw.light) draw.light = Art.canvas(1, 1);
+    const L = draw.light; if (L.width !== view.width || L.height !== view.height) { L.width = view.width; L.height = view.height; }
+    const g = L.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, L.width, L.height);
+    g.fillStyle = `rgba(10,14,46,${dark})`; g.fillRect(0, 0, L.width, L.height);
+    g.globalCompositeOperation = 'destination-out';
+    const glow = (wx, wy, r, a) => { const sx = ox + wx * k, sy = oy + wy * k, rr = r * k; const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); };
+    for (const b of W.blds) {
+      if (b.x < tx0 - 3 || b.x > tx1 + 3 || b.y < ty0 - 3 || b.y > ty1 + 6) continue;
+      if (b.type === 'fire') glow(b.x * S + 8, b.y * S + 9, cityLit(vilMap.get(b.vil)) ? 30 : 46 + Math.sin(t / 120) * 3, .95);
+      else if (occupied.has(b.id) || cityLit(vilMap.get(b.vil))) glow(b.x * S + 8, b.y * S + 6, b.type === 'house' || b.type === 'hut' ? 18 : 30, .8);
+    }
+    // street lamps along the roads of industrial-age towns and later
+    const lamps = W.vils.filter(cityLit);
+    if (lamps.length && W.road) for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      const i = y * P.MAP_W + x; if (!W.road[i] || ((x * 7 + y * 13) % 5)) continue;
+      if (lamps.some(v => Math.abs(v.x - x) + Math.abs(v.y - y) <= 14)) glow(x * S + 8, y * S + 8, 22, .75);
+    }
+    ctx.drawImage(L, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of W.blds) if (b.type === 'fire') { const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S + 9) * k, rr = 30 * k; const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, `rgba(255,150,60,${.25 * dark})`); gr.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = gr; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (W.active.ash) { ctx.fillStyle = 'rgba(120,110,100,.22)'; ctx.fillRect(0, 0, view.width, view.height); }
+  if ((W.smog || 0) > 15) { ctx.fillStyle = `rgba(110,104,96,${Math.min(.3, (W.smog - 15) / 250)})`; ctx.fillRect(0, 0, view.width, view.height); }
+  if (W.comet && dark > .3) {
+    const cx = view.width * .78, cy = view.height * .16, L = 90 * dpr;
+    const gr = ctx.createLinearGradient(cx, cy, cx - L, cy - L * .45); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(160,200,255,0)');
+    ctx.strokeStyle = gr; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - L, cy - L * .45); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2 * dpr, cy - 2 * dpr, 4 * dpr, 4 * dpr);
+  }
+  // weather
+  const wthr = W.weather;
+  if (wthr === '비' || wthr === '폭풍' || wthr === '눈') {
+    const n = wthr === '눈' ? 70 : wthr === '폭풍' ? 160 : 90;
+    for (let i = 0; i < n; i++) {
+      const hh = Art.hash(i * 7919), sp = wthr === '눈' ? .03 : .5;
+      const x = ((hh % 1000) / 1000 * VW + (wthr === '눈' ? Math.sin(t / 900 + i) * 12 : -t * .12)) % VW, y = (((hh >> 10) % 1000) / 1000 * VH + t * sp) % VH;
+      const X = ((x % VW) + VW) % VW * dpr, Y = y * dpr;
+      if (wthr === '눈') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(X, Y, 2 * dpr, 2 * dpr); }
+      else { ctx.fillStyle = 'rgba(190,215,255,.55)'; ctx.fillRect(X, Y, 1 * dpr, 6 * dpr); }
+    }
+    if (wthr === '폭풍' && Math.floor(t / 90) % 53 === 0) { ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, 0, view.width, view.height); }
+  }
+  // labels
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
+  const label = (text, wx, wy, color = '#fff') => {
+    const sx = ox + wx * k, sy = oy + wy * k; const w = ctx.measureText(text).width + 8 * dpr;
+    ctx.fillStyle = 'rgba(8,12,32,.78)'; ctx.fillRect(sx - w / 2, sy - 15 * dpr, w, 15 * dpr);
+    ctx.fillStyle = color; ctx.fillText(text, sx, sy - 2 * dpr);
+  };
+  if (cam.z >= 2) {
+    ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
+    for (const pl of W.places || []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
+    for (const r of W.ruins || []) { const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S - 2) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
+    ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
+  }
+  for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
+  if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
+  if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
+}

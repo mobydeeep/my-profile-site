@@ -1,0 +1,82 @@
+// ui/90-input.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
+// ---------- input ----------
+const pointers = new Map(); let drag = null, pinch = null;
+view.addEventListener('pointerdown', (e) => {
+  view.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; drag = null; }
+});
+view.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const z = Math.round(pinch.z * d / pinch.d); if (z !== cam.z) zoomTo(z, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return; }
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; cam.follow = false; if (doc.on) setDoc(false); } if (drag.moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); } }
+});
+const up = (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (drag && !drag.moved && pointers.size === 0) tap(e.clientX, e.clientY);
+  if (pointers.size === 0) drag = null;
+};
+view.addEventListener('pointerup', up); view.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); drag = null; pinch = null; });
+view.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(cam.z + (e.deltaY < 0 ? 1 : -1), e.clientX, e.clientY); }, { passive: false });
+function tap(sx, sy) {
+  const r = view.getBoundingClientRect(); const [wx, wy] = toWorld(sx - r.left, sy - r.top);
+  let best = null, bd = 14 * 14;
+  for (const p of P.alive()) { const dx = p.x * S + 8 - wx, dy = p.y * S + (Art.ready() ? 1 : 5) - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
+  if (best) { sel = best.id; openPanel('person', best.id); return; }
+  for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
+  sel = null; cam.follow = false;
+  const tx = Math.floor(wx / S), ty = Math.floor(wy / S);
+  if (tx >= 0 && ty >= 0 && tx < P.MAP_W && ty < P.MAP_H) { const i = ty * P.MAP_W + tx; tapInfo = { text: P.W.farm[i] ? '밭' : P.TERRAIN_NAMES[P.W.tile[i]], x: tx, y: ty, until: performance.now() + 1600 }; }
+}
+let tapInfo = null;
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  if (!a) return;
+  if (a.matches('a')) e.preventDefault();
+  if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
+  if (a.dataset.place) { const pl = (P.W.places || []).find(x => x.id === +a.dataset.place); if (pl) { if (doc.on) setDoc(false); centerOn(pl.x, pl.y); cam.follow = false; cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } return; }
+  if (a.dataset.ai) { const [k, id] = a.dataset.ai.split(':'); aiRun(k, +id, a); return; }
+  if (a.id === 'doc-btn' || a.id === 'doc-toggle') { setDoc(!doc.on); return; }
+  if (a.id === 'snd-btn' || a.id === 'snd-toggle') { setSound(!snd.on); return; }
+  if (a.id === 'ai-auto') { store.set('pandora.aiauto', store.get('pandora.aiauto') === '1' ? '0' : '1'); renderPanel(false); return; }
+  if (a.id === 'ai-save') { const v = $('#ai-key').value.trim(); if (v) store.set('pandora.aikey', v); else store.del('pandora.aikey'); a.textContent = '저장됨'; return; }
+  if (a.dataset.allvil) { panelArg = { all: +a.dataset.allvil }; renderPanel(false); return; }
+  if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
+  else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { if (v.alive || !v.merged) { centerOn(v.x, v.y); cam.follow = false; } openPanel('vil', v.id); } }
+  else if (a.dataset.gotoVil) { const v = P.W.vils.find(x => x.id === +a.dataset.gotoVil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.miracle) { if (P.miracle(a.dataset.miracle, sel)) { feed(); renderPanel(false); } }
+  else if (a.dataset.clan) { openPanel('clan', +a.dataset.clan); }
+  else if (a.dataset.faith) { openPanel('faith', +a.dataset.faith); }
+  else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }
+  else if (a.dataset.ev) { openPanel('chron', +a.dataset.ev); }
+  else if (a.dataset.follow) { const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
+  else if (a.dataset.goto) { if (doc.on) setDoc(false); const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.chron) { panelArg = a.dataset.chron; renderPanel(true); }
+  else if (a.dataset.wtab) { panelArg = a.dataset.wtab; renderPanel(true); }
+  else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }
+  else if (a.dataset.branch !== undefined) branchSlot(+a.dataset.branch);
+  else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
+  else if (a.id === 'save-slot') saveSlot();
+  else if (a.id === 'export-world') exportWorld();
+  else if (a.id === 'replay-btn') replay();
+  else if (a.dataset.wmap !== undefined) { MINI.wmap = +a.dataset.wmap; worldMap(MINI.wmap); }
+  else if (a.id === 'card-btn') sceneCard();
+  else if (a.id === 'book-btn') historyBook();
+  else if (a.id === 'link-btn') copyLink();
+  else if (a.id === 'new-world') { const seed = parseInt($('#seed-in').value, 10) || Math.floor(Math.random() * 99999); newWorld(seed, P.W.teller); closePanel(); }
+  else if (a.id === 'panel-close') closePanel();
+  else if (a.id === 'msg-win') { const id = +a.dataset.ev; openPanel('chron', id || 'main'); }
+  else if (a.dataset.p) { if (panel === a.dataset.p) closePanel(); else openPanel(a.dataset.p, a.dataset.p === 'chron' ? 'main' : null); }
+  else if (a.dataset.s !== undefined) setSpeed(+a.dataset.s);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input')) return;
+  if (e.key === ' ') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+  if (e.key >= '1' && e.key <= '4') setSpeed(+e.key);
+  if (e.key === 'Escape') closePanel();
+  if (e.key === 'd' || e.key === 'D') setDoc(!doc.on);
+});
+addEventListener('resize', () => { resize(); clampCam(); });
+// only a world that was actually started is saved; the quiet world behind the title screen must never overwrite the player's save
+document.addEventListener('visibilitychange', () => { if (document.hidden && running) autosave(); });

@@ -1,0 +1,86 @@
+// ui/60-share.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
+// ---------- sharing: a picture card, a book of the world's history, a link to the same land ----------
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+const worldLink = () => `${location.href.split('#')[0]}#seed=${P.W.seed}&tel=${P.W.teller || 'classic'}`;
+function copyLink() {
+  const url = worldLink(), m = $('#share-msg');
+  const ok = () => { if (m) m.textContent = '링크를 복사했습니다. 이 링크로 열면 같은 씨앗이 채워진 채로 시작합니다.'; };
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => { if (m) m.textContent = url; }); else if (m) m.textContent = url;
+}
+function sceneCard() {
+  const W = P.W, cw = 1200, ch = 675, c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+  const k = Math.max(cw / view.width, ch / view.height), w = view.width * k, h = view.height * k;
+  g.imageSmoothingEnabled = false; g.drawImage(view, (cw - w) / 2, (ch - h) / 2, w, h);
+  const grad = g.createLinearGradient(0, ch - 230, 0, ch); grad.addColorStop(0, 'rgba(6,8,28,0)'); grad.addColorStop(.35, 'rgba(6,8,28,.85)'); grad.addColorStop(1, 'rgba(6,8,28,.95)');
+  g.fillStyle = grad; g.fillRect(0, ch - 230, cw, 230);
+  const vs = W.vils.filter(v => v.alive), top = vs.reduce((a, v) => Math.max(a, P.ERAS.indexOf(Art.eraOf(v, P))), 0), yn = W.years.slice(-1)[0];
+  const ev = W.events.filter(e => e.imp >= 3).slice(-1)[0];
+  g.fillStyle = '#ffe58a'; g.font = 'bold 22px sans-serif'; g.fillText('PROJECT PANDORA', 36, ch - 150);
+  g.fillStyle = '#ffffff'; g.font = 'bold 34px sans-serif'; g.fillText(`세계력 ${P.yearOf(P.day())}년 · ${P.ERA_NAMES[P.ERAS[top]]} 시대`, 36, ch - 108);
+  g.fillStyle = '#cfd6ff'; g.font = '20px sans-serif'; g.fillText(`인구 ${P.alive().length}명 · 마을 ${vs.length}곳${yn && yn.name ? ` · 지난해는 「${yn.name}」` : ''}`, 36, ch - 74);
+  if (ev) { g.fillStyle = '#aab2e0'; g.font = '17px sans-serif'; const t = ev.text.length > 64 ? ev.text.slice(0, 62) + '…' : ev.text; g.fillText(t, 36, ch - 44); }
+  g.fillStyle = '#7a82b0'; g.font = '14px sans-serif'; g.textAlign = 'right'; g.fillText(`씨앗 ${W.seed}`, cw - 30, ch - 20);
+  c.toBlob(b => b && download(b, `판도라 장면 ${P.yearOf(P.day())}년.png`), 'image/png');
+}
+function historyBook() {
+  const W = P.W, E = (t) => esc(t), yr = P.yearOf(P.day());
+  // chapters follow the most advanced age the world had reached; each year gives its name and its biggest happenings
+  const H = W.hist || [], chapters = [];
+  const firstY = H.length ? H[0].y : yr, old = W.events.filter(e => e.imp >= 3 && P.yearOf(e.d) < firstY);
+  for (const h of H) {
+    const top = h.v.reduce((a, v) => Math.max(a, v[3]), 0), yn = W.years.find(y => y.y === h.y);
+    let c = chapters[chapters.length - 1];
+    if (!c || c.era !== top) { c = { era: top, title: `${P.ERA_NAMES[P.ERAS[top]]} 시대`, from: h.y, to: h.y, years: [] }; chapters.push(c); }
+    c.to = h.y; c.years.push({ y: h.y, name: yn && yn.name, pop: h.v.reduce((a, v) => a + v[2], 0), vils: h.v.length, evs: (h.e || []).map(e => e[3]) });
+  }
+  if (old.length || !chapters.length) chapters.unshift({ title: '기록이 남기 전', from: old.length ? P.yearOf(old[0].d) : 1, to: firstY - 1, years: [...new Set(old.map(e => P.yearOf(e.d)))].map(y => ({ y, name: (W.years.find(x => x.y === y) || {}).name, evs: old.filter(e => P.yearOf(e.d) === y).map(e => e.text) })) });
+  let h = `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>판도라 역사책 — 씨앗 ${W.seed}</title>
+<style>body{font:17px/1.8 Georgia,'Nanum Myeongjo',serif;max-width:720px;margin:40px auto;padding:0 20px;color:#2a2418;background:#f6f0e2}h1{font-size:34px;margin-bottom:0}h2{margin-top:2.2em;border-bottom:1px solid #c8b890;padding-bottom:4px}h3{margin:1.4em 0 .2em}.meta{color:#7a6a50}.y{color:#8a6a30;font-weight:bold;margin-right:.5em}p{margin:.4em 0}ul{padding-left:1.2em}</style>
+<h1>판도라 역사책</h1><p class="meta">씨앗 ${W.seed} · 세계력 1년부터 ${yr}년까지 · 지금 ${P.alive().length}명이 ${W.vils.filter(v => v.alive).length}곳에 살고 있다</p>`;
+  h += `<h2>차례</h2><ul>${chapters.map((c, i) => `<li>${i + 1}장. ${E(c.title)} (${c.from}–${c.to}년)</li>`).join('')}<li>영웅 열전</li><li>가문들</li><li>신앙과 사상</li></ul>`;
+  chapters.forEach((c, i) => {
+    const first = c.years[0], last = c.years[c.years.length - 1];
+    h += `<h2>${i + 1}장. ${E(c.title)} <small class="meta">${c.from}–${c.to}년</small></h2>`;
+    if (first && first.pop != null) h += `<p class="meta">${first.pop}명, 마을 ${first.vils}곳에서 시작해 ${last.pop}명, 마을 ${last.vils}곳이 되었다.</p>`;
+    for (const y of c.years) { if (!y.evs.length && !y.name) continue; h += `<h3>${y.y}년${y.name ? ` 「${E(y.name)}」` : ''}</h3>${y.evs.map(t => `<p>${E(t)}</p>`).join('')}`; }
+  });
+  h += `<h2>영웅 열전</h2>`;
+  for (const hr of W.heroes || []) { const p = P.byId(hr.id), v = W.vils.find(x => x.id === hr.vil); h += `<h3>${E(hr.name)} <small class="meta">${v ? E(v.name) : ''} · ${P.yearOf(hr.d)}년에 떠남</small></h3><p>${E(p ? (p.story || P.lifeStory(p)) : '이야기는 전해지지 않는다.')}</p>`; }
+  if (!(W.heroes || []).length) h += `<p>아직 영웅으로 기억되는 이는 없다.</p>`;
+  h += `<h2>가문들</h2>`;
+  for (const c of (W.clans || []).filter(c => c.fame >= 2 || c.leaders >= 2).sort((a, b) => b.fame - a.fame).slice(0, 12)) { const f = P.byId(c.founder); h += `<h3>${E(c.name)} 가문</h3><p>${P.yearOf(c.d)}년${f ? `, ${E(f.name)}에게서` : ''} 시작되었다. 이름 ${c.fame}, 지도자 ${c.leaders}명.${c.out ? ` ${P.yearOf(c.endD)}년에 대가 끊겼다.` : ` 지금 ${P.alive().filter(p => p.clan === c.id).length}명이 그 이름을 잇는다.`}</p>`; }
+  h += `<h2>신앙과 사상</h2>`;
+  for (const m of W.myths.filter(m => W.vils.some(v => v.alive && v.faith === m.id) || m.believers.length >= 2).slice(-12)) h += `<h3>'${E(m.name)}'</h3><p>${E(m.story)} 금기: ${E(m.taboo.text)}. 지금 ${W.vils.filter(v => v.alive && v.faith === m.id).length}곳이 섬긴다.</p>`;
+  const ideas = {}; for (const v of W.vils) if (v.alive && v.idea) ideas[v.idea] = (ideas[v.idea] || 0) + 1;
+  if (Object.keys(ideas).length) h += `<p>사상: ${Object.entries(ideas).map(([k, n]) => `${P.IDEAS[k].name} ${n}곳`).join(', ')}.</p>`;
+  const ach = W.ach || {}; const got = P.ACH.filter(a => ach[a[0]] != null);
+  if (got.length) h += `<h2>이 세계가 이룬 것</h2><ul>${got.map(a => `<li>${ach[a[0]]}년 — ${E(a[1])}: ${E(a[2])}</li>`).join('')}</ul>`;
+  h += `<p class="meta" style="margin-top:3em">PROJECT PANDORA에서 ${new Date().toLocaleDateString('ko-KR')}에 엮음.</p></html>`;
+  download(new Blob([h], { type: 'text/html' }), `판도라 역사책 씨앗${W.seed} ${yr}년.html`);
+}
+// ---------- goals ever reached, across every world this browser has watched ----------
+function goalsEver() { try { return new Set(JSON.parse(store.get('pandora.goals') || '[]')); } catch { return new Set(); } }
+function goalToast() {
+  const ks = P.takeAch ? P.takeAch() : []; if (!ks.length) return;
+  const ever = goalsEver(); for (const k of ks) ever.add(k); store.set('pandora.goals', JSON.stringify([...ever]));
+  for (const k of ks) { const a = P.ACH.find(x => x[0] === k); if (a) toast(`★ 도전 과제 달성 — ${a[1]}`); }
+}
+function toast(text) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t);
+  setTimeout(() => t.classList.add('out'), 3800); setTimeout(() => t.remove(), 4600);
+}
+// ---------- a short word the first time someone opens each new thing ----------
+const HINTS = {
+  clan: '가문 창: 족보 나무의 점을 누르면 그 사람에게 갑니다. 같은 가문끼리 혼인이 두 번이면 사돈, 피를 흘리면 원수가 됩니다.',
+  faith: '신앙 창: 같은 신을 믿는 마을끼리는 가까워지고, 상인이 신앙을 다른 마을로 실어 나릅니다.',
+  hand: '손길: 기적에는 대가가 따를 수 있습니다. 아래에서 도전 과제도 확인해 보세요.',
+  replay: '역사 다시 보기: 아래 막대를 끌면 그해로 건너뛰고, ◀ ▶로 한 해씩 넘깁니다.',
+  mini: '작은 지도 단추를 누를 때마다 관계 → 신앙 → 끄기 순서로 바뀝니다.',
+  vil: '마을 창: 아래쪽 \'이웃과의 관계\'에서 동맹·교역·전쟁을 볼 수 있습니다.',
+  person: '상태창: 생애 연표의 표시에 손을 올리면 그날 무슨 일이 있었는지 나옵니다.',
+};
+function hint(k) {
+  let seen; try { seen = JSON.parse(store.get('pandora.hints') || '{}'); } catch { seen = {}; }
+  if (seen[k] || !HINTS[k] || store.get('pandora.tips') !== 'done') return;
+  seen[k] = 1; store.set('pandora.hints', JSON.stringify(seen)); toast(HINTS[k]);
+}
