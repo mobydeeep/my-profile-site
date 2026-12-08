@@ -1104,7 +1104,7 @@ function heroCheck(p) {
   // a hero is rare: one per place a generation, and the world remembers only so many at once
   if (W.heroes.some(h => h.vil === v.id && day() - h.d < DPY * 25)) return;
   if (W.heroes.filter(h => day() - h.d < DPY * 10).length >= 2) return;
-  const hero = { id: p.id, name: p.nick ? `${p.nick} ${p.name}` : p.name, vil: v.id, d: day(), stat: -1 };
+  const hero = { id: p.id, name: p.nick ? `${p.nick} ${p.name}` : p.name, vil: v.id, d: day(), stat: -1, clan: p.clan };
   W.heroes.push(hero); clanFame(p, 2, 'hero');
   later({ d: day() + RI(6, 18), k: 'statue', p: p.id });
 }
@@ -1152,7 +1152,7 @@ function courtship() {
       if (q.vil !== p.vil && (aff(p, q) < 60 || aff(q, p) < 55)) continue;
       if (p.parents.some(x => q.parents.includes(x))) continue;
       const same = q.sex === p.sex; if (same && R() > .08) continue;
-      const cr = clanRelOf(p, q), s = Math.min(aff(p, q), aff(q, p)) + (cr ? (cr.feud ? (R() < .1 ? 0 : -25) : Math.min(12, cr.ties * 6)) : 0); if (s > bs) { bs = s; best = q; }
+      const cr = clanRelOf(p, q), s = Math.min(aff(p, q), aff(q, p)) + (cr ? (cr.feud ? (R() < .1 ? 0 : -25) : Math.min(18, cr.ties * 12)) : 0); if (s > bs) { bs = s; best = q; }
     }
     if (best) {
       p.partner = best.id; best.partner = p.id; p.lastPartner = best.id; best.lastPartner = p.id;
@@ -1352,7 +1352,7 @@ function techDay(v, m) {
     if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
     const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
-    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) / share) return;
+    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
     const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
@@ -1386,6 +1386,9 @@ function relation(a, b) {
     const f = g.written ? .55 + .45 * Math.exp(-years / 40) : (g.wit.length ? g.wit.filter(id => byId(id)?.alive).length / g.wit.length : 0);
     r += g.amt * f;
   }
+  // shared belief draws people together; a rival one keeps them wary (less so in ages that care less)
+  if (a.faith >= 0 && b.faith >= 0) r += a.faith === b.faith ? 10 : (eraIdx(a) >= 4 ? -2 : -7);
+  if (a.idea && b.idea) r += a.idea === b.idea ? 8 : IDEAS[a.idea].vs === b.idea ? -12 : 0;
   return Math.max(-100, Math.min(100, r));
 }
 function famineDay(v, m) {
@@ -1531,6 +1534,18 @@ function negative(s) {
   if (k === 'flood') {
     let lost = 0; for (let i = 0; i < W.farm.length; i++) if (W.farm[i] && nearWaterR(i, 2) && R() < .7) { W.farm[i] = null; ephemeral.dirty.push(i); lost++; }
     const e = addEvent('flood', `강물이 넘쳐 밭 ${lost}뙈기가 물에 잠겼다.`, { imp: lost ? 3 : 2 }); W.active.flood = { id: e.id }; fulfil('flood', e);
+    if (R() < .4) {
+      const banks = []; for (let i = 0; i < W.tile.length; i++) if (W.tile[i] === T.WATER) { const x = i % MAP_W, y = (i / MAP_W) | 0; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inb(x + dx, y + dy) && grassy(W.tile[idx(x + dx, y + dy)]))) banks.push(i); }
+      if (banks.length) {
+        const b = pick(banks), [k, ex, ey] = walkGeo(b % MAP_W, (b / MAP_W) | 0, RI(6, 12), (t) => grassy(t) || t === T.SAND || t === T.SWAMP, T.WATER);
+        if (k >= 3) {
+          let dried = 0; for (let s = 0; s < 80 && dried < Math.floor(k / 2); s++) { const i = pick(banks); if (i !== b && W.tile[i] === T.WATER && centerSafe(i) && geo(i, T.SWAMP)) dried++; }
+          const near = W.vils.filter(v => v.alive).sort((a, c) => dist(a.x, a.y, ex, ey) - dist(c.x, c.y, ex, ey))[0];
+          addEvent('flood', `물이 빠지고 보니 강줄기가 바뀌어 있었다.${near && dist(near.x, near.y, ex, ey) < 14 ? ` 새 물길이 ${near.name} 곁을 흐른다.` : ''}${dried ? ' 옛 물길은 늪이 되었다.' : ''}`, { imp: 3, causes: [e.id], x: ex, y: ey });
+          if (near && dist(near.x, near.y, ex, ey) < 4) refugees(near, '물난리', e.id);
+        }
+      }
+    }
   }
   if (k === 'wildfire') {
     const f = []; for (let i = 0; i < W.tile.length; i++) if (woods(W.tile[i])) f.push(i);
@@ -2146,6 +2161,44 @@ function splitVillage(v, head, followers, cause) {
   assignJobs(nv); assignJobs(v);
 }
 
+// ---------- the land itself changes: slides, new lakes, wandering rivers, lava that makes new shore ----------
+function geo(i, t) {
+  const old = W.tile[i]; if (old === t) return false;
+  setTile(i, t); W.geo = W.geo || []; W.geo.push([i, old, t]);
+  if (t <= T.WATER || t === T.MOUNTAIN) { W.wood[i] = 0; if (W.farm[i]) W.farm[i] = null; W.bush[i] = 0; W.berry[i] = 0; if (W.road) W.road[i] = 0; const b = W.bld[i] >= 0 && W.blds.find(x => x.id === W.bld[i]); if (b && b.type !== 'statue') { W.blds = W.blds.filter(x => x !== b); W.bld[i] = -1; } }
+  PF.comp = null; PF.compW = null;
+  return true;
+}
+const centerSafe = (i) => W.vils.every(v => !v.alive || Math.abs(v.x - i % MAP_W) > 1 || Math.abs(v.y - ((i / MAP_W) | 0)) > 1);
+function walkGeo(x, y, steps, can, to, bias) {
+  let n = 0;
+  for (let s = 0; s < steps; s++) {
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => R() - .5); if (bias) dirs.sort((a, b) => bias(x + b[0], y + b[1]) - bias(x + a[0], y + a[1]));
+    const d = dirs.find(([dx, dy]) => inb(x + dx, y + dy)); if (!d) break; x += d[0]; y += d[1];
+    const i = idx(x, y); if (!can(W.tile[i], i)) { if (R() < .5) break; continue; }
+    if (centerSafe(i) && geo(i, typeof to === 'function' ? to(W.tile[i]) : to)) n++;
+  }
+  return [n, x, y];
+}
+function refugees(v, why, cause) {
+  const m = members(v); if (m.length < 6 || R() > .6) return;
+  const go = m.filter(p => R() < .4), head = go.find(p => ageOf(p) >= 20); if (!head || go.length < 3) return;
+  let best = null, bs = 0;
+  for (let k = 0; k < 60; k++) {
+    const a = R() * Math.PI * 2, r = RI(14, 34), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+    if (!passable(x, y) || !grassy(W.tile[idx(x, y)]) || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 15)) continue;
+    const sc = siteScore(x, y); if (sc > bs) { bs = sc; best = [x, y]; }
+  }
+  if (!best || !findPath(v.x, v.y, best[0], best[1], 6000)) return;
+  const share = Math.min(v.stock.food * .3, go.length * 3); v.stock.food -= share;
+  const nv = makeVillage(best[0], best[1], { tech: v.tech, parent: v.id, food: share, faith: v.faith });
+  nv.base[v.id] = 40; v.base[nv.id] = 40; nv.idea = v.idea;
+  for (const p of go) { p.vil = nv.id; p.home = -1; p.act = null; p.path = null; life(p, `${을를(why)} 피해 ${nv.name}${josa(nv.name, '으로', '로')} 옮겨 감`); remember(p, `${why} 뒤 살던 곳을 떠났다`, 3); }
+  bump();
+  addEvent('migrate', `${why} 뒤 ${v.name} 사람 ${go.length}명이 짐을 싸서 떠났다. 그들은 ${dirWord(nv.x - v.x, nv.y - v.y)}쪽에 ${을를(nv.name)} 세웠다.`, { imp: 3, who: [head.id], v: nv.id, causes: cause ? [cause] : [], x: nv.x, y: nv.y });
+  electLeader(nv); assignJobs(nv); assignJobs(v);
+}
+
 // ---------- faith: myths, taboos, prophets ----------
 const GOD_A = { sky: ['하늘', '구름', '비'], river: ['강', '물', '여울'], forest: ['숲', '나무', '잎사귀'], stone: ['땅', '바위', '산'], star: ['별', '달', '해'], sick: ['기침', '열', '검은 숨'], beast: ['늑대', '짐승', '어둠'] };
 const GOD_B = ['의 어머니', '의 늙은 눈', '의 주인', '의 아이', '을 삼키는 자', '의 목소리', '의 노인', '을 지키는 자'];
@@ -2259,6 +2312,16 @@ function doTrade(p, v, o, goods) {
   else route.n++;
   const carried = carryGoods(p, v, o, route || W.routes[W.routes.length - 1]);
   const bookish = carried === 'books' ? 3 : 1;
+  // traders carry their gods and their ideas, too
+  if (v.faith >= 0 && o.faith !== v.faith && R() < (o.faith < 0 ? .04 : .006 * (members(o).filter(q => q.traits.faithful > .7).length ? .3 : 1))) {
+    const m = W.myths.find(x => x.id === v.faith), old = o.faith >= 0 && W.myths.find(x => x.id === o.faith);
+    if (m) {
+      if (old) old.believers = old.believers.filter(x => x !== o.id);
+      o.faith = m.id; if (!m.believers.includes(o.id)) m.believers.push(o.id);
+      addEvent('faith', old ? `${v.name} 상인들이 전한 '${m.name}' 이야기가 ${o.name}에 퍼져, 사람들이 '${old.name}' 대신 그를 섬기기 시작했다.` : `${v.name}의 상인 ${이가(p.name)} 들려준 '${m.name}' 이야기에 ${o.name} 사람들이 귀를 기울였다. 그들도 같은 신을 모시기 시작했다.`, { imp: 2, who: [p.id], v: o.id, x: o.x, y: o.y });
+    }
+  }
+  if (v.idea && o.idea !== v.idea && eraIdx(o) >= 3 && R() < (bookish > 1 ? .05 : .015)) { o.idea = v.idea; addEvent('idea', `${v.name}에서 건너온 ${IDEAS[v.idea].name} 사상이 ${o.name}에도 뿌리를 내렸다.`, { imp: 2, v: o.id, x: o.x, y: o.y }); }
   // ideas, faith and news travel with traders
   const EARLY = ['fire', 'tools', 'wood', 'farming', 'storage', 'writing', 'metal', 'medicine'];
   for (const t of o.tech) if (!has(v, t) && R() < (EARLY.includes(t) ? .15 : .025) * bookish) { v.tech.push(t); addEvent('spread', `상인 ${이가(p.name)} ${o.name}에서 ${TECH[t].name}의 지식을 배워 왔다.`, { imp: 2, who: [p.id], v: v.id }); }
@@ -2286,6 +2349,24 @@ function carryGoods(p, v, o, route) {
   }
   o.base[v.id] = (o.base[v.id] || 0) + 1;
   return g;
+}
+// ---------- ideas: later ages argue about how to live, not only about which god to fear ----------
+const IDEAS = {
+  free: { name: '자유', vs: 'order', text: '누구나 원하는 곳에서 원하는 일을 할 수 있어야 한다' },
+  order: { name: '질서', vs: 'free', text: '모두가 제자리를 지켜야 마을이 선다' },
+  equal: { name: '평등', vs: 'rank', text: '지도자의 아이도 대장장이의 아이도 똑같다' },
+  rank: { name: '전통', vs: 'equal', text: '오래된 집안과 옛 방식을 따라야 한다' },
+  progress: { name: '진보', vs: 'rank', text: '내일은 오늘보다 나아야 한다' },
+};
+function ideaDay(v) {
+  if (v.idea || eraIdx(v) < 3 || members(v).length < 10 || R() > .01) return;
+  const m = members(v), avg = (k) => m.reduce((a, p) => a + p.traits[k], 0) / m.length;
+  const sc = { free: avg('curious') + avg('brave') * .5, order: avg('diligent') + avg('faithful') * .5, equal: avg('kind') + avg('social') * .5, rank: avg('faithful') + avg('ambitious') * .5, progress: avg('curious') + avg('diligent') * .5 };
+  const common = (k) => W.vils.filter(o => o.alive && o.idea === k).length;
+  const k = Object.entries(sc).map(([k, x]) => [k, x + R() * .8 - common(k) * .12]).sort((a, b) => b[1] - a[1])[0][0];
+  const who = adultsOf(v).sort((a, b) => b.traits.curious - a.traits.curious)[0];
+  v.idea = k; v.ideaD = day();
+  addEvent('idea', `${v.name}에서 ${IDEAS[k].name} 사상이 일어났다. '${IDEAS[k].text}'고 ${who ? `${이가(who.name)} 외치자` : '누군가 외치자'} 많은 이가 고개를 끄덕였다.`, { imp: 3, who: who ? [who.id] : [], v: v.id, x: v.x, y: v.y });
 }
 function truceOf(a, b) { return (W.truces || []).find(t => ((t.a === a.id && t.b === b.id) || (t.a === b.id && t.b === a.id)) && t.until > day()); }
 function pactOf(a, b) { return W.pacts.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); }
@@ -2404,14 +2485,67 @@ function vilStats(v) {
 }
 // ---------- the hand from above: small nudges a watcher may give ----------
 const MIRACLES = {
-  rain: { name: '비를 내린다', cd: 6 }, bounty: { name: '풍년을 내린다', cd: 10 }, wanderer: { name: '나그네를 보낸다', cd: 4 },
-  heal: { name: '병을 거둔다', cd: 8 }, dream: { name: '꿈을 꾸게 한다', cd: 3 }, calm: { name: '다툼을 잠재운다', cd: 8 },
+  rain: { name: '비를 내린다', cd: 6, price: '물이 불어 강가 밭이 잠길 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다' }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
+  heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
 };
+// every gift from the sky leaves a debt; it may or may not be called in
+function miraclePrice(l) {
+  const ev = l.ev ? [l.ev] : [], m = l.m;
+  if (m === 'rain' && R() < .5) {
+    let lost = 0; for (let i = 0; i < W.farm.length; i++) if (W.farm[i] && nearWaterR(i, 2) && R() < .5) { W.farm[i] = null; ephemeral.dirty.push(i); lost++; }
+    if (lost) addEvent('price', `그해 내린 단비는 그치지 않았다. 강물이 불어 밭 ${lost}뙈기가 잠겼다.`, { imp: 2, causes: ev });
+  } else if (m === 'bounty' && R() < .6) {
+    for (const v of W.vils) if (v.alive) v.stock.food *= .78;
+    addEvent('price', '풍년 뒤 남은 곡식을 노리고 벌레와 들쥐가 들끓었다. 창고마다 곡식이 줄었다.', { imp: 2, causes: ev });
+  } else if (m === 'heal' && R() < .4 && !W.active.plague) {
+    const e = addEvent('price', '병을 거둔 손길을 믿고 아무도 몸을 살피지 않았다. 기침병이 다시 돌기 시작했다.', { imp: 2, causes: ev });
+    W.active.plague = { id: e.id, until: day() + DPS };
+    for (const p of alive().sort(() => R() - .5).slice(0, RI(2, 3))) { p.sick = RI(80, 160); p.harm = '역병'; }
+  } else if (m === 'wanderer' && R() < .25) {
+    const v = pick(W.vils.filter(x => x.alive)); if (!v) return;
+    for (const p of members(v).slice(0, RI(1, 2))) { p.sick = RI(60, 120); p.harm = '열병'; }
+    addEvent('price', `나그네가 머물다 간 ${v.name}에서 낯선 열병이 돌았다.`, { imp: 2, v: v.id, causes: ev });
+  } else if (m === 'dream') {
+    const p = byId(l.p); if (!p || !p.alive || !(p.dream && p.dream.st === 'on') || R() > .45) return;
+    p.traits.diligent = Math.max(0, p.traits.diligent - .15);
+    for (const id of [p.partner, ...p.kids]) { const q = byId(id); if (q && q.alive) addAff(q, p, -12); }
+    addEvent('price', `빛나는 꿈을 꾼 뒤로 ${은는(p.name)} 꿈에만 매달렸다. 가족들은 그가 멀어졌다고 느꼈다.`, { imp: 2, who: [p.id], v: p.vil, causes: ev });
+  } else if (m === 'calm' && R() < .6) {
+    let n = 0; for (const [a, b, amt] of l.old || []) { const A = W.vils.find(v => v.id === a); if (A && A.alive) { A.base[b] = (A.base[b] || 0) + amt * .6; n++; } }
+    if (n) addEvent('price', '고요한 밤에 눌러 두었던 미움이 몇 해 만에 다시 고개를 들었다. 오래된 일들이 다시 입에 올랐다.', { imp: 2, causes: ev });
+  }
+}
+// ---------- goals the watcher can chase in one world ----------
+const ACH = [
+  ['pop500', '오백의 목소리', '살아 있는 사람 500명', () => alive().length >= 500],
+  ['pop1000', '천 명의 세계', '살아 있는 사람 1000명', () => alive().length >= 1000],
+  ['vil30', '서른 마을', '살아 있는 마을 30곳', () => W.vils.filter(v => v.alive).length >= 30],
+  ['city', '첫 도시', '도시가 처음 생김', () => W.vils.some(v => v.alive && v.city)],
+  ['rail', '철길', '철도가 처음 놓임', () => W.rails.some(r => r.done)],
+  ['future', '미래에 닿다', '미래 시대에 이름', () => W.vils.some(v => v.alive && eraIdx(v) >= 5)],
+  ['peace', '칼 없는 길', '전쟁 한 번 없이 현대에 이름', () => !W.wars.length && W.vils.some(v => v.alive && eraIdx(v) >= 4)],
+  ['heroes3', '영웅의 집안', '한 가문에서 영웅 셋', () => { const n = {}; for (const h of W.heroes || []) if (h.clan) n[h.clan] = (n[h.clan] || 0) + 1; return Object.values(n).some(x => x >= 3); }],
+  ['statue5', '기억의 광장', '동상 다섯 개', () => W.blds.filter(b => b.type === 'statue').length >= 5],
+  ['faith5', '널리 퍼진 믿음', '한 신앙을 다섯 마을이 믿음', () => W.myths.some(m => W.vils.filter(v => v.alive && v.faith === m.id).length >= 5)],
+  ['goods6', '먼 곳의 물건', '한 마을에 여섯 가지 물건이 들어옴', () => W.vils.some(v => v.alive && (v.got || []).length >= 6)],
+  ['clean', '다시 맑은 하늘', '짙던 매연을 걷어 냄', () => (W.smogMax || 0) >= 30 && (W.smog || 0) < 5],
+  ['untouched', '손대지 않은 세계', '기적 없이 100년', () => yearOf(day()) >= 100 && !W.divine],
+  ['century', '백 년의 역사', '세계력 100년', () => yearOf(day()) >= 100],
+];
+function achDay() {
+  W.ach = W.ach || {};
+  W.smogMax = Math.max(W.smogMax || 0, W.smog || 0);
+  for (const [k, name, desc, test] of ACH) if (!W.ach[k] && test()) { W.ach[k] = yearOf(day()); addEvent('ach', `도전 과제 달성 — 「${name}」 ${desc}.`, { imp: 2 }); ephemeral.ach = (ephemeral.ach || []).concat(k); }
+}
 function miracleReady(k) { const last = (W.miracle || {})[k]; return last == null || day() - last >= MIRACLES[k].cd; }
 function miracle(k, target) {
   if (!MIRACLES[k] || !miracleReady(k)) return false;
   W.miracle = W.miracle || {}; W.miracle[k] = day(); W.divine = (W.divine || 0) + 1;
-  const d = day();
+  const d = day(), ev0 = W.eid + 1;
+  const debt = { d: d + (k === 'calm' ? DPY * RI(2, 4) : k === 'bounty' ? DPY : k === 'heal' ? RI(DPS, DPY) : k === 'wanderer' ? RI(3, 10) : RI(DPS / 2, DPS * 2)), k: 'price', m: k, ev: ev0, p: target };
+  if (k === 'calm') debt.old = W.vils.flatMap(v => W.vils.filter(o => o !== v && (v.base[o.id] || 0) < -10).map(o => [v.id, o.id, v.base[o.id]]));
+  later(debt);
+  if (W.divine === 8) { addEvent('price', '사람들이 스스로 애쓰기보다 하늘만 올려다보기 시작했다.', { imp: 2 }); for (const p of alive()) p.traits.diligent = Math.max(0, p.traits.diligent - .05); }
   if (k === 'rain') {
     if (W.active.drought) { W.active.drought = null; }
     for (let i = 0; i < W.farm.length; i++) { const f = W.farm[i]; if (f && f.st === 'sown') f.g = Math.min(99, f.g + 15); }
@@ -2565,6 +2699,8 @@ function runLater() {
       const b = placeBuilding('statue', sp[0], sp[1], v); b.who = h.id; h.stat = b.id;
       addEvent('hero', `${v.name} 사람들이 ${h.name}의 동상을 세웠다. 아이들은 그 앞을 지날 때마다 이야기를 들었다.`, { imp: 3, who: [h.id], v: v.id, x: sp[0], y: sp[1] });
       namePlace(sp[0], sp[1], 'grave', { n: p ? p.name : h.name });
+    } else if (l.k === 'price') {
+      miraclePrice(l);
     } else if (l.k === 'grove') {
       const i = l.i; if (!grassy(W.tile[i]) || W.bld[i] >= 0 || W.farm[i] || W.road[i]) continue;
       setTile(i, T.FOREST); W.wood[i] = 2; W.saplings = (W.saplings || []).filter(x => x.i !== i);
@@ -2621,6 +2757,14 @@ function blackSwan() {
     for (const b of W.blds.filter(b => b.vil === v.id && (b.type === 'house' || b.type === 'hut' || b.type === 'granary'))) if (R() < .3) { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); for (const p of W.people) if (p.home === b.id) p.home = -1; n++; }
     for (const p of members(v)) if (R() < .2) { p.health -= RI(15, 45); p.harm = '사고'; }
     if (n) addEvent('quake', `집 ${n}채가 무너졌다. 사람들은 다시 처음부터 짓기 시작했다.`, { imp: 2, v: v.id, causes: [e.id] });
+    {
+      const a = R() * Math.PI * 2, r = RI(4, 9), sx = Math.round(v.x + Math.cos(a) * r), sy = Math.round(v.y + Math.sin(a) * r);
+      if (inb(sx, sy)) {
+        if (R() < .55) { const [k] = walkGeo(sx, sy, RI(6, 12), (t) => grassy(t) || woods(t) || t === T.SAND, T.HILL); if (k >= 3) addEvent('quake', `흔들림 끝에 ${v.name} ${dirWord(sx - v.x, sy - v.y)}쪽 비탈이 무너져 내려 새 언덕이 생겼다.`, { imp: 2, v: v.id, causes: [e.id], x: sx, y: sy }); }
+        else { const [k] = walkGeo(sx, sy, RI(5, 9), (t) => grassy(t) || t === T.SWAMP || t === T.SAND, T.WATER); if (k >= 3) { addEvent('quake', `갈라진 땅에 물이 고여 ${v.name} 곁에 새 못이 생겼다.`, { imp: 2, v: v.id, causes: [e.id], x: sx, y: sy }); namePlace(sx, sy, 'quake', {}, e); } }
+      }
+    }
+    if (n >= 3) refugees(v, '지진', e.id);
     namePlace(v.x + RI(-4, 4), v.y + RI(-4, 4), 'quake', {}, e);
   }
   if (k === 'volcano') {
@@ -2638,6 +2782,21 @@ function blackSwan() {
     }
     const e = addEvent('volcano', `${vs.length ? '불의 산이 깨어나 불길과 재를 뿜었다.' : '먼 산이 불을 뿜었다.'}${burned ? ` 숲 ${burned}곳이 타 버렸다.` : ''}${hit.length ? ` ${hit.map(v => v.name).join(', ')}의 곳간이 잿더미가 되었다.` : ''} 하늘이 잿빛으로 덮였다. 한 해 동안 해가 흐릴 것이다.`, { imp: 3, ...(cx >= 0 ? { x: cx, y: cy } : {}) });
     W.active.ash = { id: e.id, until: day() + DPY };
+    if (cx >= 0) {
+      let shore = 0, rock = 0;
+      for (let f = RI(1, 3); f > 0; f--) {
+        let x = cx, y = cy;
+        for (let s = 0; s < RI(8, 16); s++) {
+          const d = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); x += d[0]; y += d[1]; if (!inb(x, y)) break;
+          const i = idx(x, y), t = W.tile[i];
+          if (t === T.DEEP) break;
+          if (t === T.WATER) { if (centerSafe(i) && geo(i, T.SAND)) shore++; break; }
+          if (t !== T.VOLCANO && t !== T.MOUNTAIN && centerSafe(i) && geo(i, R() < .5 ? T.HILL : T.MOUNTAIN)) rock++;
+        }
+      }
+      if (rock + shore) addEvent('volcano', `흘러내린 불물이 식어 바위 ${rock}곳이 되었다.${shore ? ` 바다에 닿은 곳에는 새 물가 ${shore}곳이 생겼다.` : ''}`, { imp: 2, causes: [e.id], x: cx, y: cy });
+      for (const v of hit) if (dist(v.x, v.y, cx, cy) <= 8) refugees(v, '화산', e.id);
+    }
     if (cx >= 0) W.active.eruption = { id: e.id, x: cx, y: cy, until: day() + 3 };
   }
 }
@@ -2677,7 +2836,7 @@ function lifeDay() {
   omens();
   prophecyDay();
   if (W.active.ash && d >= W.active.ash.until) W.active.ash = null;
-  if (R() < .0025) blackSwan();
+  if (R() < .004) blackSwan();
   for (const p of W.people) {
     if (!p.alive) continue;
     const age = ageOf(p);
@@ -2698,7 +2857,7 @@ function lifeDay() {
     if (!v.alive) continue;
     if (!v.eth) v.eth = { xeno: 0, war: 0, sea: 0, pious: 0 };
     if (d % DPS === 0) v.spec = specOf(v);
-    ritesDay(v); societyDay(v); faithDay(v);
+    ritesDay(v); societyDay(v); faithDay(v); ideaDay(v);
     if (v.oreFound && has(v, 'tools') && has(v, 'fire') && !has(v, 'metal') && R() < .02 * (members(v).some(p => p.rare === 'genius') ? 2.5 : 1)) {
       const who = adultsOf(v).sort((a, b) => b.traits.curious - a.traits.curious)[0];
       if (who) { v.tech.push('metal'); addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH.metal.verb}.`, { imp: 3, who: [who.id], v: v.id }); life(who, '구리를 녹여 쓰는 법을 찾아냄'); }
@@ -2722,12 +2881,14 @@ function yearEnd(y) {
   const bad = top.find(e => ['fleet', 'meteor', 'eclipse', 'volcano', 'war', 'quake', 'climate'].includes(e.type)) || top.find(e => ['famine', 'raid', 'fall', 'wildfire', 'coup', 'split', 'annex', 'locust', 'battle'].includes(e.type) || (e.type === 'plague' && plagueDeaths)) || top.find(e => ['myth', 'prophecy', 'duel', 'pact', 'exile', 'comet', 'migrate', 'found'].includes(e.type));
   const pickE = bad || tech || top[0];
   if (pickE) { key = pickE.type; name = pickE.type === 'tech' ? `${Object.values(TECH).find(t => pickE.text.includes(t.verb))?.name || '발견'}의 해` : YEAR_NAMES[pickE.type] || '고요한 해'; }
+  achDay();
   W.years.push({ y, name, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
   // a small yearly snapshot for the history replay: where villages stood, how big, which age; and the railways
   W.hist = W.hist || [];
   W.hist.push({ y, v: W.vils.filter(v => v.alive).map(v => [v.x, v.y, members(v).length, eraIdx(v), v.id, v.city ? 1 : 0]), r: W.rails.filter(r => r.done).map(r => [r.a, r.b]),
+    g: (W.geo || []).splice(0), f: W.vils.filter(v => v.alive && v.faith >= 0).map(v => [v.id, v.faith]),
     p: W.pacts.map(x => [x.a, x.b]), w: W.wars.filter(x => !x.over).map(x => [x.a, x.b]), t: W.routes.filter(x => x.n >= 3).map(x => [x.a, x.b]),
-    e: W.events.filter(e => e.d > day() - DPY && e.imp >= 3 && e.x != null).sort((a, b) => b.imp - a.imp).slice(0, 4).map(e => [e.type, e.x, e.y, e.text.length > 70 ? e.text.slice(0, 68) + '…' : e.text]) });
+    e: W.events.filter(e => e.d > day() - DPY && e.imp >= 3 && e.x != null).sort((a, b) => b.imp - a.imp).slice(0, 4).map(e => [e.type, e.x, e.y, e.text.length > 140 ? e.text.slice(0, 138) + '…' : e.text]) });
   if (W.hist.length > 600) W.hist.splice(0, W.hist.length - 600);
   // long-gone people keep their name, family and life story, but let go of daily memories so saves stay small
   const old = day() - DPY * 8;
@@ -2780,7 +2941,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
