@@ -108,9 +108,9 @@
       "feature": true,
       "icon": "🌍",
       "name": "PROJECT PANDORA",
-      "desc": "자율적으로 살아가는 주민과 정착지, 기술 발전과 이주, 역사 기록을 관찰하고 평행세계를 실험하는 문명 시뮬레이션.",
+      "desc": "원시에서 미래까지, 수백 명의 주민이 스스로 일하고 사랑하고 길을 내며 마을을 도시로 키워 가는 옛날 RPG풍 문명 시뮬레이션. 시대마다 옷과 집이 바뀌고 철도가 놓이며, 연대기와 가문, 평행세계로 그 역사를 지켜본다.",
       "tags": [
-        "Canvas",
+        "Pixel Art",
         "Simulation",
         "Emergence"
       ],
@@ -177,16 +177,16 @@
         "status": "dev",
         "feature": true,
         "name": "PROJECT PANDORA",
-        "desc": "자율적으로 살아가는 주민과 정착지, 기술 발전과 이주, 역사 기록을 관찰하고 평행세계를 실험하는 문명 시뮬레이션.",
+        "desc": "원시에서 미래까지, 수백 명의 주민이 스스로 일하고 사랑하고 길을 내며 마을을 도시로 키워 가는 옛날 RPG풍 문명 시뮬레이션. 시대마다 옷과 집이 바뀌고 철도가 놓이며, 연대기와 가문, 평행세계로 그 역사를 지켜본다.",
         "tags": [
-          "Canvas",
+          "Pixel Art",
           "Simulation",
           "Emergence"
         ],
         "url": "https://mobydeeep.github.io/my-profile-site/games/project-pandora/",
         "cta": "세계 관찰하기"
       },
-      "at": "2026-12-07T15:00:00Z"
+      "at": "2026-12-08T00:36:37Z"
     }
   ]
 }

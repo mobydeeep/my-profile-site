@@ -44,6 +44,8 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 #d-spot[hidden]{display:none}#d-spot img{image-rendering:pixelated;flex:none}#d-spot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#d-spot b{color:#ffe58a;font-weight:normal}
 .clan{color:#ffd0a0}.hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.hand .btn small{color:#8890b8}
 .jobs .bar span{min-width:6em}
+#tip{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:30;width:min(420px,calc(100vw - 24px));padding:12px 14px}
+#tip[hidden]{display:none}#tip p{margin:0 0 10px;font-size:14px;line-height:1.6}#tip div{display:flex;gap:8px;align-items:center;justify-content:flex-end}#tip small{margin-right:auto;color:#8890b8}
 #chapter{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,rgba(8,12,40,.82),rgba(4,6,20,.95));color:#fff;text-align:center;pointer-events:none;padding:20px}
 #chapter[hidden]{display:none}
 #chapter small{font-size:15px;letter-spacing:.3em;color:#ffe58a}
@@ -158,7 +160,8 @@ body.doc #view{cursor:default}
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
   <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="hand">손길</button><button data-p="opts">설정</button></div>
-  <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
+  <div class="win" id="tip" hidden role="dialog" aria-label="처음 안내"><p></p><div><small></small><button class="btn sm" data-tip="close">그만 보기</button><button class="btn sm" data-tip="next">다음 ▶</button></div></div>
+<div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
 <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>
 <section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>

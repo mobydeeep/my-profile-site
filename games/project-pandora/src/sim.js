@@ -939,7 +939,17 @@ function trainsTick() {
     }
   }
 }
+function tidyDay() {
+  for (const v of W.vils) {
+    if (!v.alive) continue;
+    for (const k in v.base) { const b = v.base[k]; v.base[k] = b > 100 ? 100 : b < -100 ? -100 : b; }
+    const n = members(v).length;
+    v.stock.wood = Math.min(v.stock.wood, 60 + n * 10);
+    v.stock.stone = Math.min(v.stock.stone, 40 + n * 8);
+  }
+}
 function newDay() {
+  tidyDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
   const d = day(), s = seasonOf(d);
@@ -1176,6 +1186,7 @@ function villageDay(v) {
     W.eraSeen = W.eraSeen || ['stone'];
     if (v.era && !W.eraSeen.includes(era)) { W.eraSeen.push(era); W.eraYear = W.eraYear || {}; W.eraYear[era] = yearOf(day()); addEvent('chapter', `${ERA_NAMES[era]} 시대가 열렸다. ${이가(v.name)} 세계에서 가장 먼저 새 시대의 문을 열었다.`, { imp: 3, v: v.id, x: v.x, y: v.y, era }); }
     if (v.era) addEvent('era', `${v.name}${josa(v.name, '이', '가')} ${ERA_NAMES[era]} 시대에 들어섰다. 사람들의 옷차림과 집이 달라지기 시작했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+    v.eraHist = v.eraHist || [[yearOf(v.founded), v.era || 'stone']]; v.eraHist.push([yearOf(day()), era]);
     v.era = era;
     for (let i = 0; i < W.road.length; i++) if ((W.road[i] || W.railT[i]) && dist(i % MAP_W, (i / MAP_W) | 0, v.x, v.y) <= 30) ephemeral.dirty.push(i);
   }
@@ -1258,13 +1269,15 @@ function techDay(v, m) {
   const s = seasonOf(day()), curious = adults.reduce((a, p) => a + p.traits.curious, 0) / adults.length;
   const try_ = (k, chance, cause) => {
     if (has(v, k)) return;
+    W.techYear = W.techYear || {};
+    if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
     const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
     if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
     const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
-    v.tech.push(k);
+    v.tech.push(k); if (W.techYear[k] == null) W.techYear[k] = yearOf(day());
     addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH[k].verb}.`, { imp: 3, who: [who.id], v: v.id, causes: cause ? [cause] : [], x: v.x, y: v.y });
     life(who, `${TECH[k].name}을(를) 처음 발견함`.replace('을(를)', josa(TECH[k].name, '을', '를'))); remember(who, `${TECH[k].name}의 비밀을 알아냈다`, 3); emote(who, '!', 50);
   };
@@ -1287,14 +1300,14 @@ function techDay(v, m) {
 }
 // what one village feels about another: a base bond, plus grudges remembered in writing or by those still alive
 function relation(a, b) {
-  let r = a.base[b.id] || 0;
+  let r = Math.max(-100, Math.min(100, a.base[b.id] || 0));
   for (const g of a.grudges) {
     if (g.vs !== b.id) continue;
     const years = (day() - g.d) / DPY;
     const f = g.written ? .55 + .45 * Math.exp(-years / 40) : (g.wit.length ? g.wit.filter(id => byId(id)?.alive).length / g.wit.length : 0);
     r += g.amt * f;
   }
-  return r;
+  return Math.max(-100, Math.min(100, r));
 }
 function famineDay(v, m) {
   const pc = perCap(v), hungry = m.filter(p => p.hunger < 25).length;
@@ -2612,6 +2625,15 @@ function upgrade() {
   W.rid = W.rid || 0; W.mid = W.mid || 0; W.aid = W.aid || 0;
   if (!W.ore) W.ore = new Array(n).fill(0);
   if (!W.clans) { W.clans = []; W.cid = 0; const sorted = W.people.slice().sort((a, b) => a.id - b.id); for (const p of sorted) { if (p.clan) continue; const f = p.parents.map(byId).find(q => q && q.sex === 'm' && q.clan) || p.parents.map(byId).find(q => q && q.clan); p.clan = f ? f.clan : newClan(p); } }
+  if (W.clans && !W.clanFix) {
+    W.clanFix = 1;
+    for (const c of W.clans.slice()) {
+      const live = W.people.filter(p => p.alive && p.clan === c.id); if (live.length <= 60) continue;
+      const byV = {}; for (const p of live) (byV[p.vil] = byV[p.vil] || []).push(p);
+      const groups = Object.values(byV).sort((a, b) => b.length - a.length);
+      for (const g of groups.slice(1)) { const nid = newClan(g[0]); W.clans[W.clans.length - 1].of = c.id; for (const p of g) p.clan = nid; }
+    }
+  }
   if (!W.eraSeen) W.eraSeen = [...new Set(['stone', ...W.vils.map(v => v.era).filter(Boolean)])];
   if (!W.wear) { W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };

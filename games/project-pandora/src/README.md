@@ -40,3 +40,9 @@ The hand from above (손길): a watcher may give small nudges — rain, a good h
 AI moments: with an API key, big events in the chronicle get a "이 장면 이야기로 듣기" button; a switch in settings tells the story of big moments automatically (one every 20 seconds at most), shown in the message window and the chronicle.
 
 Checks: `node games/project-pandora/tests/check.js [years] [seed]` runs the world headless and fails on errors, early extinction, slow ticks or a save over 12MB. Memories are capped at 20 (10 for children) and diaries at 14 entries to keep saves small. On slow devices the world gets only what is left of a ~30ms frame after drawing.
+
+Tidy numbers: village ties are kept within −100…100 and wood/stone stores have a ceiling that grows with the village. A later age cannot be invented anywhere until ten years after the one before it was first found (`W.techYear`), so worlds move through the ages at a steadier pace. Old saves with huge clans have them split once along village lines (`W.clanFix`).
+
+Looks: people over 55 keep the clothes of the era their village was in when they were about 25 (`v.eraHist`). From the industrial age, towns light up at night: windows glow (glass recoloured to lamplight) and street lamps shine along the roads. Zoomed far out, balloons are skipped, and sprite frames are cached per look so drawing hundreds of people stays light.
+
+First visit: a six-step guide window (`#tip`) explains dragging, people, villages, the chronicle, speed and the hand; it never returns once finished or closed.

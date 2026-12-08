@@ -44,6 +44,8 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 #d-spot[hidden]{display:none}#d-spot img{image-rendering:pixelated;flex:none}#d-spot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#d-spot b{color:#ffe58a;font-weight:normal}
 .clan{color:#ffd0a0}.hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.hand .btn small{color:#8890b8}
 .jobs .bar span{min-width:6em}
+#tip{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:30;width:min(420px,calc(100vw - 24px));padding:12px 14px}
+#tip[hidden]{display:none}#tip p{margin:0 0 10px;font-size:14px;line-height:1.6}#tip div{display:flex;gap:8px;align-items:center;justify-content:flex-end}#tip small{margin-right:auto;color:#8890b8}
 #chapter{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,rgba(8,12,40,.82),rgba(4,6,20,.95));color:#fff;text-align:center;pointer-events:none;padding:20px}
 #chapter[hidden]{display:none}
 #chapter small{font-size:15px;letter-spacing:.3em;color:#ffe58a}
@@ -158,7 +160,8 @@ body.doc #view{cursor:default}
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
   <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="hand">손길</button><button data-p="opts">설정</button></div>
-  <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
+  <div class="win" id="tip" hidden role="dialog" aria-label="처음 안내"><p></p><div><small></small><button class="btn sm" data-tip="close">그만 보기</button><button class="btn sm" data-tip="next">다음 ▶</button></div></div>
+<div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
 <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>
 <section class="win" id="panel" hidden><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="닫기">✕</button></header><div id="panel-body"></div></section>
@@ -1116,7 +1119,17 @@ function trainsTick() {
     }
   }
 }
+function tidyDay() {
+  for (const v of W.vils) {
+    if (!v.alive) continue;
+    for (const k in v.base) { const b = v.base[k]; v.base[k] = b > 100 ? 100 : b < -100 ? -100 : b; }
+    const n = members(v).length;
+    v.stock.wood = Math.min(v.stock.wood, 60 + n * 10);
+    v.stock.stone = Math.min(v.stock.stone, 40 + n * 8);
+  }
+}
 function newDay() {
+  tidyDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
   const d = day(), s = seasonOf(d);
@@ -1353,6 +1366,7 @@ function villageDay(v) {
     W.eraSeen = W.eraSeen || ['stone'];
     if (v.era && !W.eraSeen.includes(era)) { W.eraSeen.push(era); W.eraYear = W.eraYear || {}; W.eraYear[era] = yearOf(day()); addEvent('chapter', `${ERA_NAMES[era]} 시대가 열렸다. ${이가(v.name)} 세계에서 가장 먼저 새 시대의 문을 열었다.`, { imp: 3, v: v.id, x: v.x, y: v.y, era }); }
     if (v.era) addEvent('era', `${v.name}${josa(v.name, '이', '가')} ${ERA_NAMES[era]} 시대에 들어섰다. 사람들의 옷차림과 집이 달라지기 시작했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+    v.eraHist = v.eraHist || [[yearOf(v.founded), v.era || 'stone']]; v.eraHist.push([yearOf(day()), era]);
     v.era = era;
     for (let i = 0; i < W.road.length; i++) if ((W.road[i] || W.railT[i]) && dist(i % MAP_W, (i / MAP_W) | 0, v.x, v.y) <= 30) ephemeral.dirty.push(i);
   }
@@ -1435,13 +1449,15 @@ function techDay(v, m) {
   const s = seasonOf(day()), curious = adults.reduce((a, p) => a + p.traits.curious, 0) / adults.length;
   const try_ = (k, chance, cause) => {
     if (has(v, k)) return;
+    W.techYear = W.techYear || {};
+    if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
     const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
     if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
     const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
-    v.tech.push(k);
+    v.tech.push(k); if (W.techYear[k] == null) W.techYear[k] = yearOf(day());
     addEvent('tech', `${v.name}의 ${이가(who.name)} ${TECH[k].verb}.`, { imp: 3, who: [who.id], v: v.id, causes: cause ? [cause] : [], x: v.x, y: v.y });
     life(who, `${TECH[k].name}을(를) 처음 발견함`.replace('을(를)', josa(TECH[k].name, '을', '를'))); remember(who, `${TECH[k].name}의 비밀을 알아냈다`, 3); emote(who, '!', 50);
   };
@@ -1464,14 +1480,14 @@ function techDay(v, m) {
 }
 // what one village feels about another: a base bond, plus grudges remembered in writing or by those still alive
 function relation(a, b) {
-  let r = a.base[b.id] || 0;
+  let r = Math.max(-100, Math.min(100, a.base[b.id] || 0));
   for (const g of a.grudges) {
     if (g.vs !== b.id) continue;
     const years = (day() - g.d) / DPY;
     const f = g.written ? .55 + .45 * Math.exp(-years / 40) : (g.wit.length ? g.wit.filter(id => byId(id)?.alive).length / g.wit.length : 0);
     r += g.amt * f;
   }
-  return r;
+  return Math.max(-100, Math.min(100, r));
 }
 function famineDay(v, m) {
   const pc = perCap(v), hungry = m.filter(p => p.hunger < 25).length;
@@ -2789,6 +2805,15 @@ function upgrade() {
   W.rid = W.rid || 0; W.mid = W.mid || 0; W.aid = W.aid || 0;
   if (!W.ore) W.ore = new Array(n).fill(0);
   if (!W.clans) { W.clans = []; W.cid = 0; const sorted = W.people.slice().sort((a, b) => a.id - b.id); for (const p of sorted) { if (p.clan) continue; const f = p.parents.map(byId).find(q => q && q.sex === 'm' && q.clan) || p.parents.map(byId).find(q => q && q.clan); p.clan = f ? f.clan : newClan(p); } }
+  if (W.clans && !W.clanFix) {
+    W.clanFix = 1;
+    for (const c of W.clans.slice()) {
+      const live = W.people.filter(p => p.alive && p.clan === c.id); if (live.length <= 60) continue;
+      const byV = {}; for (const p of live) (byV[p.vil] = byV[p.vil] || []).push(p);
+      const groups = Object.values(byV).sort((a, b) => b.length - a.length);
+      for (const g of groups.slice(1)) { const nid = newClan(g[0]); W.clans[W.clans.length - 1].of = c.id; for (const p of g) p.clan = nid; }
+    }
+  }
   if (!W.eraSeen) W.eraSeen = [...new Set(['stone', ...W.vils.map(v => v.era).filter(Boolean)])];
   if (!W.wear) { W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };
@@ -3689,13 +3714,16 @@ function genomeOf(p, P, era) {
   gCache.set(p.id, { key, g }); return g;
 }
 // sheet columns: 0 stepA, 1 idle, 2 stepB · rows: down, left, right, up (= p.dir 0..3)
-const tallCache = new Map();
+// frames are cached per genome object (one per person and look), keyed by a short pose string
+let tallCache = new WeakMap(), tallN = 0;
+const TOOL_N = { axe: 1, hoe: 2, hammer: 3, rod: 4, basket: 5, wood: 6, spear: 7 };
 function personSpriteTall(p, P, frame, tool, moving, era) {
   const g = genomeOf(p, P, era), dir = p.dir | 0;
   const col = moving ? (frame === 1 ? 0 : frame === 2 ? 2 : 1) : 1;
   const kid = g.age === 'child', elder = g.age === 'elder';
-  const key = `${p.id}|${era}|${dir}|${col}|${tool}|${frame}|${g.skin}|${g.age}|${g.styles.join(',')}|${g.cloth}`;
-  if (tallCache.has(key)) return tallCache.get(key);
+  let gm = tallCache.get(g); if (!gm) { gm = new Map(); tallCache.set(g, gm); }
+  const key = dir * 1000 + col * 100 + frame * 10 + (TOOL_N[tool] || 0);
+  if (gm.has(key)) return gm.get(key);
   const c = canvas(16, 24), x = c.getContext('2d');
   x.drawImage(PandoraPeople.spriteCanvas(g), col * 16, dir * 24, 16, 24, 0, 0, 16, 24);
   const set = (px_, py, cl) => { if (px_ >= 0 && py >= 0 && px_ < 16 && py < 24) { x.fillStyle = cl; x.fillRect(px_, py, 1, 1); } };
@@ -3711,11 +3739,19 @@ function personSpriteTall(p, P, frame, tool, moving, era) {
   if (tool === 'spear') T([[hx, hy + 1, wood], [hx, hy, wood], [hx, hy - 1, wood], [hx, hy - 2, wood], [hx, hy - 3, wood], [hx, hy - 4, metal], [hx, hy - 5, metal]]);
   if (tool === 'wood') T([[hx - 1, hy, '#8a5a30'], [hx, hy, '#a8743a'], [hx + 1, hy, '#8a5a30'], [hx - 1, hy - 1, '#a8743a'], [hx, hy - 1, '#8a5a30'], [hx + 1, hy - 1, '#a8743a']]);
   if (elder && dir !== 3) { const cx = side ? (dir === 1 ? 2 : 13) : 14; for (let yy = 14; yy <= 23; yy++) set(cx, yy, '#7a5030'); set(cx, 13, '#5a3a20'); }
-  if (tallCache.size > 4000) tallCache.clear();
-  tallCache.set(key, c); return c;
+  if (++tallN > 20000) { tallCache = new WeakMap(); tallN = 0; }
+  gm.set(key, c); return c;
+}
+// the old keep the clothes of their youth: the era their village was in when they were about twenty-five
+function eraFor(p, P, v) {
+  const e = eraOf(v, P);
+  if (!v || !v.eraHist || P.ageOf(p) < 55) return e;
+  const youth = P.yearOf(P.day()) - Math.floor(P.ageOf(p)) + 25; let r = 'stone';
+  for (const [yr, era] of v.eraHist) if (yr <= youth) r = era;
+  return P.ERAS.indexOf(r) < P.ERAS.indexOf(e) ? r : e;
 }
 function personSpriteAny(p, P, frame, tool, moving, v) {
-  if (PACK && packReady) return personSpriteTall(p, P, frame, tool, moving, eraOf(v, P));
+  if (PACK && packReady) return personSpriteTall(p, P, frame, tool, moving, eraFor(p, P, v));
   return personSprite(p, P, frame, tool);
 }
 // portraits: 32x32, mood follows how the person is doing
@@ -3730,7 +3766,7 @@ function moodOf(p, v) {
 const urlCache = new Map();
 function portraitURL(p, P, mood) {
   if (!(PACK && packReady)) return null;
-  const v = P.vilOf(p), era = eraOf(v, P), g = genomeOf(p, P, era), m = mood || moodOf(p, v);
+  const v = P.vilOf(p), era = eraFor(p, P, v), g = genomeOf(p, P, era), m = mood || moodOf(p, v);
   const key = `${p.id}|${era}|${g.age}|${g.styles.join(',')}|${m}|${g.skin}`;
   if (urlCache.has(key)) return urlCache.get(key);
   const u = PandoraPeople.portraitCanvas(g, m).toDataURL();
@@ -3739,7 +3775,7 @@ function portraitURL(p, P, mood) {
 }
 function portraitCanvasOf(p, P, mood) {
   if (!(PACK && packReady)) return null;
-  const v = P.vilOf(p), g = genomeOf(p, P, eraOf(v, P));
+  const v = P.vilOf(p), g = genomeOf(p, P, eraFor(p, P, v));
   return PandoraPeople.portraitCanvas(g, mood || moodOf(p, v));
 }
 // buildings: 32px homes take the village colour on their roof; landmarks are drawn as they are
@@ -3754,11 +3790,26 @@ function roofed(name, color) {
 }
 const LANDMARK_ART = { temple: ['ancient', 'temple'], tower: ['medieval', 'tower'], station: ['industrial', 'station'], tower2: ['modern', 'apartment'], spire: ['future', 'tower'] };
 const FIRE_ART = { industrial: ['industrial', 'gaslamp_on'], modern: ['modern', 'streetlight'], future: ['future', 'holo_cyan'] };
+// night windows: the glass colours of a picture turned to warm lamplight, cached per picture
+const LIT = new WeakMap();
+function litOf(c) {
+  let l = LIT.get(c); if (l) return l;
+  l = canvas(c.width, c.height); const g = l.getContext('2d'); g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const r = a[i], gg = a[i + 1], b = a[i + 2]; if (a[i + 3] && b > 150 && b > r + 35 && gg > 140 && gg < b + 20) { a[i] = 255; a[i + 1] = 214 + ((r & 3) * 6); a[i + 2] = 120; } }
+  g.putImageData(d, 0, 0); LIT.set(c, l); return l;
+}
+const FRAMES = new Map();
+function frameCanvas(sheet, name) {
+  const k = sheet + '/' + name; let c = FRAMES.get(k); if (c) return c;
+  const [sx, sy, w, h] = PandoraArt.frame(sheet, name); c = canvas(w, h); c.getContext('2d').drawImage(PandoraArt.images[sheet], sx, sy, w, h, 0, 0, w, h);
+  FRAMES.set(k, c); return c;
+}
 function buildingAny(g, b, v, P, x, y, t, lit) {
   if (!(PACK && packReady)) return building(g, b, x, y - (b.type === 'fire' ? 0 : 2), t, v ? v.color : '#888', lit);
   const era = eraOf(v, P), color = v ? v.color : '#888888', cx = x + 8, by = y + 16;
   g.imageSmoothingEnabled = false;
-  const put = (c) => g.drawImage(c, Math.round(cx - c.width / 2), Math.round(by - c.height + 1));
+  const put = (c, dy = 1) => { const cc = lit ? litOf(c) : c; g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
   if (b.type === 'hut') return put(roofed('hut', color));
   if (b.type === 'house') return put(roofed('house_' + (era === 'stone' ? 'medieval' : era), color));
   if (b.type === 'granary') return put(roofed('store_' + era, color));
@@ -3766,8 +3817,8 @@ function buildingAny(g, b, v, P, x, y, t, lit) {
     const f = FIRE_ART[era]; if (f) return PandoraArt.drawBottom(g, f[0], f[1], cx, by + 1);
     return PandoraArt.drawBottom(g, 'stone', 'campfire_' + (t % 2), cx, by);
   }
-  if (b.type === 'factory') return PandoraArt.drawBottom(g, 'industrial', 'factory_' + (Math.floor(t / 3) % 2), cx, by + 1);
-  const l = LANDMARK_ART[b.type]; if (l) return PandoraArt.drawBottom(g, l[0], l[1], cx, by + 1);
+  if (b.type === 'factory') return put(frameCanvas('industrial', 'factory_' + (Math.floor(t / 3) % 2)), 2);
+  const l = LANDMARK_ART[b.type]; if (l) return put(frameCanvas(l[0], l[1]), 2);
   return building(g, b, x, y - 2, t, color, lit);
 }
 const BALLOON = { '♥': 'heart', '!': 'exclaim', '…': 'dots', 'z': 'sleep', '💢': 'anger', '?': 'question', '♪': 'note' };   // 'tear' falls back to the drawn balloon
@@ -3785,7 +3836,7 @@ function iconURL(name) {
 }
 
 return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, sapling,
-  PACK, ready: () => packReady, trainCar, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
+  PACK, ready: () => packReady, trainCar, eraFor, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;
 </script>
@@ -3890,10 +3941,10 @@ function draw(t) {
   const fr = Math.min(1, acc);
   for (const a of W.animals || []) if (a.x >= tx0 - 1 && a.x <= tx1 + 1 && a.y >= ty0 - 1 && a.y <= ty1 + 1) objs.push([a.fy + (a.y - a.fy) * fr + .15, 'a', a]);
   for (const sp of W.saplings || []) { const x = sp.i % P.MAP_W, y = (sp.i / P.MAP_W) | 0; if (W.tile[sp.i] === 3 && x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1) objs.push([y, 's', [x, y]]); }
-  for (const p of W.people) {
-    if (!p.alive) continue;
-    if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = W.blds.find(b => b.id === p.home); if (h && h.x === p.x && h.y === p.y) continue; }
+  const bmap = new Map(); for (const b of W.blds) bmap.set(b.id, b);
+  for (const p of P.alive()) {
     if (p.x < tx0 - 1 || p.x > tx1 + 1 || p.y < ty0 - 1 || p.y > ty1 + 1) continue;
+    if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = bmap.get(p.home); if (h && h.x === p.x && h.y === p.y) continue; }
     objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
   }
   // trains: an engine and two cars along the line
@@ -3912,11 +3963,11 @@ function draw(t) {
   }
   objs.sort((a, b) => a[0] - b[0]);
   const vilMap = new Map(W.vils.map(v => [v.id, v]));
-  const occupied = new Set(); for (const p of W.people) if (p.alive && p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
+  const occupied = new Set(); if (night) for (const p of P.alive()) if (p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
   for (const [, kind, o] of objs) {
     if (kind === 'b') {
       const v = vilMap.get(o.vil);
-      Art.buildingAny(ctx, o, v, P, o.x * S, o.y * S, Math.floor(t / 140), night && (occupied.has(o.id) || o.type === 'shrine'));
+      Art.buildingAny(ctx, o, v, P, o.x * S, o.y * S, Math.floor(t / 140), night && o.type !== 'fire' && (occupied.has(o.id) || o.type === 'shrine' || cityLit(v)));
     } else if (kind === 'a') {
       const a = o, wx = (a.fx + (a.x - a.fx) * fr) * S, wy = (a.fy + (a.y - a.fy) * fr) * S, mv = a.fx !== a.x || a.fy !== a.y;
       ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(wx + 4, wy + 14, 8, 2);
@@ -3942,7 +3993,7 @@ function draw(t) {
       if (p.dog) { ctx.drawImage(Art.animalSprite('dog', p.dir === 1 ? 1 : 2, moving ? Math.floor(t / 150) % 2 : 0), Math.round(wx + (p.dir === 1 ? 9 : -9)), Math.round(wy + 2)); }
       const spr = Art.personSpriteAny(p, P, dfr, personTool(p), moving || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce;
       ctx.drawImage(spr, Math.round(wx), top);
-      if (p.emote) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
+      if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }
     }
   }
@@ -3958,8 +4009,15 @@ function draw(t) {
     g.globalCompositeOperation = 'destination-out';
     const glow = (wx, wy, r, a) => { const sx = ox + wx * k, sy = oy + wy * k, rr = r * k; const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); };
     for (const b of W.blds) {
-      if (b.type === 'fire') glow(b.x * S + 8, b.y * S + 9, 46 + Math.sin(t / 120) * 3, .95);
-      else if (occupied.has(b.id)) glow(b.x * S + 8, b.y * S + 10, 16, .8);
+      if (b.x < tx0 - 3 || b.x > tx1 + 3 || b.y < ty0 - 3 || b.y > ty1 + 6) continue;
+      if (b.type === 'fire') glow(b.x * S + 8, b.y * S + 9, cityLit(vilMap.get(b.vil)) ? 30 : 46 + Math.sin(t / 120) * 3, .95);
+      else if (occupied.has(b.id) || cityLit(vilMap.get(b.vil))) glow(b.x * S + 8, b.y * S + 6, b.type === 'house' || b.type === 'hut' ? 18 : 30, .8);
+    }
+    // street lamps along the roads of industrial-age towns and later
+    const lamps = W.vils.filter(cityLit);
+    if (lamps.length && W.road) for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      const i = y * P.MAP_W + x; if (!W.road[i] || ((x * 7 + y * 13) % 5)) continue;
+      if (lamps.some(v => Math.abs(v.x - x) + Math.abs(v.y - y) <= 14)) glow(x * S + 8, y * S + 8, 22, .75);
     }
     ctx.drawImage(L, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
@@ -4008,6 +4066,7 @@ function draw(t) {
 // ---------- HUD ----------
 const WEATHER_ICON = { '맑음': '☀', '흐림': '☁', '비': '☂', '폭풍': '⚡', '눈': '❄' };
 const WEATHER_PIX = { '맑음': 'sun', '흐림': 'cloudy', '비': 'rain', '폭풍': 'storm', '눈': 'snow' };
+const cityLit = (v) => !!v && v.alive && P.ERAS.indexOf(Art.eraOf(v, P)) >= 3;
 function topEra() { let best = 0; for (const v of P.W.vils) if (v.alive) best = Math.max(best, P.ERAS.indexOf(Art.eraOf(v, P))); return P.ERAS[best]; }
 let hudT = 0;
 function hud() {
@@ -4620,7 +4679,27 @@ function start(mode) {
   $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
   running = true; setSpeed(1);
   if (store.get('pandora.sound') === '1') setSound(true);
+  if (store.get('pandora.tips') !== 'done') setTimeout(() => tip(0), 2500);
 }
+// a short first-visit guide, one window at a time, never shown again once finished or closed
+const TIPS = [
+  '이 세계는 혼자 살아갑니다. 지도를 끌어서 둘러보고, 휠이나 두 손가락으로 확대해 보세요.',
+  '걸어 다니는 사람을 누르면 상태창이 열립니다. 이름, 가문, 꿈, 일기까지 볼 수 있어요.',
+  '마을 깃발 옆 이름표를 누르면 마을 창이 열립니다. 위쪽의 \'오늘의 인물\'도 눌러 보세요.',
+  '연대기에는 이 세계의 큰 일이 쌓입니다. 가뭄, 발견, 혼인, 전쟁… 원인을 따라 거슬러 갈 수도 있어요.',
+  '오른쪽 위 ▶▶ 로 시간을 빠르게 하면 시대가 바뀝니다. 원시에서 시작해 철도와 도시, 미래까지 갑니다.',
+  '가끔은 \'손길\'로 비를 내리거나 꿈을 꾸게 할 수 있어요. 손길은 기적으로 연대기에 남습니다.'
+];
+function tip(i) {
+  const el = $('#tip'); if (!el) return;
+  if (i >= TIPS.length) { el.hidden = true; store.set('pandora.tips', 'done'); return; }
+  el.querySelector('p').textContent = TIPS[i]; el.querySelector('small').textContent = `${i + 1} / ${TIPS.length}`;
+  el.dataset.i = i; el.hidden = false;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#tip button'); if (!b) return;
+  if (b.dataset.tip === 'next') tip(+$('#tip').dataset.i + 1); else { $('#tip').hidden = true; store.set('pandora.tips', 'done'); }
+});
 $('#t-new').addEventListener('click', () => start('new'));
 if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); }
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));

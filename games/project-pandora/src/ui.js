@@ -99,10 +99,10 @@ function draw(t) {
   const fr = Math.min(1, acc);
   for (const a of W.animals || []) if (a.x >= tx0 - 1 && a.x <= tx1 + 1 && a.y >= ty0 - 1 && a.y <= ty1 + 1) objs.push([a.fy + (a.y - a.fy) * fr + .15, 'a', a]);
   for (const sp of W.saplings || []) { const x = sp.i % P.MAP_W, y = (sp.i / P.MAP_W) | 0; if (W.tile[sp.i] === 3 && x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1) objs.push([y, 's', [x, y]]); }
-  for (const p of W.people) {
-    if (!p.alive) continue;
-    if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = W.blds.find(b => b.id === p.home); if (h && h.x === p.x && h.y === p.y) continue; }
+  const bmap = new Map(); for (const b of W.blds) bmap.set(b.id, b);
+  for (const p of P.alive()) {
     if (p.x < tx0 - 1 || p.x > tx1 + 1 || p.y < ty0 - 1 || p.y > ty1 + 1) continue;
+    if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = bmap.get(p.home); if (h && h.x === p.x && h.y === p.y) continue; }
     objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
   }
   // trains: an engine and two cars along the line
@@ -121,11 +121,11 @@ function draw(t) {
   }
   objs.sort((a, b) => a[0] - b[0]);
   const vilMap = new Map(W.vils.map(v => [v.id, v]));
-  const occupied = new Set(); for (const p of W.people) if (p.alive && p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
+  const occupied = new Set(); if (night) for (const p of P.alive()) if (p.home >= 0 && p.act && p.act.type === 'sleep') occupied.add(p.home);
   for (const [, kind, o] of objs) {
     if (kind === 'b') {
       const v = vilMap.get(o.vil);
-      Art.buildingAny(ctx, o, v, P, o.x * S, o.y * S, Math.floor(t / 140), night && (occupied.has(o.id) || o.type === 'shrine'));
+      Art.buildingAny(ctx, o, v, P, o.x * S, o.y * S, Math.floor(t / 140), night && o.type !== 'fire' && (occupied.has(o.id) || o.type === 'shrine' || cityLit(v)));
     } else if (kind === 'a') {
       const a = o, wx = (a.fx + (a.x - a.fx) * fr) * S, wy = (a.fy + (a.y - a.fy) * fr) * S, mv = a.fx !== a.x || a.fy !== a.y;
       ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(wx + 4, wy + 14, 8, 2);
@@ -151,7 +151,7 @@ function draw(t) {
       if (p.dog) { ctx.drawImage(Art.animalSprite('dog', p.dir === 1 ? 1 : 2, moving ? Math.floor(t / 150) % 2 : 0), Math.round(wx + (p.dir === 1 ? 9 : -9)), Math.round(wy + 2)); }
       const spr = Art.personSpriteAny(p, P, dfr, personTool(p), moving || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce;
       ctx.drawImage(spr, Math.round(wx), top);
-      if (p.emote) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
+      if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }
     }
   }
@@ -167,8 +167,15 @@ function draw(t) {
     g.globalCompositeOperation = 'destination-out';
     const glow = (wx, wy, r, a) => { const sx = ox + wx * k, sy = oy + wy * k, rr = r * k; const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); };
     for (const b of W.blds) {
-      if (b.type === 'fire') glow(b.x * S + 8, b.y * S + 9, 46 + Math.sin(t / 120) * 3, .95);
-      else if (occupied.has(b.id)) glow(b.x * S + 8, b.y * S + 10, 16, .8);
+      if (b.x < tx0 - 3 || b.x > tx1 + 3 || b.y < ty0 - 3 || b.y > ty1 + 6) continue;
+      if (b.type === 'fire') glow(b.x * S + 8, b.y * S + 9, cityLit(vilMap.get(b.vil)) ? 30 : 46 + Math.sin(t / 120) * 3, .95);
+      else if (occupied.has(b.id) || cityLit(vilMap.get(b.vil))) glow(b.x * S + 8, b.y * S + 6, b.type === 'house' || b.type === 'hut' ? 18 : 30, .8);
+    }
+    // street lamps along the roads of industrial-age towns and later
+    const lamps = W.vils.filter(cityLit);
+    if (lamps.length && W.road) for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      const i = y * P.MAP_W + x; if (!W.road[i] || ((x * 7 + y * 13) % 5)) continue;
+      if (lamps.some(v => Math.abs(v.x - x) + Math.abs(v.y - y) <= 14)) glow(x * S + 8, y * S + 8, 22, .75);
     }
     ctx.drawImage(L, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
@@ -217,6 +224,7 @@ function draw(t) {
 // ---------- HUD ----------
 const WEATHER_ICON = { '맑음': '☀', '흐림': '☁', '비': '☂', '폭풍': '⚡', '눈': '❄' };
 const WEATHER_PIX = { '맑음': 'sun', '흐림': 'cloudy', '비': 'rain', '폭풍': 'storm', '눈': 'snow' };
+const cityLit = (v) => !!v && v.alive && P.ERAS.indexOf(Art.eraOf(v, P)) >= 3;
 function topEra() { let best = 0; for (const v of P.W.vils) if (v.alive) best = Math.max(best, P.ERAS.indexOf(Art.eraOf(v, P))); return P.ERAS[best]; }
 let hudT = 0;
 function hud() {
@@ -829,7 +837,27 @@ function start(mode) {
   $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
   running = true; setSpeed(1);
   if (store.get('pandora.sound') === '1') setSound(true);
+  if (store.get('pandora.tips') !== 'done') setTimeout(() => tip(0), 2500);
 }
+// a short first-visit guide, one window at a time, never shown again once finished or closed
+const TIPS = [
+  '이 세계는 혼자 살아갑니다. 지도를 끌어서 둘러보고, 휠이나 두 손가락으로 확대해 보세요.',
+  '걸어 다니는 사람을 누르면 상태창이 열립니다. 이름, 가문, 꿈, 일기까지 볼 수 있어요.',
+  '마을 깃발 옆 이름표를 누르면 마을 창이 열립니다. 위쪽의 \'오늘의 인물\'도 눌러 보세요.',
+  '연대기에는 이 세계의 큰 일이 쌓입니다. 가뭄, 발견, 혼인, 전쟁… 원인을 따라 거슬러 갈 수도 있어요.',
+  '오른쪽 위 ▶▶ 로 시간을 빠르게 하면 시대가 바뀝니다. 원시에서 시작해 철도와 도시, 미래까지 갑니다.',
+  '가끔은 \'손길\'로 비를 내리거나 꿈을 꾸게 할 수 있어요. 손길은 기적으로 연대기에 남습니다.'
+];
+function tip(i) {
+  const el = $('#tip'); if (!el) return;
+  if (i >= TIPS.length) { el.hidden = true; store.set('pandora.tips', 'done'); return; }
+  el.querySelector('p').textContent = TIPS[i]; el.querySelector('small').textContent = `${i + 1} / ${TIPS.length}`;
+  el.dataset.i = i; el.hidden = false;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#tip button'); if (!b) return;
+  if (b.dataset.tip === 'next') tip(+$('#tip').dataset.i + 1); else { $('#tip').hidden = true; store.set('pandora.tips', 'done'); }
+});
 $('#t-new').addEventListener('click', () => start('new'));
 if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); }
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
