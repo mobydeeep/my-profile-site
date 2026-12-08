@@ -47,7 +47,7 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 
 
 #mini-win{padding:4px;line-height:0;position:relative}#mini{width:180px;height:auto;image-rendering:pixelated;cursor:pointer;display:block}
-@media (max-width:720px){#mini-win{display:none}}
+@media (max-width:720px){#mini-win{display:none}body.mini-on #mini-win{display:block;position:fixed;right:6px;top:calc(env(safe-area-inset-top) + 96px);z-index:30}body.mini-on #mini{width:150px;height:auto}}
 #people-q{width:100%;font:inherit;font-size:16px;padding:8px 10px;margin:0 0 8px;background:#0b1230;color:#eef0ff;border:2px solid #3b4fb0;border-radius:4px}
 .clan-tree{overflow:auto;max-height:340px;background:rgba(0,0,20,.25);border:1px solid #3a4170;padding:4px}.clan-tree svg{display:block}.lifeline{display:block;max-width:420px}
 .share{display:flex;flex-wrap:wrap;gap:6px}
@@ -63,6 +63,8 @@ body.big #panel-body{font-size:16px;line-height:1.7}body.big #panel-body small,b
 .vols label{display:flex;flex-direction:column;font-size:13px;margin:4px 0}.vols input{width:100%}.story.talk{background:rgba(255,253,240,.08);border-left:3px solid #ffe58a;padding:6px 10px}
 .cmp-wrap{overflow-x:auto}.cmp th,.cmp td{padding:3px 8px 3px 0;white-space:nowrap}
 .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}.album .ph{display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:#e8ecff;font-size:13px;padding:4px;border:1px solid #3a4170;background:rgba(10,14,40,.5)}.album .ph small{color:#9aa0c8;font-size:11px}.album img{width:64px;height:64px}
+.fold{margin:6px 0;border-top:1px solid #2a3060}.fold>summary{cursor:pointer;list-style:none;padding:6px 0 4px;color:#ffe58a;font-weight:bold;font-size:14px}.fold>summary::-webkit-details-marker{display:none}.fold>summary::before{content:'▸ ';color:#8890b8}.fold[open]>summary::before{content:'▾ '}
+.mob-only{display:none}@media (max-width:720px){.mob-only{display:inline-block}}#mini-tog.on{background:#ffe58a;color:#1a1420}
 .toast{max-width:min(92vw,520px);padding:10px 14px;background:rgba(14,18,52,.96);color:#ffe58a;border:2px solid #ffe58a;font-size:14px;line-height:1.5;transition:opacity .8s;pointer-events:none}.toast.out{opacity:0}body.panel-open #toasts{left:calc((100% - 430px) / 2)}@media (max-width:720px){#toasts,body.panel-open #toasts{left:50%;bottom:auto;top:12px;width:92vw}}
 .mir{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.mir .price{color:#c49aa0;font-size:12px}.ach{list-style:none;padding:0;margin:0}.ach li{margin:3px 0;color:#9aa0c8}.ach li.done b{color:#ffe58a}
 #replay{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(4,6,20,.85);padding:12px}
@@ -179,7 +181,7 @@ body.doc #view{cursor:default}
 <canvas id="view" aria-label="판도라 세계 지도"></canvas>
 <div id="hud-top">
   <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span><button id="d-spot" hidden></button><button id="line-btn" hidden title="대를 이어 보는 사람에게 가기"></button></div>
-  <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div><div class="win" id="mini-win"><canvas id="mini" class="pix" aria-label="작은 지도: 누르면 그곳으로 이동"></canvas></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
+  <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button><button id="mini-tog" class="mob-only" title="작은 지도 펴기/접기" aria-label="작은 지도">▦</button></div><div class="win" id="mini-win"><canvas id="mini" class="pix" aria-label="작은 지도: 누르면 그곳으로 이동"></canvas></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
 </div>
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">

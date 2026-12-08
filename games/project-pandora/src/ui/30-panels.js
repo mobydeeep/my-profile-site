@@ -96,6 +96,21 @@ function voiceOf(p) {
   if (!lines.length) lines.push(r(['"별일 없어. 오늘도 그냥 그렇지."', '"날씨 좋다, 그치?"', '"뭐 필요한 거 있어?"']));
   return lines.slice(0, 3).join(' ');
 }
+// windows that grew long fold their later sections; the first few stay open, and the viewer's choices are remembered
+const FOLD = { person: ['생애 연표', '지금까지의 이야기', '인연'], vil: ['이웃과의 관계', '주민'], clan: ['족보', '이름난 사람'], faith: [] };
+const folded = {};
+function foldSections(html, kind) {
+  const parts = html.split('<h4>'); if (parts.length < 4) return html;
+  let out = parts[0];
+  for (const part of parts.slice(1)) {
+    const end = part.indexOf('</h4>'); if (end < 0) { out += '<h4>' + part; continue; }
+    const head = part.slice(0, end), body = part.slice(end + 5), key = kind + ':' + head.replace(/<[^>]+>/g, '').replace(/[0-9/·\s]+$/, '').trim();
+    const open = folded[key] ?? FOLD[kind].some(t => head.includes(t));
+    out += `<details class="fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary>${head}</summary>${body}</details>`;
+  }
+  return out;
+}
+document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('fold')) folded[d.dataset.fold] = d.open; }, true);
 function renderPanel(first) {
   const W = P.W, body = $('#panel-body');
   const keepScroll = !first ? body.scrollTop : 0;
@@ -349,6 +364,7 @@ function renderPanel(first) {
       <h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
+  if (FOLD[panel]) html = foldSections(html, panel);
   $('#panel-title').textContent = title; body.innerHTML = html; document.querySelectorAll('.pmenu [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
   if (panel === 'world' && panelArg !== 'hist' && panelArg !== 'rec') { popChart(); worldMap(MINI.wmap ?? 1); }
   if (!first) body.scrollTop = keepScroll;

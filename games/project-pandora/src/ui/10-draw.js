@@ -177,7 +177,7 @@ function draw(t) {
   };
   if (cam.z >= 2) {
     ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
-    for (const pl of W.places || []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
+    for (const pl of cam.z >= 3.5 ? W.places || [] : []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
     for (const r of W.ruins || []) { if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
