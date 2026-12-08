@@ -225,6 +225,8 @@ function hud() {
   $('#d-time').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   const wIcon = Art.iconURL(WEATHER_PIX[W.weather]), wText = `${W.weather}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}${W.active.ash ? ' · 잿빛 하늘' : ''}${W.climate && W.climate.k !== 'normal' ? (W.climate.k === 'cold' ? ' · 추위의 시대' : ' · 따뜻한 시대') : ''}`;
   const wEl = $('#d-weather'); if (wEl.dataset.k !== W.weather + wText + !!wIcon) { wEl.dataset.k = W.weather + wText + !!wIcon; wEl.innerHTML = (wIcon ? `<img class="pix ico" src="${wIcon}" alt="">` : (WEATHER_ICON[W.weather] || '') + ' ') + esc(wText); }
+  const sp = P.spotlight(), spEl = $('#d-spot');
+  if (spEl) { const k = sp ? sp.id + '|' + d : ''; if (spEl.dataset.k !== k) { spEl.dataset.k = k; spEl.hidden = !sp; if (sp) { spEl.dataset.spot = sp.id; const u = Art.portraitURL(sp, P); spEl.innerHTML = `${u ? `<img class="pix" src="${u}" width="24" height="24" alt="">` : ''}<span>오늘의 인물 · <b>${esc(sp.nick ? sp.nick + ' ' : '')}${esc(sp.name)}</b></span>`; } } }
   $('#d-pop').textContent = `${P.ERA_NAMES[topEra()]} 시대 · 인구 ${P.alive().length} · 마을 ${W.vils.filter(v => v.alive).length}${W.branch > 1 ? ` · 평행세계 #${W.branch}` : ''}`;
 }
 
@@ -241,9 +243,19 @@ function chapter(e) {
   el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(chapter.t); chapter.t = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 4200);
 }
+const MOMENTS = new Set(['chapter', 'city', 'rail', 'vote', 'knight', 'merge', 'strike', 'miracle', 'clan', 'war', 'end']);
+const aiAutoQ = []; let aiAutoBusy = false, aiAutoLast = 0;
+function aiAutoStep() {
+  if (aiAutoBusy || !aiAutoQ.length || store.get('pandora.aiauto') !== '1' || !store.get('pandora.aikey') || performance.now() - aiAutoLast < 20000) return;
+  const id = aiAutoQ.shift(); if (P.W.ai && P.W.ai['moment' + id]) return;
+  aiAutoBusy = true; aiAutoLast = performance.now();
+  aiRun('moment', id, null).finally(() => { aiAutoBusy = false; const e = P.eventById(id), t = P.W.ai && P.W.ai['moment' + id]; if (e && t) msgQ.unshift({ ...e, text: '✦ ' + t, imp: 2 }); });
+}
 function feed() {
+  aiAutoStep();
   const f = P.ephemeral.feed; if (!f.length) return;
   for (const e of f) { if (e.type === 'chapter' && e.era) chapter(e);
+    if (e.imp >= 3 && MOMENTS.has(e.type) && aiAutoQ.length < 4) aiAutoQ.push(e.id);
     if (e.imp >= 2) msgQ.push(e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
   while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
@@ -335,7 +347,7 @@ function renderPanel(first) {
     const relHtml = rels.slice(0, 4).map(([id, a]) => `<li>${personLink(id)} <span class="hearts">${'♥'.repeat(Math.max(0, Math.min(5, Math.floor(a / 20))))}${'♡'.repeat(5 - Math.max(0, Math.min(5, Math.floor(a / 20))))}</span></li>`).join('') + rels.filter(r => r[1] < -25).slice(-2).map(([id]) => `<li>${personLink(id)} <span class="bad">사이가 나쁨</span></li>`).join('');
     html += `<div class="status"><div class="frame">${portrait(p, 5)}</div><div><h3>${nameOf(p)} <small>#${String(p.id).padStart(6, '0')}</small></h3>
       <p>${Math.floor(P.ageOf(p))}세 · ${p.sex === 'm' ? '남' : '여'} · ${P.JOBS[p.job] || ''}${p.alive ? '' : ' · <span class="bad">고인</span>'}</p>
-      <p>${v ? villageLink(v.id) : ''}${p.foreign ? ' · <span class="dim">바다 건너 온 사람</span>' : ''}${p.captive ? ' · <span class="bad">포로</span>' : ''}</p><p class="dim">성격: ${traitText(p)}${p.rare ? ` · <span class="rare">${RARE[p.rare]}</span>` : ''}${p.scars ? ` · 흉터 ${p.scars}` : ''}</p></div></div>`;
+      <p>${v ? villageLink(v.id) : ''}${P.clanName(p) ? ` · <span class="clan">${esc(P.clanName(p))} 가문</span>` : ''}${p.foreign ? ' · <span class="dim">바다 건너 온 사람</span>' : ''}${p.captive ? ' · <span class="bad">포로</span>' : ''}</p><p class="dim">성격: ${traitText(p)}${p.rare ? ` · <span class="rare">${RARE[p.rare]}</span>` : ''}${p.scars ? ` · 흉터 ${p.scars}` : ''}</p></div></div>`;
     if (!p.alive && p.epitaph) html += `<div class="epitaph">${esc(p.epitaph)}</div>`;
     if (p.alive) {
       html += bar('건강', p.health, '#e05a5a') + bar('포만', p.hunger, '#e0a83a') + bar('기력', p.energy, '#4ab0e0') + bar('교류', p.social, '#8ad04a');
@@ -382,15 +394,44 @@ function renderPanel(first) {
         const y = P.yearOf(e.d);
         if (y !== lastY) { lastY = y; const yn = W.years.find(x => x.y === y); html += `<h3 class="year">세계력 ${y}년 <small>${yn ? esc(yn.name) : '지금'}</small></h3>${yn ? (W.ai && W.ai['year' + y] ? `<p class="story">${esc(W.ai['year' + y])}</p>` : aiButton('year', y, '이 해를 이야기로 (AI)')) : ''}`; }
         const causes = e.causes.map(id => P.eventById(id)).filter(Boolean);
-        html += `<div class="ev imp${e.imp}" id="ev-${e.id}"><time>${P.SEASONS[P.seasonOf(e.d)]} ${P.sdayOf(e.d)}일</time><p>${linkify(e)}</p>${causes.length ? `<div class="cause">${causes.map(c => `<a href="#" data-ev="${c.id}">← ${esc(shortText(c))}</a>`).join('')}</div>` : ''}</div>`;
+        html += `<div class="ev imp${e.imp}" id="ev-${e.id}"><time>${P.SEASONS[P.seasonOf(e.d)]} ${P.sdayOf(e.d)}일</time><p>${linkify(e)}</p>${W.ai && W.ai['moment' + e.id] ? `<p class="story">${esc(W.ai['moment' + e.id])}</p>` : e.imp >= 3 ? aiButton('moment', e.id, '이 장면 이야기로 듣기') : ''}${causes.length ? `<div class="cause">${causes.map(c => `<a href="#" data-ev="${c.id}">← ${esc(shortText(c))}</a>`).join('')}</div>` : ''}</div>`;
       }
     }
+  } else if (panel === 'vil') {
+    const v = W.vils.find(x => x.id === panelArg); if (!v) return closePanel();
+    const st = P.vilStats(v), era = Art.eraOf(v, P);
+    title = v.city ? '도시' : '마을';
+    html += `<div class="vil"><h3><i style="background:${v.color}"></i>${v.city ? '◆ ' : ''}${esc(v.name)}${v.city ? ' 시' : ''} <small>${P.ERA_NAMES[era]} 시대 · 세운 지 ${st.age}년</small></h3>
+      ${v.alive ? '' : `<p class="bad">${v.merged ? `지금은 ${villageLink(v.merged)}의 한 동네` : '사라진 마을'}</p>`}
+      <p>지도자 ${v.leader >= 0 ? personLink(v.leader) : '없음'} · 주민 ${st.pop}명 (어른 ${st.adults} · 아이 ${st.kids} · 노인 ${st.elders}) · 집 ${st.houses}채</p>
+      ${bar('살림', st.mood, '#8ad04a')}
+      <p>곡식 ${st.food} · 나무 ${st.wood} · 돌 ${st.stone}${v.famine ? ' · <span class="bad">기근</span>' : ''}</p>
+      <h4>하는 일</h4><div class="jobs">${Object.entries(st.jobs).filter(([k]) => k !== 'child' && k !== 'elder').sort((a, b) => b[1] - a[1]).map(([k, n]) => bar(P.JOBS[k] || k, n / Math.max(1, st.adults) * 100, '#4ab0e0').replace(/<em>\d+<\/em>/, `<em>${n}명</em>`)).join('')}</div>
+      ${v.districts && v.districts.length ? `<h4>동네</h4><p class="dim">옛 마을 ${v.districts.map(esc).join(', ')}이(가) 합쳐져 지금의 ${esc(v.name)}이(가) 되었다.</p>` : ''}
+      ${st.rails.length ? `<h4>철도</h4><p>${st.rails.map(id => '🚂 ' + villageLink(id)).join(' · ')}</p>` : ''}
+      ${st.clans.length ? `<h4>큰 가문</h4><p>${st.clans.map(c => `${esc(c.name)} 가문 ${c.n}명`).join(' · ')}</p>` : ''}
+      <p class="techs"><em class="era">${P.ERA_NAMES[era]} 시대</em>${v.tech.map(k => `<em>${P.TECH[k].name}</em>`).join('')}</p>
+      <div class="acts"><button class="btn" data-goto-vil="${v.id}">지도에서 보기</button></div></div>`;
+    const famous = P.members(v).filter(p => p.nick || p.rare).slice(0, 8);
+    if (famous.length) html += `<h4>이름난 사람들</h4><p>${famous.map(p => `${personLink(p.id)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}`).join(' · ')}</p>`;
+    const evs = W.events.filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
+    if (evs.length) html += `<h4>최근의 큰 일</h4><ul class="mem">${evs.map(e => `<li><a href="#" data-ev="${e.id}">${esc(e.text)}</a></li>`).join('')}</ul>`;
+  } else if (panel === 'hand') {
+    title = '손길';
+    const ready = (k) => P.miracleReady(k), left = (k) => { const l = (W.miracle || {})[k]; return l == null ? 0 : Math.max(0, P.MIRACLES[k].cd - (P.day() - l)); };
+    const target = sel ? P.byId(sel) : null;
+    html += `<p class="dim">세계는 스스로 굴러갑니다. 가끔 위에서 작은 손길을 보탤 수 있습니다. 손길은 '기적'으로 연대기에 남고, 다시 쓰려면 며칠을 기다려야 합니다.</p>
+      <div class="hand">${Object.entries(P.MIRACLES).map(([k, m]) => `<button class="btn" data-miracle="${k}" ${ready(k) ? '' : 'disabled'}>${m.name}${ready(k) ? '' : ` <small>(${left(k)}일 뒤)</small>`}</button>`).join('')}</div>
+      <p class="dim">꿈은 ${target && target.alive ? `지금 고른 ${esc(target.name)}에게` : '아무에게나'} 내립니다. 지금까지 내린 손길: ${W.divine || 0}번</p>`;
   } else if (panel === 'world') {
     title = '세계';
     const vs = W.vils.filter(v => v.alive);
     const cl = W.climate ? { cold: '추위의 시대', warm: '따뜻한 시대', normal: '고른 날씨' }[W.climate.k] : '';
     html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · ${cl}</p><p class="dim">지금까지 ${W.people.length}명이 태어나거나 찾아왔고, ${W.people.filter(p => !p.alive).length}명이 세상을 떠났다.</p>`;
     html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
+    html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas>`;
+    const clans = (W.clans || []).map(c => [c, P.alive().filter(p => p.clan === c.id).length]).filter(([, n]) => n >= 3).sort((a, b) => (b[0].fame * 3 + b[1]) - (a[0].fame * 3 + a[1])).slice(0, 6);
+    if (clans.length) html += `<h4>이름난 가문</h4><p>${clans.map(([c, n]) => `${esc(c.name)} 가문 <span class="dim">${n}명${c.leaders ? ` · 지도자 ${c.leaders}명` : ''}</span>`).join(' · ')}</p>`;
     const an = (W.animals || []).reduce((a, x) => (a[x.k] = (a[x.k] || 0) + 1, a), {});
     html += `<p class="dim">들짐승: ${Object.entries(an).map(([k, n]) => `${P.ANIMAL[k].name} ${n}`).join(' · ') || '없음'}</p>`;
     for (const v of vs) {
@@ -423,13 +464,15 @@ function renderPanel(first) {
       <p class="dim">다큐 모드: 카메라가 지금 이야기가 있는 사람을 스스로 찾아가고, 화면 위에 자막이 뜹니다.</p>
       <h4>AI 이야기꾼 (1%)</h4><p class="dim">세계는 전부 코드로 움직입니다. AI는 원할 때만, 생애 이야기·한 해의 이야기·속마음을 글로 풀어 줍니다. Anthropic API 키가 필요하며, 키는 이 기기의 브라우저에만 저장됩니다.</p>
       <div class="row2"><input id="ai-key" type="password" placeholder="sk-ant-..." value="${esc(key)}" autocomplete="off"><button class="btn" id="ai-save">저장</button></div>
+      <p><button class="btn" id="ai-auto">${store.get('pandora.aiauto') === '1' ? '큰 순간 자동 이야기 끄기' : '큰 순간 자동 이야기 켜기'}</button></p>
+      <p class="dim">켜면 새 시대, 도시 탄생, 철도 개통, 선거, 합병 같은 큰 순간마다 AI가 그 장면을 3~4문장으로 그려 대화창과 연대기에 남깁니다(20초에 한 번까지).</p>
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
       <h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   $('#panel-title').textContent = title; body.innerHTML = html;
-  if (panel === 'world') popChart();
+  if (panel === 'world') { popChart(); eraChart(); }
   if (!first) body.scrollTop = keepScroll;
   if (first && panel === 'chron' && typeof panelArg === 'number') { const el = document.getElementById('ev-' + panelArg); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
@@ -451,6 +494,21 @@ function linkify(e) {
   let t = esc(e.text);
   for (const id of e.who) { const p = P.byId(id); if (p) t = t.replace(esc(p.name), personLink(id)); }
   return t;
+}
+// the whole history in one strip: people per year, with each new age marked
+const ERA_COL = { stone: '#a08060', ancient: '#d8b060', medieval: '#8a9ab0', industrial: '#c0604a', modern: '#4ab0e0', future: '#5ae6f0' };
+function eraChart() {
+  const c = document.getElementById('era-chart'); if (!c) return;
+  const g = c.getContext('2d'), ys = P.W.years || [], W = 320, H = 96; g.fillStyle = '#0b1230'; g.fillRect(0, 0, W, H);
+  if (ys.length < 2) { g.fillStyle = '#8890b8'; g.font = '11px Galmuri11, monospace'; g.fillText('한 해가 지나면 연표가 그려집니다', 10, 50); return; }
+  const y0 = ys[0].y, y1 = ys[ys.length - 1].y, max = Math.max(10, ...ys.map(y => y.pop)), X = (y) => 4 + (y - y0) / Math.max(1, y1 - y0) * (W - 8);
+  const marks = Object.entries(P.W.eraYear || {}).sort((a, b) => a[1] - b[1]);
+  let prev = ['stone', y0];
+  for (const m of [...marks, ['end', y1 + 1]]) { g.fillStyle = ERA_COL[prev[0]] + '33'; g.fillRect(X(prev[1]), 0, Math.max(1, X(Math.min(m[1], y1)) - X(prev[1])), H - 14); prev = m; }
+  g.strokeStyle = '#ffe58a'; g.beginPath(); ys.forEach((y, i) => { const px = X(y.y), py = H - 16 - y.pop / max * (H - 26); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke();
+  g.font = '10px Galmuri11, monospace';
+  for (const [e, y] of marks) { const x = X(y); g.fillStyle = ERA_COL[e]; g.fillRect(x, 0, 1, H - 14); g.fillText(P.ERA_NAMES[e], Math.min(W - 26, x + 2), 11); }
+  g.fillStyle = '#cfd6ff'; g.fillText(`${y0}년`, 2, H - 2); g.fillText(`${y1}년`, W - 30, H - 2); g.fillText(`최대 ${max}명`, W / 2 - 24, H - 2);
 }
 function popChart() {
   const c = document.getElementById('pop-chart'); if (!c) return;
@@ -571,6 +629,14 @@ function aiFacts(kind, id) {
       p.diary?.length ? `최근 일기:\n${p.diary.slice(-5).map(d => `- ${d.t}`).join('\n')}` : '', p.thoughts?.length ? `요즘 생각: ${p.thoughts.join(' / ')}` : '',
       p.mem?.length ? `기억: ${p.mem.filter(m => m.imp >= 2).slice(-6).map(m => m.text).join(' / ')}` : '', !p.alive ? `세상을 떠남: ${P.yearOf(p.died)}년, 원인: ${p.cause}` : `지금 하는 일: ${P.ACT_TEXT[p.act?.type] || '쉬는 중'}`].filter(Boolean).join('\n');
   }
+  if (kind === 'moment') {
+    const e = P.eventById(id); if (!e) return null;
+    const v = W.vils.find(x => x.id === e.v), causes = (e.causes || []).map(P.eventById).filter(Boolean);
+    const near = W.events.filter(x => x.v === e.v && x.imp >= 2 && x.d <= e.d && x.d >= e.d - P.DPY && x.id !== e.id).slice(-5);
+    const who = (e.who || []).map(P.byId).filter(Boolean).map(p => `${p.name}(${Math.floor(P.ageOf(p))}세, ${P.JOBS[p.job] || ''}, 성격: ${traitText(p)})`);
+    return [`사건: ${e.text}`, `때: ${P.dateStr(e.d)}`, v ? `곳: ${v.name} (${P.ERA_NAMES[Art.eraOf(v, P)]} 시대, 주민 ${P.members(v).length}명)` : '', who.length ? `사람: ${who.join(', ')}` : '',
+      causes.length ? `계기: ${causes.map(c => c.text).join(' / ')}` : '', near.length ? `그 무렵의 일:\n${near.map(x => '- ' + x.text).join('\n')}` : ''].filter(Boolean).join('\n');
+  }
   if (kind === 'year') return W.events.filter(e => P.yearOf(e.d) === id && e.imp >= 2).map(e => `- ${P.SEASONS[P.seasonOf(e.d)]}: ${e.text}`).join('\n') + `\n(이 해의 이름: ${W.years.find(y => y.y === id)?.name || ''})`;
   if (kind === 'myth') { const m = (W.myths || []).find(x => x.id === id); if (!m) return null; const v = W.vils.find(x => x.id === m.vil); const ev = m.ev && P.eventById(m.ev); return `신의 이름: ${m.name}\n생겨난 마을: ${v ? v.name : ''}\n계기: ${ev ? ev.text : ''}\n믿음: ${m.story}\n금기: ${m.taboo.text}`; }
   return null;
@@ -578,6 +644,7 @@ function aiFacts(kind, id) {
 const AI_ASK = {
   life: '아래 사실만 바탕으로, 이 사람의 생애를 옛 연대기 문체의 한국어로 5~7문장 써 주세요. 사실에 없는 사건이나 인물은 지어내지 마세요. 제목이나 머리말 없이 본문만 쓰세요.',
   voice: '아래 사실을 바탕으로, 이 사람이 지금 속으로 하는 생각을 1인칭 반말 독백으로 2~3문장 써 주세요. 사실에 없는 사건은 지어내지 마세요. 따옴표 없이 본문만 쓰세요.',
+  moment: '아래는 가상 세계에서 일어난 큰 사건 하나입니다. 그 순간의 장면을 곁에서 본 사람의 눈으로, 한국어 3~4문장으로 생생하게 그려 주세요. 사실에 없는 사건이나 인물은 지어내지 마세요. 제목 없이 본문만 쓰세요.',
   year: '아래는 가상 세계의 한 해 동안 일어난 일입니다. 이 해를 역사서의 한 장처럼 한국어 4~6문장으로 서술해 주세요. 목록에 없는 사건은 지어내지 마세요. 제목 없이 본문만 쓰세요.',
   myth: '아래는 가상 세계의 한 마을에서 생겨난 믿음입니다. 그 마을 노인이 아이들에게 들려주는 신화 원문을 옛이야기체 한국어로 6~8문장 써 주세요. 제목 없이 본문만 쓰세요.'
 };
@@ -662,18 +729,19 @@ let lastSaveAt = 0;
 function autosave() { if (P.W) { store.set('pandora.auto', pack(P.serialize())); lastSaveDay = P.day(); lastSaveAt = performance.now(); } }
 
 // ---------- main loop ----------
+let drawMs = 6;
 function frame(now) {
   const dt = Math.min(100, now - last); last = now;
   if (running && P.W) {
     acc += dt / 1000 * SPEEDS[speed];
-    // keep the screen smooth: never spend more than ~12ms of a frame on the world
-    const t0 = performance.now(); let n = 0; while (acc >= 1 && n < 60 && performance.now() - t0 < 12) { P.tick(); acc -= 1; n++; }
+    // keep the screen smooth: the world gets what is left of a ~30ms frame after drawing (4–12ms), so slow phones stay near 30fps
+    const budget = Math.max(4, Math.min(12, 30 - drawMs)), t0 = performance.now(); let n = 0; while (acc >= 1 && n < 60 && performance.now() - t0 < budget) { P.tick(); acc -= 1; n++; }
     if (acc > 2) acc = 1;
     feed();
     if (P.day() - lastSaveDay >= 6 && now - lastSaveAt > 60000) autosave();
   }
   msgStep(dt); docStep(dt); sndStep(dt);
-  if (P.W) draw(now);
+  if (P.W) { const d0 = performance.now(); draw(now); drawMs = drawMs * .9 + (performance.now() - d0) * .1; }
   if ((hudT += dt) > 200) { hudT = 0; if (P.W) hud(); if (panel && panel !== 'chron' && panel !== 'opts' && panel !== 'tree' && !document.querySelector('#panel-body button.ai[disabled]') && (panelT += 200) > 1000) { panelT = 0; renderPanel(false); } }
   requestAnimationFrame(frame);
 }
@@ -711,7 +779,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -719,10 +787,14 @@ document.addEventListener('click', (e) => {
   if (a.dataset.ai) { const [k, id] = a.dataset.ai.split(':'); aiRun(k, +id, a); return; }
   if (a.id === 'doc-btn' || a.id === 'doc-toggle') { setDoc(!doc.on); return; }
   if (a.id === 'snd-btn' || a.id === 'snd-toggle') { setSound(!snd.on); return; }
+  if (a.id === 'ai-auto') { store.set('pandora.aiauto', store.get('pandora.aiauto') === '1' ? '0' : '1'); renderPanel(false); return; }
   if (a.id === 'ai-save') { const v = $('#ai-key').value.trim(); if (v) store.set('pandora.aikey', v); else store.del('pandora.aikey'); a.textContent = '저장됨'; return; }
   if (a.dataset.allvil) { panelArg = { all: +a.dataset.allvil }; renderPanel(false); return; }
   if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
-  else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { if (v.alive || !v.merged) { centerOn(v.x, v.y); cam.follow = false; } openPanel('vil', v.id); } }
+  else if (a.dataset.gotoVil) { const v = P.W.vils.find(x => x.id === +a.dataset.gotoVil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.miracle) { if (P.miracle(a.dataset.miracle, sel)) { feed(); renderPanel(false); } }
+  else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }
   else if (a.dataset.ev) { openPanel('chron', +a.dataset.ev); }
   else if (a.dataset.follow) { const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
   else if (a.dataset.goto) { if (doc.on) setDoc(false); const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }

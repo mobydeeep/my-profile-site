@@ -40,6 +40,10 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 #msg-date{display:block;font-size:11px;color:#9aa6e8;margin-bottom:4px}
 #msg-text{font-size:15px;line-height:1.6;word-break:keep-all;min-height:24px}
 #msg-win.big #msg-text{color:#ffe58a}
+#d-spot{display:flex;align-items:center;gap:6px;margin-top:4px;padding:2px 6px 2px 2px;background:#0b1230;border:1px solid #3b4fb0;border-radius:4px;color:#e8ecff;font:inherit;font-size:12px;cursor:pointer;max-width:100%}
+#d-spot[hidden]{display:none}#d-spot img{image-rendering:pixelated;flex:none}#d-spot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#d-spot b{color:#ffe58a;font-weight:normal}
+.clan{color:#ffd0a0}.hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.hand .btn small{color:#8890b8}
+.jobs .bar span{min-width:6em}
 #chapter{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,rgba(8,12,40,.82),rgba(4,6,20,.95));color:#fff;text-align:center;pointer-events:none;padding:20px}
 #chapter[hidden]{display:none}
 #chapter small{font-size:15px;letter-spacing:.3em;color:#ffe58a}
@@ -148,12 +152,12 @@ body.doc #view{cursor:default}
 <body>
 <canvas id="view" aria-label="판도라 세계 지도"></canvas>
 <div id="hud-top">
-  <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span></div>
+  <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span><button id="d-spot" hidden></button></div>
   <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
 </div>
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
-  <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="opts">설정</button></div>
+  <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="hand">손길</button><button data-p="opts">설정</button></div>
   <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
 <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>

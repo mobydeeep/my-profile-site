@@ -235,7 +235,7 @@ const eventById = (id) => W.events.find(e => e.id === id);
 function life(p, text) { p.life.push({ d: day(), text }); if (p.life.length > 40) p.life.splice(1, 1); }
 function remember(p, text, imp = 1, who = -1) {
   p.mem.push({ d: day(), text, imp, who });
-  if (p.mem.length > 30) {               // forget the least important, oldest memory
+  if (p.mem.length > (ageOf(p) < 14 ? 10 : 20)) {   // forget the least important, oldest memory (kept short so big worlds stay small)
     let worst = 0, ws = Infinity;
     p.mem.forEach((m, i) => { const s = m.imp * 10 - (day() - m.d) * .2; if (s < ws) { ws = s; worst = i; } });
     p.mem.splice(worst, 1);
@@ -267,6 +267,7 @@ function makePerson(o) {
     }
   };
   if (PKEYS.length) { const o = {}; for (const k of PKEYS) o[k] = p[k]; for (const k in p) if (!PKSET.has(k)) { PKSET.add(k); PKEYS.push(k); o[k] = p[k]; } p = o; }
+  if (W.clans && !o.parents) p.clan = newClan(p);
   W.people.push(p); bump();
   return p;
 }
@@ -338,7 +339,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 function create(seed, teller = 'classic') {
   MAP_W = 120; MAP_H = 76; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
-    v: 1, mw: MAP_W, mh: MAP_H, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
+    v: 1, clans: [], cid: 0, mw: MAP_W, mh: MAP_H, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
     pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
     weather: '맑음', active: {}, calm: 0, extinct: false,
     animals: [], aid: 0, rumors: [], rid: 0, myths: [], mid: 0, places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [],
@@ -838,7 +839,7 @@ function updPerson(p) {
 function kinOfDead(p, f) { return f.dead.some(id => { const d = byId(id); return d && kinOf(p, d); }); }
 function die(p, cause, o = {}) {
   if (!p.alive) return;
-  p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null; bump();
+  p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null; bump(); clanDeath(p);
   const v = vilOf(p), age = Math.floor(ageOf(p));
   const causes = [];
   if (cause === '굶주림' && v && v.famine) causes.push(v.famine);
@@ -1002,10 +1003,37 @@ function newDay() {
   if (!alive().length && !W.extinct) { W.extinct = true; addEvent('end', '마지막 사람이 숨을 거두었다. 세계는 다시 고요해졌다.', { imp: 3 }); }
 }
 
+// ---------- clans: a family name handed down, so a crowd still has houses to follow ----------
+const CLAN_A = ['한', '윤', '설', '도', '마', '라', '엘', '카', '로', '세', '아', '바', '오', '하', '미', '소', '루', '진', '온', '벨', '모', '타', '이', '누'];
+const CLAN_B = ['로', '린', '하', '벤', '솔', '마', '덴', '란', '온', '가', '르', '사', '윈', '레', '단', '호'];
+function newClan(founder) {
+  let name = ''; for (let k = 0; k < 30; k++) { name = pick(CLAN_A) + pick(CLAN_B); if (!W.clans.some(c => c.name === name)) break; }
+  const c = { id: ++W.cid, name, founder: founder ? founder.id : -1, v: founder ? founder.vil : -1, d: day(), fame: 0, leaders: 0, out: false };
+  W.clans.push(c); return c.id;
+}
+const clanOf = (p) => p && W.clans ? W.clans.find(c => c.id === p.clan) : null;
+const clanName = (p) => { const c = clanOf(p); return c ? c.name : ''; };
+function clanFame(p, n, why) {
+  const c = clanOf(p); if (!c) return; c.fame += n;
+  if (why === 'leader') {
+    c.leaders++;
+    if (c.leaders === 3 || c.leaders === 5 || c.leaders === 10) addEvent('clan', `${c.name} 가문에서 ${c.leaders}번째 지도자가 나왔다. 사람들은 그 집안을 우러러보기 시작했다.`, { imp: 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
+  }
+}
+function clanDeath(p) {
+  const c = clanOf(p); if (!c || c.out) return;
+  if (alive().some(q => q.clan === c.id)) return;
+  c.out = true; c.endD = day();
+  const age = Math.floor((day() - c.d) / DPY);
+  if (age >= 20 || c.fame >= 3) addEvent('clan', `${c.name} 가문의 마지막 사람 ${이가(p.name)} 세상을 떠났다. ${age}년을 이어 온 이름이 끊겼다.`, { imp: 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
+}
 function birth(m, twin) {
   const f = byId(m.partner) || byId(m.lastPartner);
   const v = vilOf(m);
   const c = makePerson({ x: m.x, y: m.y, vil: m.vil, parents: f ? [m, f] : [m, m], age: 0 });
+  c.clan = (f && f.clan) || m.clan || newClan(c);
+  // a big house born far from its first hearth may branch off under a new name
+  { const cl = W.clans.find(x => x.id === c.clan); if (cl && cl.v !== c.vil && R() < .2 && alive().filter(q => q.clan === cl.id).length > 40) { c.clan = newClan(c); W.clans[W.clans.length - 1].of = cl.id; } }
   c.born = day(); c.home = m.home;
   // a name handed down from a grandparent who is gone
   const gps = [...m.parents, ...(f ? f.parents : [])].map(byId).filter(g => g && !g.alive && (g.sex === c.sex));
@@ -1146,7 +1174,7 @@ function villageDay(v) {
   const era = eraOf(v);
   if (v.era !== era) {
     W.eraSeen = W.eraSeen || ['stone'];
-    if (v.era && !W.eraSeen.includes(era)) { W.eraSeen.push(era); addEvent('chapter', `${ERA_NAMES[era]} 시대가 열렸다. ${이가(v.name)} 세계에서 가장 먼저 새 시대의 문을 열었다.`, { imp: 3, v: v.id, x: v.x, y: v.y, era }); }
+    if (v.era && !W.eraSeen.includes(era)) { W.eraSeen.push(era); W.eraYear = W.eraYear || {}; W.eraYear[era] = yearOf(day()); addEvent('chapter', `${ERA_NAMES[era]} 시대가 열렸다. ${이가(v.name)} 세계에서 가장 먼저 새 시대의 문을 열었다.`, { imp: 3, v: v.id, x: v.x, y: v.y, era }); }
     if (v.era) addEvent('era', `${v.name}${josa(v.name, '이', '가')} ${ERA_NAMES[era]} 시대에 들어섰다. 사람들의 옷차림과 집이 달라지기 시작했다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
     v.era = era;
     for (let i = 0; i < W.road.length; i++) if ((W.road[i] || W.railT[i]) && dist(i % MAP_W, (i / MAP_W) | 0, v.x, v.y) <= 30) ephemeral.dirty.push(i);
@@ -1219,7 +1247,7 @@ function electLeader(v, not = -1) {
   const score = (c) => all.reduce((s, q) => s + aff(q, c), 0) + c.traits.brave * 25 + c.traits.kind * 20 + c.traits.ambitious * 15 + Math.min(ageOf(c), 50) * .6 + (c.nick ? 15 : 0) + (c.outcast ? -40 : 0);
   const best = m.sort((a, b) => score(b) - score(a))[0];
   const old = v.leader; v.leader = best.id; best.job = 'lead';
-  addEvent('leader', `${v.name} 사람들이 ${을를(best.name)} 지도자로 받들었다.`, { imp: 2, who: [best.id], v: v.id, x: v.x, y: v.y });
+  addEvent('leader', `${v.name} 사람들이 ${을를(best.name)} 지도자로 받들었다.`, { imp: 2, who: [best.id], v: v.id, x: v.x, y: v.y }); clanFame(best, 2, 'leader');
   life(best, `${v.name}의 지도자가 됨`); dreamCheck(best, 'lead');
   return old;
 }
@@ -1508,7 +1536,7 @@ function nearestPerson(x, y, r, test = () => true) {
     return b;
   }
   let b = null, bd = r + 1; for (const p of alive()) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } return b; }
-function giveNick(p, nick) { if (p.nick) return; p.nick = nick; life(p, `'${nick}'라는 별명으로 불리게 됨`); }
+function giveNick(p, nick) { if (p.nick) return; p.nick = nick; life(p, `'${nick}'라는 별명으로 불리게 됨`); clanFame(p, 1, 'nick'); }
 function later(o) { W.later.push(o); }
 function placeNear(x, y, r = 4) { let b = null, bd = r + 1; for (const pl of W.places) { const d = dist(pl.x, pl.y, x, y); if (d < bd) { bd = d; b = pl; } } return b; }
 
@@ -1742,7 +1770,7 @@ function writeDiary(p) {
   } else return;
   if (p.hunger < 20 && R() < .6) t += voice === 'terse' ? ' 배고픔.' : ' 배가 고프다.';
   if (p.sick > 0 && R() < .6) t += voice === 'terse' ? ' 기침.' : ' 몸이 뜨겁고 기침이 난다.';
-  p.diary.push({ d: d - 1, t }); if (p.diary.length > 30) p.diary.shift();
+  p.diary.push({ d: d - 1, t }); while (p.diary.length > 14) p.diary.shift();
   p.dl = {};
 }
 
@@ -2218,6 +2246,69 @@ function annex(lord, v) {
   fallVillage(v, '흡수');
 }
 
+// ---------- figure of the day ----------
+let spot = null;
+function spotlight() {
+  const d = day(); if (spot && spot.d === d && byId(spot.id)?.alive) return byId(spot.id);
+  const recent = new Map();
+  for (let i = W.events.length - 1; i >= 0 && W.events[i].d >= d - 4; i--) { const e = W.events[i]; for (const id of e.who) recent.set(id, (recent.get(id) || 0) + e.imp * 3); }
+  let best = null, bs = -1; const r = mulberry(d * 7919 + W.seed);
+  for (const p of alive()) {
+    if (ageOf(p) < 6) continue;
+    const v = vilOf(p), sc = (recent.get(p.id) || 0) + (p.nick ? 4 : 0) + (p.rare ? 3 : 0) + (v && v.leader === p.id ? 3 : 0) + (ageOf(p) >= 80 ? 2 : 0) + (p.dream && p.dream.st === 'on' ? 1 : 0) + r() * 3;
+    if (sc > bs) { bs = sc; best = p; }
+  }
+  spot = best ? { d, id: best.id } : null; return best;
+}
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// a village at a glance
+function vilStats(v) {
+  const m = members(v), adults = m.filter(p => ageOf(p) >= 14 && ageOf(p) < 62), jobs = {};
+  for (const p of m) jobs[p.job] = (jobs[p.job] || 0) + 1;
+  const mood = m.length ? m.reduce((a, p) => a + Math.min(100, p.hunger) * .35 + p.social * .25 + p.health * .4, 0) / m.length : 0;
+  const clans = {}; for (const p of m) if (p.clan) clans[p.clan] = (clans[p.clan] || 0) + 1;
+  return {
+    pop: m.length, adults: adults.length, kids: m.filter(p => ageOf(p) < 14).length, elders: m.filter(p => ageOf(p) >= 62).length,
+    jobs, mood: Math.round(mood), food: Math.round(v.stock.food), wood: Math.round(v.stock.wood), stone: Math.round(v.stock.stone),
+    houses: W.blds.filter(b => b.vil === v.id && (b.type === 'house' || b.type === 'hut')).length,
+    rails: W.rails.filter(r => r.done && (r.a === v.id || r.b === v.id)).map(r => r.a === v.id ? r.b : r.a),
+    clans: Object.entries(clans).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ name: (W.clans.find(c => c.id === +id) || {}).name, n })),
+    age: Math.floor((day() - v.founded) / DPY)
+  };
+}
+// ---------- the hand from above: small nudges a watcher may give ----------
+const MIRACLES = {
+  rain: { name: '비를 내린다', cd: 6 }, bounty: { name: '풍년을 내린다', cd: 10 }, wanderer: { name: '나그네를 보낸다', cd: 4 },
+  heal: { name: '병을 거둔다', cd: 8 }, dream: { name: '꿈을 꾸게 한다', cd: 3 }, calm: { name: '다툼을 잠재운다', cd: 8 },
+};
+function miracleReady(k) { const last = (W.miracle || {})[k]; return last == null || day() - last >= MIRACLES[k].cd; }
+function miracle(k, target) {
+  if (!MIRACLES[k] || !miracleReady(k)) return false;
+  W.miracle = W.miracle || {}; W.miracle[k] = day(); W.divine = (W.divine || 0) + 1;
+  const d = day();
+  if (k === 'rain') {
+    if (W.active.drought) { W.active.drought = null; }
+    for (let i = 0; i < W.farm.length; i++) { const f = W.farm[i]; if (f && f.st === 'sown') f.g = Math.min(99, f.g + 15); }
+    W.weather = '비'; addEvent('miracle', '마른 하늘에서 갑자기 단비가 쏟아졌다. 사람들은 하늘을 올려다보며 고개를 숙였다.', { imp: 2 });
+  }
+  if (k === 'bounty') { const e = addEvent('miracle', '어디서 온 기운인지, 들판의 열매가 하룻밤 새 주렁주렁 열렸다.', { imp: 2 }); W.active.bounty = { id: e.id, until: d + DPS }; for (let i = 0; i < W.bush.length; i++) if (W.bush[i]) W.berry[i] = 4; }
+  if (k === 'wanderer') { W.cool.wanderer = -999; positive(seasonOf(d)); }
+  if (k === 'heal') { let n = 0; for (const p of alive()) if (p.sick > 0) { p.sick = 0; p.severe = false; p.health = Math.max(p.health, 50); n++; } if (W.active.plague) W.active.plague = null; addEvent('miracle', n ? `앓던 ${n}명이 같은 날 아침 열이 내린 채 깨어났다. 아무도 그 까닭을 몰랐다.` : '바람이 바뀌었다. 한동안 병이 돌지 않을 것 같았다.', { imp: 2 }); }
+  if (k === 'dream') {
+    const p = (target != null && byId(target)?.alive) ? byId(target) : pick(alive().filter(q => ageOf(q) >= 14));
+    if (!p) return false;
+    p.traits.curious = Math.min(1, p.traits.curious + .15); p.energy = 100; remember(p, '빛나는 꿈을 꾸었다. 무언가를 해야 할 것 같다', 3); emote(p, '!', 80);
+    if (!p.dream || p.dream.st !== 'on') dreamCheck(p, 'far');
+    addEvent('miracle', `${이가(p.name)} 밤새 빛나는 꿈을 꾸었다. 아침이 되자 눈빛이 달라져 있었다.`, { imp: 2, who: [p.id], v: p.vil, x: p.x, y: p.y });
+  }
+  if (k === 'calm') {
+    for (const w of W.wars) if (!w.over) w.over = true;
+    for (const v of W.vils) for (const o of W.vils) if (v !== o && (v.base[o.id] || 0) < 0) v.base[o.id] = (v.base[o.id] || 0) * .3;
+    addEvent('miracle', '이상하게 고요한 밤이 지나갔다. 다음 날 아침, 오래 미워하던 이들이 서로 먼저 인사를 건넸다.', { imp: 3 });
+  }
+  return true;
+}
+
 // ---------- cities: a big village swallows its small neighbours peacefully and becomes a city ----------
 function urbanDay(v, m) {
   if (!v.alive) return;
@@ -2255,6 +2346,7 @@ function pruneDead() {
   const keep = new Set();
   for (const e of W.events) if (e.who) for (const id of e.who) keep.add(id);
   for (const x of W.prophecies) keep.add(x.pid);
+  for (const c of W.clans || []) keep.add(c.founder);
   for (const p of alive()) { for (const id of p.parents) keep.add(id); if (p.lastPartner >= 0) keep.add(p.lastPartner); }
   const before = W.people.length;
   W.people = W.people.filter(p => p.alive || p.died >= gone || keep.has(p.id) || p.nick || p.rare);
@@ -2484,7 +2576,7 @@ function lifeDay() {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { miracle: '기적의 해', clan: '가문의 해', chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
@@ -2519,6 +2611,7 @@ function upgrade() {
   for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;
   W.rid = W.rid || 0; W.mid = W.mid || 0; W.aid = W.aid || 0;
   if (!W.ore) W.ore = new Array(n).fill(0);
+  if (!W.clans) { W.clans = []; W.cid = 0; const sorted = W.people.slice().sort((a, b) => a.id - b.id); for (const p of sorted) { if (p.clan) continue; const f = p.parents.map(byId).find(q => q && q.sex === 'm' && q.clan) || p.parents.map(byId).find(q => q && q.clan); p.clan = f ? f.clan : newClan(p); } }
   if (!W.eraSeen) W.eraSeen = [...new Set(['stone', ...W.vils.map(v => v.era).filter(Boolean)])];
   if (!W.wear) { W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };
@@ -2536,7 +2629,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, railLinked, stationOf, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

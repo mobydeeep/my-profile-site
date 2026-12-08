@@ -32,3 +32,11 @@ Later ages: workplaces get their own jobs — factory workers (공장 노동자)
 World files: the world panel can export the world as a `.pandora` file (lz-string, base64) and load one back, so a long history survives clearing the browser or moving to another device.
 
 New villages keep their distance: splits and migrations settle 16–17 tiles from any other village.
+
+Watching a crowd: every person carries a family name (`p.clan`, `W.clans`) from the father (else the mother); a big house born far from its first village may branch off under a new name. Clans gain fame from nicknames and leaders, and the last of a clan dying is remembered. The HUD shows a figure of the day (`spotlight`: recent big events, nicknames, rare gifts, leaders, great age). Clicking a village opens its own window (`vilStats`: people by age, jobs, wellbeing, stores, districts it absorbed, railways, largest clans, famous people, recent big events). The world window draws the whole history as one strip with each age marked (`W.eraYear`).
+
+The hand from above (손길): a watcher may give small nudges — rain, a good harvest, a wanderer, healing, a dream for the selected person, quieting feuds — each with a cooldown, each recorded in the chronicle as a miracle.
+
+AI moments: with an API key, big events in the chronicle get a "이 장면 이야기로 듣기" button; a switch in settings tells the story of big moments automatically (one every 20 seconds at most), shown in the message window and the chronicle.
+
+Checks: `node games/project-pandora/tests/check.js [years] [seed]` runs the world headless and fails on errors, early extinction, slow ticks or a save over 12MB. Memories are capped at 20 (10 for children) and diaries at 14 entries to keep saves small. On slow devices the world gets only what is left of a ~30ms frame after drawing.
