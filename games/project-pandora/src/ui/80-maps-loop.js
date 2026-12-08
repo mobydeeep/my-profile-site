@@ -90,7 +90,7 @@ function miniBase(sc) {
 // the same small map with relations or faiths laid over it (mode 1 relations, 2 faiths)
 function mapLayer(g, sc, mode) {
   const W = P.W;
-  if (mode === 2) { for (const v of W.vils) if (v.alive && v.faith >= 0) { g.fillStyle = FAITH_COL[v.faith % FAITH_COL.length]; g.beginPath(); g.arc(v.x * sc, v.y * sc, v.city ? 7 : 5, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1; g.stroke(); } }
+  if (mode === 2) { g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const v of W.vils) if (v.alive && v.faith >= 0) { const m = W.myths.find(x => x.id === v.faith); g.fillStyle = FAITH_COL[v.faith % FAITH_COL.length]; g.beginPath(); g.arc(v.x * sc, v.y * sc, v.city ? 7 : 6, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1; g.stroke(); if (m) { g.fillStyle = '#111'; g.fillText(m.name.replace(/[' ]/g, '')[0], v.x * sc, v.y * sc + .5); } } }
   else if (mode === 1) drawRelations(g, sc, W.vils.filter(v => v.alive).map(v => [v.x, v.y, 0, 0, v.id]), W.pacts.map(x => [x.a, x.b]), W.wars.filter(x => !x.over).map(x => [x.a, x.b]), W.routes.filter(x => x.n >= 3).map(x => [x.a, x.b]), W.vils.filter(v => v.alive && v.lord >= 0).map(v => [v.id, v.lord]));
 }
 function worldMap(mode) {
@@ -119,6 +119,10 @@ function drawRelations(g, sc, vils, pacts, wars, routes, lords) {
   line(lords, 'rgba(200,200,220,.7)', Math.max(1, sc / 3), [sc / 2, sc]);
   line(pacts, '#6ef08a', Math.max(1.5, sc / 2), []);
   line(wars, '#ff4a3a', Math.max(2, sc * .7), []);
+  // a mark in the middle of each line too, so colour is never the only clue
+  g.font = `bold ${Math.max(9, sc * 4)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const mark = (pairs, ch, col) => { for (const [a, b] of pairs || []) { const A = at.get(a), B = at.get(b); if (!A || !B) continue; const x = (A[0] + B[0]) / 2 * sc, y = (A[1] + B[1]) / 2 * sc; g.fillStyle = '#0a0c20'; g.fillText(ch, x + 1, y + 1); g.fillStyle = col; g.fillText(ch, x, y); } };
+  mark(wars, '⚔', '#ff7a6a'); mark(pacts, '+', '#9affb0'); mark(lords, '↑', '#e0e0f0');
 }
 document.addEventListener('click', (e) => {
   if (e.target.closest('#mini-rel')) { const b = e.target.closest('#mini-rel'); MINI.rel = ((MINI.rel || 0) + 1) % 3; b.classList.toggle('on', !!MINI.rel); b.textContent = ['관계', '관계', '신앙'][MINI.rel]; b.title = ['마을 사이 관계 보기', '지금: 관계(금빛 점선 교역, 초록 동맹, 빨강 전쟁). 누르면 신앙', '지금: 신앙(같은 색은 같은 신). 누르면 끄기'][MINI.rel]; hint('mini'); return; }

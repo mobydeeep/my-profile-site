@@ -33,7 +33,8 @@ document.addEventListener('click', (e) => {
   if (b.dataset.tip === 'next') tip(+$('#tip').dataset.i + 1); else { $('#tip').hidden = true; store.set('pandora.tips', 'done'); }
 });
 $('#t-new').addEventListener('click', () => start('new'));
-idbReady.then(() => { if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
+if (store.get('pandora.big') === '1') document.body.classList.add('big');
+idbReady.then(() => { const ld = $('#t-load'); if (ld) ld.hidden = true; if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
 $('#t-seed').value = Math.floor(Math.random() * 99999);
 { const m = location.hash.match(/seed=(\d+)/), t = location.hash.match(/tel=(\w+)/);

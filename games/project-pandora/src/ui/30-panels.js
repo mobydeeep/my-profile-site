@@ -36,6 +36,40 @@ document.addEventListener('input', (e) => {
 function relWord(r) {
   return r <= -70 ? '<span class="bad">철천지원수</span>' : r <= -40 ? '<span class="bad">원한이 깊음</span>' : r <= -15 ? '서먹함' : r < 15 ? '그저 그럼' : r < 40 ? '<span class="good">가까움</span>' : r < 70 ? '<span class="good">아주 가까움</span>' : '<span class="good">형제 같은 사이</span>';
 }
+// quick filters for the people window
+const heroKin = (p) => (P.W.heroes || []).some(h => { const hp = P.byId(h.id); return hp && (p.parents.includes(h.id) || p.parents.some(id => (P.byId(id) || { parents: [] }).parents.includes(h.id))); });
+const PFILTERS = {
+  sick: ['아픈 사람', (p) => p.sick > 0], lead: ['지도자', (p) => P.W.vils.some(v => v.leader === p.id)], heroes: ['영웅의 자손', heroKin],
+  kids: ['아이', (p) => P.ageOf(p) < 14], old: ['노인', (p) => P.ageOf(p) >= 60], single: ['혼자인 어른', (p) => P.ageOf(p) >= 18 && P.ageOf(p) < 60 && p.partner < 0],
+  dream: ['꿈꾸는 사람', (p) => p.dream && p.dream.st === 'on'], nick: ['별명 있는 사람', (p) => !!p.nick],
+};
+let peopleF = null;
+function recordsHtml() {
+  const W = P.W, S = W.stats || { causes: {} }, live = P.alive();
+  if (!S.warVil && W.wars.length) { const c = {}; for (const w of W.wars) for (const id of [w.a, w.b]) c[id] = (c[id] || 0) + 1; const t = Object.entries(c).sort((a, b) => b[1] - a[1])[0], v = W.vils.find(x => x.id === +t[0]); S.warVil = { name: v ? v.name : '?', n: t[1] }; }
+  if (!S.bigVil) { const v = W.vils.filter(x => x.alive).sort((a, b) => P.members(b).length - P.members(a).length)[0]; if (v) S.bigVil = { name: v.name, n: P.members(v).length, y: P.yearOf(P.day()) }; }
+  const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+  const oldestLive = live.slice().sort((a, b) => a.born - b.born)[0];
+  const clans = (W.clans || []).map(c => [c, live.filter(p => p.clan === c.id).length]).sort((a, b) => b[1] - a[1])[0];
+  const oldV = W.vils.filter(v => v.alive).sort((a, b) => a.id - b.id)[0];
+  let h = `<table class="rec">`;
+  h += row('가장 많았던 인구', S.peak ? `${S.peak.n}명 (${S.peak.y}년)` : '-');
+  h += row('가장 큰 마을', S.bigVil ? `${esc(S.bigVil.name)} ${S.bigVil.n}명 (${S.bigVil.y}년)` : '-');
+  h += row('가장 오래 산 사람', S.oldest ? `${S.oldest.id >= 0 && P.byId(S.oldest.id) ? personLink(S.oldest.id) : esc(S.oldest.name)} ${S.oldest.age}세 (${S.oldest.y}년, ${esc(S.oldest.vil)})` : '-');
+  h += row('지금 가장 나이 많은 사람', oldestLive ? `${personLink(oldestLive.id)} ${Math.floor(P.ageOf(oldestLive))}세` : '-');
+  h += row('아이를 가장 많이 둔 사람', S.mostKids ? `${P.byId(S.mostKids.id) ? personLink(S.mostKids.id) : esc(S.mostKids.name)} ${S.mostKids.n}명` : '-');
+  h += row('가장 큰 가문 (살아 있는)', clans && clans[1] ? `<a href="#" data-clan="${clans[0].id}">${esc(clans[0].name)}</a> ${clans[1]}명` : '-');
+  h += row('가장 오래된 마을', oldV ? `${villageLink(oldV.id)} (${P.yearOf(oldV.founded || 0)}년부터)` : '-');
+  h += row('전쟁이 가장 잦았던 마을', S.warVil ? `${esc(S.warVil.name)} ${S.warVil.n}번` : '-');
+  h += row('영웅 · 동상', `${(W.heroes || []).length}명 · ${W.blds.filter(b => b.type === 'statue').length}개`);
+  h += row('문명', (W.cycles || []).length ? `제${W.cycles.length + 1}문명 (무너짐 ${W.cycles.length}번)` : '제1문명');
+  h += `</table>`;
+  const causes = Object.entries(S.causes || {}).sort((a, b) => b[1] - a[1]).slice(0, 8), tot = causes.reduce((a, c) => a + c[1], 0) || 1;
+  if (causes.length) h += `<h4>떠난 까닭</h4><div class="bars">${causes.map(([k, n]) => `<div><span>${esc(k)}</span><b style="width:${Math.max(2, n / causes[0][1] * 100)}%"></b><small>${n}명 · ${Math.round(n / tot * 100)}%</small></div>`).join('')}</div>`;
+  const pops = (W.years || []).slice(-1)[0];
+  h += `<p class="hint">떠난 까닭은 기록에 남아 있는 사람만 셉니다(오래전 이름 없이 떠난 이들은 빠져 있을 수 있습니다).</p>`;
+  return h;
+}
 function renderPanel(first) {
   const W = P.W, body = $('#panel-body');
   const keepScroll = !first ? body.scrollTop : 0;
@@ -45,15 +79,16 @@ function renderPanel(first) {
     let vc = 0; const openVil = panelArg && panelArg.all;
     const al = P.alive().slice().sort((a, b) => a.vil - b.vil || (P.vilOf(b)?.leader === b.id) - (P.vilOf(a)?.leader === a.id) || a.born - b.born);
     html += `<input id="people-q" type="search" placeholder="이름·별명·가문·마을·직업으로 찾기" value="${esc(peopleQ)}" autocomplete="off">`;
-    const q = peopleQ.trim();
-    if (q) {
-      const hit = (p) => { const v = P.vilOf(p); return [p.name, p.nick, P.clanName(p) && P.clanName(p) + ' 가문', v && v.name, P.jobName(p)].some(x => x && x.includes(q)); };
+    html += `<div class="filters">${Object.entries(PFILTERS).map(([k, f]) => `<button class="${peopleF === k ? 'on' : ''}" data-pf="${k}">${f[0]}</button>`).join('')}</div>`;
+    const q = peopleQ.trim(), flt = PFILTERS[peopleF];
+    if (q || flt) {
+      const hit = (p) => { const v = P.vilOf(p); return (!flt || (p.alive && flt[1](p))) && (!q || [p.name, p.nick, P.clanName(p) && P.clanName(p) + ' 가문', v && v.name, P.jobName(p)].some(x => x && x.includes(q))); };
       const found = W.people.filter(hit).sort((a, b) => b.alive - a.alive || a.name.localeCompare(b.name)).slice(0, 80);
       html += `<p class="hint">${found.length >= 80 ? '80명 넘게' : found.length + '명'} 찾았습니다.</p>`;
       for (const p of found) { const v = P.vilOf(p); html += `<button class="row${p.alive ? '' : ' dead'}" data-person="${p.id}">${p.alive ? portrait(p, 2) : ''}<span><b>${nameOf(p)}</b><small>${p.alive ? Math.floor(P.ageOf(p)) + '세' : '고인'} · ${esc(P.clanName(p) ? P.clanName(p) + ' 가문' : '')} · ${esc(v ? v.name : '')}${p.alive ? ' · ' + (P.jobName(p) || '') : ''}</small></span></button>`; }
     } else html += `<p class="hint">이름을 누르면 상태창이 열립니다.</p>`;
     let lastV = null;
-    for (const p of q ? [] : al) {
+    for (const p of q || flt ? [] : al) {
       if (p.vil !== lastV) { lastV = p.vil; vc = 0; const v = P.vilOf(p); html += `<h3>${esc(v ? v.name : '떠돌이')} <small>${v ? P.members(v).length : ''}명</small></h3>`; }
       if (++vc > 40 && p.id !== sel && openVil !== p.vil) { if (vc === 41) { const v = P.vilOf(p); html += `<button class="row" data-allvil="${p.vil}"><span><small>…${v ? P.members(v).length - 40 : ''}명 더 보기</small></span></button>`; } continue; }
       const act = p.act?.type === 'fest' ? P.FEST_TEXT[P.vilOf(p)?.fest?.k] || P.ACT_TEXT.fest : p.act?.type === 'habit' && p.habit ? P.HABITS[p.habit.k].act : P.ACT_TEXT[p.act?.type] || '쉬는 중';
@@ -209,12 +244,13 @@ function renderPanel(first) {
     const best = goalsEver(); if (best.size) html += `<p class="dim">모든 세계를 통틀어 이룬 것: ${best.size}/${P.ACH.length}</p>`;
   } else if (panel === 'world') {
     title = '세계';
-    const wtab = panelArg === 'hist' ? 'hist' : 'world';
+    const wtab = panelArg === 'hist' ? 'hist' : panelArg === 'rec' ? 'rec' : 'world';
     const vs = W.vils.filter(v => v.alive);
     const cl = W.climate ? { cold: '추위의 시대', warm: '따뜻한 시대', normal: '고른 날씨' }[W.climate.k] : '';
     html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · ${cl}</p><p class="dim">지금까지 ${W.people.length}명이 태어나거나 찾아왔고, ${W.people.filter(p => !p.alive).length}명이 세상을 떠났다.</p>`;
-    html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button></div>`;
-    if (wtab === 'hist') {
+    html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
+    if (wtab === 'rec') html += recordsHtml();
+    else if (wtab === 'hist') {
       html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas><p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
       <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
       const named = W.years.filter(y => y.name).slice(-12).reverse();
@@ -264,7 +300,7 @@ function renderPanel(first) {
       <p class="dim">켜면 새 시대, 도시 탄생, 철도 개통, 선거, 합병 같은 큰 순간마다 AI가 그 장면을 3~4문장으로 그려 대화창과 연대기에 남깁니다(20초에 한 번까지).</p>
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
-      <h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
+      <h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 지도 겹 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   $('#panel-title').textContent = title; body.innerHTML = html; document.querySelectorAll('.pmenu [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === panel));

@@ -881,6 +881,35 @@ function updPerson(p) {
 }
 
 function kinOfDead(p, f) { return f.dead.some(id => { const d = byId(id); return d && kinOf(p, d); }); }
+// ---------- the records room: kept as the world goes, since the dead are pruned ----------
+function recordDeath(p, cause) {
+  const S = W.stats = W.stats || { causes: {}, oldest: null, mostKids: null, deaths: 0 };
+  const k = String(cause || '알 수 없음').replace(/\(.*\)/, '').trim().slice(0, 12); S.causes[k] = (S.causes[k] || 0) + 1; S.deaths++;
+  const age = Math.floor(ageOf(p)), y = yearOf(day()), v = vilOf(p);
+  if (!S.oldest || age > S.oldest.age) S.oldest = { id: p.id, name: p.name, age, y, vil: v ? v.name : '' };
+  if (!S.mostKids || p.kids.length > S.mostKids.n) S.mostKids = { id: p.id, name: p.name, n: p.kids.length, y, vil: v ? v.name : '' };
+}
+// worlds saved before the records room: fill it from what is still known
+function statsInit() {
+  if (W.stats) return;
+  W.stats = { causes: {}, oldest: null, mostKids: null, deaths: 0 };
+  const keepDay = day; for (const p of W.people) if (!p.alive) { const d0 = p.died; recordDeathAt(p, p.cause, d0); }
+  const peak = (W.years || []).reduce((a, y) => (!a || y.pop > a.pop ? y : a), null); if (peak) W.stats.peak = { n: peak.pop, y: peak.y };
+  void keepDay;
+}
+function recordDeathAt(p, cause, d) {
+  const S = W.stats; const k = String(cause || '알 수 없음').replace(/\(.*\)/, '').trim().slice(0, 12); S.causes[k] = (S.causes[k] || 0) + 1; S.deaths++;
+  const age = Math.floor((d - p.born) / DPY), y = yearOf(d), v = W.vils.find(x => x.id === p.vil);
+  if (!S.oldest || age > S.oldest.age) S.oldest = { id: p.id, name: p.name, age, y, vil: v ? v.name : '' };
+  if (!S.mostKids || p.kids.length > S.mostKids.n) S.mostKids = { id: p.id, name: p.name, n: p.kids.length, y, vil: v ? v.name : '' };
+}
+function statsYear() {
+  const S = W.stats = W.stats || { causes: {}, oldest: null, mostKids: null, deaths: 0 }, n = alive().length, y = yearOf(day());
+  if (!S.peak || n > S.peak.n) S.peak = { n, y };
+  for (const v of W.vils) if (v.alive) { const m = members(v).length; if (!S.bigVil || m > S.bigVil.n) S.bigVil = { name: v.name, n: m, y }; }
+  const wars = {}; for (const w of W.wars) for (const id of [w.a, w.b]) wars[id] = (wars[id] || 0) + 1;
+  const top = Object.entries(wars).sort((a, b) => b[1] - a[1])[0]; if (top) { const v = W.vils.find(x => x.id === +top[0]); S.warVil = { name: v ? v.name : '?', n: top[1] }; }
+}
 // ---------- childhood: first words, first friend, letters, a scraped knee, a small dream ----------
 const at = (p, y) => day() - p.born === y * DPY;   // exactly one day: the birthday
 function childhood(p, age) {
@@ -925,6 +954,7 @@ function passLine(p) {
 function die(p, cause, o = {}) {
   if (!p.alive) return;
   p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null; bump(); clanDeath(p); heroCheck(p);
+  recordDeath(p, cause);
   passLine(p);
   const v = vilOf(p), age = Math.floor(ageOf(p));
   const causes = [];
@@ -3149,6 +3179,7 @@ function yearEnd(y) {
     else { run = (prev.run || 1) + 1; name = `${name} · ${run}년째`; }
   }
   cycleCheck(y);
+  statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
   // a small yearly snapshot for the history replay: where villages stood, how big, which age; and the railways
@@ -3200,6 +3231,7 @@ function upgrade() {
   for (const [k, v] of Object.entries({ rails: [], years: [], hist: [], heroes: [], truces: [], geo: [], chron: [] })) if (!Array.isArray(W[k])) W[k] = v;
   for (const [k, v] of Object.entries({ clanRel: {}, ach: {}, miracle: {} })) if (!W[k] || typeof W[k] !== 'object') W[k] = v;
   W.railId = W.railId || 0; W.smog = W.smog || 0; W.divine = W.divine || 0;
+  statsInit();
   if (!W.animals) genAnimals();
   for (const p of W.people) {
     const t = p.traits; for (const k of ['ambitious', 'jealous', 'faithful']) if (t[k] === undefined) t[k] = ((p.id * 2654435761 + k.length * 97) >>> 0) % 1000 / 1000;
