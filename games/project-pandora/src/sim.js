@@ -1312,10 +1312,10 @@ function courtship() {
     emote(p, '♥', 60); emote(q, '♥', 60);
   }
   // births: how many the world can hold grows with its most advanced village
-  const pop = alive().length, cap = Math.min(POP_CAP[W.vils.reduce((a, v) => v.alive ? Math.max(a, eraIdx(v)) : a, 0)], W.lastFall != null && yearOf(day()) - W.lastFall < 40 ? (W.cycles[W.cycles.length - 1].peak * (.45 + (yearOf(day()) - W.lastFall) / 40 * .55)) : Infinity);
+  const pop = alive().length, cap = Math.min(POP_CAP[W.vils.reduce((a, v) => v.alive ? Math.max(a, eraIdx(v)) : a, 0)], W.lastFall != null && yearOf(day()) - W.lastFall < 60 ? (W.cycles[W.cycles.length - 1].peak * (.45 + (yearOf(day()) - W.lastFall) / 60 * .6)) : Infinity);
   const crowd = pop < cap * .8 ? 1 : Math.max(0, (cap * 1.1 - pop) / (cap * .3));
   // the lean years after a fall: fewer children for a generation, however fast the old knowledge comes back
-  const lean = W.lastFall != null && yearOf(day()) - W.lastFall < 30 ? .35 + (yearOf(day()) - W.lastFall) / 30 * .5 : 1;
+  const lean = W.lastFall != null && yearOf(day()) - W.lastFall < 40 ? .35 + (yearOf(day()) - W.lastFall) / 40 * .65 : 1;
   for (const p of W.people) {
     if (!p.alive || p.sex !== 'f' || p.preg || p.partner < 0) continue;
     const q = byId(p.partner); if (!q || q.sex !== 'm') continue;
