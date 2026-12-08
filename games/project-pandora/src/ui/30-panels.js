@@ -233,20 +233,25 @@ function renderPanel(first) {
     title = '손길';
     const ready = (k) => P.miracleReady(k), left = (k) => { const l = (W.miracle || {})[k]; return l == null ? 0 : Math.max(0, P.MIRACLES[k].cd - (P.day() - l)); };
     const target = sel ? P.byId(sel) : null;
+    const htab = panelArg === 'goals' ? 'goals' : 'hand';
+    html += `<div class="tabs"><button class="${htab === 'hand' ? 'on' : ''}" data-htab="hand">손길</button><button class="${htab === 'goals' ? 'on' : ''}" data-htab="goals">도전 과제 <small>${P.ACH.filter(a => (W.ach || {})[a[0]] != null).length}/${P.ACH.length}</small></button></div>`;
+    if (htab === 'hand') {
     html += `<p class="dim">세계는 스스로 굴러갑니다. 가끔 위에서 작은 손길을 보탤 수 있습니다. 손길은 '기적'으로 연대기에 남고, 다시 쓰려면 며칠을 기다려야 합니다.</p>
       <p class="dim">하늘의 선물에는 대가가 따를 수 있습니다. 대가는 바로 오지 않고, 오지 않을 수도 있습니다.</p>
       <div class="hand">${Object.entries(P.MIRACLES).map(([k, m]) => `<div class="mir">${(() => { const can = k === 'bridge' ? null : P.miracleCan(k, sel), need = m.target && !can; return `<button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? ' <small>(사람을 먼저 고르세요)</small>' : ''}</button>`; })()}<small class="price">대가: ${m.price}</small></div>`).join('')}</div>
       <p class="dim">꿈은 ${target && target.alive ? `지금 고른 ${esc(target.name)}에게` : '아무에게나'} 내립니다. 지금까지 내린 손길: ${W.divine || 0}번</p>`;
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
+    } else {
     const ach = W.ach || {}, done = P.ACH.filter(a => ach[a[0]] != null).length;
     html += `<h4>도전 과제 <small>${done}/${P.ACH.length}</small></h4><ul class="ach">${P.ACH.map(([k, name, desc]) => `<li class="${ach[k] != null ? 'done' : ''}"><b>${ach[k] != null ? '★' : '☆'} ${name}</b> <span class="dim">${desc}${ach[k] != null ? ` · ${ach[k]}년에 이룸` : ''}</span></li>`).join('')}</ul>`;
     const best = goalsEver(); if (best.size) html += `<p class="dim">모든 세계를 통틀어 이룬 것: ${best.size}/${P.ACH.length}</p>`;
+    }
   } else if (panel === 'world') {
     title = '세계';
     const wtab = panelArg === 'hist' ? 'hist' : panelArg === 'rec' ? 'rec' : 'world';
     const vs = W.vils.filter(v => v.alive);
-    const cl = W.climate ? { cold: '추위의 시대', warm: '따뜻한 시대', normal: '고른 날씨' }[W.climate.k] : '';
+    const cl = W.climate ? { cold: '추운 기후', warm: '따뜻한 기후', normal: '고른 기후' }[W.climate.k] : '';
     html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · ${cl}</p><p class="dim">지금까지 ${W.people.length}명이 태어나거나 찾아왔고, ${W.people.filter(p => !p.alive).length}명이 세상을 떠났다.</p>`;
     html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
     if (wtab === 'rec') html += recordsHtml();

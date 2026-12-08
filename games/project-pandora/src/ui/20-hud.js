@@ -9,7 +9,7 @@ function hud() {
   const W = P.W, d = P.day(), h = P.hour();
   $('#d-date').textContent = P.dateStr(d);
   $('#d-time').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-  const wIcon = Art.iconURL(WEATHER_PIX[W.weather]), wText = `${W.weather}${(W.smog || 0) >= 40 ? ' · 매연' : ''}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}${W.active.ash ? ' · 잿빛 하늘' : ''}${W.climate && W.climate.k !== 'normal' ? (W.climate.k === 'cold' ? ' · 추위의 시대' : ' · 따뜻한 시대') : ''}`;
+  const wIcon = Art.iconURL(WEATHER_PIX[W.weather]), wText = `${W.weather}${(W.smog || 0) >= 40 ? ' · 매연' : ''}${W.active.drought ? ' · 가뭄' : ''}${W.active.plague ? ' · 역병' : ''}${W.active.ash ? ' · 잿빛 하늘' : ''}${W.climate && W.climate.k !== 'normal' ? (W.climate.k === 'cold' ? ' · 추운 기후' : ' · 따뜻한 기후') : ''}`;
   const wEl = $('#d-weather'); if (wEl.dataset.k !== W.weather + wText + !!wIcon) { wEl.dataset.k = W.weather + wText + !!wIcon; wEl.innerHTML = (wIcon ? `<img class="pix ico" src="${wIcon}" alt="">` : (WEATHER_ICON[W.weather] || '') + ' ') + esc(wText); }
   const sp = P.spotlight(), spEl = $('#d-spot');
   if (spEl) { const k = sp ? sp.id + '|' + d : ''; if (spEl.dataset.k !== k) { spEl.dataset.k = k; spEl.hidden = !sp; if (sp) { spEl.dataset.spot = sp.id; const u = Art.portraitURL(sp, P); spEl.innerHTML = `${u ? `<img class="pix" src="${u}" width="24" height="24" alt="">` : ''}<span>오늘의 인물 · <b>${esc(sp.nick ? sp.nick + ' ' : '')}${esc(sp.name)}</b></span>`; } } }

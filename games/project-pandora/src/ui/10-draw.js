@@ -175,6 +175,15 @@ function draw(t) {
     ctx.fillStyle = 'rgba(8,12,32,.78)'; ctx.fillRect(sx - w / 2, sy - 15 * dpr, w, 15 * dpr);
     ctx.fillStyle = color; ctx.fillText(text, sx, sy - 2 * dpr);
   };
+  if (cam.z >= 2) {
+    ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
+    for (const pl of W.places || []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
+    for (const r of W.ruins || []) { if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
+    ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
+  }
+  for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
+  if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
+  if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
   // overheard words: a few at a time, nearest the middle of the screen first
   if (speech.length) {
     const cx = view.width / 2, cy = view.height / 2;
@@ -190,13 +199,4 @@ function draw(t) {
     }
     ctx.textBaseline = 'bottom';
   }
-  if (cam.z >= 2) {
-    ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
-    for (const pl of W.places || []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
-    for (const r of W.ruins || []) { const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S - 2) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
-    ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
-  }
-  for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
-  if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
-  if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
 }

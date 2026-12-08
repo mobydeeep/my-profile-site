@@ -31,7 +31,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -58,6 +58,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.goto) { if (doc.on) setDoc(false); const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }
   else if (a.dataset.chron) { panelArg = a.dataset.chron; renderPanel(true); }
   else if (a.dataset.wtab) { panelArg = a.dataset.wtab; renderPanel(true); }
+  else if (a.dataset.htab) { panelArg = a.dataset.htab; renderPanel(true); }
   else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }
   else if (a.dataset.branch !== undefined) branchSlot(+a.dataset.branch);
   else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }

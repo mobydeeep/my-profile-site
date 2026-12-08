@@ -62,15 +62,29 @@ function historyBook() {
 // ---------- a few seconds of the world as a moving picture (a small GIF encoder, no libraries) ----------
 function gifEncode(frames, w, h, delayCs) {
   const out = []; const b = (x) => out.push(x & 255), w16 = (x) => { b(x); b(x >> 8); }, str = (t) => { for (const c of t) b(c.charCodeAt(0)); };
-  // fixed palette: 6x7x6 colour cube (252) plus 4 greys
-  const pal = []; for (let r = 0; r < 6; r++) for (let g = 0; g < 7; g++) for (let bl = 0; bl < 6; bl++) pal.push([r * 51, Math.round(g * 42.5), bl * 51]); for (const v of [32, 96, 160, 224]) pal.push([v, v, v]);
+  // a palette made from the colours actually on screen: count 15-bit colours, keep the 255 most used (index 255 = "same as before")
+  const hist = new Uint32Array(32768);
+  for (const px of frames) for (let j = 0; j < px.length; j += 16) hist[((px[j] >> 3) << 10) | ((px[j + 1] >> 3) << 5) | (px[j + 2] >> 3)]++;
+  const used = []; for (let c = 0; c < 32768; c++) if (hist[c]) used.push(c);
+  used.sort((a, c) => hist[c] - hist[a]);
+  const pal = used.slice(0, 255).map(c => [((c >> 10) & 31) * 8 + 4, ((c >> 5) & 31) * 8 + 4, (c & 31) * 8 + 4]);
+  while (pal.length < 256) pal.push([0, 0, 0]);
+  const near = new Int16Array(32768).fill(-1);
+  const look = (c) => { if (near[c] >= 0) return near[c]; const r = ((c >> 10) & 31) * 8 + 4, g = ((c >> 5) & 31) * 8 + 4, bl = (c & 31) * 8 + 4; let best = 0, bd = 1e9; for (let i = 0; i < 255; i++) { const p = pal[i], d = (p[0] - r) ** 2 * 3 + (p[1] - g) ** 2 * 4 + (p[2] - bl) ** 2 * 2; if (d < bd) { bd = d; best = i; } } near[c] = best; return best; };
   str('GIF89a'); w16(w); w16(h); b(0xf7); b(0); b(0); for (const [r, g, bl] of pal) { b(r); b(g); b(bl); }
   str('!'); b(0xff); b(11); str('NETSCAPE2.0'); b(3); b(1); w16(0); b(0);
+  let prev = null;
   for (const px of frames) {
-    b(0x21); b(0xf9); b(4); b(0); w16(delayCs); b(0); b(0);
+    // keep the previous frame (disposal 1) and mark unchanged pixels transparent: long runs compress to almost nothing
+    b(0x21); b(0xf9); b(4); b(prev ? 0x05 : 0x04); w16(delayCs); b(255); b(0);
     b(0x2c); w16(0); w16(0); w16(w); w16(h); b(0);
     const idx = new Uint8Array(w * h);
-    for (let i = 0, j = 0; i < idx.length; i++, j += 4) idx[i] = Math.round(px[j] / 51) * 42 + Math.round(px[j + 1] / 42.5) * 6 + Math.round(px[j + 2] / 51);
+    for (let i = 0, j = 0; i < idx.length; i++, j += 4) {
+      const k = look(((px[j] >> 3) << 10) | ((px[j + 1] >> 3) << 5) | (px[j + 2] >> 3));
+      idx[i] = prev && prev[i] === k ? 255 : k;
+    }
+    if (prev) for (let i = 0; i < idx.length; i++) if (idx[i] !== 255) prev[i] = idx[i]; else void 0;
+    if (!prev) prev = idx.slice();
     // LZW with 8-bit minimum code size, codes packed into sub-blocks of up to 255 bytes
     b(8); const bytes = []; let cur = 0, nb = 0; const emit = (code, size) => { cur |= code << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>>= 8; nb -= 8; } };
     const CLEAR = 256, END = 257; let dict = new Map(), next = 258, size = 9; emit(CLEAR, size);

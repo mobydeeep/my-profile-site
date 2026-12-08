@@ -1312,14 +1312,16 @@ function courtship() {
     emote(p, '♥', 60); emote(q, '♥', 60);
   }
   // births: how many the world can hold grows with its most advanced village
-  const pop = alive().length, cap = POP_CAP[W.vils.reduce((a, v) => v.alive ? Math.max(a, eraIdx(v)) : a, 0)];
+  const pop = alive().length, cap = Math.min(POP_CAP[W.vils.reduce((a, v) => v.alive ? Math.max(a, eraIdx(v)) : a, 0)], W.lastFall != null && yearOf(day()) - W.lastFall < 40 ? (W.cycles[W.cycles.length - 1].peak * (.45 + (yearOf(day()) - W.lastFall) / 40 * .55)) : Infinity);
   const crowd = pop < cap * .8 ? 1 : Math.max(0, (cap * 1.1 - pop) / (cap * .3));
+  // the lean years after a fall: fewer children for a generation, however fast the old knowledge comes back
+  const lean = W.lastFall != null && yearOf(day()) - W.lastFall < 30 ? .35 + (yearOf(day()) - W.lastFall) / 30 * .5 : 1;
   for (const p of W.people) {
     if (!p.alive || p.sex !== 'f' || p.preg || p.partner < 0) continue;
     const q = byId(p.partner); if (!q || q.sex !== 'm') continue;
     const age = ageOf(p); if (age < 18 || age > 42) continue;
     const v = vilOf(p), kids = p.kids.filter(k => byId(k)?.alive).length;
-    const chance = (p.home >= 0 ? .08 : .04) * (perCap(v) >= 1.2 ? 1 : .15) * (kids >= 5 ? .2 : 1) * crowd * (p.health > 60 ? 1 : .3);
+    const chance = (p.home >= 0 ? .08 : .04) * (perCap(v) >= 1.2 ? 1 : .15) * (kids >= 5 ? .2 : 1) * crowd * lean * (p.health > 60 ? 1 : .3);
     if (R() < chance) p.preg = 4;
   }
 }
@@ -1479,7 +1481,7 @@ function techDay(v, m) {
     if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
     const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
-    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) * (v.lost && v.lost.length ? 1.8 : 1) / share) return;
+    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) * (v.lost && v.lost.length ? 1.4 : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
     const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
@@ -2884,7 +2886,7 @@ function collapse(y) {
 function relicFind(p, v, r) {
   if (!r.lost || !r.lost.length || r.from === v.id || day() - r.d < DPY * 8 || (r.used || 0) >= 2) return;
   const can = r.lost.filter(t => !v.tech.includes(t) && (PRE[t] || []).every(q => v.tech.includes(q)));
-  if (!can.length || R() > .45) return;
+  if (!can.length || R() > .3) return;
   const t = pick(can); v.tech.push(t); r.used = (r.used || 0) + 1;
   addEvent('tech', `${p.name} 일행이 옛 ${r.name}의 무너진 벽에서 ${TECH[t].name}의 흔적을 읽어 냈다. ${v.name} 사람들은 잊혔던 것을 되찾았다.`, { imp: 3, who: [p.id], v: v.id, x: r.x, y: r.y });
 }
@@ -3111,7 +3113,7 @@ function climateDay() {
   const r = R(), k = r < .3 ? 'cold' : r < .6 ? 'warm' : 'normal';
   if (k === c.k) { c.until = day() + DPY * RI(8, 15); return; }
   c.k = k; c.until = day() + DPY * RI(15, 35); c.since = day();
-  addEvent('climate', { cold: '기나긴 추위의 시대가 시작되었다. 겨울은 길어지고 여름은 짧아질 것이다.', warm: '따뜻한 시대가 찾아왔다. 봄이 일찍 오고 열매가 잘 여문다.', normal: '추위도 더위도 물러가고, 계절이 제자리를 찾았다.' }[k], { imp: 3 });
+  addEvent('climate', { cold: '기나긴 추위가 시작되었다. 겨울은 길어지고 여름은 짧아질 것이다.', warm: '따뜻한 기후가 찾아왔다. 봄이 일찍 오고 열매가 잘 여문다.', normal: '추위도 더위도 물러가고, 계절이 제자리를 찾았다.' }[k], { imp: 3 });
 }
 const climMul = () => W.climate.k === 'cold' ? .82 : W.climate.k === 'warm' ? 1.15 : 1;
 
