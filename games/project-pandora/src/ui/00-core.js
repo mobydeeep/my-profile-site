@@ -9,7 +9,7 @@ const view = $('#view'), ctx = view.getContext('2d');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // small settings live in localStorage; whole worlds live in IndexedDB, which has room for centuries of history.
 // Worlds are read into memory once at start-up so the rest of the game can keep asking for them synchronously.
-const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.');
+const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.') || k.startsWith('pandora.bak.');
 const idb = { db: null, mem: new Map() };
 const idbReady = new Promise((done) => {
   let req; try { req = indexedDB.open('pandora', 1); } catch { return done(false); }
@@ -25,11 +25,21 @@ const idbReady = new Promise((done) => {
     tx.onerror = () => done(true);
   };
 });
+// when a world cannot be written, say so (once in a while), so nobody finds out the hard way
+let troubleAt = -1e9;
+function saveTrouble(k) {
+  saveTrouble.n = (saveTrouble.n || 0) + 1;
+  if (performance.now() - troubleAt < 300000) return; troubleAt = performance.now();
+  setTimeout(() => typeof toast === 'function' && toast('⚠ 세계를 저장하지 못했습니다. 저장 공간이 모자라거나 브라우저(개인 정보 보호 모드 등)가 막고 있을 수 있습니다. 설정 창의 \'세계 내보내기\'로 파일을 받아 두세요.'), 0);
+}
 const store = {
   get(k) { if (isWorld(k) && idb.mem.has(k)) return idb.mem.get(k); try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) {
-    if (isWorld(k) && idb.db) { idb.mem.set(k, v); try { idb.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); return true; } catch { } }
-    try { localStorage.setItem(k, v); return true; } catch { return false; }
+    if (isWorld(k) && idb.db) {
+      idb.mem.set(k, v);
+      try { const tx = idb.db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.onerror = tx.onabort = () => saveTrouble(k); return true; } catch { }
+    }
+    try { localStorage.setItem(k, v); return true; } catch { if (isWorld(k)) saveTrouble(k); return false; }
   },
   del(k) { if (idb.mem.has(k)) { idb.mem.delete(k); try { idb.db.transaction('kv', 'readwrite').objectStore('kv').delete(k); } catch { } } try { localStorage.removeItem(k); } catch { } }
 };

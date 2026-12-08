@@ -2,7 +2,11 @@
 // ---------- title screen ----------
 function start(mode) {
   const teller = document.querySelector('#title [data-tel].on')?.dataset.tel || 'classic';
-  if (mode === 'continue') { try { P.load(unpack(store.get('pandora.auto'))); afterLoad(); } catch { newWorld(Math.floor(Math.random() * 99999), teller); } }
+  if (mode === 'continue') {
+    const got = loadBest();
+    if (got < 0) { running = false; $('#title').hidden = false; const m = $('#t-msg'); if (m) { m.hidden = false; m.textContent = '자동 저장과 백업 세 개를 모두 열지 못했습니다. 저장은 지우지 않고 그대로 두었습니다. 내보낸 .pandora 파일이 있다면 설정 창에서 불러오세요.'; } return; }
+    afterLoad(); if (got > 0) setTimeout(() => toast(`자동 저장이 깨져 있어 ${got}번째 백업(${(bakMeta()[got] || {}).y ?? '?'}년)에서 이어 갑니다.`), 800);
+  }
   else newWorld(parseInt($('#t-seed').value, 10) || Math.floor(Math.random() * 99999), teller);
   $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
   running = true; setSpeed(1);

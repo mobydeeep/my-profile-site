@@ -2939,12 +2939,17 @@ function upgrade() {
   if (!W.eraSeen) W.eraSeen = [...new Set(['stone', ...W.vils.map(v => v.era).filter(Boolean)])];
   if (!W.wear) { W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   if (!W.climate) W.climate = { k: 'normal', until: day() + DPY * 10, since: 0 };
+  // every list and table later versions added, so a save from any earlier version opens and keeps running
+  for (const k of ['wear', 'road', 'railT']) if (!W[k]) W[k] = new Array(n).fill(0);
+  for (const [k, v] of Object.entries({ rails: [], years: [], hist: [], heroes: [], truces: [], geo: [], chron: [] })) if (!Array.isArray(W[k])) W[k] = v;
+  for (const [k, v] of Object.entries({ clanRel: {}, ach: {}, miracle: {} })) if (!W[k] || typeof W[k] !== 'object') W[k] = v;
+  W.railId = W.railId || 0; W.smog = W.smog || 0; W.divine = W.divine || 0;
   if (!W.animals) genAnimals();
   for (const p of W.people) {
     const t = p.traits; for (const k of ['ambitious', 'jealous', 'faithful']) if (t[k] === undefined) t[k] = ((p.id * 2654435761 + k.length * 97) >>> 0) % 1000 / 1000;
-    for (const [k, v] of Object.entries({ diary: [], dl: {}, grief: 0, griefFor: 0, scars: 0, nick: '', dream: null, habit: null, heard: [], thefts: 0, labor: 0, rare: '' })) if (p[k] === undefined) p[k] = Array.isArray(v) ? [] : (typeof v === 'object' && v) ? {} : v;
+    for (const [k, v] of Object.entries({ diary: [], dl: {}, grief: 0, griefFor: 0, scars: 0, nick: '', dream: null, habit: null, heard: [], thefts: 0, labor: 0, rare: '', news: [], thoughts: [], hearted: {} })) if (p[k] === undefined) p[k] = Array.isArray(v) ? [] : (typeof v === 'object' && v) ? {} : v;
   }
-  for (const v of W.vils) { v.festN = v.festN || 0; v.riteN = v.riteN || 0; if (!v.eth) v.eth = { xeno: 0, war: 0, sea: 0, pious: 0 }; if (v.faith === undefined) v.faith = -1; if (v.lord === undefined) v.lord = -1; if (v.dogs === undefined) v.dogs = 0; if (v.cem === undefined) v.cem = null; if (v.fest === undefined) v.fest = null; }
+  for (const v of W.vils) { if (!v.base) v.base = {}; if (!v.got) v.got = []; if (!v.stock) v.stock = { food: 0, wood: 0, stone: 0 }; v.festN = v.festN || 0; v.riteN = v.riteN || 0; if (!v.eth) v.eth = { xeno: 0, war: 0, sea: 0, pious: 0 }; if (v.faith === undefined) v.faith = -1; if (v.lord === undefined) v.lord = -1; if (v.dogs === undefined) v.dogs = 0; if (v.cem === undefined) v.cem = null; if (v.fest === undefined) v.fest = null; }
 }
 function branchFrom(json, n) {
   load(json); W.branch = n; W.rs = (W.rs ^ (Date.now() & 0x7fffffff) ^ (n * 2654435761)) | 0;

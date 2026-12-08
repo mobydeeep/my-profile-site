@@ -31,7 +31,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -59,6 +59,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
   else if (a.id === 'save-slot') saveSlot();
   else if (a.id === 'export-world') exportWorld();
+  else if (a.dataset.bak) { const raw = store.get('pandora.bak.' + a.dataset.bak); try { const keep = P.serialize(); P.load(unpack(raw)); afterLoad(); toast(`${a.dataset.bak}번 백업(${P.yearOf(P.day())}년)으로 돌아갔습니다.`); void keep; closePanel(); } catch { toast('이 백업은 열 수 없습니다.'); } }
   else if (a.id === 'replay-btn') replay();
   else if (a.dataset.wmap !== undefined) { MINI.wmap = +a.dataset.wmap; worldMap(MINI.wmap); }
   else if (a.id === 'card-btn') sceneCard();

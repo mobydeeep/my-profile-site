@@ -8,6 +8,7 @@ function timelineHtml() {
     <h4>세계 파일</h4><p class="dim">세계를 파일로 내려받아 두면 브라우저 기록을 지워도, 다른 기기에서도 이어서 볼 수 있습니다.</p>
     <div class="row2"><button class="btn" id="export-world">파일로 내보내기</button><label class="btn" for="import-world">파일 불러오기</label><input type="file" id="import-world" accept=".pandora,.json,application/json" hidden></div>
     <p class="dim" id="file-msg" aria-live="polite"></p>
+    ${(() => { const m = bakMeta(), have = [1, 2, 3].filter(i => store.get('pandora.bak.' + i)); return have.length ? `<h4>자동 백업</h4><p class="dim">게임 속 2년마다 자동 저장을 백업으로 돌려 둡니다(최근 3개). 자동 저장이 깨지면 이어하기가 백업에서 자동으로 이어 갑니다.</p><div class="acts">${have.map(i => `<button class="btn sm" data-bak="${i}">${i}번 백업 · ${(m[i] || {}).y ?? '?'}년 · ${(m[i] || {}).pop ?? '?'}명</button>`).join('')}</div>` : ''; })()}
     ${s.length ? `<ul class="slots">${s.map((x, i) => `<li><b>${esc(x.label)}</b><small>평행세계 #${x.branch} · 인구 ${x.pop} · 마을 ${x.vils}</small><span><button class="btn sm" data-branch="${i}">여기서 분기</button><button class="btn sm ghost" data-delslot="${i}">삭제</button></span></li>`).join('')}</ul>` : '<p class="dim">저장된 시점이 없습니다.</p>'}`;
 }
 // a world as a file: compressed, with a small header so it can be recognised later
@@ -59,4 +60,26 @@ function newWorld(seed, teller) {
 }
 let lastSaveDay = -1;
 let lastSaveAt = 0;
-function autosave() { if (P.W) { store.set('pandora.auto', pack(P.serialize())); lastSaveDay = P.day(); lastSaveAt = performance.now(); } }
+// the autosave rotates into three backups every couple of in-game years, so one broken write never costs a whole world
+function autosave() {
+  if (!P.W) return;
+  const prev = store.get('pandora.auto'), meta = bakMeta();
+  if (prev && P.day() - (meta.lastDay ?? -1e9) >= P.DPY * 2 && (meta.seed == null || meta.seed === P.W.seed)) {
+    for (let i = 3; i > 1; i--) { const b = store.get('pandora.bak.' + (i - 1)); if (b) { store.set('pandora.bak.' + i, b); meta[i] = meta[i - 1]; } }
+    store.set('pandora.bak.1', prev); meta[1] = meta.cur || null; meta.lastDay = P.day();
+  }
+  if (meta.seed != null && meta.seed !== P.W.seed) { for (let i = 1; i <= 3; i++) { store.del('pandora.bak.' + i); delete meta[i]; } meta.lastDay = P.day(); }
+  meta.seed = P.W.seed; meta.cur = { y: P.yearOf(P.day()), pop: P.alive().length, name: P.W.vils[0] ? P.W.vils[0].name : '' };
+  store.set('pandora.auto', pack(P.serialize())); store.set('pandora.bakmeta', JSON.stringify(meta));
+  lastSaveDay = P.day(); lastSaveAt = performance.now();
+}
+function bakMeta() { try { return JSON.parse(store.get('pandora.bakmeta') || '{}'); } catch { return {}; } }
+// try the autosave, then each backup in turn; never quietly replace a world that would not open
+function loadBest() {
+  const keys = ['pandora.auto', 'pandora.bak.1', 'pandora.bak.2', 'pandora.bak.3'];
+  for (let i = 0; i < keys.length; i++) {
+    const raw = store.get(keys[i]); if (!raw) continue;
+    try { P.load(unpack(raw)); if (!P.W || !P.W.people) throw 0; return i; } catch { }
+  }
+  return -1;
+}
