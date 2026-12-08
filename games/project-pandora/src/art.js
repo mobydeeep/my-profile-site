@@ -543,7 +543,7 @@ function roofed(name, color) {
   for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) if (d.data[i] === K[k][0] && d.data[i + 1] === K[k][1] && d.data[i + 2] === K[k][2]) { d.data[i] = to[k][0]; d.data[i + 1] = to[k][1]; d.data[i + 2] = to[k][2]; }
   g.putImageData(d, 0, 0); ROOFED.set(key, c); return c;
 }
-const LANDMARK_ART = { temple: ['ancient', 'temple'], tower: ['medieval', 'tower'], station: ['industrial', 'station'], tower2: ['modern', 'apartment'], spire: ['future', 'tower'] };
+const LANDMARK_ART = { statue: ['ancient', 'statue'], temple: ['ancient', 'temple'], tower: ['medieval', 'tower'], station: ['industrial', 'station'], tower2: ['modern', 'apartment'], spire: ['future', 'tower'] };
 const FIRE_ART = { industrial: ['industrial', 'gaslamp_on'], modern: ['modern', 'streetlight'], future: ['future', 'holo_cyan'] };
 // night windows: the glass colours of a picture turned to warm lamplight, cached per picture
 const LIT = new WeakMap();

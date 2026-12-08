@@ -46,3 +46,11 @@ Tidy numbers: village ties are kept within −100…100 and wood/stone stores ha
 Looks: people over 55 keep the clothes of the era their village was in when they were about 25 (`v.eraHist`). From the industrial age, towns light up at night: windows glow (glass recoloured to lamplight) and street lamps shine along the roads. Zoomed far out, balloons are skipped, and sprite frames are cached per look so drawing hundreds of people stays light.
 
 First visit: a six-step guide window (`#tip`) explains dragging, people, villages, the chronicle, speed and the hand; it never returns once finished or closed.
+
+## 사람 찾기 · 작은 지도 · 환경 · 영웅과 가문 · 역사 다시 보기
+- **사람 찾기**: 주민 창 위 검색칸에 이름·별명·가문·마을·일을 치면 바로 걸러집니다.
+- **작은 지도**: 오른쪽 위 작은 지도에 땅·마을·지금 보는 곳이 나오고, 누르면 그곳으로 갑니다.
+- **환경의 대가**: 공장·도시가 늘면 매연(`W.smog`)이 쌓여 하늘이 흐려지고 '매연' 병이 돕니다. 숲이 너무 줄면 사람들이 나무를 심고, 친환경 기술 뒤엔 매연이 걷힙니다.
+- **기억되는 영웅**: 이름난 사람이 죽으면 고장이 동상(`statue`)을 세우고, 아이들이 그 이름을 물려받기도 합니다. 마을 창에 '이 고장의 영웅'이 나옵니다.
+- **가문의 동맹과 원수**: 두 가문이 두 번 혼인하면 사돈이 되어 혼인이 쉬워지고, 결투·전쟁으로 사람을 잃으면 원수가 되어 혼인이 거의 막힙니다. 원수는 세월이 지나면 풀립니다(`W.clanRel`). 사람 창의 가문 이름을 누르면 가문 창이 열립니다.
+- **역사 다시 보기**: 해마다 마을 위치·인구·시대·철도를 짧게 남겨(`W.hist`, 최근 600년) 세계 창의 '▶ 역사 다시 보기'로 지도 위에서 빨리감기 재생합니다.
