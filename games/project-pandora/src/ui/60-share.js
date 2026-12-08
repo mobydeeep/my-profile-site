@@ -26,11 +26,12 @@ function historyBook() {
   const W = P.W, E = (t) => esc(t), yr = P.yearOf(P.day());
   // chapters follow the most advanced age the world had reached; each year gives its name and its biggest happenings
   const H = W.hist || [], chapters = [];
-  const firstY = H.length ? H[0].y : yr, old = W.events.filter(e => e.imp >= 3 && P.yearOf(e.d) < firstY);
+  const firstY = H.length ? H[0].y : yr, old = P.allEvents().filter(e => e.imp >= 3 && P.yearOf(e.d) < firstY);
   for (const h of H) {
     const top = h.v.reduce((a, v) => Math.max(a, v[3]), 0), yn = W.years.find(y => y.y === h.y);
     let c = chapters[chapters.length - 1];
-    if (!c || c.era !== top) { c = { era: top, title: `${P.ERA_NAMES[P.ERAS[top]]} 시대`, from: h.y, to: h.y, years: [] }; chapters.push(c); }
+    const cyc = 1 + (W.cycles || []).filter(x => x.y < h.y).length;
+    if (!c || c.era !== top || c.cyc !== cyc) { c = { era: top, cyc, title: `${(W.cycles || []).length ? `제${cyc}문명 · ` : ''}${P.ERA_NAMES[P.ERAS[top]]} 시대`, from: h.y, to: h.y, years: [] }; chapters.push(c); }
     c.to = h.y; c.years.push({ y: h.y, name: yn && yn.name, pop: h.v.reduce((a, v) => a + v[2], 0), vils: h.v.length, evs: (h.e || []).map(e => e[3]) });
   }
   if (old.length || !chapters.length) chapters.unshift({ title: '기록이 남기 전', from: old.length ? P.yearOf(old[0].d) : 1, to: firstY - 1, years: [...new Set(old.map(e => P.yearOf(e.d)))].map(y => ({ y, name: (W.years.find(x => x.y === y) || {}).name, evs: old.filter(e => P.yearOf(e.d) === y).map(e => e.text) })) });
@@ -66,7 +67,9 @@ function goalToast() {
   for (const k of ks) { const a = P.ACH.find(x => x[0] === k); if (a) toast(`★ 도전 과제 달성 — ${a[1]}`); }
 }
 function toast(text) {
-  const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t);
+  let box = document.getElementById('toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+  while (box.children.length >= 3) box.firstChild.remove();
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; box.appendChild(t);
   setTimeout(() => t.classList.add('out'), 3800); setTimeout(() => t.remove(), 4600);
 }
 // ---------- a short word the first time someone opens each new thing ----------

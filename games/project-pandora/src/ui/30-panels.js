@@ -110,11 +110,12 @@ function renderPanel(first) {
     if (ggk.length) html += `<div class="tree-row"><em>증손</em>${ggk.map(node).join('')}</div>`;
   } else if (panel === 'chron') {
     title = '연대기';
-    const tab = panelArg === 'all' ? 'all' : panelArg === 'legend' ? 'legend' : 'main';
-    html += `<div class="tabs"><button class="${tab === 'main' ? 'on' : ''}" data-chron="main">중요한 일</button><button class="${tab === 'all' ? 'on' : ''}" data-chron="all">모든 일</button><button class="${tab === 'legend' ? 'on' : ''}" data-chron="legend">전설과 신화</button></div>`;
+    const tab = panelArg === 'all' ? 'all' : panelArg === 'legend' ? 'legend' : panelArg === 'arch' ? 'arch' : 'main';
+    html += `<div class="tabs"><button class="${tab === 'main' ? 'on' : ''}" data-chron="main">중요한 일</button><button class="${tab === 'all' ? 'on' : ''}" data-chron="all">모든 일</button><button class="${tab === 'arch' ? 'on' : ''}" data-chron="arch">옛 기록</button><button class="${tab === 'legend' ? 'on' : ''}" data-chron="legend">전설과 신화</button></div>`;
     if (tab === 'legend') html += legendHtml();
     else {
-      const evs = W.events.filter(e => tab === 'all' || e.imp >= 2).slice().reverse();
+      const evs = (tab === 'arch' ? (W.arch || []) : W.events).filter(e => tab === 'all' || e.imp >= 2).slice().reverse();
+      if (tab === 'arch' && !evs.length) html += '<p class="dim">아직 옛 기록으로 넘어간 일이 없습니다. 세월이 흘러 최근 사건이 많이 쌓이면, 오래된 큰 사건이 여기로 옮겨집니다.</p>';
       let lastY = null;
       for (const e of evs.slice(0, 400)) {
         const y = P.yearOf(e.d);
@@ -157,7 +158,7 @@ function renderPanel(first) {
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
-    const evs = W.events.filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
+    const evs = P.allEvents().filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
     if (evs.length) html += `<h4>최근의 큰 일</h4><ul class="mem">${evs.map(e => `<li><a href="#" data-ev="${e.id}">${esc(e.text)}</a></li>`).join('')}</ul>`;
   } else if (panel === 'clan') {
     const c = (W.clans || []).find(x => x.id === panelArg); if (!c) return closePanel();
@@ -191,7 +192,7 @@ function renderPanel(first) {
       <p>믿는 마을 ${vs.length}곳 · 믿는 사람 약 ${bel}명 · 사당 ${shrines}곳</p>
       ${vs.length ? `<p>${vs.map(v => villageLink(v.id)).join(' · ')}</p>` : '<p class="dim">이제 아무도 이 신을 모시지 않습니다.</p>'}</div>`;
     if (rivals.length) html += `<h4>다른 신앙</h4><p>${rivals.map(([x, n]) => `<a href="#" data-faith="${x.id}">'${esc(x.name)}'</a> <span class="dim">${n}곳</span>`).join(' · ')}</p><p class="hint">같은 신을 믿는 마을끼리는 가까워지고, 다른 신을 믿는 마을끼리는 서로 경계합니다. 상인들이 신앙을 실어 나릅니다.</p>`;
-    const evs = W.events.filter(e => ['myth', 'faith', 'schism'].includes(e.type) && e.text.includes(m.name)).slice(-8).reverse();
+    const evs = P.allEvents().filter(e => ['myth', 'faith', 'schism'].includes(e.type) && e.text.includes(m.name)).slice(-8).reverse();
     if (evs.length) html += `<h4>이 신앙의 일</h4>${evs.map(e => `<p class="dim">${P.dateStr(e.d)} — ${linkify(e)}</p>`).join('')}`;
   } else if (panel === 'hand') {
     title = '손길';
@@ -220,7 +221,7 @@ function renderPanel(first) {
       if (named.length) html += `<h4>최근의 해들</h4><p>${named.map(y => `${y.y}년 「${esc(y.name)}」`).join(' · ')}</p>`;
     } else {
     { const cnt = {}; for (const v of W.vils) if (v.alive) { const e = Art.eraOf(v, P); cnt[e] = (cnt[e] || 0) + 1; }
-      html += `<p class="eras">${P.ERAS.filter(e => cnt[e]).map(e => `<span class="era-chip">${P.ERA_NAMES[e]} ${cnt[e]}곳</span>`).join('')}</p><p class="hint">시대는 마을마다 다릅니다. 화면 위쪽과 연표의 시대는 가장 앞선 마을을 따르고, 건물·옷차림·소리는 각 마을의 시대를 따릅니다.</p>`; }
+      html += `<p class="eras">${P.ERAS.filter(e => cnt[e]).map(e => `<span class="era-chip">${P.ERA_NAMES[e]} ${cnt[e]}곳</span>`).join('')}</p>${(W.cycles || []).length ? `<p>지금은 <b>제${W.cycles.length + 1}문명</b>입니다. ${W.cycles.map(c => `${c.y}년 「${esc(c.name)}」로 무너짐(당시 ${c.peak}명)`).join(' · ')}</p>` : ''}<p class="hint">시대는 마을마다 다릅니다. 화면 위쪽과 연표의 시대는 가장 앞선 마을을 따르고, 건물·옷차림·소리는 각 마을의 시대를 따릅니다.</p>`; }
     html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
     html += `<h4>세계 지도</h4><p class="share"><button class="btn sm" data-wmap="1">관계</button><button class="btn sm" data-wmap="2">신앙</button><button class="btn sm" data-wmap="0">땅만</button></p><canvas id="world-map" class="pix" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas><p class="hint">관계: 금빛 점선 교역 · 초록 동맹 · 빨강 전쟁 · 회색 조공. 신앙: 같은 색은 같은 신을 믿는 마을.</p>`;
     const clans = (W.clans || []).map(c => [c, P.alive().filter(p => p.clan === c.id).length]).filter(([, n]) => n >= 3).sort((a, b) => (b[0].fame * 3 + b[1]) - (a[0].fame * 3 + a[1])).slice(0, 6);
