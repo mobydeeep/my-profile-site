@@ -405,9 +405,37 @@ function create(seed, teller = 'classic', opts = {}) {
 function setAct(p, type, tx, ty, work, data = {}) {
   const path = (tx === p.x && ty === p.y) ? [] : findPath(p.x, p.y, tx, ty);
   if (path === null) return false;
+  if (p.train && !p.train.on) p.train = null;
   p.path = path; p.act = { type, tx, ty, work, at: path.length === 0, data, t0: W.tick };
+  p.ride = path.length >= 14 ? rideFor(p) : null;
+  if (path.length >= 28) boardPlan(p, tx, ty);
   return true;
 }
+// ---------- getting about: on foot, on horseback, by bicycle and carriage, by car, by hovercar, by train ----------
+const RIDES = { horse: [2, '말을 타고'], bike: [2, '자전거를 타고'], cart: [2, '마차를 타고'], car: [3, '차를 몰고'], hover: [4, '호버카를 타고'] };
+function rideFor(p) {
+  const v = vilOf(p); if (!v || ageOf(p) < 15 || ageOf(p) > 75) return null;
+  const e = eraIdx(v), far = ['trade', 'explore', 'lead', 'migrate', 'guard'].includes(p.job), h = (p.id * 31 + day()) % 100;
+  if (e === 2) return (far ? h < 70 : h < 15) ? 'horse' : null;            // horses are for traders, riders, the well-off
+  if (e === 3) return far ? (h < 60 ? 'cart' : 'horse') : h < 40 ? 'bike' : null;
+  if (e === 4) return h < (far ? 90 : 60) ? 'car' : h < 75 ? 'bike' : null;
+  if (e >= 5) return h < 85 ? 'hover' : null;
+  return null;
+}
+// a long trip toward a town the railway reaches: walk to the station, wait, ride, step off at the other end
+function boardPlan(p, tx, ty) {
+  const v = vilOf(p); if (!v || eraIdx(v) < 3 || !W.rails) return;
+  for (const r of W.rails) {
+    if (!r.done || r.idle || (r.a !== v.id && r.b !== v.id)) continue;
+    const mine = r.a === v.id ? 0 : r.path.length - 1, other = mine ? 0 : r.path.length - 1, oi = r.path[other], si = r.path[mine];
+    const ox = oi % MAP_W, oy = (oi / MAP_W) | 0, sx = si % MAP_W, sy = (si / MAP_W) | 0;
+    if (dist(ox, oy, tx, ty) > 12 || dist(sx, sy, p.x, p.y) > 14 || dist(p.x, p.y, tx, ty) < 24) continue;
+    const toSt = findPath(p.x, p.y, sx, sy, 1500); if (!toSt) continue;
+    p.path = toSt; p.ride = null; p.train = { r: r.id, from: mine, on: false }; return;
+  }
+}
+const railById = (id) => W.rails.find(r => r.id === id);
+
 function nearestTile(cx, cy, r, test) {
   let best = null, bd = 1e9;
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -861,7 +889,9 @@ function actSchool(p, v) {
 }
 // a line for the window: what this person is doing right now
 function actText(p) {
+  if (p.train) { const rr = railById(p.train.r), end = rr && W.vils.find(v => v.id === (p.train.from ? rr.a : rr.b)); return p.train.on ? `${end ? end.name + '행 ' : ''}기차를 타고 가는 중` : '역에서 기차를 기다리는 중'; }
   const a = p.act; if (!a) return '';
+  if (p.ride && RIDES[p.ride] && p.path && p.path.length) return `${RIDES[p.ride][1]} ${({ trade: '장사하러', explore: '탐험하러', social: '사람을 만나러', migrate: '새 터전으로', leisure: '놀러', work: '일하러' })[a.type] || '어디론가'} 가는 중`;
   const v = vilOf(p), b = a.data && a.data.b != null && bldById(a.data.b);
   const place = b && b.type === 'inst' ? instName(b, v) : null;
   if (a.type === 'work') { const t = jobAct(p); return t ? `${place && !/에서/.test(t) ? place + '에서 ' : ''}${t}` : '일하는 중'; }
@@ -1004,6 +1034,10 @@ function updPerson(p) {
   if (here === T.DESERT && !TK.night && fields().water[p.y * MAP_W + p.x] > 4) { p.hunger -= .05; p.energy -= .06; if (p.energy < 10) { p.health -= .05; p.harm = '갈증'; } }
   if (here === T.SWAMP && !p.sick && R() < .0005) { p.sick = RI(60, 140); p.harm = '늪 열병'; remember(p, '늪에서 열병을 얻었다', 2); emote(p, '…', 40); }
   if (p.health <= 0) { die(p, p.harm || '알 수 없는 이유'); return; }
+  if (p.train && p.train.on) {
+    const rr = railById(p.train.r); if (!rr) { p.train = null; return; }
+    const ti = rr.path[Math.max(0, Math.min(rr.path.length - 1, Math.round(rr.t)))]; p.x = ti % MAP_W; p.y = (ti / MAP_W) | 0; return;
+  }
   if (!p.act) choose(p);
   const a = p.act; if (!a) return;
   if (!a.at) {
@@ -1020,13 +1054,17 @@ function updPerson(p) {
       if (dist(p.x, p.y, an.x, an.y) <= 1) { a.at = true; p.path = []; }
     }
     if (p.path && p.path.length) {
-      const [nx, ny] = p.path.shift();
-      if (!passable(nx, ny)) { p.act = null; p.path = null; return; }
-      p.dir = ny > p.y ? 0 : ny < p.y ? 3 : nx < p.x ? 1 : 2; p.x = nx; p.y = ny; p.step++; p.moved = W.tick;
-      { const wi = ny * MAP_W + nx; if (W.wear[wi] < 250) W.wear[wi]++; if (!W.road[wi] && W.wear[wi] >= 40 && W.bld[wi] < 0 && !W.farm[wi] && !W.railT[wi]) { W.road[wi] = 1; ephemeral.dirty.push(wi); } }
-      if (!p.path.length) a.at = true;
+      const n = p.ride && RIDES[p.ride] ? RIDES[p.ride][0] : 1;
+      for (let k = 0; k < n && p.path.length; k++) {
+        const [nx, ny] = p.path.shift();
+        if (!passable(nx, ny)) { p.act = null; p.path = null; p.ride = null; return; }
+        p.dir = ny > p.y ? 0 : ny < p.y ? 3 : nx < p.x ? 1 : 2; p.x = nx; p.y = ny; p.step++; p.moved = W.tick;
+        { const wi = ny * MAP_W + nx; if (W.wear[wi] < 250) W.wear[wi]++; if (!W.road[wi] && W.wear[wi] >= 40 && W.bld[wi] < 0 && !W.farm[wi] && !W.railT[wi]) { W.road[wi] = 1; ephemeral.dirty.push(wi); } }
+      }
+      if (!p.path.length) { p.ride = null; if (!p.train) a.at = true; }
       return;
     }
+    if (p.train && !p.train.on) { if (W.tick - a.t0 > TPD) { p.train = null; finishAct(p); } return; }   // on the platform, waiting
     a.at = true;
   }
   if (a.type === 'sleep') {
@@ -1198,13 +1236,30 @@ function railsDay() {
   }
 }
 // trains run along finished lines; arriving brings goods and news
+const TRAIN_SPEED = 1.6;   // tiles per tick: a walker manages one
 function trainsTick() {
   for (const r of W.rails) {
     if (!r.done) continue;
-    r.t += r.dir * (W.active.blizzard ? .08 : .16);
+    if (W.tick % 72 === r.id % 72) {   // someone has to drive it: a railwayman from either end
+      const drv = alive().find(q => q.job === 'rail' && (q.vil === r.a || q.vil === r.b));
+      r.idle = !drv; r.drv = drv ? drv.id : -1;
+    }
+    if (r.idle) continue;
+    if (r.wait > 0) { r.wait--; continue; }   // at the platform: doors open
+    r.t += r.dir * (W.active.blizzard ? .7 : TRAIN_SPEED);
     const end = r.path.length - 1;
     if (r.t >= end || r.t <= 0) {
-      r.t = Math.max(0, Math.min(end, r.t)); r.dir *= -1;
+      r.t = Math.max(0, Math.min(end, r.t)); r.dir *= -1; r.wait = 18;
+      const side = r.t <= 0 ? 0 : end; let off = 0, on = 0;
+      for (const q of alive()) {
+        if (!q.train || q.train.r !== r.id) continue;
+        if (q.train.on && q.train.from !== side) {      // step off and walk on to wherever they were going
+          q.train = null; off++; q.fx = q.x; q.fy = q.y; q.trips = (q.trips || 0) + 1;
+          if (q.act) { const np = findPath(q.x, q.y, q.act.tx, q.act.ty, 2500); if (np) q.path = np; else q.act.at = true; }
+          if (q.trips === 1) life(q, '처음으로 기차를 탐');
+        } else if (!q.train.on && q.train.from === side && dist(q.x, q.y, r.path[side] % MAP_W, (r.path[side] / MAP_W) | 0) <= 2) { q.train.on = true; on++; }
+      }
+      r.pax = (r.pax || 0) + on; r.now = on;
       const from = W.vils.find(v => v.id === (r.t <= 0 ? r.b : r.a)), to = W.vils.find(v => v.id === (r.t <= 0 ? r.a : r.b));
       if (from && to && from.alive && to.alive) {
         // food flows from plenty to want
@@ -3589,7 +3644,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

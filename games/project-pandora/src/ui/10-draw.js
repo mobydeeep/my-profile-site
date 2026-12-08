@@ -49,12 +49,13 @@ function draw(t) {
   for (const p of P.alive()) {
     if (p.x < tx0 - 1 || p.x > tx1 + 1 || p.y < ty0 - 1 || p.y > ty1 + 1) continue;
     if (p.act && p.act.type === 'sleep' && p.act.at && p.home >= 0) { const h = bmap.get(p.home); if (h && h.x === p.x && h.y === p.y) continue; }
+    if (p.train && p.train.on) continue;   // inside the train
     objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
   }
   // trains: an engine and two cars along the line
   for (const r of W.rails || []) {
     if (!r.done) continue;
-    const end = r.path.length - 1, head = Math.max(0, Math.min(end, r.t + r.dir * .16 * fr));
+    const end = r.path.length - 1, head = Math.max(0, Math.min(end, r.t + (r.wait > 0 || r.idle ? 0 : r.dir * P.TRAIN_SPEED * fr)));
     for (let k = 0; k < 3; k++) {
       const tt = head - r.dir * k * 1.05; if (tt < 0 || tt > end) continue;
       const i0 = Math.floor(tt), i1 = Math.min(end, i0 + 1), f = tt - i0, a0 = r.path[i0], a1 = r.path[i1];
@@ -95,8 +96,9 @@ function draw(t) {
       const bounce = dance ? (Math.floor(t / 200 + p.id) % 2) * 2 : 0;
       const dfr = dance ? 1 + Math.floor(t / 260 + p.id) % 2 : frame;
       if (p.dog) { ctx.drawImage(Art.animalSprite('dog', p.dir === 1 ? 1 : 2, moving ? Math.floor(t / 150) % 2 : 0), Math.round(wx + (p.dir === 1 ? 9 : -9)), Math.round(wy + 2)); }
-      const spr = Art.personSpriteAny(p, P, dfr, personTool(p), moving || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce;
-      ctx.drawImage(spr, Math.round(wx), top);
+      const riding = p.ride && moving ? Art.drawRide(ctx, p.ride, Math.round(wx), Math.round(wy), p.dir, Math.floor(t / 120), p.id) : 0;
+      const spr = Art.personSpriteAny(p, P, riding ? 0 : dfr, riding ? null : personTool(p), (moving && !riding) || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce - (riding || 0);
+      if (riding !== null) ctx.drawImage(spr, Math.round(wx), top);
       if (p.say && !(p.say.d > 0) && cam.z >= 2) speech.push([p.say.t, wx + 8, top - 2, p.id === sel]);
       else if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }

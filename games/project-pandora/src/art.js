@@ -666,6 +666,39 @@ function houseVariant(era, id, color) {
   if (era === 'ancient' && h % 4 === 0) return frameCanvas('ancient', 'house');
   return roofed('house_' + (era === 'stone' ? 'medieval' : era), h % 5 === 0 ? shade(color, .25) : h % 5 === 1 ? shade(color, -.2) : color);
 }
+
+// ---------- vehicles: drawn from little pixel maps (horse, bicycle, carriage) or taken from the age's sheet (cars, hovercars) ----------
+const RIDE_PX = {
+  horse: { pal: { b: '#7a4a2a', d: '#4a2a16', m: '#2a1a10', w: '#e8dcc8' }, rows: [
+    '............mm..', '...........mbbm.', '..........mbbbbd', '.........mbbbb..', 'm.bbbbbbbbbbb...', 'mbbbbbbbbbbbb...', '.bbbbbbbbbbbb...', '.bbbbbbbbbbbd...', '..b.b....b.b....', '..d.d....d.d....', '..d..d..d..d....', '................'] },
+  horse2: { pal: { b: '#7a4a2a', d: '#4a2a16', m: '#2a1a10' }, rows: [
+    '............mm..', '...........mbbm.', '..........mbbbbd', '.........mbbbb..', 'm.bbbbbbbbbbb...', 'mbbbbbbbbbbbb...', '.bbbbbbbbbbbb...', '.bbbbbbbbbbbd...', '...bb.....bb....', '...dd.....dd....', '..d..d...d..d...', '................'] },
+  bike: { pal: { k: '#2a2a32', s: '#c83a3a', g: '#909090' }, rows: [
+    '.........kk.....', '....s.....s.....', '.....sssssss....', '..kkk.s...s.kkk.', '.k...ks..s.k...k', '.k..k.sss..k...k', '.k...k.....k...k', '..kkk.......kkk.'] },
+  cart: { pal: { w: '#8a5a2a', d: '#5a3416', y: '#e8c070', k: '#2a2a32' }, rows: [
+    '..dddddddd......', '.dwwwwwwwwd.....', '.dwyywwyywd.....', '.dwyywwyywd.....', '.dwwwwwwwwd.....', '.dddddddddddddd.', '..kk.....kk.....', '.k..k...k..k....', '..kk.....kk.....'] },
+};
+const RIDE_C = new Map();
+function pxSprite(key, flip) {
+  const k = key + (flip ? 'f' : ''); let c = RIDE_C.get(k); if (c) return c;
+  const d = RIDE_PX[key], w = d.rows[0].length, h = d.rows.length; c = canvas(w, h); const g = c.getContext('2d');
+  d.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (d.pal[ch]) { g.fillStyle = d.pal[ch]; g.fillRect(flip ? w - 1 - x : x, y, 1, 1); } }));
+  RIDE_C.set(k, c); return c;
+}
+// draw a rider: returns how far up the person sprite should sit (or null when the vehicle hides them, like a car)
+function drawRide(g, kind, x, y, dir, frame, id) {
+  const left = dir === 1;
+  if (kind === 'car' || kind === 'hover') {
+    const f = kind === 'car' ? PandoraArt.frame('modern', ['car_blue', 'car_red', 'car_white'][id % 3]) : PandoraArt.frame('future', 'hovercar');
+    const img = PandoraArt.images[kind === 'car' ? 'modern' : 'future']; if (!f || !img) return 0;
+    g.save(); if (left) { g.translate(x + 8, 0); g.scale(-1, 1); g.translate(-(x + 8), 0); }
+    g.drawImage(img, f[0], f[1], f[2], f[3], x - 8, y + (kind === 'hover' ? -2 + (frame % 2) : 0), f[2], f[3]); g.restore(); return null;
+  }
+  if (kind === 'horse') { g.drawImage(pxSprite(frame % 2 ? 'horse2' : 'horse', left), x, y + 4); return 6; }
+  if (kind === 'bike') { g.drawImage(pxSprite('bike', left), x, y + 8); return 3; }
+  if (kind === 'cart') { const hx = left ? x - 10 : x + 10; g.drawImage(pxSprite(frame % 2 ? 'horse2' : 'horse', left), hx, y + 4); g.drawImage(pxSprite('cart', left), x - 2, y + 6); return 5; }
+  return 0;
+}
 function buildingAny(g, b, v, P, x, y, t, lit) {
   if (!(PACK && packReady)) return building(g, b, x, y - (b.type === 'fire' ? 0 : 2), t, v ? v.color : '#888', lit);
   const era = eraOf(v, P), color = v ? v.color : '#888888', cx = x + 8, by = y + 16;
@@ -697,7 +730,7 @@ function iconURL(name) {
   iconCache.set(name, u); return u;
 }
 
-return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, setSnow, sapling,
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, setSnow, sapling, drawRide,
   PACK, ready: () => packReady, trainCar, eraFor, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;
