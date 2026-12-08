@@ -31,6 +31,8 @@ jobs:
           git diff --exit-code -- ../index.html || (echo "index.html is out of date: run python3 build.py in games/project-pandora/src" && exit 1)
       - name: Simulation health (60 years)
         run: node games/project-pandora/tests/check.js 60 7
+      - name: Newer systems (powers, orders, trains, life events)
+        run: node games/project-pandora/tests/features.js
       - name: Old saves still open
         run: node games/project-pandora/tests/compat.js
       - name: Install Playwright
