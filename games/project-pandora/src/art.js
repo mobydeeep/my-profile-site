@@ -582,13 +582,98 @@ function snowOf(c) {
   } catch { }
   snowCache.set(c, s); return s;
 }
+
+// ---------- town institutions: an era's building with a painted sign, so a school never looks like a police post ----------
+const SIGN_ICON = {   // 8x8 pixel marks, '#' = sign colour, '.' = empty
+  cross: ['...##...', '...##...', '########', '########', '...##...', '...##...', '...##...', '........'],
+  book: ['.######.', '#..##..#', '#..##..#', '#..##..#', '#..##..#', '#..##..#', '.######.', '........'],
+  book2: ['##.##.##', '##.##.##', '##.##.##', '##.##.##', '##.##.##', '########', '........', '........'],
+  shield: ['########', '#.####.#', '#.####.#', '#..##..#', '.#....#.', '..#..#..', '...##...', '........'],
+  flame: ['...#....', '..##....', '..###.#.', '.#####..', '.######.', '##.##.##', '.######.', '..####..'],
+  coin: ['..####..', '.#....#.', '#..##..#', '#.#..#.#', '#..##..#', '.#....#.', '..####..', '........'],
+  cart: ['#.......', '.######.', '.#.#.#.#', '.######.', '.#####..', '........', '..#..#..', '........'],
+  hammer: ['.#####..', '.#####..', '...#....', '...#....', '...#....', '...#....', '...#....', '........'],
+  wheel: ['..####..', '.#.##.#.', '#..##..#', '########', '#..##..#', '.#.##.#.', '..####..', '........'],
+  bed: ['........', '#.......', '#.....##', '########', '########', '#......#', '........', '........'],
+  flag: ['#.......', '######..', '#######.', '######..', '#.......', '#.......', '#.......', '#.......'],
+  paper: ['######..', '#....##.', '#.###.#.', '#......#', '#.####.#', '#......#', '########', '........'],
+  mug: ['........', '#####...', '#####.#.', '#####..#', '#####.#.', '#####...', '.###....', '........'],
+  mask: ['.######.', '########', '#..##..#', '########', '########', '#.####.#', '.#....#.', '..####..'],
+  leaf: ['....###.', '..#####.', '.######.', '.#####..', '.####...', '#.......', '........', '........'],
+  flask: ['..###...', '...#....', '...#....', '..###...', '.#####..', '#######.', '#######.', '........'],
+  star: ['...#....', '...#....', '#######.', '.#####..', '..###...', '.##.##..', '#.....#.', '........'],
+  bow: ['.##.....', '#..#....', '#...#...', '#....#.#', '#...#..#', '#..#...#', '.##.....', '........'],
+};
+const SIGN_COL = { cross: '#e03a3a', book: '#5a7ad8', book2: '#8a5a3a', shield: '#3a5ad8', flame: '#e8602a', coin: '#e8b030', cart: '#3aa86a', hammer: '#707070', wheel: '#8a6a3a', bed: '#a05ad0', flag: '#d83a5a', paper: '#404040', mug: '#a0603a', mask: '#c040a0', leaf: '#3aa040', flask: '#30b0c0', star: '#e8c030', bow: '#7a5a2a' };
+// which picture each institution stands on, by age
+function instBase(kind, era, id, color) {
+  const e = ERA_I[era] ?? 2, pickF = (...xs) => xs[id % xs.length];
+  const T = (n) => roofed(n, color), F = (s, n) => frameCanvas(s, n);
+  switch (kind) {
+    case 'totem': return F('stone', 'totem');
+    case 'lodge': return F('stone', 'tent');
+    case 'market': return e <= 2 ? F('medieval', pickF('stall_red', 'stall_blue')) : F('medieval', 'shop');
+    case 'mart': return e >= 5 ? F('future', 'dome_pink') : F('modern', 'store');
+    case 'school': return e <= 2 ? (e <= 1 ? F('ancient', 'house') : F('medieval', 'house_green')) : e === 3 ? F('industrial', 'rowhouse') : e === 4 ? F('medieval', 'house_blue') : F('future', 'dome');
+    case 'clinic': return e <= 1 ? F('ancient', 'house') : e <= 3 ? F('medieval', 'clinic') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'smithy': return e <= 1 ? F('ancient', 'house') : F('medieval', 'workshop');
+    case 'mill': return F('medieval', 'workshop');
+    case 'inn': return e <= 3 ? F('medieval', 'tavern') : e === 4 ? F('modern', 'apartment') : F('future', 'dome_pink');
+    case 'pub': return e <= 3 ? F('medieval', 'tavern') : e === 4 ? F('modern', 'store') : F('future', 'dome_pink');
+    case 'hall': return e <= 1 ? F('ancient', 'temple') : e === 2 ? F('medieval', 'house_red') : e === 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'guard': return e <= 2 ? F('medieval', 'house_brown') : e === 3 ? F('industrial', 'rowhouse') : e === 4 ? F('modern', 'store') : F('future', 'dome');
+    case 'fire': return e <= 3 ? F('medieval', 'house_red') : e === 4 ? F('modern', 'store') : F('future', 'dome_pink');
+    case 'bank': return e <= 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'press': return e <= 3 ? F('industrial', 'rowhouse') : F('modern', 'store');
+    case 'library': return e <= 2 ? T('house_medieval') : e <= 4 ? F('ancient', 'temple') : F('future', 'dome');
+    case 'theater': return e <= 4 ? F('ancient', 'temple') : F('future', 'dome_pink');
+    case 'lab': return e >= 5 ? F('future', 'dome_pink') : F('modern', 'store');
+    case 'park': return parkCanvas();
+  }
+  return T('house_medieval');
+}
+const ERA_I = { stone: 0, ancient: 1, medieval: 2, industrial: 3, modern: 4, future: 5 };
+let parkC = null;
+function parkCanvas() {
+  if (parkC) return parkC;
+  parkC = canvas(48, 40); const g = parkC.getContext('2d');
+  g.fillStyle = '#5aa04a'; g.beginPath(); g.ellipse(24, 30, 23, 9, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#c8b890'; g.fillRect(6, 29, 36, 3);
+  for (const [x, c] of [[8, '#e86a8a'], [38, '#e8d04a'], [16, '#d070e0'], [32, '#ffffff']]) { g.fillStyle = c; g.fillRect(x, 34, 2, 2); }
+  const tr = PandoraArt.frame('common', 'tree_summer'); g.drawImage(PandoraArt.images.common, tr[0], tr[1], tr[2], tr[3], 0, 0, 26, 26); g.drawImage(PandoraArt.images.common, tr[0], tr[1], tr[2], tr[3], 24, 2, 24, 24);
+  const bn = PandoraArt.frame('medieval', 'bench'); g.drawImage(PandoraArt.images.medieval, bn[0], bn[1], bn[2], bn[3], 14, 22, bn[2], bn[3]);
+  return parkC;
+}
+const INST_C = new Map();
+function instSprite(kind, era, id, color, icon) {
+  const key = kind + era + (id % 2) + color; let c = INST_C.get(key); if (c) return c;
+  const base = instBase(kind, era, id, color);
+  c = canvas(base.width + 4, base.height); const g = c.getContext('2d'); g.drawImage(base, 2, 0);
+  if (icon && SIGN_ICON[icon] && kind !== 'park') {
+    // the painted sign: a dark plate with the mark, hung on the upper right of the front
+    const px = c.width - 13, py = Math.max(2, Math.round(c.height * .34));
+    g.fillStyle = '#20182a'; g.fillRect(px - 1, py - 1, 12, 12); g.fillStyle = '#f4ecd8'; g.fillRect(px, py, 10, 10);
+    g.fillStyle = SIGN_COL[icon] || '#333'; SIGN_ICON[icon].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(px + 1 + x, py + 1 + y, 1, 1); }));
+  }
+  INST_C.set(key, c); return c;
+}
+// houses vary from family to family instead of a whole town of one house
+function houseVariant(era, id, color) {
+  const h = (id * 2654435761) >>> 0;
+  if (era === 'medieval' && h % 3 === 0) return frameCanvas('medieval', ['house_red', 'house_blue', 'house_green', 'house_brown'][h % 4]);
+  if (era === 'industrial' && h % 3 === 0) return frameCanvas('industrial', 'rowhouse');
+  if (era === 'future' && h % 3 === 0) return frameCanvas('future', h % 2 ? 'dome' : 'dome_pink');
+  if (era === 'ancient' && h % 4 === 0) return frameCanvas('ancient', 'house');
+  return roofed('house_' + (era === 'stone' ? 'medieval' : era), h % 5 === 0 ? shade(color, .25) : h % 5 === 1 ? shade(color, -.2) : color);
+}
 function buildingAny(g, b, v, P, x, y, t, lit) {
   if (!(PACK && packReady)) return building(g, b, x, y - (b.type === 'fire' ? 0 : 2), t, v ? v.color : '#888', lit);
   const era = eraOf(v, P), color = v ? v.color : '#888888', cx = x + 8, by = y + 16;
   g.imageSmoothingEnabled = false;
   const put = (c, dy = 1) => { let cc = lit ? litOf(c) : c; if (snowOn && b.type !== 'fire') cc = snowOf(cc); g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
   if (b.type === 'hut') return put(roofed('hut', color));
-  if (b.type === 'house') return put(roofed('house_' + (era === 'stone' ? 'medieval' : era), color));
+  if (b.type === 'house') return put(houseVariant(era, b.id, color));
+  if (b.type === 'inst') { const k = b.kind; const icon = { totem: null, lodge: 'bow', market: 'cart', mart: 'cart', school: 'book', clinic: 'cross', smithy: 'hammer', mill: 'wheel', inn: 'bed', pub: 'mug', hall: 'flag', guard: 'shield', fire: 'flame', bank: 'coin', press: 'paper', library: 'book2', theater: 'mask', park: null, lab: 'flask' }[k]; return put(instSprite(k, era, b.id, color, icon), 2); }
   if (b.type === 'granary') return put(roofed('store_' + era, color));
   if (b.type === 'fire') {
     const f = FIRE_ART[era]; if (f) return PandoraArt.drawBottom(g, f[0], f[1], cx, by + 1);

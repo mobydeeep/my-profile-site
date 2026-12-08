@@ -40,7 +40,7 @@ const ERA_NAMES = { stone: '원시', ancient: '고대', medieval: '중세', indu
 const ERA_TECH = [['ai', 'future'], ['electric', 'modern'], ['steam', 'industrial'], ['iron', 'medieval'], ['writing', 'ancient']];
 const LANDMARK = { ancient: 'temple', medieval: 'tower', industrial: 'factory', modern: 'tower2', future: 'spire' };
 const LANDMARK_NAMES = { temple: '신전', tower: '성탑', factory: '공장', station: '기차역', tower2: '아파트', spire: '유리 탑' };
-const JOBS = { shepherd: '양치기', healer: '약초꾼', teacher: '훈장', smith: '대장장이', factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
+const JOBS = { merchant: '상인', miller: '방앗간지기', host: '주인', clerk: '서기', guard: '경비병', firefighter: '소방관', banker: '은행원', reporter: '기자', librarian: '사서', actor: '배우', gardener: '정원사', researcher: '연구원', shepherd: '양치기', healer: '약초꾼', teacher: '훈장', smith: '대장장이', factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
 
 let W = null;                                   // the current world (plain JSON-able object)
 const ephemeral = { dirty: [], feed: [] };     // not saved: tiles to redraw, events for the UI
@@ -564,6 +564,8 @@ function choose(p) {
     if (W.active.drought && p.traits.faithful > .7 && v.faith >= 0 && R() < .3) add(35, () => setAct(p, 'pray', v.x + RI(-2, 2), v.y + RI(-2, 2), RI(4, 8)));
     if (elder && evening && has(v, 'fire') && members(v).some(c => ageOf(c) < 14)) add(48 + p.traits.social * 20, () => { const [x, y] = fireSpot(v); return setAct(p, 'story', x + RI(-1, 1), y + 1, RI(8, 14)); });
   }
+  if (!adult && !night && age >= 6 && work && h < 15 && day() % 7 < 5) add(75, () => actSchool(p, v));   // school days
+  if (adult && !night && (evening || !work) && p.energy > 25) add(28 + (65 - p.social) * .6 + (evening ? 20 : 0), () => actLeisure(p, v, evening));
   if (!adult && !night) add(40, () => actPlay(p, v));
   if (!adult && !night && evening && has(v, 'fire') && members(v).some(e => ageOf(e) >= 60 && e.act?.type === 'story')) add(70, () => { const [x, y] = fireSpot(v); return setAct(p, 'listen', x + RI(-2, 2), y + 2, 8); });
   add((65 - p.social) * 1.1 + (evening ? 35 : 0) + p.traits.social * 15 - (work && adult ? 12 : 0) - (p.grief > 0 ? 15 : 0), () => actSocial(p, v));
@@ -576,10 +578,11 @@ function choose(p) {
   p.act = { type: 'idle', tx: p.x, ty: p.y, work: 6, at: true, data: {} }; p.path = [];
 }
 // later-age work: go to the factory, station, office tower or spire and put in hours
-const WORKPLACE = { shepherd: ['house', 'hut'], healer: ['shrine', 'house', 'hut'], teacher: ['temple', 'house', 'hut'], smith: ['house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
+const WORKPLACE = { merchant: ['inst:market', 'inst:mart'], host: ['inst:inn', 'inst:pub'], clerk: ['inst:hall'], guard: ['inst:guard'], firefighter: ['inst:fire'], miller: ['inst:mill'], banker: ['inst:bank'], reporter: ['inst:press'], librarian: ['inst:library'], actor: ['inst:theater'], gardener: ['inst:park'], researcher: ['inst:lab'],
+  shepherd: ['house', 'hut'], healer: ['inst:clinic', 'shrine', 'house', 'hut'], teacher: ['inst:school', 'temple', 'house', 'hut'], smith: ['inst:smithy', 'house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
 function actWork(p, v) {
   let b = null;
-  for (const t of WORKPLACE[p.job]) { b = W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
+  for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? W.blds.find(x => x.vil === v.id && x.type === 'inst' && x.kind === t.slice(5)) : W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
   if (!b) return false;
   return setAct(p, 'work', b.x, b.y, RI(14, 24), { b: b.id });
 }
@@ -671,12 +674,13 @@ function finishAct(p) {
     }
     case 'work': {
       // wages buy food from far away; factories also turn out building materials
-      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8, shepherd: .9 }[p.job] || 1;
+      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8, shepherd: .9, merchant: 1.1, miller: 1.4, banker: 1.3, host: .9, clerk: .8, guard: .6, firefighter: .6, reporter: .7, librarian: .5, actor: .7, gardener: .5, researcher: 1.5 }[p.job] || 1;
       v.stock.food += pay * (1 + ei * .2);
       if (p.job === 'healer') { const s = members(v).find(q => q.sick > 0); if (s) { s.sick = Math.max(0, s.sick - 25); if (s.sick === 0 && R() < .3) { remember(s, `${이가(p.name)} 약을 달여 주어 나았다`, 2, p.id); addAff(s, p, 6); } } }
       if (p.job === 'teacher') { for (const c of members(v)) if (ageOf(c) < 14 && ageOf(c) >= 6) { const k = pick(['build', 'farm', 'gather']); c.skill[k] = Math.min(1, (c.skill[k] || 0) + .01); if (R() < .01) remember(c, `${p.name} 선생님에게 글자를 배웠다`, 1, p.id); } }
       if (p.job === 'smith') { v.stock.stone = Math.max(0, v.stock.stone - .3); for (const q of members(v)) if (q.job === 'hunt' || q.job === 'farm') q.skill[q.job] = Math.min(1, (q.skill[q.job] || 0) + .002); }
       if (p.job === 'factory') { v.stock.wood += 1; v.stock.stone += .6; }
+      jobEffect(p, v, ei);
       p.skill.build = Math.min(1, p.skill.build + .004);
       if (R() < .02) remember(p, { factory: '하루 종일 기계 소리를 들었다', rail: '기차가 제시간에 떠났다', office: '서류 더미에 파묻혀 하루를 보냈다', engineer: '새 기계가 처음으로 움직였다' }[p.job] || '하루 일을 마쳤다', 1);
       break;
@@ -686,8 +690,22 @@ function finishAct(p) {
       doTrade(p, v, o, a.data.goods);
       p.act = null; p.path = null; actDeliver(p, v); return;
     }
+    case 'leisure': {
+      p.social = Math.min(100, p.social + 25); p.energy = Math.max(0, p.energy - 2);
+      if (a.data.kind === 'market' || a.data.kind === 'mart') { if (v.stock.food >= 1) { v.stock.food -= .5; p.hunger = Math.min(100, p.hunger + 12); } }
+      if (a.data.kind === 'theater' && R() < .08) remember(p, `${instName(bldById(a.data.b) || { kind: 'theater', vil: v.id }, v)}에서 본 공연이 마음에 남았다`, 1);
+      if (a.data.kind === 'library') { const k = pick(['build', 'farm', 'gather']); p.skill[k] = Math.min(1, (p.skill[k] || 0) + .004); }
+      break;
+    }
+    case 'school': {
+      const t = members(v).some(q => q.job === 'teacher'), k = pick(['build', 'farm', 'gather']);
+      p.skill[k] = Math.min(1, (p.skill[k] || 0) + (t ? .006 : .002)); p.social = Math.min(100, p.social + 8);
+      if (!p.schooled) { p.schooled = day(); life(p, `${instName(bldById(a.data.b) || { kind: 'school', vil: v.id }, v)}에 다니기 시작함`); }
+      break;
+    }
     case 'steal': {
       if (v.stock.food < 1) break;
+      if (v.guarded && day() - v.guarded < 3 && R() < .5) { remember(p, '경비가 지켜보고 있어 손을 거두었다', 1); break; }
       const take = Math.min(Math.floor(v.stock.food), RI(2, 4)); v.stock.food -= take; p.inv.food += take; p.thefts++;
       const wit = members(v).filter(q => q !== p && dist(q.x, q.y, p.x, p.y) <= 4 && !(q.act && q.act.type === 'sleep'));
       const caught = R() < clamp(.12 + wit.length * .22, 0, .9);
@@ -759,6 +777,11 @@ function completeBuild(v, q, p) {
     return;
   }
   const b = placeBuilding(q.type, q.x, q.y, v);
+  if (q.type === 'inst') {
+    b.kind = q.kind; const name = instName(b, v);
+    addEvent('build', `${v.name}에 ${name}${josa(name, '이', '가')} 문을 열었다.`, { imp: ['hall', 'guard', 'fire', 'bank', 'press', 'theater', 'lab'].includes(q.kind) ? 2 : 1, who: [p.id], v: v.id, x: q.x, y: q.y });
+    assignJobs(v); return;
+  }
   if (q.type === 'hut' || q.type === 'house') {
     const fam = q.family.map(byId).filter(x => x && x.alive);
     for (const m of fam) { m.home = b.id; if (q.type === 'house') dreamCheck(m, 'house'); if (m.id === q.family[0]) life(m, `${v.name}에 우리 가족의 ${q.type === 'hut' ? '움막' : '집'}을 지음`); }
@@ -767,6 +790,130 @@ function completeBuild(v, q, p) {
   else if (q.type === 'granary') addEvent('build', `${v.name}에 곡물 창고가 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
   else if (q.type === 'shrine') { const m = W.myths.find(x => x.id === v.faith); addEvent('build', `${v.name}에 ${m ? `'${m.name}'${josa(m.name, '을', '를')} 모시는 ` : ''}작은 사당이 세워졌다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y }); }
   else if (LANDMARK_NAMES[q.type]) addEvent('build', `${v.name}에 ${LANDMARK_NAMES[q.type]}${josa(LANDMARK_NAMES[q.type], '이', '가')} 우뚝 섰다.`, { imp: 2, who: [p.id], v: v.id, x: q.x, y: q.y });
+}
+
+
+// ---------- what each trade actually does, in words for the window and in effects on the town ----------
+const JOB_ACTS = {
+  merchant: [[0, ['좌판에 물건을 늘어놓는 중', '손님과 값을 흥정하는 중', '창고에서 짐을 나르는 중', '장부에 오늘 판 것을 적는 중']], [4, ['계산대에서 손님을 맞는 중', '진열대에 물건을 채우는 중', '유통기한을 확인하는 중']]],
+  teacher: [[0, ['아이들에게 글자를 가르치는 중', '천자문을 외우게 하는 중', '붓글씨를 고쳐 주는 중']], [3, ['칠판에 산수 문제를 적는 중', '아이들 숙제를 고치는 중', '교과서를 읽어 주는 중']], [5, ['아이들과 별자리 지도를 함께 보는 중']]],
+  healer: [[0, ['약초를 달이는 중', '아픈 이의 맥을 짚는 중', '상처에 붕대를 감는 중']], [3, ['환자를 진찰하는 중', '처방전을 쓰는 중', '수술을 준비하는 중', '예방 주사를 놓는 중']]],
+  smith: [[0, ['쇠를 달궈 두드리는 중', '낫과 괭이를 고치는 중', '말굽을 박는 중']], [3, ['기계 부품을 깎는 중', '보일러를 손보는 중']], [4, ['자동차를 고치는 중', '부품을 갈아 끼우는 중']]],
+  miller: [[0, ['곡식을 빻는 중', '물레방아를 손보는 중', '밀가루 포대를 나르는 중']]],
+  host: [[0, ['나그네에게 국밥을 내주는 중', '방을 치우는 중', '술동이를 나르는 중']], [4, ['커피를 내리는 중', '손님 주문을 받는 중', '객실을 정리하는 중']]],
+  clerk: [[0, ['세금을 거두는 중', '토지 문서를 정리하는 중', '영주의 명을 알리는 중']], [3, ['민원 서류를 처리하는 중', '예산안을 검토하는 중', '회의록을 쓰는 중', '출생 신고를 받는 중']]],
+  guard: [[0, ['성문을 지키는 중', '마을을 순찰하는 중', '수상한 나그네를 살피는 중']], [3, ['동네를 순찰하는 중', '교통을 정리하는 중', '다툼을 말리는 중', '분실물을 찾아 주는 중']]],
+  firefighter: [[0, ['소방 펌프를 점검하는 중', '화재 훈련을 하는 중', '물탱크를 채우는 중', '사다리차를 닦는 중']]],
+  banker: [[0, ['예금 장부를 맞추는 중', '대출 상담을 하는 중', '금고를 점검하는 중']]],
+  reporter: [[0, ['기사를 쓰는 중', '사람들을 인터뷰하는 중', '신문을 찍어 내는 중']], [4, ['방송 원고를 쓰는 중', '현장 중계를 하는 중']]],
+  librarian: [[0, ['책을 정리하는 중', '낡은 책을 고치는 중', '아이들에게 책을 골라 주는 중']]],
+  actor: [[0, ['대사를 외우는 중', '무대에서 연극을 하는 중', '노래를 연습하는 중']]],
+  gardener: [[0, ['꽃밭에 물을 주는 중', '나무를 다듬는 중', '벤치를 고치는 중']]],
+  researcher: [[0, ['실험 결과를 기록하는 중', '새 장치를 시험하는 중', '동료와 이론을 토론하는 중']]],
+  factory: [[0, ['기계를 돌리는 중', '물건을 포장하는 중', '용광로에 석탄을 넣는 중']]], rail: [[0, ['기관차에 석탄을 넣는 중', '철길을 점검하는 중', '기차를 모는 중', '표를 검사하는 중']]],
+  office: [[0, ['서류를 정리하는 중', '회의 중', '전화를 받는 중', '보고서를 쓰는 중']]], engineer: [[0, ['설계도를 그리는 중', '발전기를 고치는 중', '로봇을 조정하는 중']]],
+  shepherd: [[0, ['양 떼를 몰고 풀밭으로 가는 중', '울타리를 고치는 중', '양털을 깎는 중']]],
+};
+function jobAct(p) {
+  const L = JOB_ACTS[p.job]; if (!L) return null;
+  const e = eraIdx(vilOf(p)); let pool = L[0][1]; for (const [from, xs] of L) if (e >= from) pool = xs;
+  return pool[(p.id + Math.floor(W.tick / (TPD / 4))) % pool.length];
+}
+// what the work does for the town
+function jobEffect(p, v, ei) {
+  const recent = (k) => (v[k] = day());
+  switch (p.job) {
+    case 'merchant': v.stock.food += .4; for (const q of members(v).slice(0, 3)) q.social = Math.min(100, q.social + 2); break;
+    case 'miller': v.stock.food += 1; break;
+    case 'clerk': recent('admin'); break;                      // a kept ledger: less spoils, fewer quarrels over shares
+    case 'guard': recent('guarded'); { const thief = members(v).find(q => q.thefts > 0 && R() < .04); if (thief) { thief.thefts = 0; life(thief, `${jobName(p)} ${p.name}에게 붙잡힘`); remember(thief, '도둑질하다 붙잡혔다', 3, p.id); addEvent('crime', `${v.name}의 ${jobName(p)} ${이가(p.name)} 곡식 도둑 ${thief.name}${josa(thief.name, '을', '를')} 붙잡았다.`, { imp: 1, who: [p.id, thief.id], v: v.id }); } } break;
+    case 'firefighter': recent('fireSafe'); break;
+    case 'banker': v.stock.food += .3; recent('banked'); break;
+    case 'reporter': recent('press'); break;
+    case 'librarian': recent('libr'); break;
+    case 'researcher': recent('lab'); break;
+    case 'host': recent('inn'); break;
+    case 'gardener': recent('garden'); break;
+    case 'actor': recent('show'); break;
+  }
+}
+// leisure: where people go after work, by age and place
+// what people do at each place, by age (from era index): several so a town's evening is not one scene
+const VENUES = {
+  market: [[[0, ['장을 보는', '흥정하는', '구경하는']], [3, ['장을 보는', '군것질하는', '구경하는']]], 'day'],
+  mart: [[[0, ['장을 보는', '할인 상품을 고르는', '카트를 미는']]], 'day'],
+  pub: [[[0, ['막걸리를 마시는', '노름판을 구경하는', '소문을 나누는']], [3, ['맥주를 마시는', '당구를 치는', '신문을 보며 떠드는']], [4, ['커피를 마시는', '친구와 수다 떠는', '노트북을 두드리는']], [5, ['합성 커피를 마시는', '홀로 게임을 하는', '수다 떠는']]], 'eve'],
+  inn: [[[0, ['국밥을 먹는', '나그네 이야기를 듣는']], [3, ['저녁을 사 먹는', '여행객과 이야기하는']], [4, ['외식하는', '연회에 참석하는']], [5, ['궤도 라운지에서 쉬는']]], 'eve'],
+  theater: [[[0, ['광대놀음을 보는', '판소리를 듣는']], [3, ['연극을 보는', '활동사진을 보는']], [4, ['영화를 보는', '연극을 보는', '콘서트를 보는']], [5, ['몰입형 공연을 보는', '홀로그램 콘서트를 보는']]], 'eve'],
+  park: [[[0, ['산책하는', '벤치에서 쉬는', '아이와 노는']], [4, ['산책하는', '조깅하는', '벤치에서 쉬는', '개를 산책시키는']]], 'any'],
+  library: [[[0, ['책을 읽는', '필사하는']], [3, ['책을 읽는', '신문을 찾아보는']], [4, ['책을 빌리는', '시험 공부하는']], [5, ['기록 보관소를 뒤지는']]], 'day'],
+};
+const venueAct = (kind, v, seed) => { const L = VENUES[kind]; if (!L) return '쉬는'; const e = eraIdx(v); let pool = L[0][0][1]; for (const [from, xs] of L[0]) if (e >= from) pool = xs; return pool[seed % pool.length]; };
+function actLeisure(p, v, eveningNow) {
+  const opts = W.blds.filter(b => b.vil === v.id && b.type === 'inst' && VENUES[b.kind] && (VENUES[b.kind][1] === 'any' || (VENUES[b.kind][1] === 'eve') === eveningNow));
+  if (!opts.length) return false;
+  const b = opts[RI(0, opts.length - 1)];
+  return setAct(p, 'leisure', b.x + RI(-2, 2), b.y + RI(1, 2), RI(6, 12), { b: b.id, kind: b.kind, s: RI(0, 99) });
+}
+function actSchool(p, v) {
+  const b = instsOf(v, 'school')[0]; if (!b) return false;
+  return setAct(p, 'school', b.x + RI(-1, 1), b.y + 1, RI(16, 24), { b: b.id });
+}
+// a line for the window: what this person is doing right now
+function actText(p) {
+  const a = p.act; if (!a) return '';
+  const v = vilOf(p), b = a.data && a.data.b != null && bldById(a.data.b);
+  const place = b && b.type === 'inst' ? instName(b, v) : null;
+  if (a.type === 'work') { const t = jobAct(p); return t ? `${place && !/에서/.test(t) ? place + '에서 ' : ''}${t}` : '일하는 중'; }
+  if (a.type === 'leisure') return `${place ? place + '에서 ' : ''}${venueAct(a.data.kind, v, a.data.s || 0)} 중`;
+  if (a.type === 'school') return `${place || '서당'}에서 공부하는 중`;
+  return ({ farm: '밭일하는 중', chop: '나무를 하는 중', build: '집을 짓는 중', hunt: '사냥하는 중', forage: '먹을거리를 찾는 중', explore: '탐험하는 중', trade: '장사하러 가는 중', sleep: '자는 중', eat: '밥 먹는 중', social: '이야기 나누는 중', play: '노는 중', fest: '잔치에 간 중', pray: '기도하는 중', story: '옛이야기를 들려주는 중', gaze: '먼 곳을 바라보는 중', sitwater: '물가에 앉아 있는 중', care: '누군가를 돌보는 중', deliver: '짐을 나르는 중', quarry: '돌을 캐는 중', idle: '쉬는 중' })[a.type] || '';
+}
+// ---------- the places a settlement grows into: halls, shops, schools, watchmen, fire brigades, newspapers ----------
+// era: first..last age it is built in; name: what it is called in each age (stone, ancient, medieval, industrial, modern, future)
+// ring: where it stands, as a share of the town's reach (0 = at the heart, 1 = at the edge); job: who works there
+const INST = {
+  totem:   { era: [0, 0], name: ['제사터'], pop: 8, ring: [.1, .4], job: null, staff: 0, icon: 'star' },
+  lodge:   { era: [0, 1], name: ['사냥꾼 막사', '사냥꾼 막사'], pop: 10, ring: [.6, 1], job: 'hunt', staff: 0, icon: 'bow' },
+  market:  { era: [1, 3], name: [, '장터', '장터', '시장'], pop: 14, tech: 'storage', ring: [.1, .4], job: 'merchant', staff: 2, icon: 'cart' },
+  school:  { era: [1, 5], name: [, '서당', '학당', '학교', '학교', '배움터'], pop: 15, kids: 5, tech: 'writing', ring: [.3, .7], job: 'teacher', staff: 1, icon: 'book' },
+  clinic:  { era: [1, 5], name: [, '약방', '의원', '병원', '병원', '치유센터'], pop: 18, tech: 'medicine', ring: [.3, .7], job: 'healer', staff: 1, icon: 'cross' },
+  smithy:  { era: [1, 4], name: [, '대장간', '대장간', '공작소', '정비소'], pop: 12, tech: 'metal', ring: [.5, .9], job: 'smith', staff: 1, icon: 'hammer' },
+  mill:    { era: [2, 3], name: [, , '방앗간', '제분소'], pop: 20, tech: 'farming', ring: [.7, 1.1], job: 'miller', staff: 1, icon: 'wheel', water: true },
+  inn:     { era: [2, 5], name: [, , '주막', '여관', '호텔', '쉼터'], pop: 22, ring: [.3, .8], job: 'host', staff: 1, icon: 'bed' },
+  hall:    { era: [2, 5], name: [, , '영주관', '시청', '시청', '의회'], pop: 30, ring: [0, .25], job: 'clerk', staff: 2, icon: 'flag' },
+  guard:   { era: [2, 5], name: [, , '경비대', '경찰서', '경찰서', '치안국'], pop: 28, ring: [.2, .5], job: 'guard', staff: 2, icon: 'shield' },
+  library: { era: [2, 5], name: [, , '서고', '도서관', '도서관', '기록관'], pop: 35, tech: 'writing', ring: [.3, .6], job: 'librarian', staff: 1, icon: 'book2' },
+  fire:    { era: [3, 5], name: [, , , '소방서', '소방서', '방재소'], pop: 30, ring: [.4, .8], job: 'firefighter', staff: 2, icon: 'flame' },
+  bank:    { era: [3, 5], name: [, , , '은행', '은행', '신용소'], pop: 40, ring: [.1, .4], job: 'banker', staff: 1, icon: 'coin' },
+  press:   { era: [3, 5], name: [, , , '신문사', '방송국', '방송국'], pop: 45, tech: 'printing', ring: [.3, .7], job: 'reporter', staff: 1, icon: 'paper' },
+  pub:     { era: [3, 5], name: [, , , '선술집', '카페', '카페'], pop: 25, ring: [.2, .6], job: 'host', staff: 1, icon: 'mug' },
+  theater: { era: [3, 5], name: [, , , '극장', '극장', '공연장'], pop: 50, ring: [.2, .6], job: 'actor', staff: 2, icon: 'mask' },
+  park:    { era: [3, 5], name: [, , , '공원', '공원', '정원'], pop: 40, ring: [.4, .9], job: 'gardener', staff: 1, icon: 'leaf' },
+  mart:    { era: [4, 5], name: [, , , , '마트', '상점가'], pop: 30, ring: [.2, .6], job: 'merchant', staff: 3, icon: 'cart' },
+  lab:     { era: [4, 5], name: [, , , , '연구소', '연구소'], pop: 50, ring: [.5, 1], job: 'researcher', staff: 2, icon: 'flask' },
+};
+const instName = (b, v) => { const k = INST[b.kind]; if (!k) return '시설'; const e = Math.max(k.era[0], Math.min(k.era[1], eraIdx(v || W.vils.find(x => x.id === b.vil)))); return k.name[e] || k.name.filter(Boolean).slice(-1)[0]; };
+const instsOf = (v, kind) => W.blds.filter(b => b.vil === v.id && b.type === 'inst' && (!kind || b.kind === kind));
+// how many of a kind a place of this size wants: one, and a second or third in a big city
+function instWant(v, kind) {
+  const k = INST[kind], e = eraIdx(v), m = members(v).length;
+  if (e < k.era[0] || e > k.era[1] + 1 || m < k.pop) return 0;
+  if (k.tech && !has(v, k.tech)) return 0;
+  if (k.kids && m && members(v).filter(p => ageOf(p) < 14).length < k.kids) return 0;
+  if (k.water && !W.blds.some(b => b.vil === v.id && nearWaterR(idx(b.x, b.y), 3)) && R() < .7) return 0;
+  return 1 + (['school', 'clinic', 'guard', 'market', 'mart', 'pub'].includes(kind) ? Math.floor(m / 120) : 0);
+}
+function instDay(v) {
+  if (v.queue.some(q => q.type === 'inst') || R() > .15) return;
+  const R0 = townR(v);
+  for (const kind of Object.keys(INST)) {
+    if (instsOf(v, kind).length >= instWant(v, kind)) continue;
+    const k = INST[kind], sp = freeSpot(v, Math.max(2, Math.round(k.ring[0] * R0)), Math.max(3, Math.round(k.ring[1] * R0)), k.water ? (x, y) => nearWaterR(idx(x, y), 3) : undefined) || freeSpot(v, 2, R0 + 2);
+    if (!sp) continue;
+    v.queue.push({ qid: ++W.bid * 1000, type: 'inst', kind, x: sp[0], y: sp[1], wood: 8, stone: eraIdx(v) >= 2 ? 6 : 2, need: 50, prog: 0 });
+    return;
+  }
 }
 
 // a few words over their heads, so the village can be overheard
@@ -1383,7 +1530,7 @@ function reflect(p) {
 function villageDay(v) {
   const m = members(v); v.pop = m.length;
   if (!m.length) { if (v.alive) { addEvent('fall', `${v.name}에는 이제 아무도 남지 않았다.`, { imp: 3, v: v.id, causes: [v.famine].filter(Boolean), x: v.x, y: v.y }); fallVillage(v, '사라짐'); } return; }
-  assignJobs(v);
+  assignJobs(v); instDay(v);
   // leader
   if (m.length >= 4 && (v.leader < 0 || !byId(v.leader)?.alive || byId(v.leader).vil !== v.id)) electLeader(v);
   // build plans
@@ -1443,7 +1590,11 @@ function families(v) {
   return out;
 }
 // some trades change their name with the age
-const JOB_BY_ERA = { shepherd: ['양치기', '양치기', '양치기', '목장지기', '목장지기', '목장지기'], healer: ['약초꾼', '약초꾼', '약사', '의사', '의사', '치유사'], teacher: ['훈장', '훈장', '스승', '교사', '교사', '길잡이'], smith: ['대장장이', '대장장이', '대장장이', '기계공', '기계공', '기계공'] };
+const JOB_BY_ERA = {
+  merchant: ['장사꾼', '장사꾼', '상인', '상인', '점원', '관리인'], host: ['', '', '주막 주인', '여관 주인', '카페 사장', '쉼터지기'], clerk: ['', '', '영주의 집사', '시청 서기', '공무원', '의회 보좌관'],
+  guard: ['', '', '경비병', '순경', '경찰관', '치안관'], firefighter: ['', '', '', '소방수', '소방관', '방재 요원'], miller: ['', '', '방앗간지기', '제분공'], banker: ['', '', '', '은행원', '은행원', '신용 관리인'],
+  reporter: ['', '', '', '신문 기자', '방송 기자', '기록가'], librarian: ['', '', '서고지기', '사서', '사서', '기록관'], actor: ['', '', '', '배우', '배우', '공연가'], gardener: ['', '', '', '정원사', '조경사', '정원사'], researcher: ['', '', '', '', '연구원', '연구원'],
+  shepherd: ['양치기', '양치기', '양치기', '목장지기', '목장지기', '목장지기'], healer: ['약초꾼', '약초꾼', '약사', '의사', '의사', '치유사'], teacher: ['훈장', '훈장', '스승', '교사', '교사', '길잡이'], smith: ['대장장이', '대장장이', '대장장이', '기계공', '기계공', '기계공'] };
 const jobName = (p) => JOB_BY_ERA[p.job] ? JOB_BY_ERA[p.job][eraIdx(vilOf(p))] || JOBS[p.job] : JOBS[p.job];
 function assignJobs(v) {
   const m = members(v); const adults = m.filter(p => ageOf(p) >= 14 && ageOf(p) < 62);
@@ -1465,8 +1616,11 @@ function assignJobs(v) {
   want.teacher = has(v, 'writing') && m.filter(p => ageOf(p) < 14).length >= 4 ? (ei >= 3 ? 2 : 1) : 0;
   want.smith = has(v, 'iron') && ei <= 3 && adults.length >= 8 ? 1 : 0;
   want.shepherd = v.herd && ei <= 3 && W.animals.filter(a => a.k === 'sheep' && a.vil === v.id && !a.dead).length >= 3 ? 1 : 0;
+  // the town's halls, shops and services each need their people
+  const staff = {}; for (const b of W.blds) if (b.vil === v.id && b.type === 'inst' && INST[b.kind] && INST[b.kind].job) { const k = INST[b.kind]; staff[k.job] = (staff[k.job] || 0) + k.staff + (k.staff && m.length > 90 ? 1 : 0); }
+  for (const j in staff) want[j] = Math.max(want[j] || 0, staff[j]);
   if (ei >= 3) want.gather = 0;
-  for (const k of ['explore', 'trade', 'hunt', 'healer', 'teacher', 'smith', 'shepherd', 'rail', 'factory', 'office', 'engineer', 'farm', 'build', 'chop']) {
+  for (const k of ['explore', 'trade', 'hunt', 'healer', 'teacher', 'guard', 'firefighter', 'clerk', 'merchant', 'smith', 'shepherd', 'rail', 'factory', 'office', 'engineer', 'researcher', 'host', 'miller', 'banker', 'reporter', 'librarian', 'actor', 'gardener', 'farm', 'build', 'chop']) {
     const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
     for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
   }
@@ -1508,7 +1662,7 @@ function techDay(v, m) {
     if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
     const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
-    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) * (v.lost && v.lost.length ? (v.museum ? 1.7 : 1.4) : 1) / share) return;
+    if (R() > chance * (.6 + curious) * (v.lab && day() - v.lab < 5 ? 1.5 : 1) * (v.libr && day() - v.libr < 5 ? 1.1 : 1) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) * (v.lost && v.lost.length ? (v.museum ? 1.7 : 1.4) : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
     const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
@@ -1757,7 +1911,7 @@ function positive(s) {
   }
   if (k === 'wanderer') {
     const vs = W.vils.filter(v => v.alive); if (!vs.length) return; const v = pick(vs);
-    if (v.eth.xeno <= -2 && R() < .7) { addEvent('wanderer', `낯선 떠돌이가 ${v.name}을 찾아왔지만, 사람들은 문을 열어 주지 않았다.`.replace(`${v.name}을`, 을를(v.name)), { imp: 2, v: v.id }); return; }
+    if (v.eth.xeno <= -2 && R() < (v.inn && day() - v.inn < 5 ? .4 : .7)) { addEvent('wanderer', `낯선 떠돌이가 ${v.name}을 찾아왔지만, 사람들은 문을 열어 주지 않았다.`.replace(`${v.name}을`, 을를(v.name)), { imp: 2, v: v.id }); return; }
     const n = RI(1, 2); const ps = [];
     for (let i = 0; i < n; i++) {
       const edge = nearestTile(v.x + RI(-12, 12), v.y + RI(-12, 12), 6, (x, y) => passable(x, y) && components()[idx(x, y)] === components()[idx(v.x, v.y)]) || [v.x, v.y];
@@ -3380,7 +3534,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

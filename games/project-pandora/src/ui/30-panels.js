@@ -146,7 +146,7 @@ function renderPanel(first) {
     const rels = Object.entries(p.rel).map(([id, a]) => [+id, a]).filter(([id]) => P.byId(id)).sort((a, b) => b[1] - a[1]);
     const relHtml = rels.slice(0, 4).map(([id, a]) => `<li>${personLink(id)} <span class="hearts">${'♥'.repeat(Math.max(0, Math.min(5, Math.floor(a / 20))))}${'♡'.repeat(5 - Math.max(0, Math.min(5, Math.floor(a / 20))))}</span></li>`).join('') + rels.filter(r => r[1] < -25).slice(-2).map(([id]) => `<li>${personLink(id)} <span class="bad">사이가 나쁨</span></li>`).join('');
     html += `<div class="status"><div class="frame">${portrait(p, 5)}</div><div><h3>${nameOf(p)} <small>#${String(p.id).padStart(6, '0')}</small></h3>
-      <p>${Math.floor(P.ageOf(p))}세 · ${p.sex === 'm' ? '남' : '여'} · ${P.jobName(p) || ''}${p.alive ? '' : ' · <span class="bad">고인</span>'}</p>
+      <p>${Math.floor(P.ageOf(p))}세 · ${p.sex === 'm' ? '남' : '여'} · ${P.jobName(p) || ''}${p.alive ? '' : ' · <span class="bad">고인</span>'}</p>${p.alive && P.actText(p) ? `<p class="now">지금 ${esc(P.actText(p))}</p>` : ''}
       <p>${v ? villageLink(v.id) : ''}${P.clanName(p) ? ` · <a href="#" class="clan" data-clan="${p.clan}">${esc(P.clanName(p))} 가문</a>` : ''}${p.foreign ? ' · <span class="dim">바다 건너 온 사람</span>' : ''}${p.captive ? ' · <span class="bad">포로</span>' : ''}</p><p class="dim">성격: ${traitText(p)}${p.rare ? ` · <span class="rare">${RARE[p.rare]}</span>` : ''}${p.scars ? ` · 흉터 ${p.scars}` : ''}</p></div></div>`;
     if (!p.alive && p.epitaph) html += `<div class="epitaph">${esc(p.epitaph)}</div>`;
     if (p.alive) {
@@ -233,6 +233,8 @@ function renderPanel(first) {
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
+    { const ins = W.blds.filter(b => b.vil === v.id && b.type === 'inst');
+      if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; return `<li><b>${esc(P.instName(b, v))}</b>${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
     const relics = (W.relics || []).filter(r => r.vil === v.id);
     if (relics.length) html += `<h4>${v.museum ? '박물관' : '옛 물건'} <small>${relics.length}점</small></h4><p>${relics.map(r => `'${esc(r.name)}' <span class="dim">(옛 ${esc(r.fromName)}, ${r.y}년)</span>`).join(' · ')}</p>`;
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
