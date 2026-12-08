@@ -44,9 +44,9 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 #d-spot[hidden]{display:none}#d-spot img{image-rendering:pixelated;flex:none}#d-spot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#d-spot b{color:#ffe58a;font-weight:normal}
 .clan{color:#ffd0a0}.hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.hand .btn small{color:#8890b8}
 .jobs .bar span{min-width:6em}
-#tip{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:30;width:min(420px,calc(100vw - 24px));padding:12px 14px}
-#tip[hidden]{display:none}#tip p{margin:0 0 10px;font-size:14px;line-height:1.6}#tip div{display:flex;gap:8px;align-items:center;justify-content:flex-end}#tip small{margin-right:auto;color:#8890b8}
-#mini-win{padding:4px;line-height:0;position:relative}#mini-rel{position:absolute;right:6px;bottom:6px;line-height:1.2;font-size:11px;padding:1px 6px;background:rgba(10,14,40,.8);color:#cfd6ff;border:1px solid #5a6290;cursor:pointer}#mini-rel.on{background:#ffe58a;color:#1a1420}#mini{width:180px;height:auto;image-rendering:pixelated;cursor:pointer;display:block}
+
+
+#mini-win{padding:4px;line-height:0;position:relative}#mini{width:180px;height:auto;image-rendering:pixelated;cursor:pointer;display:block}
 @media (max-width:720px){#mini-win{display:none}}
 #people-q{width:100%;font:inherit;font-size:16px;padding:8px 10px;margin:0 0 8px;background:#0b1230;color:#eef0ff;border:2px solid #3b4fb0;border-radius:4px}
 .clan-tree{overflow:auto;max-height:340px;background:rgba(0,0,20,.25);border:1px solid #3a4170;padding:4px}.clan-tree svg{display:block}.lifeline{display:block;max-width:420px}
@@ -179,12 +179,11 @@ body.doc #view{cursor:default}
 <canvas id="view" aria-label="판도라 세계 지도"></canvas>
 <div id="hud-top">
   <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span><button id="d-spot" hidden></button><button id="line-btn" hidden title="대를 이어 보는 사람에게 가기"></button></div>
-  <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div><div class="win" id="mini-win"><canvas id="mini" class="pix" aria-label="작은 지도: 누르면 그곳으로 이동"></canvas><button id="mini-rel" title="마을 사이 관계 보기: 금빛 점선 교역, 초록 동맹, 빨강 전쟁, 회색 조공">관계</button></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
+  <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div><div class="win" id="mini-win"><canvas id="mini" class="pix" aria-label="작은 지도: 누르면 그곳으로 이동"></canvas></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
 </div>
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
   <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="hand">손길</button><button data-p="opts">설정</button></div>
-  <div class="win" id="tip" hidden role="dialog" aria-label="처음 안내"><p></p><div><small></small><button class="btn sm" data-tip="close">그만 보기</button><button class="btn sm" data-tip="next">다음 ▶</button></div></div>
 <div id="replay" hidden role="dialog" aria-label="역사 다시 보기"><div class="win"><b></b><p></p><canvas class="pix"></canvas><div class="rp-bar"><canvas class="rp-strip pix"></canvas><input type="range" aria-label="연도 고르기"></div><div class="rp-btns"><button class="btn" data-rp="prev" aria-label="한 해 앞으로">◀</button><button class="btn" data-rp="play">❚❚ 멈춤</button><button class="btn" data-rp="next" aria-label="한 해 뒤로">▶</button><button class="btn" data-rp="speed">1배</button><button class="btn" data-rp="close">닫기</button></div><ul class="rp-ev"></ul><small>점 크기는 인구, 색은 시대, 금테는 도시, 흰 선은 철도, 금빛 점선은 교역길, 초록 선은 동맹, 빨간 선은 전쟁, 퍼지는 고리는 그해의 큰 사건입니다. 막대를 끌면 그해로 건너뜁니다.</small></div></div>
 <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
 <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>

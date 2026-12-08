@@ -893,9 +893,8 @@ function recordDeath(p, cause) {
 function statsInit() {
   if (W.stats) return;
   W.stats = { causes: {}, oldest: null, mostKids: null, deaths: 0 };
-  const keepDay = day; for (const p of W.people) if (!p.alive) { const d0 = p.died; recordDeathAt(p, p.cause, d0); }
+  for (const p of W.people) if (!p.alive) recordDeathAt(p, p.cause, p.died);
   const peak = (W.years || []).reduce((a, y) => (!a || y.pop > a.pop ? y : a), null); if (peak) W.stats.peak = { n: peak.pop, y: peak.y };
-  void keepDay;
 }
 function recordDeathAt(p, cause, d) {
   const S = W.stats; const k = String(cause || '알 수 없음').replace(/\(.*\)/, '').trim().slice(0, 12); S.causes[k] = (S.causes[k] || 0) + 1; S.deaths++;
@@ -2660,16 +2659,17 @@ function vilStats(v) {
 }
 // ---------- the hand from above: small nudges a watcher may give ----------
 const MIRACLES = {
-  rain: { name: '비를 내린다', cd: 6, price: '물이 불어 강가 밭이 잠길 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다' }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
+  rain: { name: '단비와 풍년을 내린다', cd: 8, price: '물이 불어 밭이 잠기거나, 남은 곡식에 벌레가 끓을 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다', hidden: true }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
   heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' },
   bless: { name: '한 사람을 축복한다', cd: 6, price: '이웃들이 그 사람을 시샘할 수 있다', target: true }, bridge: { name: '물 위에 다리를 놓는다', cd: 12, price: '다리를 건너 원한도 병도 오갈 수 있다' },
   prophecy: { name: '예언을 꿈꾸게 한다', cd: 10, price: '예언이 빗나가면 믿음이 흔들린다' },
-  grove: { name: '보는 곳에 숲을 일으킨다', cd: 5, price: '숲이 깊어지면 늑대도 돌아온다', at: true }, fill: { name: '보는 곳의 늪을 메운다', cd: 5, price: '물새와 약초가 사라질 수 있다', at: true }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
+  land: { name: '보는 곳의 땅을 손본다', cd: 5, price: '늪을 메우면 약초가, 숲을 일으키면 늑대가 따라온다', at: true },
+  grove: { name: '보는 곳에 숲을 일으킨다', cd: 5, price: '숲이 깊어지면 늑대도 돌아온다', at: true, hidden: true }, fill: { name: '보는 곳의 늪을 메운다', cd: 5, price: '물새와 약초가 사라질 수 있다', at: true, hidden: true }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
 };
 // every gift from the sky leaves a debt; it may or may not be called in
 function miraclePrice(l) {
   const ev = l.ev ? [l.ev] : [], m = l.m;
-  if (m === 'rain' && R() < .5) {
+  if (m === 'rain' && R() < .5) { if (R() < .4) { for (const v of W.vils) if (v.alive) v.stock.food *= .82; addEvent('price', '단비 뒤 풍년이 들었지만, 남은 곡식을 노리고 벌레와 들쥐가 들끓었다.', { imp: 2, causes: ev }); return; }
     let lost = 0; for (let i = 0; i < W.farm.length; i++) if (W.farm[i] && nearWaterR(i, 2) && R() < .5) { W.farm[i] = null; ephemeral.dirty.push(i); lost++; }
     if (lost) addEvent('price', `그해 내린 단비는 그치지 않았다. 강물이 불어 밭 ${lost}뙈기가 잠겼다.`, { imp: 2, causes: ev });
   } else if (m === 'bounty' && R() < .6) {
@@ -2757,12 +2757,19 @@ function shapeSpots(k, at) {
   return out;
 }
 function miracleCan(k, target, at) {
+  if (k === 'land') return shapeSpots('fill', at).length >= 3 || shapeSpots('grove', at).length >= 3;
   if (k === 'grove' || k === 'fill') return shapeSpots(k, at).length >= 3;
   if (k === 'bless') { const p = byId(target); return !!(p && p.alive); }
   if (k === 'bridge') return !!bridgePlan();
   return true;
 }
 function miracle(k, target, at) {
+  // one gift for the land: fill the marsh if there is one in view, otherwise raise a wood
+  if (k === 'land') {
+    if (!miracleReady('land') || !miracleCan('land', target, at)) return false;
+    const sub = shapeSpots('fill', at).length >= 3 ? 'fill' : 'grove'; W.miracle = W.miracle || {}; delete W.miracle[sub];
+    const ok = miracle(sub, target, at); if (ok !== false) W.miracle.land = day(); return ok;
+  }
   if (!MIRACLES[k] || !miracleReady(k) || !miracleCan(k, target, at)) return false;
   W.miracle = W.miracle || {}; W.miracle[k] = day(); W.divine = (W.divine || 0) + 1;
   const d = day(), ev0 = W.eid + 1;
@@ -2804,6 +2811,7 @@ function miracle(k, target, at) {
     if (W.active.drought) { W.active.drought = null; }
     for (let i = 0; i < W.farm.length; i++) { const f = W.farm[i]; if (f && f.st === 'sown') f.g = Math.min(99, f.g + 15); }
     W.weather = '비'; addEvent('miracle', '마른 하늘에서 갑자기 단비가 쏟아졌다. 사람들은 하늘을 올려다보며 고개를 숙였다.', { imp: 2 });
+    if (!W.active.bounty) { W.active.bounty = { id: W.eid, until: d + DPS }; for (const v of W.vils) if (v.alive) v.stock.food += 10; }
   }
   if (k === 'bounty') { const e = addEvent('miracle', '어디서 온 기운인지, 들판의 열매가 하룻밤 새 주렁주렁 열렸다.', { imp: 2 }); W.active.bounty = { id: e.id, until: d + DPS }; for (let i = 0; i < W.bush.length; i++) if (W.bush[i]) W.berry[i] = 4; }
   if (k === 'wanderer') { W.cool.wanderer = -999; positive(seasonOf(d)); }
@@ -2852,7 +2860,7 @@ function mergeInto(big, small) {
   for (const o of W.vils) if (o.lord === small.id) o.lord = big.id;
   small.alive = false; small.merged = big.id; small.queue = []; small.leader = -1; small.stock = { food: 0, wood: 0, stone: 0 };
   big.districts = (big.districts || []).concat(small.name);
-  addEvent('merge', `${과와(small.name)} ${이가(big.name)} 하나로 합쳐졌다. 이제 ${small.name}은(는) ${big.name}의 한 동네 이름으로 남는다.`.replace('은(는)', josa(small.name, '은', '는')), { imp: 3, who: sm.slice(0, 2).map(p => p.id), v: big.id, x: small.x, y: small.y });
+  addEvent('merge', `${과와(small.name)} ${이가(big.name)} 하나로 합쳐졌다. 이제 ${은는(small.name)} ${big.name}의 한 동네 이름으로 남는다.`.replace('은(는)', josa(small.name, '은', '는')), { imp: 3, who: sm.slice(0, 2).map(p => p.id), v: big.id, x: small.x, y: small.y });
 }
 // people gone for sixty years leave the save unless someone still tells their story
 function pruneDead() {

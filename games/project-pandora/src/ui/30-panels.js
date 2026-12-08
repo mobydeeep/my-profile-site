@@ -67,7 +67,6 @@ function recordsHtml() {
   h += `</table>`;
   const causes = Object.entries(S.causes || {}).sort((a, b) => b[1] - a[1]).slice(0, 8), tot = causes.reduce((a, c) => a + c[1], 0) || 1;
   if (causes.length) h += `<h4>떠난 까닭</h4><div class="bars">${causes.map(([k, n]) => `<div><span>${esc(k)}</span><b style="width:${Math.max(2, n / causes[0][1] * 100)}%"></b><small>${n}명 · ${Math.round(n / tot * 100)}%</small></div>`).join('')}</div>`;
-  const pops = (W.years || []).slice(-1)[0];
   h += `<p class="hint">떠난 까닭은 기록에 남아 있는 사람만 셉니다(오래전 이름 없이 떠난 이들은 빠져 있을 수 있습니다).</p>`;
   return h;
 }
@@ -83,15 +82,15 @@ function voiceOf(p) {
   if (p.sick > 0) lines.push(r(['"몸이 좀 안 좋아. 열이 나는 것 같아."', '"기침이 멎질 않네…"']));
   else if (p.hunger < 30) lines.push(r(['"배가 고파서 아무 생각도 안 나."', '"오늘은 뭘 좀 먹을 수 있을까."']));
   else if (act) lines.push(`"지금은 ${act} 중이야${age < 14 ? '!' : '.'}"`);
-  if (p.grief > 0 && p.griefFor && name(p.griefFor)) lines.push(`"${name(p.griefFor)}${P.josa ? '' : ''}… 아직도 보고 싶어."`);
+  if (p.grief > 0 && p.griefFor && name(p.griefFor)) lines.push(`"${name(p.griefFor)}… 아직도 보고 싶어."`);
   if (p.dream && p.dream.st === 'on') lines.push(`"언젠가 꼭 ${esc(p.dream.text || p.dream.what || '꿈을 이룰')} 거야."`);
   const rel = Object.entries(p.rel || {}).map(([id, a]) => [+id, a]).filter(([id]) => P.byId(id) && P.byId(id).alive);
   const fav = rel.filter(([id]) => id !== p.partner).sort((a, b) => b[1] - a[1])[0], foe = rel.sort((a, b) => a[1] - b[1])[0];
   if (p.partner >= 0 && name(p.partner)) lines.push(r([`"${name(p.partner)} 없이는 하루도 못 살아."`, `"${name(p.partner)}${'랑'} 오래오래 같이 살고 싶어."`]));
-  else if (fav && fav[1] > 40) lines.push(`"${name(fav[0])}${'은(는)'} 정말 좋은 사람이야."`.replace('은(는)', ''));
+  else if (fav && fav[1] > 40) lines.push(`"${name(fav[0])}, 정말 좋은 사람이야."`);
   if (foe && foe[1] < -30) lines.push(`"${name(foe[0])}… 그 이름은 꺼내지도 마."`);
   const leader = v && v.leader >= 0 && P.byId(v.leader);
-  if (leader && leader.id !== p.id && Math.random() < .6) lines.push((p.rel[leader.id] || 0) > 10 ? `"${leader.name}${''} 덕에 마을이 잘 돌아가지."` : (p.rel[leader.id] || 0) < -10 ? `"${leader.name} 같은 사람이 지도자라니, 참."` : `"${leader.name}? 그럭저럭 하는 것 같아."`);
+  if (leader && leader.id !== p.id && Math.random() < .6) lines.push((p.rel[leader.id] || 0) > 10 ? `"${leader.name} 덕에 마을이 잘 돌아가지."` : (p.rel[leader.id] || 0) < -10 ? `"${leader.name} 같은 사람이 지도자라니, 참."` : `"${leader.name}? 그럭저럭 하는 것 같아."`);
   if (v && v.idea && age >= 16 && Math.random() < .5) lines.push(`"${P.IDEAS[v.idea].text}. 난 그렇게 믿어."`);
   if (v && v.faith >= 0 && p.traits.faithful > .7) { const m = W.myths.find(x => x.id === v.faith); if (m) lines.push(`"'${esc(m.name)}'께서 지켜보고 계셔."`); }
   if (!lines.length) lines.push(r(['"별일 없어. 오늘도 그냥 그렇지."', '"날씨 좋다, 그치?"', '"뭐 필요한 거 있어?"']));
@@ -150,7 +149,7 @@ function renderPanel(first) {
     html += `<h4>생애 연표</h4>${lifeLine(p)}`;
     if (p.alive && P.ageOf(p) >= 16 && p.life.length >= 3) html += `<h4>지금까지의 이야기</h4><p class="story">${esc(P.lifeStory(p).replace('꿈꿨지만, 이루지 못한 채 눈을 감았다', '꿈꾸지만 아직 이루지 못했다'))}</p>`;
     html += `<h4>생애 기록</h4><ol class="life">${p.life.map(l => `<li><time>${P.dateStr(l.d)}</time>${esc(l.text)}</li>`).join('')}</ol>`;
-    if (p.alive) html += `<div class="acts"><button class="btn" data-follow="${p.id}">${cam.follow && sel === p.id ? '따라가기 끄기' : '따라가기'}</button><button class="btn" data-talk="${p.id}">말 걸기</button><button class="btn" data-line="${W.line && !W.line.over && W.line.id === p.id ? 'off' : p.id}">${W.line && !W.line.over && W.line.id === p.id ? '대 잇기 그만' : '대를 이어 보기'}</button><button class="btn" data-goto="${p.id}">지도에서 보기</button>${aiButton('voice', p.id, '속마음 듣기 (AI)')}</div>${W.ai && W.ai['voice' + p.id] ? `<p class="story">“${esc(W.ai['voice' + p.id])}”</p>` : ''}${talkMem && talkMem.id === p.id && performance.now() - talkMem.at < 15000 ? `<p class="story talk">${talkMem.html}</p>` : ''}`;
+    if (p.alive) html += `<div class="acts"><button class="btn" data-follow="${p.id}">${cam.follow && sel === p.id ? '따라가기 끄기' : '따라가기'}</button><button class="btn" data-talk="${p.id}">말 걸기</button><button class="btn" data-line="${W.line && !W.line.over && W.line.id === p.id ? 'off' : p.id}">${W.line && !W.line.over && W.line.id === p.id ? '대 잇기 그만' : '대를 이어 보기'}</button></div>${W.ai && W.ai['voice' + p.id] ? `<p class="story">“${esc(W.ai['voice' + p.id])}”</p>` : ''}${talkMem && talkMem.id === p.id && performance.now() - talkMem.at < 15000 ? `<p class="story talk">${talkMem.html}</p>` : ''}`;
   } else if (panel === 'tree') {
     const p = P.byId(panelArg); if (!p) return closePanel();
     title = '가계도';
@@ -172,17 +171,17 @@ function renderPanel(first) {
     if (ggk.length) html += `<div class="tree-row"><em>증손</em>${ggk.map(node).join('')}</div>`;
   } else if (panel === 'chron') {
     title = '연대기';
-    const tab = panelArg === 'all' ? 'all' : panelArg === 'legend' ? 'legend' : panelArg === 'arch' ? 'arch' : 'main';
-    html += `<div class="tabs"><button class="${tab === 'main' ? 'on' : ''}" data-chron="main">중요한 일</button><button class="${tab === 'all' ? 'on' : ''}" data-chron="all">모든 일</button><button class="${tab === 'arch' ? 'on' : ''}" data-chron="arch">옛 기록</button><button class="${tab === 'legend' ? 'on' : ''}" data-chron="legend">전설과 신화</button></div>`;
+    const tab = panelArg === 'all' ? 'all' : panelArg === 'legend' ? 'legend' : 'main';
+    html += `<div class="tabs"><button class="${tab === 'main' ? 'on' : ''}" data-chron="main">중요한 일</button><button class="${tab === 'all' ? 'on' : ''}" data-chron="all">모든 일</button><button class="${tab === 'legend' ? 'on' : ''}" data-chron="legend">전설과 신화</button></div>`;
     if (tab === 'legend') html += legendHtml();
     else {
-      const evs = (tab === 'arch' ? (W.arch || []) : W.events).filter(e => tab === 'all' || e.imp >= 2).slice().reverse();
-      if (tab === 'arch' && !evs.length) html += '<p class="dim">아직 옛 기록으로 넘어간 일이 없습니다. 세월이 흘러 최근 사건이 많이 쌓이면, 오래된 큰 사건이 여기로 옮겨집니다.</p>';
+      // the important list reaches back into the archive, so a long history keeps its old chapters here too
+      const evs = (tab === 'main' ? P.allEvents() : W.events).filter(e => tab === 'all' || e.imp >= 2).slice().reverse();
       let lastY = null;
-      for (const e of evs.slice(0, 400)) {
+      for (const e of evs.slice(0, tab === 'main' ? 700 : 400)) {
         const y = P.yearOf(e.d);
         if (y !== lastY) { lastY = y; const yn = W.years.find(x => x.y === y); html += `<h3 class="year">세계력 ${y}년 <small>${yn ? esc(yn.name) : '지금'}</small></h3>${yn ? (W.ai && W.ai['year' + y] ? `<p class="story">${esc(W.ai['year' + y])}</p>` : aiButton('year', y, '이 해를 이야기로 (AI)')) : ''}`; }
-        const causes = e.causes.map(id => P.eventById(id)).filter(Boolean);
+        const causes = (e.causes || []).map(id => P.eventById(id)).filter(Boolean);
         html += `<div class="ev imp${e.imp}" id="ev-${e.id}"><time>${P.SEASONS[P.seasonOf(e.d)]} ${P.sdayOf(e.d)}일</time><p>${linkify(e)}</p>${W.ai && W.ai['moment' + e.id] ? `<p class="story">${esc(W.ai['moment' + e.id])}</p>` : e.imp >= 3 ? aiButton('moment', e.id, '이 장면 이야기로 듣기') : ''}${causes.length ? `<div class="cause">${causes.map(c => `<a href="#" data-ev="${c.id}">← ${esc(shortText(c))}</a>`).join('')}</div>` : ''}</div>`;
       }
     }
@@ -278,7 +277,7 @@ function renderPanel(first) {
     if (htab === 'hand') {
     html += `<p class="dim">세계는 스스로 굴러갑니다. 가끔 위에서 작은 손길을 보탤 수 있습니다. 손길은 '기적'으로 연대기에 남고, 다시 쓰려면 며칠을 기다려야 합니다.</p>
       <p class="dim">하늘의 선물에는 대가가 따를 수 있습니다. 대가는 바로 오지 않고, 오지 않을 수도 있습니다.</p>
-      <div class="hand">${Object.entries(P.MIRACLES).map(([k, m]) => `<div class="mir">${(() => { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)], can = k === 'bridge' ? null : P.miracleCan(k, sel, at), need = (m.target || m.at) && !can; return `<button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? (m.at ? ' <small>(화면 가운데에 알맞은 땅이 없어요)</small>' : ' <small>(사람을 먼저 고르세요)</small>') : ''}</button>`; })()}<small class="price">대가: ${m.price}</small></div>`).join('')}</div>
+      <div class="hand">${Object.entries(P.MIRACLES).filter(([, m]) => !m.hidden).map(([k, m]) => `<div class="mir">${(() => { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)], can = k === 'bridge' ? null : P.miracleCan(k, sel, at), need = (m.target || m.at) && !can; return `<button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? (m.at ? ' <small>(화면 가운데에 알맞은 땅이 없어요)</small>' : ' <small>(사람을 먼저 고르세요)</small>') : ''}</button>`; })()}<small class="price">대가: ${m.price}</small></div>`).join('')}</div>
       <p class="dim">꿈은 ${target && target.alive ? `지금 고른 ${esc(target.name)}에게` : '아무에게나'} 내립니다. 지금까지 내린 손길: ${W.divine || 0}번</p>`;
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
@@ -296,7 +295,7 @@ function renderPanel(first) {
     html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
     if (wtab === 'rec') html += recordsHtml();
     else if (wtab === 'hist') {
-      html += `<h4>연표</h4><canvas id="era-chart" class="pix" width="320" height="96"></canvas><p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
+      html += `<p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
       <p><button class="btn" data-album="1">초상 앨범 보기</button></p>
       <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="gif-btn">움직이는 그림(4초)</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
       const named = W.years.filter(y => y.name).slice(-12).reverse();
@@ -347,11 +346,11 @@ function renderPanel(first) {
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
       <h4>소리 크기</h4><div class="vols">${[['amb', '주변 소리 (비·바람·바다·도시)'], ['fx', '작은 소리 (발소리·망치·종)'], ['mel', '아침 가락과 미래의 화음']].map(([k, n]) => `<label>${n}<input type="range" min="0" max="1" step="0.05" value="${vols()[k]}" data-vol="${k}"></label>`).join('')}</div>
-      <h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 지도 겹 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
+      <h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   $('#panel-title').textContent = title; body.innerHTML = html; document.querySelectorAll('.pmenu [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
-  if (panel === 'world') { if (panelArg === 'hist') eraChart(); else { popChart(); worldMap(MINI.wmap ?? 1); } }
+  if (panel === 'world' && panelArg !== 'hist' && panelArg !== 'rec') { popChart(); worldMap(MINI.wmap ?? 1); }
   if (!first) body.scrollTop = keepScroll;
   if (first && panel === 'chron' && typeof panelArg === 'number') { const el = document.getElementById('ev-' + panelArg); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
@@ -376,19 +375,6 @@ function linkify(e) {
 }
 // the whole history in one strip: people per year, with each new age marked
 const ERA_COL = { stone: '#a08060', ancient: '#d8b060', medieval: '#8a9ab0', industrial: '#c0604a', modern: '#4ab0e0', future: '#5ae6f0' };
-function eraChart() {
-  const c = document.getElementById('era-chart'); if (!c) return;
-  const g = c.getContext('2d'), ys = P.W.years || [], W = 320, H = 96; g.fillStyle = '#0b1230'; g.fillRect(0, 0, W, H);
-  if (ys.length < 2) { g.fillStyle = '#8890b8'; g.font = '11px Galmuri11, monospace'; g.fillText('한 해가 지나면 연표가 그려집니다', 10, 50); return; }
-  const y0 = ys[0].y, y1 = ys[ys.length - 1].y, max = Math.max(10, ...ys.map(y => y.pop)), X = (y) => 4 + (y - y0) / Math.max(1, y1 - y0) * (W - 8);
-  const marks = Object.entries(P.W.eraYear || {}).sort((a, b) => a[1] - b[1]);
-  let prev = ['stone', y0];
-  for (const m of [...marks, ['end', y1 + 1]]) { g.fillStyle = ERA_COL[prev[0]] + '33'; g.fillRect(X(prev[1]), 0, Math.max(1, X(Math.min(m[1], y1)) - X(prev[1])), H - 14); prev = m; }
-  g.strokeStyle = '#ffe58a'; g.beginPath(); ys.forEach((y, i) => { const px = X(y.y), py = H - 16 - y.pop / max * (H - 26); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke();
-  g.font = '10px Galmuri11, monospace';
-  for (const [e, y] of marks) { const x = X(y); g.fillStyle = ERA_COL[e]; g.fillRect(x, 0, 1, H - 14); g.fillText(P.ERA_NAMES[e], Math.min(W - 26, x + 2), 11); }
-  g.fillStyle = '#cfd6ff'; g.fillText(`${y0}년`, 2, H - 2); g.fillText(`${y1}년`, W - 30, H - 2); g.fillText(`최대 ${max}명`, W / 2 - 24, H - 2);
-}
 function popChart() {
   const c = document.getElementById('pop-chart'); if (!c) return;
   const g = c.getContext('2d'), data = P.W.pop; g.fillStyle = '#0b1230'; g.fillRect(0, 0, 320, 80);

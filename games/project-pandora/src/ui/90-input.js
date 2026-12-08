@@ -45,7 +45,7 @@ document.addEventListener('click', (e) => {
   if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
   else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { if (v.alive || !v.merged) { centerOn(v.x, v.y); cam.follow = false; } openPanel('vil', v.id); } }
   else if (a.dataset.gotoVil) { const v = P.W.vils.find(x => x.id === +a.dataset.gotoVil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
-  else if (a.dataset.miracle) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; if (P.miracleCan(a.dataset.miracle, sel, at)) saveSlot(`갈림길: ${P.MIRACLES[a.dataset.miracle].name} 직전`); if (P.miracle(a.dataset.miracle, sel, at)) { feed(); renderPanel(false); if (['bridge', 'fill', 'grove'].includes(a.dataset.miracle)) { rebuildTerrain(); MINI.day = -1; } } else if (a.dataset.miracle === 'bridge') toast('물에 막혀 오가지 못하는 이웃 마을이 없습니다. 다리를 놓을 곳이 없어요.'); }
+  else if (a.dataset.miracle) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; if (P.miracleCan(a.dataset.miracle, sel, at)) saveSlot(`갈림길: ${P.MIRACLES[a.dataset.miracle].name} 직전`); if (P.miracle(a.dataset.miracle, sel, at)) { feed(); renderPanel(false); if (['bridge', 'fill', 'grove', 'land'].includes(a.dataset.miracle)) { rebuildTerrain(); MINI.day = -1; } } else if (a.dataset.miracle === 'bridge') toast('물에 막혀 오가지 못하는 이웃 마을이 없습니다. 다리를 놓을 곳이 없어요.'); }
   else if (a.dataset.clan) { openPanel('clan', +a.dataset.clan); }
   else if (a.dataset.faith) { openPanel('faith', +a.dataset.faith); }
   else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }
@@ -54,11 +54,13 @@ document.addEventListener('click', (e) => {
   else if (a.id === 'line-btn') { const L = P.W.line; if (L && !L.over) { sel = L.id; cam.follow = true; cam.z = Math.max(cam.z, 3); openPanel('person', L.id); } }
   else if (a.dataset.pf) { peopleF = peopleF === a.dataset.pf ? null : a.dataset.pf; renderPanel(true); }
   else if (a.id === 'big-toggle') { const on = !document.body.classList.contains('big'); document.body.classList.toggle('big', on); store.set('pandora.big', on ? '1' : '0'); renderPanel(false); }
-  else if (a.dataset.follow) { const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
+  else if (a.dataset.follow) { const fp = P.byId(+a.dataset.follow); if (fp && !(cam.follow && sel === fp.id)) { centerOn(fp.x, fp.y); cam.z = Math.max(cam.z, 3); clampCam(); } const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
   else if (a.dataset.goto) { if (doc.on) setDoc(false); const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }
   else if (a.dataset.chron) { panelArg = a.dataset.chron; renderPanel(true); }
   else if (a.dataset.wtab) { panelArg = a.dataset.wtab; renderPanel(true); }
-  else if (a.dataset.talk) { const p = P.byId(+a.dataset.talk); if (p) { const b = document.getElementById('talk-out') || (() => { const d = document.createElement('p'); d.id = 'talk-out'; d.className = 'story talk'; a.closest('.acts').after(d); return d; })(); talkMem = { id: p.id, html: `<b>${esc(p.name)}</b> ${voiceOf(p)}`, at: performance.now() }; b.innerHTML = talkMem.html; if (p.alive) { p.say = { t: voiceOf(p).replace(/<[^>]+>/g, '').split('" ')[0].replace(/"/g, '').slice(0, 22), n: 90, d: 0 }; } } }
+  else if (a.dataset.talk) { const p = P.byId(+a.dataset.talk); if (p) { const b = document.getElementById('talk-out') || (() => { const d = document.createElement('p'); d.id = 'talk-out'; d.className = 'story talk'; a.closest('.acts').after(d); return d; })(); talkMem = { id: p.id, html: `<b>${esc(p.name)}</b> ${voiceOf(p)}`, at: performance.now() }; b.innerHTML = talkMem.html;
+      // where the storyteller AI is available, it answers in the person's own words as well
+      if (p.alive && aiReady()) aiRun('voice', p.id, null); if (p.alive) { p.say = { t: voiceOf(p).replace(/<[^>]+>/g, '').split('" ')[0].replace(/"/g, '').slice(0, 22), n: 90, d: 0 }; } } }
   else if (a.dataset.album) { openPanel('album'); }
   else if (a.dataset.htab) { panelArg = a.dataset.htab; renderPanel(true); }
   else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }
@@ -66,7 +68,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.delslot !== undefined) { const s = slots(); const [x] = s.splice(+a.dataset.delslot, 1); if (x) store.del(x.key); store.set('pandora.slots', JSON.stringify(s)); renderPanel(false); }
   else if (a.id === 'save-slot') saveSlot();
   else if (a.id === 'export-world') exportWorld();
-  else if (a.dataset.bak) { const raw = store.get('pandora.bak.' + a.dataset.bak); try { const keep = P.serialize(); P.load(unpack(raw)); afterLoad(); toast(`${a.dataset.bak}번 백업(${P.yearOf(P.day())}년)으로 돌아갔습니다.`); void keep; closePanel(); } catch { toast('이 백업은 열 수 없습니다.'); } }
+  else if (a.dataset.bak) { const raw = store.get('pandora.bak.' + a.dataset.bak); try { P.load(unpack(raw)); afterLoad(); toast(`${a.dataset.bak}번 백업(${P.yearOf(P.day())}년)으로 돌아갔습니다.`); closePanel(); } catch { toast('이 백업은 열 수 없습니다.'); } }
   else if (a.id === 'replay-btn') replay();
   else if (a.dataset.wmap !== undefined) { MINI.wmap = +a.dataset.wmap; worldMap(MINI.wmap); }
   else if (a.id === 'card-btn') sceneCard();
@@ -89,7 +91,7 @@ document.addEventListener('keydown', (e) => {
   // windows by their first sound: 주민 p, 연대기 c, 세계 w, 손길 h, 설정 o; m map layers; f follow; l family line; , . previous/next person
   const win = { p: 'people', c: 'chron', w: 'world', h: 'hand', o: 'opts' }[e.key.toLowerCase()];
   if (win) { if (panel === win) closePanel(); else openPanel(win, win === 'chron' ? 'main' : null); }
-  if (e.key === 'm' || e.key === 'M') document.getElementById('mini-rel')?.click();
+  if (e.key === 'm' || e.key === 'M') { openPanel('world', 'world'); setTimeout(() => document.getElementById('world-map')?.scrollIntoView({ block: 'center' }), 50); }
   if ((e.key === 'f' || e.key === 'F') && sel) { cam.follow = !cam.follow; if (cam.follow) cam.z = Math.max(cam.z, 3); }
   if ((e.key === 'l' || e.key === 'L') && P.W.line && !P.W.line.over) document.getElementById('line-btn')?.click();
   if ((e.key === ',' || e.key === '.') && P.W) {

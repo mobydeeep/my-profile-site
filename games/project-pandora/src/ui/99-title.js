@@ -11,27 +11,15 @@ function start(mode) {
   $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
   running = true; setSpeed(1);
   if (store.get('pandora.sound') === '1') setSound(true);
-  if (store.get('pandora.tips') !== 'done') setTimeout(() => tip(0), 2500);
+  startHints();
 }
-// a short first-visit guide, one window at a time, never shown again once finished or closed
-const TIPS = [
-  '이 세계는 혼자 살아갑니다. 지도를 끌어서 둘러보고, 휠이나 두 손가락으로 확대해 보세요.',
-  '걸어 다니는 사람을 누르면 상태창이 열립니다. 이름, 가문, 꿈, 일기까지 볼 수 있어요.',
-  '마을 깃발 옆 이름표를 누르면 마을 창이 열립니다. 위쪽의 \'오늘의 인물\'도 눌러 보세요.',
-  '연대기에는 이 세계의 큰 일이 쌓입니다. 가뭄, 발견, 혼인, 전쟁… 원인을 따라 거슬러 갈 수도 있어요.',
-  '오른쪽 위 ▶▶ 로 시간을 빠르게 하면 시대가 바뀝니다. 원시에서 시작해 철도와 도시, 미래까지 갑니다.',
-  '가끔은 \'손길\'로 비를 내리거나 꿈을 꾸게 할 수 있어요. 손길은 기적으로 연대기에 남습니다.'
+// first start: three short words through the same hint toasts the windows use, never repeated
+const START_HINTS = [
+  ['start1', '이 세계는 혼자 살아갑니다. 지도를 끌어 둘러보고, 휠이나 두 손가락으로 확대해 보세요.'],
+  ['start2', '사람이나 마을 이름표를 누르면 창이 열립니다. 오른쪽 위 ▶▶ 로 시간을 빠르게 하면 시대가 바뀝니다.'],
+  ['start3', '가끔은 \'손길\'로 세계에 끼어들 수 있어요. 다만 하늘의 선물에는 대가가 따릅니다.'],
 ];
-function tip(i) {
-  const el = $('#tip'); if (!el) return;
-  if (i >= TIPS.length) { el.hidden = true; store.set('pandora.tips', 'done'); return; }
-  el.querySelector('p').textContent = TIPS[i]; el.querySelector('small').textContent = `${i + 1} / ${TIPS.length}`;
-  el.dataset.i = i; el.hidden = false;
-}
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('#tip button'); if (!b) return;
-  if (b.dataset.tip === 'next') tip(+$('#tip').dataset.i + 1); else { $('#tip').hidden = true; store.set('pandora.tips', 'done'); }
-});
+function startHints() { START_HINTS.forEach(([k, t], i) => setTimeout(() => { HINTS[k] = t; hint(k); }, 2500 + i * 9000)); }
 $('#t-new').addEventListener('click', () => start('new'));
 if (store.get('pandora.big') === '1') document.body.classList.add('big');
 idbReady.then(() => { const ld = $('#t-load'); if (ld) ld.hidden = true; if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });

@@ -83,7 +83,7 @@ function gifEncode(frames, w, h, delayCs) {
       const k = look(((px[j] >> 3) << 10) | ((px[j + 1] >> 3) << 5) | (px[j + 2] >> 3));
       idx[i] = prev && prev[i] === k ? 255 : k;
     }
-    if (prev) for (let i = 0; i < idx.length; i++) if (idx[i] !== 255) prev[i] = idx[i]; else void 0;
+    if (prev) for (let i = 0; i < idx.length; i++) if (idx[i] !== 255) prev[i] = idx[i];
     if (!prev) prev = idx.slice();
     // LZW with 8-bit minimum code size, codes packed into sub-blocks of up to 255 bytes
     b(8); const bytes = []; let cur = 0, nb = 0; const emit = (code, size) => { cur |= code << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>>= 8; nb -= 8; } };
@@ -106,7 +106,7 @@ function gifEncode(frames, w, h, delayCs) {
 let gifBusy = false;
 function recordGif() {
   if (gifBusy) return; gifBusy = true;
-  const m = $('#share-msg'); closePanel(); if (!speed) setSpeed(2);
+  closePanel(); if (!speed) setSpeed(2);
   const w = Math.min(480, Math.round(view.width / Math.max(1, view.width / 480))), h = Math.round(w * view.height / view.width);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false;
   const frames = []; toast('● 4초 동안 지금 화면을 담습니다…');
@@ -114,7 +114,7 @@ function recordGif() {
     g.drawImage(view, 0, 0, w, h); frames.push(g.getImageData(0, 0, w, h).data);
     if (frames.length >= 32) {
       clearInterval(iv);
-      setTimeout(() => { try { const bytes = gifEncode(frames, w, h, 12); download(new Blob([bytes], { type: 'image/gif' }), `판도라 ${P.yearOf(P.day())}년.gif`); toast('움직이는 그림을 저장했습니다.'); } catch (e) { toast('움직이는 그림을 만들지 못했습니다.'); } gifBusy = false; void m; }, 30);
+      setTimeout(() => { try { const bytes = gifEncode(frames, w, h, 12); download(new Blob([bytes], { type: 'image/gif' }), `판도라 ${P.yearOf(P.day())}년.gif`); toast('움직이는 그림을 저장했습니다.'); } catch (e) { toast('움직이는 그림을 만들지 못했습니다.'); } gifBusy = false; }, 30);
     }
   }, 125);
 }
@@ -137,12 +137,11 @@ const HINTS = {
   faith: '신앙 창: 같은 신을 믿는 마을끼리는 가까워지고, 상인이 신앙을 다른 마을로 실어 나릅니다.',
   hand: '손길: 기적에는 대가가 따를 수 있습니다. 아래에서 도전 과제도 확인해 보세요.',
   replay: '역사 다시 보기: 아래 막대를 끌면 그해로 건너뛰고, ◀ ▶로 한 해씩 넘깁니다.',
-  mini: '작은 지도 단추를 누를 때마다 관계 → 신앙 → 끄기 순서로 바뀝니다.',
   vil: '마을 창: 아래쪽 \'이웃과의 관계\'에서 동맹·교역·전쟁을 볼 수 있습니다.',
   person: '상태창: 생애 연표의 표시에 손을 올리면 그날 무슨 일이 있었는지 나옵니다.',
 };
 function hint(k) {
   let seen; try { seen = JSON.parse(store.get('pandora.hints') || '{}'); } catch { seen = {}; }
-  if (seen[k] || !HINTS[k] || store.get('pandora.tips') !== 'done') return;
+  if (seen[k] || !HINTS[k]) return;
   seen[k] = 1; store.set('pandora.hints', JSON.stringify(seen)); toast(HINTS[k]);
 }

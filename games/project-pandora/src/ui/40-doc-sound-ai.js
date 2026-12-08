@@ -130,6 +130,7 @@ function setSound(on) {
 }
 
 // ---------- the 1%: AI writes only when asked ----------
+const aiReady = () => !!store.get('pandora.aikey');
 function aiButton(kind, id, label) { return `<button class="btn sm ai" data-ai="${kind}:${id}">✦ ${label}</button>`; }
 function aiFacts(kind, id) {
   const W = P.W;

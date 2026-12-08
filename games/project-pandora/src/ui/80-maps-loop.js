@@ -107,7 +107,6 @@ function miniDraw() {
   g.drawImage(miniBase(sc), 0, 0);
   const hw = VW / cam.z / S * sc, hh = VH / cam.z / S * sc, cx = cam.x / S * sc, cy = cam.y / S * sc;
   g.strokeStyle = '#ffe58a'; g.lineWidth = 1; g.strokeRect(Math.round(cx - hw / 2) + .5, Math.round(cy - hh / 2) + .5, Math.round(hw), Math.round(hh));
-  mapLayer(g, sc, MINI.rel || 0);
   if (sel) { const p = P.byId(sel); if (p && p.alive) { g.fillStyle = '#fff'; g.fillRect(p.x * sc - 1, p.y * sc - 1, 3, 3); } }
 }
 const FAITH_COL = ['#ff6a8a', '#6ad0ff', '#ffd76a', '#9aff7a', '#c08aff', '#ff9a4a', '#4affd0', '#ffffff', '#ff4aff', '#a0a0ff'];
@@ -125,7 +124,6 @@ function drawRelations(g, sc, vils, pacts, wars, routes, lords) {
   mark(wars, '⚔', '#ff7a6a'); mark(pacts, '+', '#9affb0'); mark(lords, '↑', '#e0e0f0');
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#mini-rel')) { const b = e.target.closest('#mini-rel'); MINI.rel = ((MINI.rel || 0) + 1) % 3; b.classList.toggle('on', !!MINI.rel); b.textContent = ['관계', '관계', '신앙'][MINI.rel]; b.title = ['마을 사이 관계 보기', '지금: 관계(금빛 점선 교역, 초록 동맹, 빨강 전쟁). 누르면 신앙', '지금: 신앙(같은 색은 같은 신). 누르면 끄기'][MINI.rel]; hint('mini'); return; }
   const c = e.target.closest('#mini'); if (!c) return;
   const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * P.MAP_W, y = (e.clientY - r.top) / r.height * P.MAP_H;
   centerOn(Math.floor(x), Math.floor(y)); cam.follow = false;

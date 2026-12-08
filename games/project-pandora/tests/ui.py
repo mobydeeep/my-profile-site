@@ -43,7 +43,7 @@ async def walk(p, world, size, mobile, problems):
         await click(f'.cmd [data-p="{win}"]' if not mobile else f'[data-p="{win}"]'); await pg.wait_for_timeout(250)
         await check(f'{win} window opens', "()=>!document.querySelector('#panel').hidden && document.querySelector('#panel-body').textContent.length>20")
     await click('[data-p="chron"]');
-    for t in ['all', 'arch', 'legend', 'main']:
+    for t in ['all', 'legend', 'main']:
         await click(f'[data-chron="{t}"]'); await pg.wait_for_timeout(150)
     await click('[data-p="world"]')
     for t in ['rec', 'hist', 'world']:
