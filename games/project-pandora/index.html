@@ -1033,31 +1033,33 @@ function sheltered(p) {
   if (p.home >= 0) { const h = bldById(p.home); if (h && h.x === p.x && h.y === p.y) return true; }
   bldIdx(); return fires.some(b => dist(b.x, b.y, p.x, p.y) <= 3);
 }
+const TK = { season: 0, night: false, cold: 1 };
 function updPerson(p) {
   p.fx = p.x; p.fy = p.y;
   if (p.emoteT > 0 && --p.emoteT === 0) p.emote = '';
   if (p.say) { if (p.say.d > 0) p.say.d--; else if (--p.say.n <= 0) p.say = null; }
   const sleeping = p.act && p.act.type === 'sleep' && p.act.at;
-  p.hunger -= .17 * (p.preg ? 1.2 : 1) * (ageOf(p) < 14 ? .75 : 1) * (seasonOf(day()) === 3 ? (W.active.harsh ? 1.4 : 1.2) * (W.climate.k === 'cold' ? 1.1 : 1) : 1);
+  const age = ageOf(p);
+  p.hunger -= .17 * (p.preg ? 1.2 : 1) * (age < 14 ? .75 : 1) * TK.cold;
   if (!sleeping) p.energy -= .1;
   p.social -= .035 * (.5 + p.traits.social);
   if (p.hunger <= 0) { p.hunger = 0; p.health -= .28; p.harm = '굶주림'; }
   else if (p.hunger > 35 && p.energy > 15 && !p.sick) p.health = Math.min(100, p.health + .03);
   if (p.energy < 0) p.energy = 0; if (p.social < 0) p.social = 0;
-  if (p.sick > 0) { p.sick--; const frail = ageOf(p) < 6 || ageOf(p) > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail * (has(vilOf(p), 'medicine') ? .55 : 1) * (p.cared && fields().swamp[p.y * MAP_W + p.x] <= 6 ? .7 : 1); if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
+  if (p.sick > 0) { p.sick--; const frail = age < 6 || age > 55 ? 1.5 : 1; p.health -= (p.cared ? .09 : .22) * (p.severe ? 2.4 : 1) * frail * (has(vilOf(p), 'medicine') ? .55 : 1) * (p.cared && fields().swamp[p.y * MAP_W + p.x] <= 6 ? .7 : 1); if (!p.sick) { p.cared = false; p.severe = false; remember(p, '앓던 병에서 회복했다', 2); } }
   const here = W.tile[p.y * MAP_W + p.x];
-  if (seasonOf(day()) === 3 && isNight() && !sheltered(p)) { p.health -= (W.active.harsh ? .14 : .05) * (here === T.SNOW ? 1.8 : 1); if (p.health < 60) p.harm = '추위'; }
+  if (TK.season === 3 && TK.night && !sheltered(p)) { p.health -= (W.active.harsh ? .14 : .05) * (here === T.SNOW ? 1.8 : 1); if (p.health < 60) p.harm = '추위'; }
   if (here === T.SNOW && !sleeping) p.hunger -= .03;
-  if (here === T.DESERT && fields().water[p.y * MAP_W + p.x] > 4 && !isNight()) { p.hunger -= .05; p.energy -= .06; if (p.energy < 10) { p.health -= .05; p.harm = '갈증'; } }
+  if (here === T.DESERT && !TK.night && fields().water[p.y * MAP_W + p.x] > 4) { p.hunger -= .05; p.energy -= .06; if (p.energy < 10) { p.health -= .05; p.harm = '갈증'; } }
   if (here === T.SWAMP && !p.sick && R() < .0005) { p.sick = RI(60, 140); p.harm = '늪 열병'; remember(p, '늪에서 열병을 얻었다', 2); emote(p, '…', 40); }
   if (p.health <= 0) { die(p, p.harm || '알 수 없는 이유'); return; }
   if (!p.act) choose(p);
   const a = p.act; if (!a) return;
   if (!a.at) {
-    if (a.type === 'social' && W.tick % 6 === 0) {             // the friend may have moved
+    if (a.type === 'social' && W.tick % 6 === p.id % 6) {     // the friend may have moved
       const q = byId(a.data.with);
       if (!q || !q.alive) { p.act = null; return; }
-      if (dist(q.x, q.y, a.tx, a.ty) > 2) { const np = findPath(p.x, p.y, q.x, q.y, 1500); if (np) { p.path = np; a.tx = q.x; a.ty = q.y; } }
+      if (dist(q.x, q.y, a.tx, a.ty) > (p.path && p.path.length > 6 ? 5 : 2)) { const np = findPath(p.x, p.y, q.x, q.y, 1500); if (np) { p.path = np; a.tx = q.x; a.ty = q.y; } }
       if (dist(p.x, p.y, q.x, q.y) <= 1) { a.at = true; p.path = []; }
     }
     if (a.type === 'hunt' && W.tick % 6 === p.id % 6) {
@@ -2119,7 +2121,7 @@ function herdDay(s) {
     if (!v.herd && R() < .05) { v.herd = day(); addEvent('herd', `${v.name} 사람들이 들판의 양을 붙잡아 울타리 안에 기르기 시작했다.`, { imp: 2, v: v.id, x: v.x, y: v.y }); }
     if (!v.herd) continue;
     const want = Math.min(8, 2 + Math.floor(m / 7));
-    if (flock.length < want && R() < .3) { const sp = freeSpot(v, 2, 5); if (sp) { const a = spawnAnimal('sheep', sp[0], sp[1]); a.vil = v.id; a.born = day(); } }
+    if (flock.length < want && R() < .3) { const sp = freeSpot(v, 2, 5); if (sp) { const a = spawnAnimal('sheep', sp[0], sp[1]); a.vil = v.id; a.born = day() - RI(0, DPY * 6); } }   // mixed ages, so a flock never grows old all at once
     if (s === 2) v.stock.food += flock.length * 2;
   }
 }
@@ -3083,10 +3085,13 @@ function pruneDead() {
   const before = W.people.length;
   W.people = W.people.filter(p => p.alive || p.died >= gone || keep.has(p.id) || p.nick || p.rare);
   if (W.people.length !== before) { idN = -1; bump(); }
+  // the living keep only fresh rumours of open land (taken sites are old news)
+  const open = new Set(W.sites.filter(x => !x.taken).map(x => x.id));
+  for (const p of W.people) if (p.alive && p.news.length) p.news = p.news.filter(id => open.has(id)).slice(-6);
   // the dead keep what their window shows (life, story, last diary pages, closest ties); the rest of their mind can go
   for (const p of W.people) if (!p.alive && !p.slim && day() - p.died > DPY) {
     p.mem = []; p.news = []; p.thoughts = []; p.heard = []; p.act = null; p.path = null;
-    if (p.diary && p.diary.length > 8) p.diary = p.diary.slice(-8);
+    if (p.diary && p.diary.length > 4) p.diary = p.diary.slice(-4);
     p.rel = Object.fromEntries(Object.entries(p.rel).sort((a, b) => b[1] - a[1]).slice(0, 4));
     p.slim = 1;
   }
@@ -3484,6 +3489,9 @@ function tick() {
   if (W.extinct) { W.tick++; return; }
   W.tick++;
   if (W.tick % TPD === 0) newDay();
+  // the same for everyone this tick: worked out once rather than once per person
+  const sn = seasonOf(day()); TK.season = sn; TK.night = isNight();
+  TK.cold = sn === 3 ? (W.active.harsh ? 1.4 : 1.2) * (W.climate.k === 'cold' ? 1.1 : 1) : 1;
   for (const p of alive()) if (p.alive) updPerson(p);
   animalsTick();
   trainsTick();
@@ -3491,7 +3499,9 @@ function tick() {
 }
 
 // ---------- snapshots & branches ----------
-function serialize() { return JSON.stringify(W); }
+// fractions are kept to three places when saved: traits, skills, feelings and positions never need more, and it trims the file by a lot
+const keep3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
+function serialize() { return JSON.stringify(W, keep3); }
 function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
 function upgrade() {
   const n = MAP_W * MAP_H;
