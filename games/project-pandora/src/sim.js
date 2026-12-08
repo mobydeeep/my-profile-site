@@ -943,12 +943,13 @@ function passLine(p) {
   for (const [list, word] of pickFrom) {
     const h = list.find(q => ageOf(q) >= 14) || list[0];
     if (!h) continue;
-    L.id = h.id; L.ids.push(h.id); if (list === kids || list === grand) L.gen++;
+    L.id = h.id; L.ids.push(h.id); L.how = (L.how || ['처음']).concat(word(h)); if (list === kids || list === grand) L.gen++;
     addEvent('line', `${p.name}의 이야기는 ${word(h)} ${h.name}에게 이어진다. (${L.gen}대째)`, { imp: 3, who: [h.id, p.id], v: h.vil, x: h.x, y: h.y });
     return;
   }
   addEvent('line', `${p.name}${josa(p.name, '과', '와')} 함께 ${byId(L.root) ? byId(L.root).name + '에서 시작된 ' : ''}이야기 한 줄기가 끝났다. ${L.gen}대, ${Math.floor((day() - L.start) / DPY)}년의 이야기였다.`, { imp: 3, who: [p.id] });
-  L.over = true;
+  L.over = true; L.end = day();
+  W.lines = (W.lines || []).concat({ ...L, ids: L.ids.slice() }).slice(-6);
 }
 function die(p, cause, o = {}) {
   if (!p.alive) return;
@@ -1223,6 +1224,7 @@ function heroCheck(p) {
   // a hero is rare: one per place a generation, and the world remembers only so many at once
   if (W.heroes.some(h => h.vil === v.id && day() - h.d < DPY * 25)) return;
   if (W.heroes.filter(h => day() - h.d < DPY * 10).length >= 2) return;
+  if (W.heroes.filter(h => day() - h.d < DPY * 100).length >= 12) return;   // a century remembers a dozen at most
   const hero = { id: p.id, name: p.nick ? `${p.nick} ${p.name}` : p.name, vil: v.id, d: day(), stat: -1, clan: p.clan };
   W.heroes.push(hero); clanFame(p, 2, 'hero');
   later({ d: day() + RI(6, 18), k: 'statue', p: p.id });
@@ -2890,17 +2892,32 @@ const FALLS = [
   ['대역병', '바다 건너온 병이 도시와 도시를 잇는 철길을 따라 번졌다'],
   ['마지막 다툼', '마을과 마을이 마지막 남은 것을 두고 싸우다 모두 잃었다'],
 ];
+const OMENS = [
+  ['여름인데도 아침마다 서리가 내렸다.', '해가 흐릿해지고 낮이 짧아졌다는 이야기가 돌았다.', '노인들이 이런 추위는 처음이라고 했다.'],
+  ['탑의 불빛이 밤새 몇 번이나 꺼졌다 켜졌다.', '말하는 기계가 엉뚱한 대답을 하기 시작했다.', '아무도 고치는 법을 모르는 기계가 늘어 갔다.'],
+  ['먼 도시에서 낯선 기침이 돈다는 소문이 철길을 타고 왔다.', '역에서 쓰러진 나그네가 열에 들떠 있었다.', '약사들이 처음 보는 병이라고 고개를 저었다.'],
+  ['마을과 마을 사이 곡식 값이 하루가 다르게 뛰었다.', '창고 앞에서 고성이 오가는 날이 잦아졌다.', '지도자들이 서로를 믿지 않는다는 말이 돌았다.'],
+];
 function cycleCheck(y) {
   const live = W.vils.filter(v => v.alive); if (!live.length) return;
   const top = Math.max(...live.map(eraIdx));
-  if (top >= 5) { if (W.futureSince == null) W.futureSince = y; } else if (top < 4) W.futureSince = null;
-  if (W.futureSince == null || y - W.futureSince < 20 || (W.lastFall != null && y - W.lastFall < 80)) return;
+  if (top >= 5) { if (W.futureSince == null) W.futureSince = y; } else if (top < 4) { W.futureSince = null; W.fallCause = null; }
+  if (W.futureSince == null || (W.lastFall != null && y - W.lastFall < 80)) return;
+  // the fall casts its shadow first: the same trouble shows itself in small ways for some years
+  if (y - W.futureSince >= 12) {
+    if (W.fallCause == null) W.fallCause = RI(0, FALLS.length - 1);
+    if (R() < .35) {
+      const v = pick(live), om = OMENS[W.fallCause];
+      W.omenN = (W.omenN || 0) + 1; addEvent('omen', `${v.name}: ${om[W.omenN % om.length]}`, { imp: 2, v: v.id, x: v.x, y: v.y });
+    }
+  }
+  if (y - W.futureSince < 20) return;
   const strain = (W.smog || 0) / 100 + W.wars.filter(w => !w.over).length * .05 + alive().length / 1400;
   if (R() > .015 + strain * .03 + (y - W.futureSince - 20) * .0015) return;
   collapse(y);
 }
 function collapse(y) {
-  const [name, text] = pick(FALLS), peak = alive().length;
+  const [name, text] = W.fallCause != null ? FALLS[W.fallCause] : pick(FALLS), peak = alive().length; W.fallCause = null;
   const e = addEvent('collapse', `${name} — ${text}. 세계력 ${y}년, 문명이 무너졌다.`, { imp: 3 });
   W.cycle = (W.cycle || 0) + 1; W.cycles = (W.cycles || []).concat({ y, name, peak, n: W.cycle }); W.lastFall = y; W.futureSince = null;
   for (const t in W.techYear || {}) if (!KEEP_TECH.includes(t)) delete W.techYear[t];   // each age must be found again, step by step
@@ -3220,7 +3237,7 @@ function lifeDay() {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { collapse: '무너진 해', hero: '영웅을 기린 해', smog: '잿빛 하늘의 해', forest: '숲이 줄어든 해', green: '나무 심는 해', miracle: '기적의 해', clan: '가문의 해', chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { omen: '불길한 징조의 해', collapse: '무너진 해', hero: '영웅을 기린 해', smog: '잿빛 하늘의 해', forest: '숲이 줄어든 해', green: '나무 심는 해', miracle: '기적의 해', clan: '가문의 해', chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);

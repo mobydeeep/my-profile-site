@@ -38,22 +38,39 @@ function historyBook() {
   let h = `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>판도라 역사책 — 씨앗 ${W.seed}</title>
 <style>body{font:17px/1.8 Georgia,'Nanum Myeongjo',serif;max-width:720px;margin:40px auto;padding:0 20px;color:#2a2418;background:#f6f0e2}h1{font-size:34px;margin-bottom:0}h2{margin-top:2.2em;border-bottom:1px solid #c8b890;padding-bottom:4px}h3{margin:1.4em 0 .2em}.meta{color:#7a6a50}.y{color:#8a6a30;font-weight:bold;margin-right:.5em}p{margin:.4em 0}ul{padding-left:1.2em}</style>
 <h1>판도라 역사책</h1><p class="meta">씨앗 ${W.seed} · 세계력 1년부터 ${yr}년까지 · 지금 ${P.alive().length}명이 ${W.vils.filter(v => v.alive).length}곳에 살고 있다</p>`;
-  h += `<h2>차례</h2><ul>${chapters.map((c, i) => `<li>${i + 1}장. ${E(c.title)} (${c.from}–${c.to}년)</li>`).join('')}<li>영웅 열전</li><li>가문들</li><li>신앙과 사상</li></ul>`;
+  h += `<h2>차례</h2><ul>${chapters.map((c, i) => `<li>${i + 1}장. ${E(c.title)} (${c.from}–${c.to}년)</li>`).join('')}${(W.cycles || []).length ? '<li>문명의 흥망</li>' : ''}<li>영웅 열전</li>${(W.lines || []).length || W.line ? '<li>대를 이은 이야기</li>' : ''}<li>가문들</li><li>신앙과 사상</li>${(W.relics || []).length ? '<li>옛 물건과 박물관</li>' : ''}<li>기록</li></ul>`;
   chapters.forEach((c, i) => {
     const first = c.years[0], last = c.years[c.years.length - 1];
     h += `<h2>${i + 1}장. ${E(c.title)} <small class="meta">${c.from}–${c.to}년</small></h2>`;
     if (first && first.pop != null) h += `<p class="meta">${first.pop}명, 마을 ${first.vils}곳에서 시작해 ${last.pop}명, 마을 ${last.vils}곳이 되었다.</p>`;
     for (const y of c.years) { if (!y.evs.length && !y.name) continue; h += `<h3>${y.y}년${y.name ? ` 「${E(y.name)}」` : ''}</h3>${y.evs.map(t => `<p>${E(t)}</p>`).join('')}`; }
   });
+  if ((W.cycles || []).length) {
+    h += `<h2>문명의 흥망</h2>`;
+    for (const c of W.cycles) h += `<p><span class="y">${c.y}년</span>제${c.n}문명이 「${E(c.name)}」로 무너졌다. 그때 이 세계에는 ${c.peak}명이 살고 있었다. 살아남은 이들은 불과 도구와 농사만을 기억한 채 다시 시작했다.</p>`;
+    h += `<p>지금은 제${W.cycles.length + 1}문명이다.</p>`;
+  }
   h += `<h2>영웅 열전</h2>`;
   for (const hr of W.heroes || []) { const p = P.byId(hr.id), v = W.vils.find(x => x.id === hr.vil); h += `<h3>${E(hr.name)} <small class="meta">${v ? E(v.name) : ''} · ${P.yearOf(hr.d)}년에 떠남</small></h3><p>${E(p ? (p.story || P.lifeStory(p)) : '이야기는 전해지지 않는다.')}</p>`; }
   if (!(W.heroes || []).length) h += `<p>아직 영웅으로 기억되는 이는 없다.</p>`;
+  const lines = [...(W.lines || []), ...(W.line && !W.line.over ? [W.line] : [])];
+  if (lines.length) {
+    h += `<h2>대를 이은 이야기</h2>`;
+    for (const L of lines) { const names = L.ids.map(id => P.byId(id)).filter(Boolean); h += `<p>${names.map((p, i) => `${i ? `→ ${E((L.how || [])[i] || '')} ` : ''}${E(p.name)}`).join(' ')} <span class="meta">(${L.gen}대, ${Math.floor(((L.end ?? P.day()) - L.start) / P.DPY)}년${L.over ? '' : ', 이어지는 중'})</span></p>`; }
+  }
   h += `<h2>가문들</h2>`;
   for (const c of (W.clans || []).filter(c => c.fame >= 2 || c.leaders >= 2).sort((a, b) => b.fame - a.fame).slice(0, 12)) { const f = P.byId(c.founder); h += `<h3>${E(c.name)} 가문</h3><p>${P.yearOf(c.d)}년${f ? `, ${E(f.name)}에게서` : ''} 시작되었다. 이름 ${c.fame}, 지도자 ${c.leaders}명.${c.out ? ` ${P.yearOf(c.endD)}년에 대가 끊겼다.` : ` 지금 ${P.alive().filter(p => p.clan === c.id).length}명이 그 이름을 잇는다.`}</p>`; }
   h += `<h2>신앙과 사상</h2>`;
   for (const m of W.myths.filter(m => W.vils.some(v => v.alive && v.faith === m.id) || m.believers.length >= 2).slice(-12)) h += `<h3>'${E(m.name)}'</h3><p>${E(m.story)} 금기: ${E(m.taboo.text)}. 지금 ${W.vils.filter(v => v.alive && v.faith === m.id).length}곳이 섬긴다.</p>`;
   const ideas = {}; for (const v of W.vils) if (v.alive && v.idea) ideas[v.idea] = (ideas[v.idea] || 0) + 1;
   if (Object.keys(ideas).length) h += `<p>사상: ${Object.entries(ideas).map(([k, n]) => `${P.IDEAS[k].name} ${n}곳`).join(', ')}.</p>`;
+  if ((W.relics || []).length) {
+    h += `<h2>옛 물건과 박물관</h2>`;
+    const byV = {}; for (const r of W.relics) (byV[r.vil] = byV[r.vil] || []).push(r);
+    for (const [vid, rs] of Object.entries(byV)) { const v = W.vils.find(x => x.id === +vid); h += `<p><b>${v ? E(v.name) : '사라진 마을'}</b>${v && v.museum ? ` <span class="meta">(박물관, ${P.yearOf(v.museum)}년)</span>` : ''}: ${rs.map(r => `'${E(r.name)}' (옛 ${E(r.fromName)}, ${r.y}년)`).join(', ')}</p>`; }
+  }
+  const S = W.stats || {};
+  h += `<h2>기록</h2><ul>${S.peak ? `<li>가장 많았던 인구: ${S.peak.n}명 (${S.peak.y}년)</li>` : ''}${S.oldest ? `<li>가장 오래 산 사람: ${E(S.oldest.name)}, ${S.oldest.age}세 (${S.oldest.y}년)</li>` : ''}${S.mostKids ? `<li>아이를 가장 많이 둔 사람: ${E(S.mostKids.name)}, ${S.mostKids.n}명</li>` : ''}${Object.keys(S.causes || {}).length ? `<li>가장 많이 떠난 까닭: ${Object.entries(S.causes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${E(k)} ${n}명`).join(', ')}</li>` : ''}<li>전쟁 ${W.wars.length}번, 영웅 ${(W.heroes || []).length}명, 동상 ${W.blds.filter(b => b.type === 'statue').length}개</li></ul>`;
   const ach = W.ach || {}; const got = P.ACH.filter(a => ach[a[0]] != null);
   if (got.length) h += `<h2>이 세계가 이룬 것</h2><ul>${got.map(a => `<li>${ach[a[0]]}년 — ${E(a[1])}: ${E(a[2])}</li>`).join('')}</ul>`;
   h += `<p class="meta" style="margin-top:3em">PROJECT PANDORA에서 ${new Date().toLocaleDateString('ko-KR')}에 엮음.</p></html>`;

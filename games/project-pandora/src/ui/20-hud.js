@@ -39,7 +39,8 @@ function aiAutoStep() {
 }
 function lineChip() {
   const b = $('#line-btn'), L = P.W && P.W.line; if (!b) return;
-  if (!L || L.over) { b.hidden = true; return; }
+  if (!L) { b.hidden = true; return; }
+  if (L.over) { b.hidden = false; b.textContent = '☍ 지난 이야기'; return; }
   const p = P.byId(L.id); b.hidden = !p; if (p) b.textContent = `☍ ${L.gen}대째 · ${p.name}`;
 }
 function feed() {

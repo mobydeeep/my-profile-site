@@ -78,23 +78,31 @@ function autosave() {
   }
   if (meta.seed != null && meta.seed !== P.W.seed) { for (let i = 1; i <= 3; i++) { store.del('pandora.bak.' + i); delete meta[i]; } meta.lastDay = P.day(); }
   meta.seed = P.W.seed; meta.cur = { y: P.yearOf(P.day()), pop: P.alive().length, name: P.W.vils[0] ? P.W.vils[0].name : '' };
-  store.set('pandora.auto', pack(P.serialize())); store.set('pandora.bakmeta', JSON.stringify(meta)); branchNote();
+  const packed = pack(P.serialize());
+  store.set('pandora.auto', packed); store.set('pandora.bakmeta', JSON.stringify(meta)); branchNote(packed);
   lastSaveDay = P.day(); lastSaveAt = performance.now();
 }
 // each branch of the same world leaves a short summary, so two histories can be laid side by side
-function branchNote() {
+function branchNote(packed) {
   const W = P.W; if (!W) return; let all; try { all = JSON.parse(store.get('pandora.branchsum') || '{}'); } catch { all = {}; }
   const live = W.vils.filter(v => v.alive), r = Object.values(W.clanRel || {});
   all[`${W.seed}:${W.branch}`] = { seed: W.seed, branch: W.branch, from: W.branchFrom || '', y: P.yearOf(P.day()), pop: P.alive().length, vils: live.length, wars: W.wars.length, heroes: (W.heroes || []).length, era: live.reduce((a, v) => Math.max(a, P.ERAS.indexOf(Art.eraOf(v, P))), 0), ach: Object.keys(W.ach || {}).length, divine: W.divine || 0, falls: (W.cycles || []).length, at: Date.now() };
   const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at); for (const k of keys.slice(12)) delete all[k];
   store.set('pandora.branchsum', JSON.stringify(all));
+  // once a world has more than one branch, keep each branch's latest state (four at most) so one can step across
+  if (packed && Object.values(all).filter(b => b.seed === W.seed).length >= 2) {
+    const key = `pandora.br.${W.seed}:${W.branch}`; store.set(key, packed);
+    let keys; try { keys = JSON.parse(store.get('pandora.brkeys') || '[]'); } catch { keys = []; }
+    keys = [key, ...keys.filter(k => k !== key)]; for (const k of keys.slice(4)) store.del(k);
+    store.set('pandora.brkeys', JSON.stringify(keys.slice(0, 4)));
+  }
 }
 function branchTable() {
   let all; try { all = JSON.parse(store.get('pandora.branchsum') || '{}'); } catch { return ''; }
   const mine = Object.values(all).filter(b => b.seed === P.W.seed).sort((a, b) => a.branch - b.branch);
   if (mine.length < 2) return '';
   const row = (k, f) => `<tr><th>${k}</th>${mine.map(b => `<td>${f(b)}</td>`).join('')}</tr>`;
-  return `<h4>갈래 나란히 보기</h4><div class="cmp-wrap"><table class="rec cmp"><tr><th></th>${mine.map(b => `<th>${b.branch === 1 ? '본래 세계' : `갈래 #${b.branch}`}${b.branch === P.W.branch ? ' (지금)' : ''}</th>`).join('')}</tr>
+  return `<h4>갈래 나란히 보기</h4><div class="cmp-wrap"><table class="rec cmp"><tr><th></th>${mine.map(b => `<th>${b.branch === 1 ? '본래 세계' : `갈래 #${b.branch}`}${b.branch === P.W.branch ? ' (지금)' : store.get(`pandora.br.${b.seed}:${b.branch}`) ? `<br><button class="btn sm" data-gobranch="${b.seed}:${b.branch}">이 갈래로 가기</button>` : ''}</th>`).join('')}</tr>
     ${row('갈라진 곳', b => b.from ? esc(b.from) : '-')}${row('지금 해', b => `${b.y}년`)}${row('인구', b => `${b.pop}명`)}${row('마을', b => `${b.vils}곳`)}${row('가장 앞선 시대', b => P.ERA_NAMES[P.ERAS[b.era]])}${row('전쟁', b => `${b.wars}번`)}${row('영웅', b => `${b.heroes}명`)}${row('내린 손길', b => `${b.divine}번`)}${row('무너진 문명', b => `${b.falls}번`)}${row('도전 과제', b => `${b.ach}/${P.ACH.length}`)}</table></div><p class="hint">같은 씨앗에서 갈라진 역사들입니다. 각 갈래는 마지막으로 저장된 때의 모습입니다.</p>`;
 }
 function bakMeta() { try { return JSON.parse(store.get('pandora.bakmeta') || '{}'); } catch { return {}; } }

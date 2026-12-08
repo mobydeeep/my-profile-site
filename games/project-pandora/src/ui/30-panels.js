@@ -238,12 +238,30 @@ function renderPanel(first) {
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
     const evs = P.allEvents().filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
     if (evs.length) html += `<h4>최근의 큰 일</h4><ul class="mem">${evs.map(e => `<li><a href="#" data-ev="${e.id}">${esc(e.text)}</a></li>`).join('')}</ul>`;
+  } else if (panel === 'lines') {
+    title = '대를 이은 이야기';
+    const all = [...(W.lines || []), ...(W.line && !W.line.over ? [W.line] : [])].reverse();
+    if (!all.length) html += '<p class="dim">아직 대를 이어 본 이야기가 없습니다. 사람 창의 \'대를 이어 보기\'로 시작할 수 있습니다.</p>';
+    for (const L of all) {
+      const root = P.byId(L.root), yrs = Math.floor(((L.end ?? P.day()) - L.start) / P.DPY);
+      html += `<h4>${root ? esc(root.name) : '어느 사람'}에서 시작된 이야기 <small>${L.gen}대 · ${yrs}년${L.over ? '' : ' · 이어지는 중'}</small></h4><ol class="line-story">`;
+      L.ids.forEach((id, i) => {
+        const p = P.byId(id); if (!p) { html += `<li><span class="dim">(기록에서 지워진 사람)</span></li>`; return; }
+        const big = p.life.filter(l => /혼인|함께하기로|아이|지도자|별명|발견|영웅|되고 싶어|축복|옮겨 감|단짝/.test(l.text)).slice(0, 3).map(l => esc(l.text)).join(' · ');
+        html += `<li><a href="#" data-person="${p.id}" class="ph-row">${portrait(p, 2)}</a><div><b>${personLink(p.id)}</b> <small class="dim">${(L.how || [])[i] || (i ? '' : '처음')} · ${P.yearOf(p.born)}년${p.alive ? '~' : `–${P.yearOf(p.died)}년`}</small><p class="dim">${big || '조용히 살았다.'}</p></div></li>`;
+      });
+      html += `</ol>`;
+    }
   } else if (panel === 'album') {
     title = '초상 앨범';
     const card = (id, cap) => { const p = P.byId(id); if (!p) return ''; return `<a href="#" class="ph" data-person="${p.id}">${portrait(p, 2)}<b>${esc(p.name)}</b><small>${cap}</small></a>`; };
     const L = W.line, sec = (h, items) => items.length ? `<h4>${h}</h4><div class="album">${items.join('')}</div>` : '';
     html += sec('대를 이어 본 사람들', L ? L.ids.map((id, i) => card(id, `${i + 1}번째${P.byId(id) && !P.byId(id).alive ? ' · 떠남' : ''}`)) : []);
-    html += sec('영웅', (W.heroes || []).map(h => card(h.id, `${P.yearOf(h.d)}년에 떠남`)));
+    if ((W.lines || []).length || L) html += `<p><button class="btn sm" data-open="lines">대를 이은 이야기 모아 보기</button></p>`;
+    // heroes of the last hundred years get a face; older ones have passed into legend
+    const now = P.yearOf(P.day()), recent = (W.heroes || []).filter(h => now - P.yearOf(h.d) <= 100), legend = (W.heroes || []).filter(h => now - P.yearOf(h.d) > 100);
+    html += sec('영웅 (지난 100년)', recent.slice(-20).map(h => card(h.id, `${P.yearOf(h.d)}년에 떠남`)));
+    if (legend.length) html += `<p class="dim">전설 속 영웅 ${legend.length}명: ${legend.slice(-15).map(h => esc(h.name)).join(', ')}${legend.length > 15 ? ' …' : ''}</p>`;
     html += sec('지금의 지도자', W.vils.filter(v => v.alive && v.leader >= 0).slice(0, 24).map(v => card(v.leader, esc(v.name))));
     html += sec('가문을 연 사람', (W.clans || []).filter(c => c.founder >= 0 && (c.fame >= 2 || c.leaders >= 2)).sort((a, b) => b.fame - a.fame).slice(0, 18).map(c => card(c.founder, `${esc(c.name)} 가문`)));
     html += sec('별명으로 불린 사람', P.alive().filter(p => p.nick).slice(0, 18).map(p => card(p.id, `'${esc(p.nick)}'`)));

@@ -31,7 +31,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -51,7 +51,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }
   else if (a.dataset.ev) { openPanel('chron', +a.dataset.ev); }
   else if (a.dataset.line) { if (a.dataset.line === 'off') { P.setLine(-1); toast('대를 이어 보기를 그만두었습니다.'); } else { P.setLine(+a.dataset.line); sel = +a.dataset.line; cam.follow = true; cam.z = Math.max(cam.z, 3); toast('이 사람을 따라갑니다. 세상을 떠나면 자식에게, 없으면 손주·짝·형제·같은 가문에게 이야기가 이어집니다.'); } renderPanel(false); lineChip(); }
-  else if (a.id === 'line-btn') { const L = P.W.line; if (L && !L.over) { sel = L.id; cam.follow = true; cam.z = Math.max(cam.z, 3); openPanel('person', L.id); } }
+  else if (a.id === 'line-btn') { const L = P.W.line; if (L && L.over) openPanel('lines'); else if (L && !L.over) { sel = L.id; cam.follow = true; cam.z = Math.max(cam.z, 3); openPanel('person', L.id); } }
   else if (a.dataset.pf) { peopleF = peopleF === a.dataset.pf ? null : a.dataset.pf; renderPanel(true); }
   else if (a.id === 'big-toggle') { const on = !document.body.classList.contains('big'); document.body.classList.toggle('big', on); store.set('pandora.big', on ? '1' : '0'); renderPanel(false); }
   else if (a.dataset.follow) { const fp = P.byId(+a.dataset.follow); if (fp && !(cam.follow && sel === fp.id)) { centerOn(fp.x, fp.y); cam.z = Math.max(cam.z, 3); clampCam(); } const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
@@ -62,6 +62,8 @@ document.addEventListener('click', (e) => {
       // where the storyteller AI is available, it answers in the person's own words as well
       if (p.alive && aiReady()) aiRun('voice', p.id, null); if (p.alive) { p.say = { t: voiceOf(p).replace(/<[^>]+>/g, '').split('" ')[0].replace(/"/g, '').slice(0, 22), n: 90, d: 0 }; } } }
   else if (a.dataset.album) { openPanel('album'); }
+  else if (a.dataset.open) { openPanel(a.dataset.open); }
+  else if (a.dataset.gobranch) { const raw = store.get('pandora.br.' + a.dataset.gobranch); if (!raw) return; autosave(); try { P.load(unpack(raw)); afterLoad(); closePanel(); toast(`${P.W.branch === 1 ? '본래 세계' : '갈래 #' + P.W.branch}로 건너왔습니다. ${P.yearOf(P.day())}년입니다.`); } catch { toast('그 갈래를 열지 못했습니다.'); } }
   else if (a.id === 'mini-tog') { const on = !document.body.classList.contains('mini-on'); document.body.classList.toggle('mini-on', on); a.classList.toggle('on', on); MINI.day = -1; }
   else if (a.dataset.htab) { panelArg = a.dataset.htab; renderPanel(true); }
   else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }

@@ -65,6 +65,7 @@ body.big #panel-body{font-size:16px;line-height:1.7}body.big #panel-body small,b
 .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}.album .ph{display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:#e8ecff;font-size:13px;padding:4px;border:1px solid #3a4170;background:rgba(10,14,40,.5)}.album .ph small{color:#9aa0c8;font-size:11px}.album img{width:64px;height:64px}
 .fold{margin:6px 0;border-top:1px solid #2a3060}.fold>summary{cursor:pointer;list-style:none;padding:6px 0 4px;color:#ffe58a;font-weight:bold;font-size:14px}.fold>summary::-webkit-details-marker{display:none}.fold>summary::before{content:'▸ ';color:#8890b8}.fold[open]>summary::before{content:'▾ '}
 .mob-only{display:none}@media (max-width:720px){.mob-only{display:inline-block}}#mini-tog.on{background:#ffe58a;color:#1a1420}
+.line-story{list-style:none;padding:0;margin:0}.line-story li{display:flex;gap:8px;align-items:flex-start;margin:6px 0;padding-bottom:6px;border-bottom:1px dashed #2a3060}.line-story img{width:48px;height:48px}.line-story p{margin:2px 0}
 .toast{max-width:min(92vw,520px);padding:10px 14px;background:rgba(14,18,52,.96);color:#ffe58a;border:2px solid #ffe58a;font-size:14px;line-height:1.5;transition:opacity .8s;pointer-events:none}.toast.out{opacity:0}body.panel-open #toasts{left:calc((100% - 430px) / 2)}@media (max-width:720px){#toasts,body.panel-open #toasts{left:50%;bottom:auto;top:12px;width:92vw}}
 .mir{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.mir .price{color:#c49aa0;font-size:12px}.ach{list-style:none;padding:0;margin:0}.ach li{margin:3px 0;color:#9aa0c8}.ach li.done b{color:#ffe58a}
 #replay{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(4,6,20,.85);padding:12px}
@@ -1150,12 +1151,13 @@ function passLine(p) {
   for (const [list, word] of pickFrom) {
     const h = list.find(q => ageOf(q) >= 14) || list[0];
     if (!h) continue;
-    L.id = h.id; L.ids.push(h.id); if (list === kids || list === grand) L.gen++;
+    L.id = h.id; L.ids.push(h.id); L.how = (L.how || ['처음']).concat(word(h)); if (list === kids || list === grand) L.gen++;
     addEvent('line', `${p.name}의 이야기는 ${word(h)} ${h.name}에게 이어진다. (${L.gen}대째)`, { imp: 3, who: [h.id, p.id], v: h.vil, x: h.x, y: h.y });
     return;
   }
   addEvent('line', `${p.name}${josa(p.name, '과', '와')} 함께 ${byId(L.root) ? byId(L.root).name + '에서 시작된 ' : ''}이야기 한 줄기가 끝났다. ${L.gen}대, ${Math.floor((day() - L.start) / DPY)}년의 이야기였다.`, { imp: 3, who: [p.id] });
-  L.over = true;
+  L.over = true; L.end = day();
+  W.lines = (W.lines || []).concat({ ...L, ids: L.ids.slice() }).slice(-6);
 }
 function die(p, cause, o = {}) {
   if (!p.alive) return;
@@ -1430,6 +1432,7 @@ function heroCheck(p) {
   // a hero is rare: one per place a generation, and the world remembers only so many at once
   if (W.heroes.some(h => h.vil === v.id && day() - h.d < DPY * 25)) return;
   if (W.heroes.filter(h => day() - h.d < DPY * 10).length >= 2) return;
+  if (W.heroes.filter(h => day() - h.d < DPY * 100).length >= 12) return;   // a century remembers a dozen at most
   const hero = { id: p.id, name: p.nick ? `${p.nick} ${p.name}` : p.name, vil: v.id, d: day(), stat: -1, clan: p.clan };
   W.heroes.push(hero); clanFame(p, 2, 'hero');
   later({ d: day() + RI(6, 18), k: 'statue', p: p.id });
@@ -3097,17 +3100,32 @@ const FALLS = [
   ['대역병', '바다 건너온 병이 도시와 도시를 잇는 철길을 따라 번졌다'],
   ['마지막 다툼', '마을과 마을이 마지막 남은 것을 두고 싸우다 모두 잃었다'],
 ];
+const OMENS = [
+  ['여름인데도 아침마다 서리가 내렸다.', '해가 흐릿해지고 낮이 짧아졌다는 이야기가 돌았다.', '노인들이 이런 추위는 처음이라고 했다.'],
+  ['탑의 불빛이 밤새 몇 번이나 꺼졌다 켜졌다.', '말하는 기계가 엉뚱한 대답을 하기 시작했다.', '아무도 고치는 법을 모르는 기계가 늘어 갔다.'],
+  ['먼 도시에서 낯선 기침이 돈다는 소문이 철길을 타고 왔다.', '역에서 쓰러진 나그네가 열에 들떠 있었다.', '약사들이 처음 보는 병이라고 고개를 저었다.'],
+  ['마을과 마을 사이 곡식 값이 하루가 다르게 뛰었다.', '창고 앞에서 고성이 오가는 날이 잦아졌다.', '지도자들이 서로를 믿지 않는다는 말이 돌았다.'],
+];
 function cycleCheck(y) {
   const live = W.vils.filter(v => v.alive); if (!live.length) return;
   const top = Math.max(...live.map(eraIdx));
-  if (top >= 5) { if (W.futureSince == null) W.futureSince = y; } else if (top < 4) W.futureSince = null;
-  if (W.futureSince == null || y - W.futureSince < 20 || (W.lastFall != null && y - W.lastFall < 80)) return;
+  if (top >= 5) { if (W.futureSince == null) W.futureSince = y; } else if (top < 4) { W.futureSince = null; W.fallCause = null; }
+  if (W.futureSince == null || (W.lastFall != null && y - W.lastFall < 80)) return;
+  // the fall casts its shadow first: the same trouble shows itself in small ways for some years
+  if (y - W.futureSince >= 12) {
+    if (W.fallCause == null) W.fallCause = RI(0, FALLS.length - 1);
+    if (R() < .35) {
+      const v = pick(live), om = OMENS[W.fallCause];
+      W.omenN = (W.omenN || 0) + 1; addEvent('omen', `${v.name}: ${om[W.omenN % om.length]}`, { imp: 2, v: v.id, x: v.x, y: v.y });
+    }
+  }
+  if (y - W.futureSince < 20) return;
   const strain = (W.smog || 0) / 100 + W.wars.filter(w => !w.over).length * .05 + alive().length / 1400;
   if (R() > .015 + strain * .03 + (y - W.futureSince - 20) * .0015) return;
   collapse(y);
 }
 function collapse(y) {
-  const [name, text] = pick(FALLS), peak = alive().length;
+  const [name, text] = W.fallCause != null ? FALLS[W.fallCause] : pick(FALLS), peak = alive().length; W.fallCause = null;
   const e = addEvent('collapse', `${name} — ${text}. 세계력 ${y}년, 문명이 무너졌다.`, { imp: 3 });
   W.cycle = (W.cycle || 0) + 1; W.cycles = (W.cycles || []).concat({ y, name, peak, n: W.cycle }); W.lastFall = y; W.futureSince = null;
   for (const t in W.techYear || {}) if (!KEEP_TECH.includes(t)) delete W.techYear[t];   // each age must be found again, step by step
@@ -3427,7 +3445,7 @@ function lifeDay() {
 }
 
 // ---------- years and their names ----------
-const YEAR_NAMES = { collapse: '무너진 해', hero: '영웅을 기린 해', smog: '잿빛 하늘의 해', forest: '숲이 줄어든 해', green: '나무 심는 해', miracle: '기적의 해', clan: '가문의 해', chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
+const YEAR_NAMES = { omen: '불길한 징조의 해', collapse: '무너진 해', hero: '영웅을 기린 해', smog: '잿빛 하늘의 해', forest: '숲이 줄어든 해', green: '나무 심는 해', miracle: '기적의 해', clan: '가문의 해', chapter: '새 장이 열린 해', vote: '첫 선거의 해', strike: '멈춘 굴뚝의 해', knight: '기사의 해', city: '도시의 해', merge: '하나가 된 해', rail: '철길의 해', era: '새 시대의 해', war: '칼의 해', battle: '칼의 해', fleet: '배가 온 해', eclipse: '해가 숨은 해', comet: '꼬리별의 해', meteor: '별이 떨어진 해', quake: '땅이 운 해', volcano: '잿빛 하늘의 해', locust: '메뚜기의 해', coup: '뒤집힌 해', split: '갈라진 해', exile: '쫓겨난 이의 해', myth: '신이 태어난 해', prophecy: '예언의 해', duel: '결투의 해', pact: '맹세의 해', climate: '시대가 바뀐 해', annex: '이름이 사라진 해', drought: '마른 하늘의 해', famine: '굶주림의 해', plague: '검은 기침의 해', bounty: '황금 들판의 해', raid: '피 묻은 곡식의 해', migrate: '떠남의 해', found: '새 터의 해', flood: '넘친 강의 해', wildfire: '붉은 숲의 해', harsh: '얼어붙은 해', fall: '사라진 마을의 해', genesis: '깨어남의 해' };
 function yearEnd(y) {
   const evs = W.events.filter(e => yearOf(e.d) === y && e.imp >= 2);
   const top = evs.filter(e => e.imp === 3).sort((a, b) => (b.type === 'tech') - (a.type === 'tech') || a.id - b.id);
@@ -4555,7 +4573,7 @@ const view = $('#view'), ctx = view.getContext('2d');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // small settings live in localStorage; whole worlds live in IndexedDB, which has room for centuries of history.
 // Worlds are read into memory once at start-up so the rest of the game can keep asking for them synchronously.
-const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.') || k.startsWith('pandora.bak.');
+const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.') || k.startsWith('pandora.bak.') || k.startsWith('pandora.br.');
 const idb = { db: null, mem: new Map() };
 const idbReady = new Promise((done) => {
   let req; try { req = indexedDB.open('pandora', 1); } catch { return done(false); }
@@ -4874,7 +4892,8 @@ function aiAutoStep() {
 }
 function lineChip() {
   const b = $('#line-btn'), L = P.W && P.W.line; if (!b) return;
-  if (!L || L.over) { b.hidden = true; return; }
+  if (!L) { b.hidden = true; return; }
+  if (L.over) { b.hidden = false; b.textContent = '☍ 지난 이야기'; return; }
   const p = P.byId(L.id); b.hidden = !p; if (p) b.textContent = `☍ ${L.gen}대째 · ${p.name}`;
 }
 function feed() {
@@ -5159,12 +5178,30 @@ function renderPanel(first) {
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
     const evs = P.allEvents().filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
     if (evs.length) html += `<h4>최근의 큰 일</h4><ul class="mem">${evs.map(e => `<li><a href="#" data-ev="${e.id}">${esc(e.text)}</a></li>`).join('')}</ul>`;
+  } else if (panel === 'lines') {
+    title = '대를 이은 이야기';
+    const all = [...(W.lines || []), ...(W.line && !W.line.over ? [W.line] : [])].reverse();
+    if (!all.length) html += '<p class="dim">아직 대를 이어 본 이야기가 없습니다. 사람 창의 \'대를 이어 보기\'로 시작할 수 있습니다.</p>';
+    for (const L of all) {
+      const root = P.byId(L.root), yrs = Math.floor(((L.end ?? P.day()) - L.start) / P.DPY);
+      html += `<h4>${root ? esc(root.name) : '어느 사람'}에서 시작된 이야기 <small>${L.gen}대 · ${yrs}년${L.over ? '' : ' · 이어지는 중'}</small></h4><ol class="line-story">`;
+      L.ids.forEach((id, i) => {
+        const p = P.byId(id); if (!p) { html += `<li><span class="dim">(기록에서 지워진 사람)</span></li>`; return; }
+        const big = p.life.filter(l => /혼인|함께하기로|아이|지도자|별명|발견|영웅|되고 싶어|축복|옮겨 감|단짝/.test(l.text)).slice(0, 3).map(l => esc(l.text)).join(' · ');
+        html += `<li><a href="#" data-person="${p.id}" class="ph-row">${portrait(p, 2)}</a><div><b>${personLink(p.id)}</b> <small class="dim">${(L.how || [])[i] || (i ? '' : '처음')} · ${P.yearOf(p.born)}년${p.alive ? '~' : `–${P.yearOf(p.died)}년`}</small><p class="dim">${big || '조용히 살았다.'}</p></div></li>`;
+      });
+      html += `</ol>`;
+    }
   } else if (panel === 'album') {
     title = '초상 앨범';
     const card = (id, cap) => { const p = P.byId(id); if (!p) return ''; return `<a href="#" class="ph" data-person="${p.id}">${portrait(p, 2)}<b>${esc(p.name)}</b><small>${cap}</small></a>`; };
     const L = W.line, sec = (h, items) => items.length ? `<h4>${h}</h4><div class="album">${items.join('')}</div>` : '';
     html += sec('대를 이어 본 사람들', L ? L.ids.map((id, i) => card(id, `${i + 1}번째${P.byId(id) && !P.byId(id).alive ? ' · 떠남' : ''}`)) : []);
-    html += sec('영웅', (W.heroes || []).map(h => card(h.id, `${P.yearOf(h.d)}년에 떠남`)));
+    if ((W.lines || []).length || L) html += `<p><button class="btn sm" data-open="lines">대를 이은 이야기 모아 보기</button></p>`;
+    // heroes of the last hundred years get a face; older ones have passed into legend
+    const now = P.yearOf(P.day()), recent = (W.heroes || []).filter(h => now - P.yearOf(h.d) <= 100), legend = (W.heroes || []).filter(h => now - P.yearOf(h.d) > 100);
+    html += sec('영웅 (지난 100년)', recent.slice(-20).map(h => card(h.id, `${P.yearOf(h.d)}년에 떠남`)));
+    if (legend.length) html += `<p class="dim">전설 속 영웅 ${legend.length}명: ${legend.slice(-15).map(h => esc(h.name)).join(', ')}${legend.length > 15 ? ' …' : ''}</p>`;
     html += sec('지금의 지도자', W.vils.filter(v => v.alive && v.leader >= 0).slice(0, 24).map(v => card(v.leader, esc(v.name))));
     html += sec('가문을 연 사람', (W.clans || []).filter(c => c.founder >= 0 && (c.fame >= 2 || c.leaders >= 2)).sort((a, b) => b.fame - a.fame).slice(0, 18).map(c => card(c.founder, `${esc(c.name)} 가문`)));
     html += sec('별명으로 불린 사람', P.alive().filter(p => p.nick).slice(0, 18).map(p => card(p.id, `'${esc(p.nick)}'`)));
@@ -5583,23 +5620,31 @@ function autosave() {
   }
   if (meta.seed != null && meta.seed !== P.W.seed) { for (let i = 1; i <= 3; i++) { store.del('pandora.bak.' + i); delete meta[i]; } meta.lastDay = P.day(); }
   meta.seed = P.W.seed; meta.cur = { y: P.yearOf(P.day()), pop: P.alive().length, name: P.W.vils[0] ? P.W.vils[0].name : '' };
-  store.set('pandora.auto', pack(P.serialize())); store.set('pandora.bakmeta', JSON.stringify(meta)); branchNote();
+  const packed = pack(P.serialize());
+  store.set('pandora.auto', packed); store.set('pandora.bakmeta', JSON.stringify(meta)); branchNote(packed);
   lastSaveDay = P.day(); lastSaveAt = performance.now();
 }
 // each branch of the same world leaves a short summary, so two histories can be laid side by side
-function branchNote() {
+function branchNote(packed) {
   const W = P.W; if (!W) return; let all; try { all = JSON.parse(store.get('pandora.branchsum') || '{}'); } catch { all = {}; }
   const live = W.vils.filter(v => v.alive), r = Object.values(W.clanRel || {});
   all[`${W.seed}:${W.branch}`] = { seed: W.seed, branch: W.branch, from: W.branchFrom || '', y: P.yearOf(P.day()), pop: P.alive().length, vils: live.length, wars: W.wars.length, heroes: (W.heroes || []).length, era: live.reduce((a, v) => Math.max(a, P.ERAS.indexOf(Art.eraOf(v, P))), 0), ach: Object.keys(W.ach || {}).length, divine: W.divine || 0, falls: (W.cycles || []).length, at: Date.now() };
   const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at); for (const k of keys.slice(12)) delete all[k];
   store.set('pandora.branchsum', JSON.stringify(all));
+  // once a world has more than one branch, keep each branch's latest state (four at most) so one can step across
+  if (packed && Object.values(all).filter(b => b.seed === W.seed).length >= 2) {
+    const key = `pandora.br.${W.seed}:${W.branch}`; store.set(key, packed);
+    let keys; try { keys = JSON.parse(store.get('pandora.brkeys') || '[]'); } catch { keys = []; }
+    keys = [key, ...keys.filter(k => k !== key)]; for (const k of keys.slice(4)) store.del(k);
+    store.set('pandora.brkeys', JSON.stringify(keys.slice(0, 4)));
+  }
 }
 function branchTable() {
   let all; try { all = JSON.parse(store.get('pandora.branchsum') || '{}'); } catch { return ''; }
   const mine = Object.values(all).filter(b => b.seed === P.W.seed).sort((a, b) => a.branch - b.branch);
   if (mine.length < 2) return '';
   const row = (k, f) => `<tr><th>${k}</th>${mine.map(b => `<td>${f(b)}</td>`).join('')}</tr>`;
-  return `<h4>갈래 나란히 보기</h4><div class="cmp-wrap"><table class="rec cmp"><tr><th></th>${mine.map(b => `<th>${b.branch === 1 ? '본래 세계' : `갈래 #${b.branch}`}${b.branch === P.W.branch ? ' (지금)' : ''}</th>`).join('')}</tr>
+  return `<h4>갈래 나란히 보기</h4><div class="cmp-wrap"><table class="rec cmp"><tr><th></th>${mine.map(b => `<th>${b.branch === 1 ? '본래 세계' : `갈래 #${b.branch}`}${b.branch === P.W.branch ? ' (지금)' : store.get(`pandora.br.${b.seed}:${b.branch}`) ? `<br><button class="btn sm" data-gobranch="${b.seed}:${b.branch}">이 갈래로 가기</button>` : ''}</th>`).join('')}</tr>
     ${row('갈라진 곳', b => b.from ? esc(b.from) : '-')}${row('지금 해', b => `${b.y}년`)}${row('인구', b => `${b.pop}명`)}${row('마을', b => `${b.vils}곳`)}${row('가장 앞선 시대', b => P.ERA_NAMES[P.ERAS[b.era]])}${row('전쟁', b => `${b.wars}번`)}${row('영웅', b => `${b.heroes}명`)}${row('내린 손길', b => `${b.divine}번`)}${row('무너진 문명', b => `${b.falls}번`)}${row('도전 과제', b => `${b.ach}/${P.ACH.length}`)}</table></div><p class="hint">같은 씨앗에서 갈라진 역사들입니다. 각 갈래는 마지막으로 저장된 때의 모습입니다.</p>`;
 }
 function bakMeta() { try { return JSON.parse(store.get('pandora.bakmeta') || '{}'); } catch { return {}; } }
@@ -5652,22 +5697,39 @@ function historyBook() {
   let h = `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>판도라 역사책 — 씨앗 ${W.seed}</title>
 <style>body{font:17px/1.8 Georgia,'Nanum Myeongjo',serif;max-width:720px;margin:40px auto;padding:0 20px;color:#2a2418;background:#f6f0e2}h1{font-size:34px;margin-bottom:0}h2{margin-top:2.2em;border-bottom:1px solid #c8b890;padding-bottom:4px}h3{margin:1.4em 0 .2em}.meta{color:#7a6a50}.y{color:#8a6a30;font-weight:bold;margin-right:.5em}p{margin:.4em 0}ul{padding-left:1.2em}</style>
 <h1>판도라 역사책</h1><p class="meta">씨앗 ${W.seed} · 세계력 1년부터 ${yr}년까지 · 지금 ${P.alive().length}명이 ${W.vils.filter(v => v.alive).length}곳에 살고 있다</p>`;
-  h += `<h2>차례</h2><ul>${chapters.map((c, i) => `<li>${i + 1}장. ${E(c.title)} (${c.from}–${c.to}년)</li>`).join('')}<li>영웅 열전</li><li>가문들</li><li>신앙과 사상</li></ul>`;
+  h += `<h2>차례</h2><ul>${chapters.map((c, i) => `<li>${i + 1}장. ${E(c.title)} (${c.from}–${c.to}년)</li>`).join('')}${(W.cycles || []).length ? '<li>문명의 흥망</li>' : ''}<li>영웅 열전</li>${(W.lines || []).length || W.line ? '<li>대를 이은 이야기</li>' : ''}<li>가문들</li><li>신앙과 사상</li>${(W.relics || []).length ? '<li>옛 물건과 박물관</li>' : ''}<li>기록</li></ul>`;
   chapters.forEach((c, i) => {
     const first = c.years[0], last = c.years[c.years.length - 1];
     h += `<h2>${i + 1}장. ${E(c.title)} <small class="meta">${c.from}–${c.to}년</small></h2>`;
     if (first && first.pop != null) h += `<p class="meta">${first.pop}명, 마을 ${first.vils}곳에서 시작해 ${last.pop}명, 마을 ${last.vils}곳이 되었다.</p>`;
     for (const y of c.years) { if (!y.evs.length && !y.name) continue; h += `<h3>${y.y}년${y.name ? ` 「${E(y.name)}」` : ''}</h3>${y.evs.map(t => `<p>${E(t)}</p>`).join('')}`; }
   });
+  if ((W.cycles || []).length) {
+    h += `<h2>문명의 흥망</h2>`;
+    for (const c of W.cycles) h += `<p><span class="y">${c.y}년</span>제${c.n}문명이 「${E(c.name)}」로 무너졌다. 그때 이 세계에는 ${c.peak}명이 살고 있었다. 살아남은 이들은 불과 도구와 농사만을 기억한 채 다시 시작했다.</p>`;
+    h += `<p>지금은 제${W.cycles.length + 1}문명이다.</p>`;
+  }
   h += `<h2>영웅 열전</h2>`;
   for (const hr of W.heroes || []) { const p = P.byId(hr.id), v = W.vils.find(x => x.id === hr.vil); h += `<h3>${E(hr.name)} <small class="meta">${v ? E(v.name) : ''} · ${P.yearOf(hr.d)}년에 떠남</small></h3><p>${E(p ? (p.story || P.lifeStory(p)) : '이야기는 전해지지 않는다.')}</p>`; }
   if (!(W.heroes || []).length) h += `<p>아직 영웅으로 기억되는 이는 없다.</p>`;
+  const lines = [...(W.lines || []), ...(W.line && !W.line.over ? [W.line] : [])];
+  if (lines.length) {
+    h += `<h2>대를 이은 이야기</h2>`;
+    for (const L of lines) { const names = L.ids.map(id => P.byId(id)).filter(Boolean); h += `<p>${names.map((p, i) => `${i ? `→ ${E((L.how || [])[i] || '')} ` : ''}${E(p.name)}`).join(' ')} <span class="meta">(${L.gen}대, ${Math.floor(((L.end ?? P.day()) - L.start) / P.DPY)}년${L.over ? '' : ', 이어지는 중'})</span></p>`; }
+  }
   h += `<h2>가문들</h2>`;
   for (const c of (W.clans || []).filter(c => c.fame >= 2 || c.leaders >= 2).sort((a, b) => b.fame - a.fame).slice(0, 12)) { const f = P.byId(c.founder); h += `<h3>${E(c.name)} 가문</h3><p>${P.yearOf(c.d)}년${f ? `, ${E(f.name)}에게서` : ''} 시작되었다. 이름 ${c.fame}, 지도자 ${c.leaders}명.${c.out ? ` ${P.yearOf(c.endD)}년에 대가 끊겼다.` : ` 지금 ${P.alive().filter(p => p.clan === c.id).length}명이 그 이름을 잇는다.`}</p>`; }
   h += `<h2>신앙과 사상</h2>`;
   for (const m of W.myths.filter(m => W.vils.some(v => v.alive && v.faith === m.id) || m.believers.length >= 2).slice(-12)) h += `<h3>'${E(m.name)}'</h3><p>${E(m.story)} 금기: ${E(m.taboo.text)}. 지금 ${W.vils.filter(v => v.alive && v.faith === m.id).length}곳이 섬긴다.</p>`;
   const ideas = {}; for (const v of W.vils) if (v.alive && v.idea) ideas[v.idea] = (ideas[v.idea] || 0) + 1;
   if (Object.keys(ideas).length) h += `<p>사상: ${Object.entries(ideas).map(([k, n]) => `${P.IDEAS[k].name} ${n}곳`).join(', ')}.</p>`;
+  if ((W.relics || []).length) {
+    h += `<h2>옛 물건과 박물관</h2>`;
+    const byV = {}; for (const r of W.relics) (byV[r.vil] = byV[r.vil] || []).push(r);
+    for (const [vid, rs] of Object.entries(byV)) { const v = W.vils.find(x => x.id === +vid); h += `<p><b>${v ? E(v.name) : '사라진 마을'}</b>${v && v.museum ? ` <span class="meta">(박물관, ${P.yearOf(v.museum)}년)</span>` : ''}: ${rs.map(r => `'${E(r.name)}' (옛 ${E(r.fromName)}, ${r.y}년)`).join(', ')}</p>`; }
+  }
+  const S = W.stats || {};
+  h += `<h2>기록</h2><ul>${S.peak ? `<li>가장 많았던 인구: ${S.peak.n}명 (${S.peak.y}년)</li>` : ''}${S.oldest ? `<li>가장 오래 산 사람: ${E(S.oldest.name)}, ${S.oldest.age}세 (${S.oldest.y}년)</li>` : ''}${S.mostKids ? `<li>아이를 가장 많이 둔 사람: ${E(S.mostKids.name)}, ${S.mostKids.n}명</li>` : ''}${Object.keys(S.causes || {}).length ? `<li>가장 많이 떠난 까닭: ${Object.entries(S.causes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${E(k)} ${n}명`).join(', ')}</li>` : ''}<li>전쟁 ${W.wars.length}번, 영웅 ${(W.heroes || []).length}명, 동상 ${W.blds.filter(b => b.type === 'statue').length}개</li></ul>`;
   const ach = W.ach || {}; const got = P.ACH.filter(a => ach[a[0]] != null);
   if (got.length) h += `<h2>이 세계가 이룬 것</h2><ul>${got.map(a => `<li>${ach[a[0]]}년 — ${E(a[1])}: ${E(a[2])}</li>`).join('')}</ul>`;
   h += `<p class="meta" style="margin-top:3em">PROJECT PANDORA에서 ${new Date().toLocaleDateString('ko-KR')}에 엮음.</p></html>`;
@@ -5983,7 +6045,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -6003,7 +6065,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }
   else if (a.dataset.ev) { openPanel('chron', +a.dataset.ev); }
   else if (a.dataset.line) { if (a.dataset.line === 'off') { P.setLine(-1); toast('대를 이어 보기를 그만두었습니다.'); } else { P.setLine(+a.dataset.line); sel = +a.dataset.line; cam.follow = true; cam.z = Math.max(cam.z, 3); toast('이 사람을 따라갑니다. 세상을 떠나면 자식에게, 없으면 손주·짝·형제·같은 가문에게 이야기가 이어집니다.'); } renderPanel(false); lineChip(); }
-  else if (a.id === 'line-btn') { const L = P.W.line; if (L && !L.over) { sel = L.id; cam.follow = true; cam.z = Math.max(cam.z, 3); openPanel('person', L.id); } }
+  else if (a.id === 'line-btn') { const L = P.W.line; if (L && L.over) openPanel('lines'); else if (L && !L.over) { sel = L.id; cam.follow = true; cam.z = Math.max(cam.z, 3); openPanel('person', L.id); } }
   else if (a.dataset.pf) { peopleF = peopleF === a.dataset.pf ? null : a.dataset.pf; renderPanel(true); }
   else if (a.id === 'big-toggle') { const on = !document.body.classList.contains('big'); document.body.classList.toggle('big', on); store.set('pandora.big', on ? '1' : '0'); renderPanel(false); }
   else if (a.dataset.follow) { const fp = P.byId(+a.dataset.follow); if (fp && !(cam.follow && sel === fp.id)) { centerOn(fp.x, fp.y); cam.z = Math.max(cam.z, 3); clampCam(); } const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
@@ -6014,6 +6076,8 @@ document.addEventListener('click', (e) => {
       // where the storyteller AI is available, it answers in the person's own words as well
       if (p.alive && aiReady()) aiRun('voice', p.id, null); if (p.alive) { p.say = { t: voiceOf(p).replace(/<[^>]+>/g, '').split('" ')[0].replace(/"/g, '').slice(0, 22), n: 90, d: 0 }; } } }
   else if (a.dataset.album) { openPanel('album'); }
+  else if (a.dataset.open) { openPanel(a.dataset.open); }
+  else if (a.dataset.gobranch) { const raw = store.get('pandora.br.' + a.dataset.gobranch); if (!raw) return; autosave(); try { P.load(unpack(raw)); afterLoad(); closePanel(); toast(`${P.W.branch === 1 ? '본래 세계' : '갈래 #' + P.W.branch}로 건너왔습니다. ${P.yearOf(P.day())}년입니다.`); } catch { toast('그 갈래를 열지 못했습니다.'); } }
   else if (a.id === 'mini-tog') { const on = !document.body.classList.contains('mini-on'); document.body.classList.toggle('mini-on', on); a.classList.toggle('on', on); MINI.day = -1; }
   else if (a.dataset.htab) { panelArg = a.dataset.htab; renderPanel(true); }
   else if (a.dataset.teller) { P.W.teller = a.dataset.teller; renderPanel(false); }

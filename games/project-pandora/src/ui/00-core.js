@@ -9,7 +9,7 @@ const view = $('#view'), ctx = view.getContext('2d');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // small settings live in localStorage; whole worlds live in IndexedDB, which has room for centuries of history.
 // Worlds are read into memory once at start-up so the rest of the game can keep asking for them synchronously.
-const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.') || k.startsWith('pandora.bak.');
+const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.') || k.startsWith('pandora.bak.') || k.startsWith('pandora.br.');
 const idb = { db: null, mem: new Map() };
 const idbReady = new Promise((done) => {
   let req; try { req = indexedDB.open('pandora', 1); } catch { return done(false); }
