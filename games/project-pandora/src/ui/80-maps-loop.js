@@ -82,7 +82,8 @@ function miniBase(sc) {
       for (let dy = 0; dy < sc; dy++) for (let dx = 0; dx < sc; dx++) { const j = ((y + dy) * mw * sc + x + dx) * 4; d[j] = n >> 16; d[j + 1] = (n >> 8) & 255; d[j + 2] = n & 255; d[j + 3] = 255; }
     }
     b.putImageData(img, 0, 0);
-    for (const r of W.ruins || []) { b.strokeStyle = '#b0a8a0'; b.lineWidth = 1.5; b.beginPath(); b.moveTo(r.x * sc - 3, r.y * sc - 3); b.lineTo(r.x * sc + 3, r.y * sc + 3); b.moveTo(r.x * sc + 3, r.y * sc - 3); b.lineTo(r.x * sc - 3, r.y * sc + 3); b.stroke(); }
+    if (W.seen) { b.fillStyle = '#2b2536'; for (let i = 0; i < W.seen.length; i++) if (!W.seen[i]) b.fillRect((i % mw) * sc, ((i / mw) | 0) * sc, sc, sc); }
+    for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * mw + r.x]) continue; b.strokeStyle = '#b0a8a0'; b.lineWidth = 1.5; b.beginPath(); b.moveTo(r.x * sc - 3, r.y * sc - 3); b.lineTo(r.x * sc + 3, r.y * sc + 3); b.moveTo(r.x * sc + 3, r.y * sc - 3); b.lineTo(r.x * sc - 3, r.y * sc + 3); b.stroke(); }
     for (const v of W.vils) if (v.alive) { const r = v.city ? 4 : 3; b.fillStyle = '#1a1420'; b.fillRect(v.x * sc - r, v.y * sc - r, r * 2 + 1, r * 2 + 1); b.fillStyle = v.color; b.fillRect(v.x * sc - r + 1, v.y * sc - r + 1, r * 2 - 1, r * 2 - 1); }
   }
   return MINI.base;

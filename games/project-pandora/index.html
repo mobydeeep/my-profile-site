@@ -200,7 +200,7 @@ body.doc #view{cursor:default}
     <blockquote>우리는 세계를 만들지만,<br>그 세계의 역사를 쓰지는 않는다.<br><span class="dim">단지 최초의 조건을 주고, 펼쳐지는 모든 것을 지켜볼 뿐.</span></blockquote>
     <div class="t-menu"><button class="big" id="t-continue" hidden>▶ 이어서 지켜보기</button><button class="big" id="t-new">▶ 새 세계 만들기</button></div><p id="t-msg" class="t-msg" role="alert" hidden></p><p id="t-load" class="t-msg" style="color:#aab2e0">저장된 세계를 찾는 중…</p>
     <div class="t-opts">이야기꾼 <button data-tel="calm">평온</button><button data-tel="classic" class="on">고전</button><button data-tel="chaos">혼돈</button> · 씨앗 <input id="t-seed" inputmode="numeric" aria-label="세계 씨앗"></div>
-    <div class="t-opts t-world"><label>땅 크기 <select id="t-size"><option value="small">작은 땅</option><option value="normal" selected>보통</option><option value="large">넓은 땅</option></select></label><label>땅 모양 <select id="t-shape"><option value="continent" selected>대륙</option><option value="islands">섬들</option><option value="desert">메마른 땅</option><option value="frozen">얼어붙은 땅</option></select></label><label>처음 사람 <select id="t-start"><option value="few">두 쌍</option><option value="normal" selected>세 쌍</option><option value="many">여섯 쌍</option></select></label></div>
+    <div class="t-opts t-world"><label>땅 크기 <select id="t-size"><option value="small">작은 땅</option><option value="normal" selected>보통 땅</option><option value="large">넓은 땅</option></select></label><label>땅 모양 <select id="t-shape"><option value="continent" selected>대륙</option><option value="islands">섬들</option><option value="desert">메마른 땅</option><option value="frozen">얼어붙은 땅</option></select></label><label><input type="checkbox" id="t-fog" checked> 탐험할수록 드러나는 땅</label><label>처음 사람 <select id="t-start"><option value="few">두 쌍</option><option value="normal" selected>세 쌍</option><option value="many">여섯 쌍</option></select></label></div>
     <p class="t-foot"><a href="../../w/pandora/">← MOBYDEEEP 작업물로</a></p>
   </div>
 </div>
@@ -410,7 +410,7 @@ function components() {
   PF.main = PF.size.indexOf(Math.max(...PF.size)); PF.comp = c; PF.compW = W; return c;
 }
 const onMain = (x, y) => { const c = components(); return c[idx(x, y)] === PF.main; };
-function findPath(sx, sy, tx, ty, maxN = 3500) {
+function findPath(sx, sy, tx, ty, maxN = Math.max(3500, MAP_W * MAP_H * .35)) {
   if (!passable(tx, ty)) {
     let best = null, bd = 1e9;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
@@ -546,6 +546,8 @@ function placeBuilding(type, x, y, v) {
 let bldMap = null, bldArr = null, bldN = -1, fires = [];
 function bldIdx() { if (bldArr !== W.blds || bldN !== W.blds.length) { bldMap = new Map(W.blds.map(b => [b.id, b])); bldArr = W.blds; bldN = W.blds.length; fires = W.blds.filter(b => b.type === 'fire'); } }
 const bldById = (id) => { bldIdx(); return bldMap.get(id); };
+// how far a place spreads: a camp stays tight, a town gets streets and room between its houses
+const townR = (v) => 5 + Math.min(12, Math.floor(Math.sqrt(members(v).length) * 1.3));
 function freeSpot(v, rMin, rMax, ok = () => true) {
   for (let tries = 0; tries < 80; tries++) {
     const r = RI(rMin, rMax), a = R() * Math.PI * 2;
@@ -563,7 +565,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 
 // ---------- world creation ----------
 // opts: size small | normal | large, shape continent | islands | desert | frozen, start few | normal | many
-const MAP_SIZES = { small: [84, 54], normal: [120, 76], large: [156, 98] };
+const MAP_SIZES = { small: [120, 76], normal: [180, 114], large: [240, 150] };
 function create(seed, teller = 'classic', opts = {}) {
   [MAP_W, MAP_H] = MAP_SIZES[opts.size] || MAP_SIZES.normal; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
@@ -571,7 +573,7 @@ function create(seed, teller = 'classic', opts = {}) {
     pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
     weather: '맑음', active: {}, calm: 0, extinct: false,
     animals: [], aid: 0, rumors: [], rid: 0, myths: [], mid: 0, places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [],
-    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal' }
+    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal', fog: opts.fog !== false }
   };
   W.climate.until = DPY * RI(12, 25);
   genTerrain();
@@ -589,6 +591,7 @@ function create(seed, teller = 'classic', opts = {}) {
   }
   const v = makeVillage(best[0], best[1], { food: 14 });
   addEvent('genesis', `세계가 깨어났다. ${v.name} 근처의 들판에 최초의 사람들이 모여들었다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  if (opts.fog !== false) { W.seen = new Array(MAP_W * MAP_H).fill(0); seenDay(); }
   const spawn = () => { for (let i = 0; i < 40; i++) { const x = v.x + RI(-3, 3), y = v.y + RI(-3, 3); if (passable(x, y)) return [x, y]; } return [v.x, v.y]; };
   const firsts = [];
   for (let c = 0; c < ({ few: 2, many: 6 }[(W.opts || {}).start] || 3); c++) {
@@ -1326,7 +1329,18 @@ function envDay() {
     if (n && !v.greenDay) { v.greenDay = true; const first = !W.greenFirst; W.greenFirst = true; addEvent('green', first ? `${v.name} 사람들이 세상에서 처음으로 '나무 심는 날'을 정했다. 아이들 손에 묘목이 하나씩 들렸다.` : `${v.name}도 나무 심는 날을 정했다.`, { imp: first ? 3 : 1, v: v.id, x: v.x, y: v.y }); }
   }
 }
+// ---------- what the people of this world have seen: the map starts as their small valley and opens as they walk ----------
+function reveal(x, y, r) {
+  if (!W.seen) return; const r2 = r * r;
+  for (let dy = -r; dy <= r; dy++) { const yy = y + dy; if (yy < 0 || yy >= MAP_H) continue; for (let dx = -r; dx <= r; dx++) { const xx = x + dx; if (xx < 0 || xx >= MAP_W || dx * dx + dy * dy > r2) continue; W.seen[yy * MAP_W + xx] = 1; } }
+}
+function seenDay() {
+  if (!W.seen) return;
+  for (const v of W.vils) if (v.alive) reveal(v.x, v.y, townR(v) + 6);
+  for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
+}
 function newDay() {
+  seenDay();
   tidyDay(); envDay(); heroDays();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -1587,7 +1601,7 @@ function villageDay(v) {
     if (f.home >= 0) continue;
     if (v.queue.some(q => q.family && q.family.includes(f.head.id))) continue;
     const house = has(v, 'wood');
-    const sp = freeSpot(v, 2, 6); if (!sp) continue;
+    const sp = freeSpot(v, 2, townR(v)) || freeSpot(v, 3, townR(v) + 3); if (!sp) continue;
     v.queue.push({ qid: ++W.bid * 1000, type: house ? 'house' : 'hut', x: sp[0], y: sp[1], wood: house ? 6 : 3, stone: 0, need: house ? 40 : 18, prog: 0, family: f.ids });
   }
   if (has(v, 'fire') && !W.blds.some(b => b.vil === v.id && b.type === 'fire') && !v.queue.some(q => q.type === 'fire')) {
@@ -3526,6 +3540,7 @@ function tick() {
   const sn = seasonOf(day()); TK.season = sn; TK.night = isNight();
   TK.cold = sn === 3 ? (W.active.harsh ? 1.4 : 1.2) * (W.climate.k === 'cold' ? 1.1 : 1) : 1;
   for (const p of alive()) if (p.alive) updPerson(p);
+  if (W.seen && W.tick % 12 === 0) for (const p of alive()) if (p.job === 'explore' || p.job === 'trade' || (p.act && p.act.type === 'explore')) reveal(p.x, p.y, 6);
   animalsTick();
   trainsTick();
   if (W.tick % 6 === 0) for (const v of W.vils) if (v.fest && W.tick >= v.fest.t1) endFest(v);
@@ -4831,6 +4846,17 @@ function draw(t) {
     ctx.strokeStyle = gr; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - L, cy - L * .45); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2 * dpr, cy - 2 * dpr, 4 * dpr, 4 * dpr);
   }
+  // the unknown: land nobody here has walked yet is an old map's blank, with a soft edge where knowledge ends
+  if (W.seen) {
+    const seen = W.seen, mw = P.MAP_W;
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      const i = y * mw + x; if (seen[i]) continue;
+      const sx = ox + x * S * k, sy = oy + y * S * k, sz = S * k + 1;
+      const edge = (x > 0 && seen[i - 1]) || (x < mw - 1 && seen[i + 1]) || (y > 0 && seen[i - mw]) || (y < P.MAP_H - 1 && seen[i + mw]);
+      ctx.fillStyle = edge ? 'rgba(46,40,58,.72)' : '#2b2536'; ctx.fillRect(sx, sy, sz, sz);
+      if (!edge && ((x * 7 + y * 13) % 29 === 0)) { ctx.fillStyle = 'rgba(120,104,140,.25)'; ctx.fillRect(sx + S * k * .3, sy + S * k * .45, S * k * .4, Math.max(1, k)); }
+    }
+  }
   // seasons in the air: petals in spring, leaves in autumn; puddles after rain; a brown dusk under smog
   if (cam.z >= 1.5 && (season === 0 || season === 2) && W.weather !== '폭풍') {
     const n = season === 0 ? 18 : 26;
@@ -4873,7 +4899,7 @@ function draw(t) {
   if (cam.z >= 2) {
     ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
     for (const pl of cam.z >= 3.5 ? W.places || [] : []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
-    for (const r of W.ruins || []) { if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
+    for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * P.MAP_W + r.x]) continue; if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
   for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
@@ -5663,10 +5689,10 @@ function afterLoad() {
   setTimeout(lineChip, 0);
   rebuildTerrain(); msgQ.length = 0; msgCur = null; sel = null; cam.follow = false;
   const v = P.W.vils.find(x => x.alive) || P.W.vils[0]; if (v) centerOn(v.x, v.y);
-  const last = P.W.events.slice(-1)[0]; if (last) { msgQ.push(last); }
+  const last = P.allEvents().filter(e => worldNews(e)).slice(-1)[0]; if (last) { msgQ.push(last); }   // on opening, the latest thing the whole world heard
   hud();
 }
-function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal') }; }
+function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
 function newWorld(seed, teller, opts) {
   P.create(seed, teller || 'classic', opts || worldOpts()); afterLoad();
   const v = P.W.vils[0]; centerOn(v.x, v.y);
@@ -6012,7 +6038,8 @@ function miniBase(sc) {
       for (let dy = 0; dy < sc; dy++) for (let dx = 0; dx < sc; dx++) { const j = ((y + dy) * mw * sc + x + dx) * 4; d[j] = n >> 16; d[j + 1] = (n >> 8) & 255; d[j + 2] = n & 255; d[j + 3] = 255; }
     }
     b.putImageData(img, 0, 0);
-    for (const r of W.ruins || []) { b.strokeStyle = '#b0a8a0'; b.lineWidth = 1.5; b.beginPath(); b.moveTo(r.x * sc - 3, r.y * sc - 3); b.lineTo(r.x * sc + 3, r.y * sc + 3); b.moveTo(r.x * sc + 3, r.y * sc - 3); b.lineTo(r.x * sc - 3, r.y * sc + 3); b.stroke(); }
+    if (W.seen) { b.fillStyle = '#2b2536'; for (let i = 0; i < W.seen.length; i++) if (!W.seen[i]) b.fillRect((i % mw) * sc, ((i / mw) | 0) * sc, sc, sc); }
+    for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * mw + r.x]) continue; b.strokeStyle = '#b0a8a0'; b.lineWidth = 1.5; b.beginPath(); b.moveTo(r.x * sc - 3, r.y * sc - 3); b.lineTo(r.x * sc + 3, r.y * sc + 3); b.moveTo(r.x * sc + 3, r.y * sc - 3); b.lineTo(r.x * sc - 3, r.y * sc + 3); b.stroke(); }
     for (const v of W.vils) if (v.alive) { const r = v.city ? 4 : 3; b.fillStyle = '#1a1420'; b.fillRect(v.x * sc - r, v.y * sc - r, r * 2 + 1, r * 2 + 1); b.fillStyle = v.color; b.fillRect(v.x * sc - r + 1, v.y * sc - r + 1, r * 2 - 1, r * 2 - 1); }
   }
   return MINI.base;

@@ -201,7 +201,7 @@ function components() {
   PF.main = PF.size.indexOf(Math.max(...PF.size)); PF.comp = c; PF.compW = W; return c;
 }
 const onMain = (x, y) => { const c = components(); return c[idx(x, y)] === PF.main; };
-function findPath(sx, sy, tx, ty, maxN = 3500) {
+function findPath(sx, sy, tx, ty, maxN = Math.max(3500, MAP_W * MAP_H * .35)) {
   if (!passable(tx, ty)) {
     let best = null, bd = 1e9;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
@@ -337,6 +337,8 @@ function placeBuilding(type, x, y, v) {
 let bldMap = null, bldArr = null, bldN = -1, fires = [];
 function bldIdx() { if (bldArr !== W.blds || bldN !== W.blds.length) { bldMap = new Map(W.blds.map(b => [b.id, b])); bldArr = W.blds; bldN = W.blds.length; fires = W.blds.filter(b => b.type === 'fire'); } }
 const bldById = (id) => { bldIdx(); return bldMap.get(id); };
+// how far a place spreads: a camp stays tight, a town gets streets and room between its houses
+const townR = (v) => 5 + Math.min(12, Math.floor(Math.sqrt(members(v).length) * 1.3));
 function freeSpot(v, rMin, rMax, ok = () => true) {
   for (let tries = 0; tries < 80; tries++) {
     const r = RI(rMin, rMax), a = R() * Math.PI * 2;
@@ -354,7 +356,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 
 // ---------- world creation ----------
 // opts: size small | normal | large, shape continent | islands | desert | frozen, start few | normal | many
-const MAP_SIZES = { small: [84, 54], normal: [120, 76], large: [156, 98] };
+const MAP_SIZES = { small: [120, 76], normal: [180, 114], large: [240, 150] };
 function create(seed, teller = 'classic', opts = {}) {
   [MAP_W, MAP_H] = MAP_SIZES[opts.size] || MAP_SIZES.normal; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
@@ -362,7 +364,7 @@ function create(seed, teller = 'classic', opts = {}) {
     pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
     weather: '맑음', active: {}, calm: 0, extinct: false,
     animals: [], aid: 0, rumors: [], rid: 0, myths: [], mid: 0, places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [],
-    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal' }
+    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal', fog: opts.fog !== false }
   };
   W.climate.until = DPY * RI(12, 25);
   genTerrain();
@@ -380,6 +382,7 @@ function create(seed, teller = 'classic', opts = {}) {
   }
   const v = makeVillage(best[0], best[1], { food: 14 });
   addEvent('genesis', `세계가 깨어났다. ${v.name} 근처의 들판에 최초의 사람들이 모여들었다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  if (opts.fog !== false) { W.seen = new Array(MAP_W * MAP_H).fill(0); seenDay(); }
   const spawn = () => { for (let i = 0; i < 40; i++) { const x = v.x + RI(-3, 3), y = v.y + RI(-3, 3); if (passable(x, y)) return [x, y]; } return [v.x, v.y]; };
   const firsts = [];
   for (let c = 0; c < ({ few: 2, many: 6 }[(W.opts || {}).start] || 3); c++) {
@@ -1117,7 +1120,18 @@ function envDay() {
     if (n && !v.greenDay) { v.greenDay = true; const first = !W.greenFirst; W.greenFirst = true; addEvent('green', first ? `${v.name} 사람들이 세상에서 처음으로 '나무 심는 날'을 정했다. 아이들 손에 묘목이 하나씩 들렸다.` : `${v.name}도 나무 심는 날을 정했다.`, { imp: first ? 3 : 1, v: v.id, x: v.x, y: v.y }); }
   }
 }
+// ---------- what the people of this world have seen: the map starts as their small valley and opens as they walk ----------
+function reveal(x, y, r) {
+  if (!W.seen) return; const r2 = r * r;
+  for (let dy = -r; dy <= r; dy++) { const yy = y + dy; if (yy < 0 || yy >= MAP_H) continue; for (let dx = -r; dx <= r; dx++) { const xx = x + dx; if (xx < 0 || xx >= MAP_W || dx * dx + dy * dy > r2) continue; W.seen[yy * MAP_W + xx] = 1; } }
+}
+function seenDay() {
+  if (!W.seen) return;
+  for (const v of W.vils) if (v.alive) reveal(v.x, v.y, townR(v) + 6);
+  for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
+}
 function newDay() {
+  seenDay();
   tidyDay(); envDay(); heroDays();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -1378,7 +1392,7 @@ function villageDay(v) {
     if (f.home >= 0) continue;
     if (v.queue.some(q => q.family && q.family.includes(f.head.id))) continue;
     const house = has(v, 'wood');
-    const sp = freeSpot(v, 2, 6); if (!sp) continue;
+    const sp = freeSpot(v, 2, townR(v)) || freeSpot(v, 3, townR(v) + 3); if (!sp) continue;
     v.queue.push({ qid: ++W.bid * 1000, type: house ? 'house' : 'hut', x: sp[0], y: sp[1], wood: house ? 6 : 3, stone: 0, need: house ? 40 : 18, prog: 0, family: f.ids });
   }
   if (has(v, 'fire') && !W.blds.some(b => b.vil === v.id && b.type === 'fire') && !v.queue.some(q => q.type === 'fire')) {
@@ -3317,6 +3331,7 @@ function tick() {
   const sn = seasonOf(day()); TK.season = sn; TK.night = isNight();
   TK.cold = sn === 3 ? (W.active.harsh ? 1.4 : 1.2) * (W.climate.k === 'cold' ? 1.1 : 1) : 1;
   for (const p of alive()) if (p.alive) updPerson(p);
+  if (W.seen && W.tick % 12 === 0) for (const p of alive()) if (p.job === 'explore' || p.job === 'trade' || (p.act && p.act.type === 'explore')) reveal(p.x, p.y, 6);
   animalsTick();
   trainsTick();
   if (W.tick % 6 === 0) for (const v of W.vils) if (v.fest && W.tick >= v.fest.t1) endFest(v);

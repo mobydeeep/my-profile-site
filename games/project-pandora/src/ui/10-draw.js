@@ -137,6 +137,17 @@ function draw(t) {
     ctx.strokeStyle = gr; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - L, cy - L * .45); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 2 * dpr, cy - 2 * dpr, 4 * dpr, 4 * dpr);
   }
+  // the unknown: land nobody here has walked yet is an old map's blank, with a soft edge where knowledge ends
+  if (W.seen) {
+    const seen = W.seen, mw = P.MAP_W;
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+      const i = y * mw + x; if (seen[i]) continue;
+      const sx = ox + x * S * k, sy = oy + y * S * k, sz = S * k + 1;
+      const edge = (x > 0 && seen[i - 1]) || (x < mw - 1 && seen[i + 1]) || (y > 0 && seen[i - mw]) || (y < P.MAP_H - 1 && seen[i + mw]);
+      ctx.fillStyle = edge ? 'rgba(46,40,58,.72)' : '#2b2536'; ctx.fillRect(sx, sy, sz, sz);
+      if (!edge && ((x * 7 + y * 13) % 29 === 0)) { ctx.fillStyle = 'rgba(120,104,140,.25)'; ctx.fillRect(sx + S * k * .3, sy + S * k * .45, S * k * .4, Math.max(1, k)); }
+    }
+  }
   // seasons in the air: petals in spring, leaves in autumn; puddles after rain; a brown dusk under smog
   if (cam.z >= 1.5 && (season === 0 || season === 2) && W.weather !== '폭풍') {
     const n = season === 0 ? 18 : 26;
@@ -179,7 +190,7 @@ function draw(t) {
   if (cam.z >= 2) {
     ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
     for (const pl of cam.z >= 3.5 ? W.places || [] : []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
-    for (const r of W.ruins || []) { if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
+    for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * P.MAP_W + r.x]) continue; if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
   for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
