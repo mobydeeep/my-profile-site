@@ -28,7 +28,7 @@ function clanTree(c) {
   return `<div class="clan-tree"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(c.name)} 가문 족보">${svg}</svg></div><p class="hint">파란 점은 살아 있는 사람, 금빛은 영웅, 흰 테는 지금의 지도자입니다.${M.length > N.length ? ` 사람이 많아 살아 있는 줄기와 이름난 사람의 줄기만 그렸습니다(${N.length}/${M.length}명).` : ''}</p>`;
 }
 // ---------- a life on one line: birth to now (or the end), with its turning points ----------
-const LIFE_MARK = [[/태어/, '#9ae0ff', '●'], [/(혼인|함께하기로|짝)/, '#ff8ab0', '♥'], [/(아이|낳)/, '#ffd0a0', '◆'], [/지도자/, '#ffd76a', '♛'], [/(별명|이름났)/, '#ffd76a', '★'], [/(발견|발명|찾아냄)/, '#e8f070', '✦'], [/(싸워|물리침|쓰러뜨림|전쟁|습격|결투|흉터)/, '#ff6a5a', '⚔'], [/(떠나|정착|옮겨)/, '#8ad0ff', '➜'], [/(앓|병)/, '#a0d070', '+']];
+const LIFE_MARK = [[/태어/, '#9ae0ff', '●'], [/(혼인|함께하기로|짝)/, '#ff8ab0', '♥'], [/(아이|낳)/, '#ffd0a0', '◆'], [P.LEADER_RE, '#ffd76a', '♛'], [/(별명|이름났)/, '#ffd76a', '★'], [/(발견|발명|찾아냄)/, '#e8f070', '✦'], [/(싸워|물리침|쓰러뜨림|전쟁|습격|결투|흉터)/, '#ff6a5a', '⚔'], [/(떠나|정착|옮겨)/, '#8ad0ff', '➜'], [/(앓|병)/, '#a0d070', '+']];
 function lifeLine(p) {
   const end = p.alive ? P.day() : p.died, start = p.born, span = Math.max(1, end - start), W0 = 300, H0 = 46;
   let svg = `<line x1="8" y1="24" x2="${W0 - 8}" y2="24" stroke="#5a6290" stroke-width="3" stroke-linecap="round"/>`;

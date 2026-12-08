@@ -207,7 +207,7 @@ function renderPanel(first) {
     html += `<div class="vil"><h3><i style="background:${v.color}"></i>${v.city ? '◆ ' : ''}${esc(v.name)}${v.city ? ' 시' : ''} <small>${P.ERA_NAMES[era]} 시대 · 세운 지 ${st.age}년</small></h3>
       ${v.alive ? '' : `<p class="bad">${v.merged ? `지금은 ${villageLink(v.merged)}의 한 동네` : '사라진 마을'}</p>`}
       ${(() => { const m = v.faith >= 0 && W.myths.find(x => x.id === v.faith); return m || v.idea ? `<p>${m ? `믿음 <a href="#" data-faith="${m.id}">'${esc(m.name)}'</a>` : ''}${m && v.idea ? ' · ' : ''}${v.idea ? `사상 <b>${P.IDEAS[v.idea].name}</b>` : ''}</p>` : ''; })()}
-      <p>지도자 ${v.leader >= 0 ? personLink(v.leader) : '없음'} · 주민 ${st.pop}명 (어른 ${st.adults} · 아이 ${st.kids} · 노인 ${st.elders}) · 집 ${st.houses}채</p>
+      <p>${P.GOV_NAME[v.gov || 'chief']} · ${P.leaderTitle(v)} ${v.leader >= 0 ? personLink(v.leader) : '없음'} · 주민 ${st.pop}명 (어른 ${st.adults} · 아이 ${st.kids} · 노인 ${st.elders}) · 집 ${st.houses}채</p>
       ${bar('살림', st.mood, '#8ad04a')}
       <p>곡식 ${st.food} · 나무 ${st.wood} · 돌 ${st.stone}${v.famine ? ' · <span class="bad">기근</span>' : ''}</p>
       <h4>하는 일</h4><div class="jobs">${Object.entries(st.jobs).filter(([k]) => k !== 'child' && k !== 'elder').sort((a, b) => b[1] - a[1]).map(([k, n]) => bar(P.JOBS[k] || k, n / Math.max(1, st.adults) * 100, '#4ab0e0').replace(/<em>\d+<\/em>/, `<em>${n}명</em>`)).join('')}</div>
@@ -249,7 +249,7 @@ function renderPanel(first) {
       html += `<h4>${root ? esc(root.name) : '어느 사람'}에서 시작된 이야기 <small>${L.gen}대 · ${yrs}년${L.over ? '' : ' · 이어지는 중'}</small></h4><ol class="line-story">`;
       L.ids.forEach((id, i) => {
         const p = P.byId(id); if (!p) { html += `<li><span class="dim">(기록에서 지워진 사람)</span></li>`; return; }
-        const big = p.life.filter(l => /혼인|함께하기로|아이|지도자|별명|발견|영웅|되고 싶어|축복|옮겨 감|단짝/.test(l.text)).slice(0, 3).map(l => esc(l.text)).join(' · ');
+        const big = p.life.filter(l => /혼인|함께하기로|아이|지도자|됨$|별명|발견|영웅|되고 싶어|축복|옮겨 감|단짝/.test(l.text)).slice(0, 3).map(l => esc(l.text)).join(' · ');
         html += `<li><a href="#" data-person="${p.id}" class="ph-row">${portrait(p, 2)}</a><div><b>${personLink(p.id)}</b> <small class="dim">${(L.how || [])[i] || (i ? '' : '처음')} · ${P.yearOf(p.born)}년${p.alive ? '~' : `–${P.yearOf(p.died)}년`}</small><p class="dim">${big || '조용히 살았다.'}</p></div></li>`;
       });
       html += `</ol>`;
@@ -264,7 +264,7 @@ function renderPanel(first) {
     const now = P.yearOf(P.day()), recent = (W.heroes || []).filter(h => now - P.yearOf(h.d) <= 100), legend = (W.heroes || []).filter(h => now - P.yearOf(h.d) > 100);
     html += sec('영웅 (지난 100년)', recent.slice(-20).map(h => card(h.id, `${P.yearOf(h.d)}년에 떠남`)));
     if (legend.length) html += `<p class="dim">전설 속 영웅 ${legend.length}명: ${legend.slice(-15).map(h => esc(h.name)).join(', ')}${legend.length > 15 ? ' …' : ''}</p>`;
-    html += sec('지금의 지도자', W.vils.filter(v => v.alive && v.leader >= 0).slice(0, 24).map(v => card(v.leader, esc(v.name))));
+    html += sec('지금의 지도자', W.vils.filter(v => v.alive && v.leader >= 0).slice(0, 24).map(v => card(v.leader, esc(v.name + ' ' + P.leaderTitle(v)))));
     html += sec('가문을 연 사람', (W.clans || []).filter(c => c.founder >= 0 && (c.fame >= 2 || c.leaders >= 2)).sort((a, b) => b.fame - a.fame).slice(0, 18).map(c => card(c.founder, `${esc(c.name)} 가문`)));
     html += sec('별명으로 불린 사람', P.alive().filter(p => p.nick).slice(0, 18).map(p => card(p.id, `'${esc(p.nick)}'`)));
     if (html.indexOf('class="album"') < 0) html += '<p class="dim">아직 앨범에 담을 만한 사람이 없습니다.</p>';
@@ -352,7 +352,7 @@ function renderPanel(first) {
       const lord = v.lord >= 0 && W.vils.find(o => o.id === v.lord);
       const eth = P.ethosWords(v);
       html += `<div class="vil"><h3><i style="background:${v.color}"></i>${villageLink(v.id)} <small>${P.dateStr(v.founded).replace('세계력 ', '')} 세움</small></h3>
-        <p>주민 ${P.members(v).length} · 지도자 ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}${v.dogs ? ' · 개를 기름' : ''}</p>
+        <p>주민 ${P.members(v).length} · ${P.leaderTitle(v)} ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}${v.dogs ? ' · 개를 기름' : ''}</p>
         <p>곡식 ${Math.floor(v.stock.food)} · 나무 ${Math.floor(v.stock.wood)} · 돌 ${Math.floor(v.stock.stone)}${v.spec ? ` · 특산 ${esc(v.spec)}` : ''}</p>
         ${eth.length ? `<p class="dim">기질: ${eth.join(', ')}</p>` : ''}
         ${myth ? `<p>믿음: <a href="#" data-faith="${myth.id}">'${esc(myth.name)}'</a> <span class="dim">— ${esc(myth.taboo.text)}</span></p>` : ''}
