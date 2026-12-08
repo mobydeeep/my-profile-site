@@ -17,16 +17,21 @@ for (const v of vs()) ok(P.leaderTitle(v) && P.leaderTitle(v) !== '지도자', `
 const v = big(), at = [v.x + 3, v.y + 3];
 const before = P.allEvents().length;
 for (const k of ['smite', 'storm', 'plague', 'discord', 'meteor', 'golden']) {
-  W.miracle = {}; const can = P.miracleCan(k, null, [v.x + 14, v.y + 2]);
+  W.miracle = {}; W.grace = 100; const can = P.miracleCan(k, null, [v.x + 14, v.y + 2]);
   if (can) ok(P.miracle(k, null, [v.x + 14, v.y + 2]) === true, `miracle ${k} runs`);
 }
 ok(P.allEvents().length > before, 'miracles leave events');
-W.miracle = {};
+W.miracle = {}; W.grace = 100;
 if (P.miracleCan('wisdom', null, at)) { const n = v.tech.length; P.miracle('wisdom', null, at); ok(v.tech.length === n + 1, 'wisdom teaches one thing'); }
 // raising the dead: kill one, bring them back
-{ const p = P.members(v).find(q => P.ageOf(q) > 20); if (p) { p.health = -1; years(0.05); if (!p.alive) { W.miracle = {}; ok(P.reviveWho(p.id) === p, 'the fallen can be found'); ok(P.miracle('revive', p.id, null) === true && p.alive, 'revive brings them back'); } } }
+{ const p = P.members(v).find(q => P.ageOf(q) > 20); if (p) { p.health = -1; years(0.05); if (!p.alive) { W.miracle = {}; W.grace = 100; ok(P.reviveWho(p.id) === p, 'the fallen can be found'); ok(P.miracle('revive', p.id, null) === true && p.alive, 'revive brings them back'); } } }
 years(1.2);
 ok(P.allEvents().some(e => e.type === 'price'), 'prices come due');
+// ---- grace: powers cost faith, and a poor god cannot cast
+W.miracle = {}; W.grace = 5; ok(P.miracle('storm', null, null) === false, 'not enough grace, no storm');
+W.grace = 50; ok(P.miracle('storm', null, null) === true && Math.abs(P.graceOf() - (50 - P.GRACE_COST.storm)) < .01, 'a storm costs its grace');
+// a prayer answered gives grace back
+{ const pv = big(); W.prayer = { v: pv.id, k: 'heal', who: -1, d: P.day(), until: P.day() + 99 }; W.miracle = {}; W.grace = 50; P.miracle('heal', null, null); ok(!W.prayer && P.graceOf() > 50 - P.GRACE_COST.heal, 'an answered prayer gives grace back'); }
 
 // ---- direct orders
 {

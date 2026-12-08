@@ -44,7 +44,7 @@ function lineChip() {
   const p = P.byId(L.id); b.hidden = !p; if (p) b.textContent = `☍ ${L.gen}대째 · ${p.name}`;
 }
 // what the whole world hears about, and what only reaches you when you are looking at those people
-const WORLD_NEWS = new Set(['war', 'gov', 'battle', 'peace', 'pact', 'era', 'chapter', 'collapse', 'omen', 'plague', 'famine', 'drought', 'flood', 'quake', 'volcano', 'meteor', 'fleet', 'blackfever', 'eclipse', 'comet',
+const WORLD_NEWS = new Set(['war', 'gov', 'prayer', 'battle', 'peace', 'pact', 'era', 'chapter', 'collapse', 'omen', 'plague', 'famine', 'drought', 'flood', 'quake', 'volcano', 'meteor', 'fleet', 'blackfever', 'eclipse', 'comet',
   'found', 'city', 'rail', 'myth', 'idea', 'tech', 'coup', 'annex', 'exile', 'raid', 'hero', 'miracle', 'price', 'ach', 'extinct', 'migrate', 'fall', 'smog', 'green', 'forest', 'prophecy', 'harsh', 'climate', 'museum']);
 const PERSONAL = new Set(['affair', 'knight', 'teacher', 'mad', 'wolf', 'bear', 'migrate', 'heart', 'marry', 'birth', 'death', 'dream', 'absence', 'tree', 'rite', 'fest', 'wanderer', 'clan', 'herd', 'place', 'build', 'diary', 'grief', 'duel', 'nick', 'life', 'line', 'trade', 'ruin', 'faith', 'schism', 'spread', 'bounty', 'leader', 'discover']);
 function worldNews(e) {

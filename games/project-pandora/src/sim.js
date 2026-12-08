@@ -1455,7 +1455,7 @@ function seenDay() {
 }
 function newDay() {
   seenDay();
-  tidyDay(); envDay(); heroDays();
+  tidyDay(); envDay(); heroDays(); graceDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
   const d = day(), s = seasonOf(d);
@@ -3160,9 +3160,11 @@ function miracleCan(k, target, at) {
 
 const nearVil = (at) => at ? W.vils.filter(v => v.alive).sort((a, b) => dist(a.x, a.y, at[0], at[1]) - dist(b.x, b.y, at[0], at[1]))[0] : null;
 function nextTechOf(v) { return Object.keys(TECH).find(k => !has(v, k) && (!PRE[k] || PRE[k].every(t => has(v, t)))); }
+// the dead may be raised once, not from old age, and not long after
+const okRevive = (p) => !p.alive && !p.packed && !p.revived && p.vil >= 0 && ageOf(p) >= 8 && !['실종', '노환'].includes(p.cause);
 function reviveWho(target) {
-  const t = target != null && byId(target); if (t && !t.alive && !t.packed && t.vil >= 0) return t;
-  return W.people.filter(p => !p.alive && !p.packed && day() - p.died < DPY * 2 && ageOf(p) >= 8 && p.cause !== '실종').sort((a, b) => b.died - a.died)[0] || null;
+  const t = target != null && byId(target); if (t && okRevive(t) && day() - t.died < DPY * 3) return t;
+  return W.people.filter(p => okRevive(p) && day() - p.died < DPY).sort((a, b) => b.died - a.died)[0] || null;
 }
 // the new powers: lightning, wisdom, a raising, a golden year, plague, storm, discord, a falling star
 function miracle2(k, target, at) {
@@ -3193,7 +3195,7 @@ function miracle2(k, target, at) {
   if (k === 'revive') {
     const p = reviveWho(target); if (!p) return false;
     let v = W.vils.find(o => o.id === p.vil && o.alive) || nearVil([p.x, p.y]); if (!v) return false;
-    p.alive = true; p.vil = v.id; p.health = 60; p.hunger = 80; p.energy = 80; p.sick = 0; p.cause = ''; p.act = null; p.path = null; p.home = -1; p.died = 0;
+    p.alive = true; p.revived = true; p.vil = v.id; p.health = 60; p.hunger = 80; p.energy = 80; p.sick = 0; p.cause = ''; p.act = null; p.path = null; p.home = -1; p.died = 0;
     if (!inb(p.x, p.y) || !passable(p.x, p.y)) { p.x = v.x; p.y = v.y; } p.fx = p.x; p.fy = p.y;
     bump(); giveNick(p, '돌아온 자'); life(p, '죽음에서 되살아남'); remember(p, '어둠 속에서 누군가 내 이름을 불렀다', 3); emote(p, '!', 80);
     for (const q of members(v)) if (q !== p) { remember(q, `죽었던 ${이가(p.name)} 걸어서 돌아왔다`, 3); addAff(q, p, q.traits.faithful > .5 ? 20 : -15); }
@@ -3202,7 +3204,7 @@ function miracle2(k, target, at) {
   }
   if (k === 'golden') {
     W.active.bounty = { id: W.eid, until: d + DPY }; W.active.golden = { until: d + DPY };
-    for (const w of W.wars) if (!w.over) w.over = true;
+    for (const w of W.wars) if (!w.over && R() < .5) w.over = true;   // half the wars tire out in the plenty
     for (const v of W.vils) if (v.alive) { v.stock.food += 30 + members(v).length; v.famine = 0; }
     for (const p of alive()) { p.health = Math.max(p.health, 80); p.social = 100; }
     addEvent('miracle', '하늘이 열렸다. 들판은 넘치고 싸움은 그쳤으며, 사람들은 이 해를 오래도록 황금의 해라 불렀다.', { imp: 3 });
@@ -3242,12 +3244,67 @@ function miracle2(k, target, at) {
   }
   return false;
 }
+// ---------- grace: what the god has to spend, gathered from people's faith; and the prayers that ask for it ----------
+const GRACE_COST = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wanderer: 8, dream: 4, prophecy: 12, land: 6, grove: 6, fill: 6, bridge: 10,
+  smite: 8, plague: 20, storm: 15, discord: 15, wisdom: 30, revive: 40, golden: 60, meteor: 25 };
+const GRACE_MAX = 100;
+const graceOf = () => W.grace == null ? (W.grace = 50) : W.grace;
+function graceDay() {
+  const faithful = alive().reduce((n, p) => n + (p.traits.faithful > .6 ? 1 : 0), 0);
+  const holy = W.blds.reduce((n, b) => n + (b.type === 'shrine' || b.type === 'temple' ? 1 : 0), 0);
+  W.grace = Math.min(GRACE_MAX, graceOf() + Math.min(2.5, .4 + faithful / 60 + holy * .05));
+  prayerDay();
+}
+// a town in trouble lifts its hands: drought, sickness, war, hunger, a childless couple
+const PRAYERS = {
+  rain: ['비를 내려 주소서', ['rain']], heal: ['병을 거두어 주소서', ['heal']], peace: ['싸움을 멈추게 해 주소서', ['calm', 'vpeace']],
+  food: ['굶주림을 거두어 주소서', ['rain', 'bounty', 'golden']], child: ['아이를 점지해 주소서', ['bless']],
+};
+function prayerDay() {
+  const d = day(), pr = W.prayer;
+  if (pr && d > pr.until) {   // unheard
+    const v = W.vils.find(o => o.id === pr.v);
+    if (v && v.alive) { for (const p of members(v)) p.traits.faithful = Math.max(0, p.traits.faithful - .06); addEvent('prayer', `${v.name}의 기도에 하늘은 끝내 답하지 않았다. 사람들의 믿음이 흔들렸다.`, { imp: 2, v: v.id, x: v.x, y: v.y }); }
+    W.prayer = null; return;
+  }
+  if (pr || R() > .12) return;
+  const vs = W.vils.filter(v => v.alive && members(v).length >= 6 && v.faith >= 0);
+  const need = [];
+  for (const v of vs) {
+    const m = members(v);
+    if (W.active.drought) need.push([v, 'rain']);
+    if (m.filter(p => p.sick > 0).length >= Math.max(3, m.length * .2)) need.push([v, 'heal']);
+    if ((W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id))) need.push([v, 'peace']);
+    if (v.famine || perCap(v) < 1) need.push([v, 'food']);
+    const cp = m.find(p => p.partner >= 0 && !p.kids.length && ageOf(p) > 25 && ageOf(p) < 40 && p.traits.faithful > .5);
+    if (cp && R() < .3) need.push([v, 'child', cp.id]);
+  }
+  if (!need.length) return;
+  const [v, k, who] = pick(need), pp = who != null ? byId(who) : members(v).sort((a, b) => b.traits.faithful - a.traits.faithful)[0];
+  W.prayer = { v: v.id, k, who: pp ? pp.id : -1, d, until: d + DPS * 2 };
+  addEvent('prayer', `${v.name} 사람들이 제단 앞에 모여 빌었다. "${PRAYERS[k][0]}." ${pp ? `가장 앞에 ${이가(pp.name)} 엎드려 있었다.` : ''}`, { imp: 2, who: pp ? [pp.id] : [], v: v.id, x: v.x, y: v.y });
+}
+function answerPrayer(k, target, at) {
+  const pr = W.prayer; if (!pr) return;
+  const v = W.vils.find(o => o.id === pr.v); if (!v) { W.prayer = null; return; }
+  const fits = PRAYERS[pr.k][1].includes(k) && (k !== 'bless' || target === pr.who) && (!at || !['heal'].includes(k) || dist(at[0], at[1], v.x, v.y) < 30);
+  if (!fits) return;
+  W.prayer = null; W.grace = Math.min(GRACE_MAX, graceOf() + 15); W.answered = (W.answered || 0) + 1;
+  for (const p of members(v)) { p.traits.faithful = Math.min(1, p.traits.faithful + .08); if (R() < .3) remember(p, '우리의 기도가 하늘에 닿았다', 2); }
+  addEvent('prayer', `${v.name}의 기도가 이루어졌다. 사람들은 하늘을 우러러 감사의 노래를 불렀다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+}
 function miracle(k, target, at) {
+  const c = GRACE_COST[k] || 0; if (graceOf() < c) return false;
+  const ok = miracleRaw(k, target, at);
+  if (ok !== false) { W.grace = graceOf() - c; answerPrayer(k, target, at); }
+  return ok;
+}
+function miracleRaw(k, target, at) {
   // one gift for the land: fill the marsh if there is one in view, otherwise raise a wood
   if (k === 'land') {
     if (!miracleReady('land') || !miracleCan('land', target, at)) return false;
     const sub = shapeSpots('fill', at).length >= 3 ? 'fill' : 'grove'; W.miracle = W.miracle || {}; delete W.miracle[sub];
-    const ok = miracle(sub, target, at); if (ok !== false) W.miracle.land = day(); return ok;
+    const ok = miracleRaw(sub, target, at); if (ok !== false) W.miracle.land = day(); return ok;
   }
   if (!MIRACLES[k] || !miracleReady(k) || !miracleCan(k, target, at)) return false;
   const d = day(), ev0 = W.eid + 1;
@@ -3387,6 +3444,7 @@ function villageCommand(vid, kind, x, y) {
     const ws = W.wars.filter(w => !w.over && (w.a === v.id || w.b === v.id)); if (!ws.length) return false;
     W.truces = (W.truces || []).filter(t => t.until > d);
     for (const w of ws) { w.over = true; W.truces.push({ a: w.a, b: w.b, until: d + DPY * 8 }); }
+    answerPrayer('vpeace', null, null);
     addEvent('miracle', `하늘이 ${v.name}의 싸움을 멈추게 했다. 양쪽 병사들이 동시에 창을 내려놓았다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
   } else return false;
   W.vcmd[v.id + kind] = d; return true;
@@ -3967,7 +4025,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, reviveWho, ORDER_JOBS, orderJobs, findPath, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

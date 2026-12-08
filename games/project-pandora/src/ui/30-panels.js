@@ -158,7 +158,7 @@ function renderPanel(first) {
       if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
       html += `<h4>신의 손 <small>이 사람을 움직입니다</small></h4><div class="cmds">
         <button class="btn" data-cmd="go">🎯 보낼 곳 고르기 (G)</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
-        <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${(W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd ? 'disabled' : ''}>축복하기</button><button class="btn" data-miracle="smite" data-on="1" ${(W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd ? 'disabled' : ''}>벼락 내리기</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
+        <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${((W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd) || P.graceOf() < P.GRACE_COST.bless ? 'disabled' : ''}>축복하기 ✦${P.GRACE_COST.bless}</button><button class="btn" data-miracle="smite" data-on="1" ${((W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd) || P.graceOf() < P.GRACE_COST.smite ? 'disabled' : ''}>벼락 내리기 ✦${P.GRACE_COST.smite}</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
         ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.orderJobs(p)].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
     } else {
       if (P.reviveWho(p.id) === p) html += `<p><button class="btn" data-miracle="revive">이 사람을 되살린다</button></p>`;
@@ -319,11 +319,14 @@ function renderPanel(first) {
     const htab = panelArg === 'goals' ? 'goals' : 'hand';
     html += `<div class="tabs"><button class="${htab === 'hand' ? 'on' : ''}" data-htab="hand">손길</button><button class="${htab === 'goals' ? 'on' : ''}" data-htab="goals">도전 과제 <small>${P.ACH.filter(a => (W.ach || {})[a[0]] != null).length}/${P.ACH.length}</small></button></div>`;
     if (htab === 'hand') {
-    html += `<p class="dim">세계는 스스로 굴러갑니다. 가끔 위에서 작은 손길을 보탤 수 있습니다. 손길은 '기적'으로 연대기에 남고, 다시 쓰려면 며칠을 기다려야 합니다.</p>
-      <p class="dim">하늘의 선물에는 대가가 따를 수 있습니다. 대가는 바로 오지 않고, 오지 않을 수도 있습니다.</p>
+    { const g = Math.floor(P.graceOf()), pr = W.prayer, pv = pr && W.vils.find(x => x.id === pr.v);
+      html += `<div class="grace"><b>믿음 ✦ ${g}</b> / ${P.GRACE_MAX}<div class="bar"><span style="width:${g}%"></span></div><small class="dim">믿는 사람이 많을수록, 사원이 많을수록 빨리 차오릅니다. 기도를 들어주면 15 더.</small></div>`;
+      if (pr && pv) html += `<div class="prayer"><b>🙏 ${esc(pv.name)}의 기도</b> — "${esc(P.PRAYERS[pr.k][0])}" <small class="dim">${Math.max(1, Math.ceil((pr.until - P.day()) / P.DPY * 4))}철 안에 답하지 않으면 믿음이 흔들립니다 · 들어줄 손길: ${P.PRAYERS[pr.k][1].map(k => k === 'vpeace' ? '마을 창의 \'싸움 멈추기\'' : P.MIRACLES[k] ? P.MIRACLES[k].name : '').filter(Boolean).join(', ')}</small> <button class="btn" data-vil="${pv.id}">그 마을 보기</button></div>`; }
+    html += `<p class="dim">손길마다 믿음(✦)이 들고, 다시 쓰려면 며칠을 기다려야 합니다. 선물에는 대가가 따를 수 있습니다. 바로 오지 않고, 오지 않을 수도 있습니다.</p>
       ${HAND_GROUPS.map(([gname, keys]) => `<h4>${gname}</h4><div class="hand">${keys.filter(k => P.MIRACLES[k] && !P.MIRACLES[k].hidden).map(k => { const m = P.MIRACLES[k];
         const can = m.at || k === 'bridge' ? null : P.miracleCan(k, sel, null), need = m.target && !can;
-        return `<div class="mir"><button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? ' <small>(사람을 먼저 고르세요)</small>' : m.at ? ' <small>🎯 지도에서 고름</small>' : ''}</button>${m.tip ? `<small class="dim">${m.tip}</small>` : ''}<small class="price">대가: ${m.price}</small></div>`; }).join('')}</div>`).join('')}
+        const cost = P.GRACE_COST[k] || 0, poor = P.graceOf() < cost;
+        return `<div class="mir"><button class="btn" data-miracle="${k}" ${ready(k) && !need && !poor ? '' : 'disabled'}>${m.name} <small class="cost">✦${cost}</small>${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : poor ? ' <small>(믿음이 모자라요)</small>' : need ? ' <small>(사람을 먼저 고르세요)</small>' : m.at ? ' <small>🎯 지도에서 고름</small>' : ''}</button>${m.tip ? `<small class="dim">${m.tip}</small>` : ''}<small class="price">대가: ${m.price}</small></div>`; }).join('')}</div>`).join('')}
       <p class="dim">꿈은 ${target && target.alive ? `지금 고른 ${esc(target.name)}에게` : '아무에게나'} 내립니다. 지금까지 내린 손길: ${W.divine || 0}번</p>`;
     const owed = (W.later || []).filter(l => l.k === 'price' && P.MIRACLES[l.m]);
     if (owed.length) html += `<h4>아직 치르지 않은 대가 <small>${owed.length}</small></h4>${owed.slice(0, 6).map(l => `<p class="dim">${esc(P.MIRACLES[l.m].name)} — ${l.d - P.day() <= 3 ? '곧' : `${Math.max(1, Math.round((l.d - P.day()) / P.DPY * 4))}철 안에`}찾아올 수 있음</p>`).join('')}`;
