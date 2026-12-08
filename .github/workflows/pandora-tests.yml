@@ -1,0 +1,41 @@
+# Checks Project Pandora whenever its files change: the built page matches its sources,
+# the simulation stays healthy, old saves still open, and every window works on desktop and phone.
+name: Pandora tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['games/project-pandora/**', '.github/workflows/pandora-tests.yml']
+  pull_request:
+    paths: ['games/project-pandora/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Built page matches its sources
+        run: |
+          cd games/project-pandora/src && python3 build.py
+          git diff --exit-code -- ../index.html || (echo "index.html is out of date: run python3 build.py in games/project-pandora/src" && exit 1)
+      - name: Simulation health (60 years)
+        run: node games/project-pandora/tests/check.js 60 7
+      - name: Old saves still open
+        run: node games/project-pandora/tests/compat.js
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Screens on desktop and phone
+        run: python3 games/project-pandora/tests/ui.py

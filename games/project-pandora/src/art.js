@@ -454,7 +454,7 @@ let packReady = false;
 const packLoad = PACK ? PandoraArt.load().then(() => { packReady = true; }) : Promise.resolve();
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const HAIR_MAP = { short: 'short', spiky: 'spiky', messy: 'messy', long: 'long', braid: 'long', bob: 'short', pony: 'bun' };
-const JOB_MAP = { healer: 'scholar', teacher: 'scholar', smith: 'crafter', farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader', factory: 'worker', rail: 'worker', office: 'merchant', engineer: 'scholar' };
+const JOB_MAP = { shepherd: 'farmer', healer: 'scholar', teacher: 'scholar', smith: 'crafter', farm: 'farmer', build: 'crafter', chop: 'worker', explore: 'explorer', hunt: 'explorer', trade: 'worker', lead: 'leader', factory: 'worker', rail: 'worker', office: 'merchant', engineer: 'scholar' };
 const eraCache = new Map();
 function eraOf(v, P) {
   if (!v) return 'stone';

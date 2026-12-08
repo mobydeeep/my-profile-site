@@ -58,20 +58,24 @@ const snd = { on: false, ac: null };
 function sndInit() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
   const ac = snd.ac = new AC(), master = snd.master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination);
+  // three volumes the listener can set: the world around (rain, wind, sea, towns), small sounds, and the morning tunes
+  const vol = vols(); for (const k of ['amb', 'fx', 'mel']) { snd[k] = ac.createGain(); snd[k].gain.value = vol[k]; snd[k].connect(master); }
   const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const loop = (freq, type) => { const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = ac.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(master); src.start(); return g; };
+  const loop = (freq, type) => { const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = ac.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(snd.amb); src.start(); return g; };
   snd.rain = loop(1500, 'lowpass'); snd.wind = loop(320, 'lowpass'); snd.sea = loop(500, 'lowpass');
   snd.hum = loop(140, 'lowpass');                                     // factories and traffic: a low city murmur
   // the far future hums a slow chord
-  snd.pad = ac.createGain(); snd.pad.gain.value = 0; snd.pad.connect(master);
+  snd.pad = ac.createGain(); snd.pad.gain.value = 0; snd.pad.connect(snd.mel);
   for (const f of [110, 164.8, 220, 277.2]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = .07 + Math.random() * .05; lg.gain.value = 1.5; l.connect(lg); lg.connect(o.frequency); o.connect(snd.pad); o.start(); l.start(); }
   snd.beat = 0; snd.dawn = -1; return true;
 }
-function tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
+function vols() { try { return { amb: .8, fx: .8, mel: .8, ...JSON.parse(store.get('pandora.vol') || '{}') }; } catch { return { amb: .8, fx: .8, mel: .8 }; } }
+function setVol(k, v) { const o = vols(); o[k] = v; store.set('pandora.vol', JSON.stringify(o)); if (snd[k]) snd[k].gain.value = v; }
+function tone(f0, f1, dur, vol, type = 'sine', delay = 0, bus) {
   const ac = snd.ac, t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  o.connect(g); g.connect(snd.master); o.start(t); o.stop(t + dur + .02);
+  o.connect(g); g.connect(bus || snd.fx || snd.master); o.start(t); o.stop(t + dur + .02);
 }
 // each age has its own voice: drums and bone flutes, bells and hammers, whistles and engines, horns, soft machines
 const PENTA = [0, 2, 4, 7, 9, 12, 14];
@@ -79,10 +83,10 @@ function eraVoice(e, notes, delay = 0) {
   const base = [220, 247, 262, 294, 330, 349][e] || 262;
   notes.forEach((n, i) => {
     const f = base * Math.pow(2, PENTA[n % PENTA.length] / 12), t = delay + i * (e <= 1 ? .32 : e === 2 ? .26 : .22);
-    if (e <= 1) { tone(f * 2, f * 2 * .98, .42, .035, 'sine', t); tone(f * 4, f * 4, .2, .006, 'sine', t); }          // bone flute
-    else if (e === 2) { tone(f, f * .995, .6, .05, 'triangle', t); tone(f * 2, f * 2, .25, .012, 'sine', t); }        // lute pluck
-    else if (e <= 4) { tone(f, f, .9, .045, 'sine', t); tone(f * 2, f * 2, .5, .015, 'sine', t); tone(f * 3, f * 3, .3, .006, 'sine', t); } // piano-ish
-    else { tone(f, f * 1.003, 1.2, .03, 'sawtooth', t); tone(f * 1.5, f * 1.5, 1.0, .015, 'sine', t + .05); }        // synth
+    if (e <= 1) { tone(f * 2, f * 2 * .98, .42, .035, 'sine', t, snd.mel); tone(f * 4, f * 4, .2, .006, 'sine', t, snd.mel); }          // bone flute
+    else if (e === 2) { tone(f, f * .995, .6, .05, 'triangle', t, snd.mel); tone(f * 2, f * 2, .25, .012, 'sine', t, snd.mel); }        // lute pluck
+    else if (e <= 4) { tone(f, f, .9, .045, 'sine', t, snd.mel); tone(f * 2, f * 2, .5, .015, 'sine', t, snd.mel); tone(f * 3, f * 3, .3, .006, 'sine', t, snd.mel); } // piano-ish
+    else { tone(f, f * 1.003, 1.2, .03, 'sawtooth', t, snd.mel); tone(f * 1.5, f * 1.5, 1.0, .015, 'sine', t + .05, snd.mel); }        // synth
   });
 }
 function sndStep(dt) {

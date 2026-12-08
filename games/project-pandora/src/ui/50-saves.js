@@ -8,6 +8,7 @@ function timelineHtml() {
     <h4>세계 파일</h4><p class="dim">세계를 파일로 내려받아 두면 브라우저 기록을 지워도, 다른 기기에서도 이어서 볼 수 있습니다.</p>
     <div class="row2"><button class="btn" id="export-world">파일로 내보내기</button><label class="btn" for="import-world">파일 불러오기</label><input type="file" id="import-world" accept=".pandora,.json,application/json" hidden></div>
     <p class="dim" id="file-msg" aria-live="polite"></p>
+    ${branchTable()}
     ${(() => { const m = bakMeta(), have = [1, 2, 3].filter(i => store.get('pandora.bak.' + i)); return have.length ? `<h4>자동 백업</h4><p class="dim">게임 속 2년마다 자동 저장을 백업으로 돌려 둡니다(최근 3개). 자동 저장이 깨지면 이어하기가 백업에서 자동으로 이어 갑니다.</p><div class="acts">${have.map(i => `<button class="btn sm" data-bak="${i}">${i}번 백업 · ${(m[i] || {}).y ?? '?'}년 · ${(m[i] || {}).pop ?? '?'}명</button>`).join('')}</div>` : ''; })()}
     ${s.length ? `<ul class="slots">${s.map((x, i) => `<li><b>${esc(x.label)}</b><small>평행세계 #${x.branch} · 인구 ${x.pop} · 마을 ${x.vils}</small><span><button class="btn sm" data-branch="${i}">여기서 분기</button><button class="btn sm ghost" data-delslot="${i}">삭제</button></span></li>`).join('')}</ul>` : '<p class="dim">저장된 시점이 없습니다.</p>'}`;
 }
@@ -48,7 +49,7 @@ function saveSlot(note) {
 function branchSlot(i) {
   const s = slots()[i]; if (!s) return; const json = unpack(store.get(s.key)); if (!json) return;
   const n = (+store.get('pandora.branches') || 1) + 1; store.set('pandora.branches', String(n));
-  P.branchFrom(json, n); afterLoad(); closePanel();
+  P.branchFrom(json, n); P.W.branchFrom = s.label; afterLoad(); branchNote(); closePanel();
 }
 
 // ---------- world lifecycle ----------
@@ -77,8 +78,24 @@ function autosave() {
   }
   if (meta.seed != null && meta.seed !== P.W.seed) { for (let i = 1; i <= 3; i++) { store.del('pandora.bak.' + i); delete meta[i]; } meta.lastDay = P.day(); }
   meta.seed = P.W.seed; meta.cur = { y: P.yearOf(P.day()), pop: P.alive().length, name: P.W.vils[0] ? P.W.vils[0].name : '' };
-  store.set('pandora.auto', pack(P.serialize())); store.set('pandora.bakmeta', JSON.stringify(meta));
+  store.set('pandora.auto', pack(P.serialize())); store.set('pandora.bakmeta', JSON.stringify(meta)); branchNote();
   lastSaveDay = P.day(); lastSaveAt = performance.now();
+}
+// each branch of the same world leaves a short summary, so two histories can be laid side by side
+function branchNote() {
+  const W = P.W; if (!W) return; let all; try { all = JSON.parse(store.get('pandora.branchsum') || '{}'); } catch { all = {}; }
+  const live = W.vils.filter(v => v.alive), r = Object.values(W.clanRel || {});
+  all[`${W.seed}:${W.branch}`] = { seed: W.seed, branch: W.branch, from: W.branchFrom || '', y: P.yearOf(P.day()), pop: P.alive().length, vils: live.length, wars: W.wars.length, heroes: (W.heroes || []).length, era: live.reduce((a, v) => Math.max(a, P.ERAS.indexOf(Art.eraOf(v, P))), 0), ach: Object.keys(W.ach || {}).length, divine: W.divine || 0, falls: (W.cycles || []).length, at: Date.now() };
+  const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at); for (const k of keys.slice(12)) delete all[k];
+  store.set('pandora.branchsum', JSON.stringify(all));
+}
+function branchTable() {
+  let all; try { all = JSON.parse(store.get('pandora.branchsum') || '{}'); } catch { return ''; }
+  const mine = Object.values(all).filter(b => b.seed === P.W.seed).sort((a, b) => a.branch - b.branch);
+  if (mine.length < 2) return '';
+  const row = (k, f) => `<tr><th>${k}</th>${mine.map(b => `<td>${f(b)}</td>`).join('')}</tr>`;
+  return `<h4>갈래 나란히 보기</h4><div class="cmp-wrap"><table class="rec cmp"><tr><th></th>${mine.map(b => `<th>${b.branch === 1 ? '본래 세계' : `갈래 #${b.branch}`}${b.branch === P.W.branch ? ' (지금)' : ''}</th>`).join('')}</tr>
+    ${row('갈라진 곳', b => b.from ? esc(b.from) : '-')}${row('지금 해', b => `${b.y}년`)}${row('인구', b => `${b.pop}명`)}${row('마을', b => `${b.vils}곳`)}${row('가장 앞선 시대', b => P.ERA_NAMES[P.ERAS[b.era]])}${row('전쟁', b => `${b.wars}번`)}${row('영웅', b => `${b.heroes}명`)}${row('내린 손길', b => `${b.divine}번`)}${row('무너진 문명', b => `${b.falls}번`)}${row('도전 과제', b => `${b.ach}/${P.ACH.length}`)}</table></div><p class="hint">같은 씨앗에서 갈라진 역사들입니다. 각 갈래는 마지막으로 저장된 때의 모습입니다.</p>`;
 }
 function bakMeta() { try { return JSON.parse(store.get('pandora.bakmeta') || '{}'); } catch { return {}; } }
 // try the autosave, then each backup in turn; never quietly replace a world that would not open

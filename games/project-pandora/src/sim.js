@@ -40,7 +40,7 @@ const ERA_NAMES = { stone: '원시', ancient: '고대', medieval: '중세', indu
 const ERA_TECH = [['ai', 'future'], ['electric', 'modern'], ['steam', 'industrial'], ['iron', 'medieval'], ['writing', 'ancient']];
 const LANDMARK = { ancient: 'temple', medieval: 'tower', industrial: 'factory', modern: 'tower2', future: 'spire' };
 const LANDMARK_NAMES = { temple: '신전', tower: '성탑', factory: '공장', station: '기차역', tower2: '아파트', spire: '유리 탑' };
-const JOBS = { healer: '약초꾼', teacher: '훈장', smith: '대장장이', factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
+const JOBS = { shepherd: '양치기', healer: '약초꾼', teacher: '훈장', smith: '대장장이', factory: '공장 노동자', rail: '철도원', office: '회사원', engineer: '기술자', gather: '채집꾼', chop: '나무꾼', farm: '농부', build: '목수', explore: '탐험가', hunt: '사냥꾼', trade: '상인', lead: '지도자', child: '아이', elder: '노인' };
 
 let W = null;                                   // the current world (plain JSON-able object)
 const ephemeral = { dirty: [], feed: [] };     // not saved: tiles to redraw, events for the UI
@@ -564,7 +564,7 @@ function choose(p) {
   p.act = { type: 'idle', tx: p.x, ty: p.y, work: 6, at: true, data: {} }; p.path = [];
 }
 // later-age work: go to the factory, station, office tower or spire and put in hours
-const WORKPLACE = { healer: ['shrine', 'house', 'hut'], teacher: ['temple', 'house', 'hut'], smith: ['house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
+const WORKPLACE = { shepherd: ['house', 'hut'], healer: ['shrine', 'house', 'hut'], teacher: ['temple', 'house', 'hut'], smith: ['house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
 function actWork(p, v) {
   let b = null;
   for (const t of WORKPLACE[p.job]) { b = W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
@@ -659,7 +659,7 @@ function finishAct(p) {
     }
     case 'work': {
       // wages buy food from far away; factories also turn out building materials
-      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8 }[p.job] || 1;
+      const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8, shepherd: .9 }[p.job] || 1;
       v.stock.food += pay * (1 + ei * .2);
       if (p.job === 'healer') { const s = members(v).find(q => q.sick > 0); if (s) { s.sick = Math.max(0, s.sick - 25); if (s.sick === 0 && R() < .3) { remember(s, `${이가(p.name)} 약을 달여 주어 나았다`, 2, p.id); addAff(s, p, 6); } } }
       if (p.job === 'teacher') { for (const c of members(v)) if (ageOf(c) < 14 && ageOf(c) >= 6) { const k = pick(['build', 'farm', 'gather']); c.skill[k] = Math.min(1, (c.skill[k] || 0) + .01); if (R() < .01) remember(c, `${p.name} 선생님에게 글자를 배웠다`, 1, p.id); } }
@@ -1417,7 +1417,7 @@ function families(v) {
   return out;
 }
 // some trades change their name with the age
-const JOB_BY_ERA = { healer: ['약초꾼', '약초꾼', '약사', '의사', '의사', '치유사'], teacher: ['훈장', '훈장', '스승', '교사', '교사', '길잡이'], smith: ['대장장이', '대장장이', '대장장이', '기계공', '기계공', '기계공'] };
+const JOB_BY_ERA = { shepherd: ['양치기', '양치기', '양치기', '목장지기', '목장지기', '목장지기'], healer: ['약초꾼', '약초꾼', '약사', '의사', '의사', '치유사'], teacher: ['훈장', '훈장', '스승', '교사', '교사', '길잡이'], smith: ['대장장이', '대장장이', '대장장이', '기계공', '기계공', '기계공'] };
 const jobName = (p) => JOB_BY_ERA[p.job] ? JOB_BY_ERA[p.job][eraIdx(vilOf(p))] || JOBS[p.job] : JOBS[p.job];
 function assignJobs(v) {
   const m = members(v); const adults = m.filter(p => ageOf(p) >= 14 && ageOf(p) < 62);
@@ -1438,8 +1438,9 @@ function assignJobs(v) {
   want.healer = has(v, 'medicine') && adults.length >= 8 ? (ei >= 4 ? 2 : 1) : 0;
   want.teacher = has(v, 'writing') && m.filter(p => ageOf(p) < 14).length >= 4 ? (ei >= 3 ? 2 : 1) : 0;
   want.smith = has(v, 'iron') && ei <= 3 && adults.length >= 8 ? 1 : 0;
+  want.shepherd = v.herd && ei <= 3 && W.animals.filter(a => a.k === 'sheep' && a.vil === v.id && !a.dead).length >= 3 ? 1 : 0;
   if (ei >= 3) want.gather = 0;
-  for (const k of ['explore', 'trade', 'hunt', 'healer', 'teacher', 'smith', 'rail', 'factory', 'office', 'engineer', 'farm', 'build', 'chop']) {
+  for (const k of ['explore', 'trade', 'hunt', 'healer', 'teacher', 'smith', 'shepherd', 'rail', 'factory', 'office', 'engineer', 'farm', 'build', 'chop']) {
     const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
     for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
   }
@@ -1481,7 +1482,7 @@ function techDay(v, m) {
     if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
     const share = PRE[k] ? Math.max(1, W.vils.filter(o => o.alive && !has(o, k) && PRE[k].every(t => has(o, t)) && members(o).length >= 6).length) : 1;
-    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) * (v.lost && v.lost.length ? 1.4 : 1) / share) return;
+    if (R() > chance * (.6 + curious) * (adults.some(p => p.rare === 'genius') ? 2.5 : 1) * (v.idea === 'progress' ? 1.3 : v.idea === 'rank' ? .85 : 1) * (v.lost && v.lost.length ? (v.museum ? 1.7 : 1.4) : 1) / share) return;
     let r = R() * adults.reduce((a, p) => a + p.traits.curious ** 2, 0), who = adults[0];
     for (const p of adults) { r -= p.traits.curious ** 2; if (r <= 0) { who = p; break; } }
     const gen = adults.find(p => p.rare === 'genius'); if (gen && R() < .7) who = gen;
@@ -1845,8 +1846,18 @@ function animalsTick() {
       const hungry = day() - a.fed > 3;
       if (night || hungry) {
         let prey = null, pd = 10;
-        for (const b of W.animals) { if (b.dead || (b.k !== 'deer' && b.k !== 'rabbit' && !(b.k === 'sheep' && !night))) continue; const d = dist(a.x, a.y, b.x, b.y); if (d < pd) { pd = d; prey = b; } }
-        if (prey) { if (pd <= 1) { if (R() < .3) { prey.dead = true; a.fed = day(); } } else stepAnimal(a, prey.x, prey.y); continue; }
+        for (const b of W.animals) { if (b.dead || (b.k !== 'deer' && b.k !== 'rabbit' && !(b.k === 'sheep' && night))) continue; const d = dist(a.x, a.y, b.x, b.y); if (d < pd) { pd = d; prey = b; } }
+        if (prey) {
+          if (pd <= 1) {
+            const fold = prey.k === 'sheep' && W.vils.find(v => v.id === prey.vil), herder = fold && members(fold).find(q => q.job === 'shepherd' && dist(q.x, q.y, prey.x, prey.y) < 10);
+            if (herder && R() < .7) { emote(herder, '!', 30); if (R() < .3) { addEvent('herd', `${fold.name}의 양치기 ${이가(herder.name)} 횃불을 휘둘러 늑대를 쫓아냈다.`, { imp: 2, who: [herder.id], v: fold.id, x: prey.x, y: prey.y }); remember(herder, '밤중에 늑대를 쫓아 양을 지켰다', 2); } stepAnimal(a, a.x * 2 - prey.x, a.y * 2 - prey.y); continue; }
+            if (R() < .3) {
+              prey.dead = true; a.fed = day();
+              if (fold && cool('sheepLoss' + fold.id, 3)) { W.cool['sheepLoss' + fold.id] = day(); addEvent('herd', `늑대가 밤사이 ${fold.name}의 양을 물어갔다. 아침에 울타리 곁에 털뭉치만 남아 있었다.`, { imp: 2, v: fold.id, x: prey.x, y: prey.y }); for (const q of adultsOf(fold).filter(q => q.traits.brave > .6).slice(0, 2)) remember(q, '늑대가 우리 양을 물어갔다', 2); }
+            }
+          } else stepAnimal(a, prey.x, prey.y);
+          continue;
+        }
         if (night && day() - a.fed > 6 && R() < .35) {
           const p = nearestPerson(a.x, a.y, 9, q => !nearFire(q) && !(W.vils.find(v => v.id === q.vil)?.dogs && dist(vilOf(q).x, vilOf(q).y, q.x, q.y) < 8));
           if (p) { if (dist(a.x, a.y, p.x, p.y) <= 1) wolfAttack(a, p); else stepAnimal(a, p.x, p.y); continue; }
@@ -1929,7 +1940,7 @@ function animalsDay() {
     const n = cnt(k), y = yearOf(day());
     if (!W.gone[k] && n === 0 && (W.hunted[k] || 0) >= (k === 'deer' ? 25 : 4) && (forest < W.tile.length * .12 || W.vils.some(v => v.alive && eraIdx(v) >= 3))) {
       W.gone[k] = y; addEvent('extinct', `마지막 ${ANIMAL[k].name}${josa(ANIMAL[k].name, '이', '가')} 사라졌다. 아이들은 ${ANIMAL[k].name}${josa(ANIMAL[k].name, '을', '를')} 이야기로만 듣게 되었다.`, { imp: 3 });
-    } else if (W.gone[k] && forest > W.tile.length * .2 && y - W.gone[k] > 30 && R() < .01) {
+    } else if (W.gone[k] && ((forest > W.tile.length * .15 && y - W.gone[k] > 30) || y - W.gone[k] > 70) && R() < .008) {
       const sp = randomLand(t => woods(t), 16); if (sp) { const gone = y - W.gone[k]; for (let m = 0; m < 3; m++) spawnAnimal(k, ...sp); delete W.gone[k]; W.hunted[k] = 0; addEvent('extinct', `${gone}년 만에 숲으로 ${ANIMAL[k].name} 무리가 돌아왔다. 노인들이 눈을 비볐다.`, { imp: 3, x: sp[0], y: sp[1] }); }
     }
   }
@@ -2652,7 +2663,8 @@ const MIRACLES = {
   rain: { name: '비를 내린다', cd: 6, price: '물이 불어 강가 밭이 잠길 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다' }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
   heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' },
   bless: { name: '한 사람을 축복한다', cd: 6, price: '이웃들이 그 사람을 시샘할 수 있다', target: true }, bridge: { name: '물 위에 다리를 놓는다', cd: 12, price: '다리를 건너 원한도 병도 오갈 수 있다' },
-  prophecy: { name: '예언을 꿈꾸게 한다', cd: 10, price: '예언이 빗나가면 믿음이 흔들린다' }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
+  prophecy: { name: '예언을 꿈꾸게 한다', cd: 10, price: '예언이 빗나가면 믿음이 흔들린다' },
+  grove: { name: '보는 곳에 숲을 일으킨다', cd: 5, price: '숲이 깊어지면 늑대도 돌아온다', at: true }, fill: { name: '보는 곳의 늪을 메운다', cd: 5, price: '물새와 약초가 사라질 수 있다', at: true }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
 };
 // every gift from the sky leaves a debt; it may or may not be called in
 function miraclePrice(l) {
@@ -2676,6 +2688,10 @@ function miraclePrice(l) {
     p.traits.diligent = Math.max(0, p.traits.diligent - .15);
     for (const id of [p.partner, ...p.kids]) { const q = byId(id); if (q && q.alive) addAff(q, p, -12); }
     addEvent('price', `빛나는 꿈을 꾼 뒤로 ${은는(p.name)} 꿈에만 매달렸다. 가족들은 그가 멀어졌다고 느꼈다.`, { imp: 2, who: [p.id], v: p.vil, causes: ev });
+  } else if (m === 'grove' && R() < .5 && l.at) {
+    if (!W.gone || !W.gone.wolf) { for (let n = 0; n < 2; n++) spawnAnimal('wolf', l.at[0] + RI(-2, 2), l.at[1] + RI(-2, 2)); addEvent('price', '새로 돋은 숲이 깊어지자 밤마다 늑대 울음이 가까워졌다.', { imp: 2, x: l.at[0], y: l.at[1], causes: ev }); }
+  } else if (m === 'fill' && R() < .5) {
+    const v = W.vils.find(x => x.id === l.v); if (v && v.alive) { for (const q of members(v).filter(q => q.job === 'healer')) q.skill.gather = Math.max(0, (q.skill.gather || 0) - .1); addEvent('price', `메운 늪에서 물새가 떠나고, ${v.name}의 약초꾼은 늘 캐던 풀을 찾지 못했다.`, { imp: 2, v: v.id, causes: ev }); }
   } else if (m === 'bless' && R() < .55) {
     const p = byId(l.p); if (!p || !p.alive) return;
     const env = members(vilOf(p)).filter(q => q !== p && q.traits.jealous > .55 && ageOf(q) >= 16);
@@ -2730,16 +2746,33 @@ function bridgePlan() {
   }
   return best && best.wet <= 14 ? best : null;
 }
-function miracleCan(k, target) {
+function shapeSpots(k, at) {
+  if (!at) return [];
+  const out = []; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    const x = at[0] + dx, y = at[1] + dy; if (!inb(x, y) || dx * dx + dy * dy > 18) continue; const i = idx(x, y), t = W.tile[i];
+    if (W.bld[i] >= 0 || (W.farm && W.farm[i]) || !centerSafe(i)) continue;
+    if (k === 'grove' && grassy(t) && !W.wood[i]) out.push(i);
+    if (k === 'fill' && (t === T.SWAMP || (t === T.WATER && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inb(x + a, y + b) && W.tile[idx(x + a, y + b)] > T.WATER)))) out.push(i);
+  }
+  return out;
+}
+function miracleCan(k, target, at) {
+  if (k === 'grove' || k === 'fill') return shapeSpots(k, at).length >= 3;
   if (k === 'bless') { const p = byId(target); return !!(p && p.alive); }
   if (k === 'bridge') return !!bridgePlan();
   return true;
 }
-function miracle(k, target) {
-  if (!MIRACLES[k] || !miracleReady(k) || !miracleCan(k, target)) return false;
+function miracle(k, target, at) {
+  if (!MIRACLES[k] || !miracleReady(k) || !miracleCan(k, target, at)) return false;
   W.miracle = W.miracle || {}; W.miracle[k] = day(); W.divine = (W.divine || 0) + 1;
   const d = day(), ev0 = W.eid + 1;
   const debt = { d: d + (k === 'calm' ? DPY * RI(2, 4) : k === 'bounty' ? DPY : k === 'heal' ? RI(DPS, DPY) : k === 'wanderer' ? RI(3, 10) : RI(DPS / 2, DPS * 2)), k: 'price', m: k, ev: ev0, p: target };
+  if (k === 'grove' || k === 'fill') {
+    const spots = shapeSpots(k, at), near = W.vils.filter(v => v.alive).sort((a, b) => dist(a.x, a.y, at[0], at[1]) - dist(b.x, b.y, at[0], at[1]))[0];
+    for (const i of spots) { if (k === 'grove') { W.wood[i] = RI(2, 4); W.geo = W.geo || []; } else geo(i, T.GRASS); }
+    addEvent('miracle', k === 'grove' ? `하룻밤 사이 ${near ? near.name + ' 곁' : '빈 들'}에 나무 ${spots.length}그루가 솟아 작은 숲이 되었다.` : `${near ? near.name + ' 곁의 ' : ''}늪과 물가 ${spots.length}칸이 하룻밤 사이 단단한 땅이 되었다.`, { imp: 2, x: at[0], y: at[1], v: near ? near.id : undefined });
+    debt.at = at; debt.v = near ? near.id : -1;
+  }
   if (k === 'bless') {
     const p = byId(target); if (!p || !p.alive) return false;
     p.health = 100; p.sick = 0; p.traits.diligent = Math.min(1, p.traits.diligent + .1); for (const kk of Object.keys(p.skill)) p.skill[kk] = Math.min(1, p.skill[kk] + .15);
@@ -2882,8 +2915,25 @@ function collapse(y) {
   addEvent('chapter', `— 제${W.cycle + 1}문명: 살아남은 ${alive().length}명이 폐허 사이에서 다시 불을 지핀다. 녹슨 철길과 빈 탑이 옛 세계를 기억한다. —`, { imp: 3, causes: [e.id] });
   later({ d: day() + DPY * RI(3, 6), k: 'relic' });
 }
+// things from the fallen world, carried home and kept; a place with enough of them opens a museum
+const RELIC = { steam: '녹슨 톱니바퀴', electric: '깨진 유리 전구', printing: '바랜 책장 묶음', railway: '녹슨 레일 조각', iron: '옛 쇠칼', writing: '글씨 새긴 흙판', masonry: '조각된 주춧돌', computer: '빛을 잃은 얇은 판', future: '멈춘 작은 기계', telegraph: '끊어진 구리줄', medicine: '빈 약병', factory: '찌그러진 쇠통' };
+function relicTake(p, v, r) {
+  if (!r.lost || !r.lost.length || r.from === v.id || R() > .35) return;
+  const k = pick(r.lost), name = RELIC[k] || `알 수 없는 옛 물건`;
+  W.relics = W.relics || [];
+  if (W.relics.filter(x => x.from === r.id).length >= 3) return;
+  W.relics.push({ id: W.relics.length + 1, name, from: r.id, fromName: r.name, y: yearOf(day()), vil: v.id, by: p.id, k });
+  life(p, `옛 ${r.name} 터에서 '${name}'${josa(name, '을', '를')} 주워 옴`);
+  if (W.relics.filter(x => x.vil === v.id).length === 1) addEvent('ruin', `${이가(p.name)} 옛 ${r.name} 터에서 '${name}'${josa(name, '을', '를')} 가져왔다. 마을 사람들이 모여 그것이 무엇에 쓰던 물건인지 오래 이야기했다.`, { imp: 2, who: [p.id], v: v.id, x: r.x, y: r.y });
+  const mine = W.relics.filter(x => x.vil === v.id);
+  if (!v.museum && mine.length >= 3 && eraIdx(v) >= 2 && has(v, 'writing')) {
+    v.museum = day();
+    addEvent('ruin', `${v.name} 사람들이 옛 세계의 물건 ${mine.length}점을 한데 모아 작은 박물관을 열었다. 아이들은 '${mine[0].name}' 앞에서 가장 오래 머물렀다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  }
+}
 // survivors' grandchildren find the old world in pieces and take back what they can understand
 function relicFind(p, v, r) {
+  relicTake(p, v, r);
   if (!r.lost || !r.lost.length || r.from === v.id || day() - r.d < DPY * 8 || (r.used || 0) >= 2) return;
   const can = r.lost.filter(t => !v.tech.includes(t) && (PRE[t] || []).every(q => v.tech.includes(q)));
   if (!can.length || R() > .3) return;
@@ -3248,7 +3298,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
