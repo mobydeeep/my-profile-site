@@ -80,7 +80,7 @@ function personName() {
 }
 const V1 = ['푸른', '검은', '붉은', '은빛', '고요한', '바람', '안개', '소금', '늑대', '달빛', '새벽', '깊은', '하얀', '숨은'];
 const V2 = ['물가', '언덕', '숲', '골', '나루', '들', '바위', '샘', '둔덕', '여울'];
-function villageName() { for (let i = 0; i < 20; i++) { const n = pick(V1) + pick(V2); if (!W.vils.some(v => v.name === n)) return n; } return pick(V1) + pick(V2) + W.vid; }
+function villageName() { for (let i = 0; i < 20; i++) { const n = pick(V1) + pick(V2); if (!W.vils.some(v => v.name === n)) return n; } return pick(['윗', '아랫', '새', '큰', '작은']) + pick(V1) + pick(V2); }
 const ROOF = ['#b5523b', '#3b6fb5', '#8a4bb5', '#3b9a6a', '#c9862e', '#a33b6f', '#5a6a7a', '#2e8a9a'];
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? a : b; };
 const 로 = (w) => { const c = w.charCodeAt(w.length - 1), f = (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 : 0; return w + (f && f !== 8 ? '으로' : '로'); };
@@ -240,7 +240,8 @@ function addEvent(type, text, o = {}) {
   if (o.era) e.era = o.era;
   W.events.push(e); ephemeral.feed.push(e);
   if (W.events.length > 2400) {
-    const cut = W.events.findIndex(ev => ev.imp === 1);
+    // small happenings are kept for a few years so a chosen person's recent life can still be read; older big ones go to the archive
+    let cut = W.events.findIndex(ev => ev.imp === 1); if (cut >= 0 && day() - W.events[cut].d < DPY * 3 && W.events[0].imp >= 2) cut = -1;
     // big events leaving the live list go to the archive in a compact form, so long histories keep their bones
     const gone = cut >= 0 ? W.events.splice(cut, 1)[0] : W.events.shift();
     if (gone && gone.imp >= 2) { W.arch = W.arch || []; W.arch.push({ id: gone.id, d: gone.d, type: gone.type, text: gone.text, imp: gone.imp, who: gone.who.slice(0, 4), v: gone.v, x: gone.x, y: gone.y }); if (W.arch.length > 4000) { const k = W.arch.findIndex(a => a.imp === 2); W.arch.splice(k >= 0 ? k : 0, 1); } }
@@ -703,7 +704,7 @@ function finishAct(p) {
     case 'work': {
       // wages buy food from far away; factories also turn out building materials
       const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8, shepherd: .9, merchant: 1.1, miller: 1.4, banker: 1.3, host: .9, clerk: .8, guard: .6, firefighter: .6, reporter: .7, librarian: .5, actor: .7, gardener: .5, researcher: 1.5 }[p.job] || 1;
-      v.stock.food += pay * (1 + ei * .2);
+      v.stock.food += pay * (1 + ei * .2) * (v.strike > day() && (p.job === 'factory' || p.job === 'rail') ? 0 : 1);   // a strike stops the lines
       if (p.job === 'healer') { const s = members(v).find(q => q.sick > 0); if (s) { s.sick = Math.max(0, s.sick - 25); if (s.sick === 0 && R() < .3) { remember(s, `${이가(p.name)} 약을 달여 주어 나았다`, 2, p.id); addAff(s, p, 6); } } }
       if (p.job === 'teacher') { for (const c of members(v)) if (ageOf(c) < 14 && ageOf(c) >= 6) { const k = pick(['build', 'farm', 'gather']); c.skill[k] = Math.min(1, (c.skill[k] || 0) + .01); if (R() < .01) remember(c, `${p.name} 선생님에게 글자를 배웠다`, 1, p.id); } }
       if (p.job === 'smith') { v.stock.stone = Math.max(0, v.stock.stone - .3); for (const q of members(v)) if (q.job === 'hunt' || q.job === 'farm') q.skill[q.job] = Math.min(1, (q.skill[q.job] || 0) + .002); }
@@ -944,6 +945,92 @@ function instDay(v) {
     v.queue.push({ qid: ++W.bid * 1000, type: 'inst', kind, x: sp[0], y: sp[1], wood: 8, stone: eraIdx(v) >= 2 ? 6 : 2, need: 50, prog: 0 });
     return;
   }
+}
+
+// a private venture: someone opens a shop or a pub with their own hands, beyond what the town planned
+function buildInst(v, kind, by) {
+  const k = INST[kind]; if (!k || v.queue.some(q => q.type === 'inst' && q.kind === kind)) return false;
+  const R0 = townR(v), sp = freeSpot(v, Math.max(2, Math.round(k.ring[0] * R0)), Math.max(3, Math.round(k.ring[1] * R0))) || freeSpot(v, 2, R0 + 2);
+  if (!sp) return false;
+  v.queue.push({ qid: ++W.bid * 1000, type: 'inst', kind, x: sp[0], y: sp[1], wood: 6, stone: 2, need: 40, prog: 0, by: by ? by.id : -1 });
+  return true;
+}
+
+// ---------- a person's own life: the small, human things of their age, which change them and sometimes their town ----------
+// each: [first era, last era, min age, max age, may happen?(p, v), what happens(p, v) -> text for their story]
+const TR = (p, k, d) => { p.traits[k] = clamp(p.traits[k] + d, 0, 1); };
+const farVil = (v, min) => W.vils.filter(o => o.alive && o !== v && dist(o.x, o.y, v.x, v.y) >= min).sort(() => R() - .5)[0];
+const LIFE_EVENTS = [
+  // the old ages
+  [0, 1, 14, 50, (p) => p.job === 'hunt' || p.job === 'gather', (p) => { p.health = Math.max(20, p.health - 35); p.scars = (p.scars || 0) + 1; TR(p, 'brave', -.04); emote(p, 'tear', 40); return '사냥 중 멧돼지에 받혀 다리를 다쳤다. 한동안 절뚝이며 다녔다'; }],
+  [0, 2, 10, 70, () => true, (p) => { TR(p, 'faithful', .08); return '꿈에서 돌아가신 조상을 만났다. 무언가를 일러 주는 것 같았다'; }],
+  [0, 1, 16, 40, () => true, (p) => { TR(p, 'curious', -.05); p.health = Math.max(30, p.health - 15); remember(p, '폭풍 속에서 길을 잃었다가 사흘 만에 돌아왔다', 3); return '폭풍 속에 길을 잃었다가 사흘 만에 돌아왔다'; }],
+  [1, 2, 12, 18, (p) => !p.appr, (p, v) => { p.appr = true; const k = pick(['build', 'farm', 'chop']); p.skill[k] = Math.min(2, (p.skill[k] || 0) + .4); return `${pick(['목수', '대장장이', '도공', '석수'])} 밑에 도제로 들어갔다`; }],
+  [1, 2, 20, 60, (p, v) => v && v.stock.food < members(v).length * 4, (p, v) => { TR(p, 'jealous', .06); v.stock.food += 6; return '세금을 내지 못해 곡식 반을 빼앗겼다. 마음속에 원망이 쌓였다'; }],
+  [1, 3, 25, 65, (p) => p.traits.faithful > .5, (p, v) => {
+    TR(p, 'faithful', .06); TR(p, 'curious', .05); const o = farVil(v, 25);
+    if (o && v) { const k = o.tech.find(t => !has(v, t)); if (k && R() < .35) { v.tech.push(k); addEvent('spread', `순례에서 돌아온 ${이가(p.name)} ${o.name}에서 본 것을 마을에 전했다. ${v.name}도 이제 그것을 안다.`, { imp: 2, who: [p.id], v: v.id, x: v.x, y: v.y }); } }
+    return `${o ? o.name + '까지 ' : '먼 곳으로 '}순례를 다녀왔다`; }],
+  [2, 3, 18, 40, (p, v) => v && W.wars.some(w => !w.over && (w.a === v.id || w.b === v.id)), (p) => { TR(p, 'brave', .06); remember(p, '징집되어 성벽을 지켰다', 3); return '징집되어 한 철 내내 성벽을 지켰다'; }],
+  [1, 5, 25, 70, (p) => p.home >= 0 && R() < .25, (p, v) => {
+    const safe = v && (v.fireSafe || instsOf(v, 'fire').length > 0); v && (v.stock.food = Math.max(0, v.stock.food - (safe ? 2 : 12)));
+    for (const q of members(v).filter(q => q !== p && aff(q, p) > 0).slice(0, 4)) addAff(q, p, 6);
+    return safe ? `§집에 불이 났지만 ${instsOf(v, 'fire').length ? '소방관들이 달려와' : '이웃들이'} 금세 꺼 주었다` : '§집에 불이 나 겨울 양식을 잃었다. 이웃들이 곡식을 나눠 주었다'; }],
+  // the industrial age
+  [3, 3, 16, 55, (p) => p.job === 'factory', (p, v) => {
+    p.health = Math.max(25, p.health - 30); p.job = 'clerk'; p.jobLock = day() + DPY * 3;
+    if (v && !v.safety && R() < .3) { v.safety = true; addEvent('life', `${이가(p.name)} 공장에서 손을 다친 뒤 ${v.name} 공장들에 안전 규칙이 생겼다.`, { imp: 2, who: [p.id], v: v.id }); }
+    return '공장 기계에 손가락을 다쳐 사무 일로 옮겼다'; }],
+  [3, 4, 18, 55, (p) => ['factory', 'rail'].includes(p.job), (p, v) => { TR(p, 'social', .05); if (v) v.strike = day() + RI(2, 6); return '임금을 올려 달라며 파업에 나섰다'; }],
+  [3, 5, 16, 60, () => R() < .5, (p, v) => { const o = farVil(v, 20); if (o) { p.rel = p.rel || {}; v && (v.base[o.id] = (v.base[o.id] || 0) + 1); } return `${o ? o.name + '에 사는 ' : '먼 곳의 '}친척에게서 편지를 받았다`; }],
+  [3, 4, 30, 55, (p) => p.traits.diligent > .6 && ['factory', 'office', 'rail', 'clerk'].includes(p.job), (p) => { TR(p, 'ambitious', .06); return '성실함을 인정받아 감독으로 승진했다'; }],
+  // the modern age
+  [4, 5, 18, 19, (p) => !p.exam, (p) => {
+    p.exam = true; const pass = R() < .35 + p.traits.diligent * .4 + (p.skill.lore || 0);
+    if (pass) { p.skill.lore = (p.skill.lore || 0) + .5; TR(p, 'ambitious', .05); emote(p, '♪', 50); return '입학시험에 붙었다. 온 집안이 잔치를 벌였다'; }
+    TR(p, 'diligent', .05); emote(p, 'tear', 50); return '입학시험에 떨어졌다. 이듬해 다시 보기로 했다'; }],
+  [4, 5, 22, 32, (p) => !['office', 'engineer', 'researcher', 'banker', 'reporter'].includes(p.job), (p) => {
+    const ok = R() < .45 + p.traits.diligent * .3; if (ok) { p.job = pick(['office', 'office', 'banker', 'reporter', 'engineer']); p.jobLock = day() + DPY * 4; return `면접을 보고 ${로(jobName(p))} 첫 출근을 했다`; }
+    return '취직 면접에서 또 떨어졌다. 이력서를 고쳐 쓰는 밤이 길었다'; }],
+  [4, 5, 30, 60, (p) => ['office', 'factory', 'clerk', 'banker'].includes(p.job), (p, v) => {
+    p.job = 'gather'; p.jobLock = day() + DPY; TR(p, 'jealous', .05); p.laid = day();
+    return '회사가 어려워져 정리해고를 당했다'; }],
+  [3, 5, 28, 60, (p) => p.traits.ambitious > .55 || (p.laid && day() - p.laid < DPY * 2), (p, v) => {
+    const kind = eraIdx(v) >= 4 ? pick(['pub', 'mart', 'pub']) : pick(['pub', 'market']);
+    const ok = R() < .55 + p.traits.diligent * .3;
+    if (ok && v && buildInst(v, kind, p)) { p.job = INST[kind].job || 'merchant'; p.jobLock = day() + DPY * 5; p.biz = kind; TR(p, 'ambitious', .04); return `모아 둔 돈으로 ${instName({ kind }, v)}${josa(instName({ kind }, v), '을', '를')} 차렸다`; }
+    TR(p, 'diligent', -.03); if (v) v.stock.food = Math.max(0, v.stock.food - 5); return '가게를 차렸지만 손님이 없어 반년 만에 문을 닫았다'; }],
+  [4, 5, 20, 80, () => R() < .08, (p, v) => {
+    emote(p, '!', 60);
+    if (p.traits.kind > .6 && v) { v.stock.food += 60; for (const q of members(v)) addAff(q, p, 4); addEvent('life', `복권에 당첨된 ${이가(p.name)} 상금의 절반을 ${v.name} 사람들을 위해 내놓았다.`, { imp: 2, who: [p.id], v: v.id }); return '복권에 당첨되어 절반을 마을에 내놓았다'; }
+    TR(p, 'ambitious', .1); return '복권에 당첨되었다. 사람들이 갑자기 친한 척을 했다'; }],
+  [4, 5, 30, 65, (p) => p.partner >= 0 && (p.rel[p.partner] || 0) < 0, (p) => {
+    const q = byId(p.partner); if (!q) return null; p.partner = -1; q.partner = -1; p.lastPartner = q.id; q.lastPartner = p.id;
+    remember(q, `${과와(p.name)} 이혼했다`, 3); life(q, `${과와(p.name)} 이혼함`); emote(p, '…', 40); return `${과와(q.name)} 이혼했다`; }],
+  [4, 5, 18, 80, (p) => R() < (p.ride === 'car' ? .3 : .06), (p) => { p.health = Math.max(15, p.health - 40); TR(p, 'brave', -.05); return '교통사고를 당해 한 달을 병원에서 지냈다'; }],
+  [4, 5, 20, 70, () => true, (p, v) => { TR(p, 'curious', .08); const o = farVil(v, 30); if (o && v) { v.base[o.id] = (v.base[o.id] || 0) + 2; o.base[v.id] = (o.base[v.id] || 0) + 2; } return `${o ? 로(o.name) + ' ' : '먼 곳으로 '}여행을 다녀왔다`; }],
+  [2, 5, 8, 70, (p) => !p.dog && R() < .15, (p) => { p.dog = true; TR(p, 'kind', .04); emote(p, '♥', 40); return eraIdx(vilOf(p)) >= 4 ? '유기견 보호소에서 강아지를 입양했다' : '떠돌이 강아지를 데려다 키우기 시작했다'; }],
+  [4, 5, 25, 55, (p) => p.traits.diligent > .65, (p) => { TR(p, 'diligent', -.1); p.energy = 10; return '일에 치여 번아웃이 왔다. 한동안 아무것도 할 수 없었다'; }],
+  [4, 5, 20, 60, (p) => p.health > 70 && R() < .3, (p) => { p.health = Math.min(100, p.health + 10); TR(p, 'brave', .04); return '처음으로 마라톤을 완주했다'; }],
+  // the age to come
+  [5, 5, 18, 90, () => true, (p) => { p.health = Math.min(100, p.health + 20); return '유전자 치료를 받고 몸이 한결 가벼워졌다'; }],
+  [5, 5, 20, 60, () => R() < .2, (p, v) => { TR(p, 'curious', .1); return '궤도 이주 추첨에 뽑혔지만, 끝내 고향에 남기로 했다'; }],
+  [5, 5, 14, 90, () => true, (p) => { remember(p, '기억을 백업했다. 잃어버리고 싶지 않은 날들이 많았다', 2); return '기억을 백업 장치에 남겼다'; }],
+  // any age
+  [0, 5, 16, 80, (p) => Object.keys(p.rel).length > 0, (p) => {
+    const fid = Object.keys(p.rel).sort((a, b) => p.rel[b] - p.rel[a])[0], q = byId(+fid); if (!q || !q.alive) return null;
+    addAff(p, q, -40); addAff(q, p, -40); remember(q, `${과와(p.name)} 크게 다퉜다`, 2); return `오랜 벗 ${과와(q.name)} 크게 다퉜다`; }],
+  [0, 5, 6, 80, () => R() < .35, (p, v) => { v && (v.stock.food += 2); emote(p, '!', 30); const it = pick(['반짝이는 돌', '낡은 동전', '주인 잃은 지갑', '오래된 반지']); return `길에서 ${을를(it)} ${R() < .5 ? '주웠다' : '주워 주인을 찾아 주었다'}`; }],
+];
+function personalDay(p) {
+  const v = vilOf(p); if (!v) return;
+  const e = eraIdx(v), a = ageOf(p);
+  const opts = LIFE_EVENTS.filter(([e0, e1, a0, a1, ok]) => e >= e0 && e <= e1 && a >= a0 && a <= a1 && ok(p, v));
+  if (!opts.length) return;
+  const ev = pick(opts), text = ev[5](p, v); if (!text) return;
+  const own = text[0] === '§', t = own ? text.slice(1) : text;   // '§' marks a sentence about their things: "X의 집에…"
+  life(p, t); remember(p, t, 2);
+  addEvent('life', `${own ? p.name + '의' : 이가(p.name)} ${t.replace(/다$/, '다.')}`, { imp: 1, who: [p.id], v: v.id, x: p.x, y: p.y });
 }
 
 // a few words over their heads, so the village can be overheard
@@ -1657,7 +1744,8 @@ function assignJobs(v) {
   const fit = (p, k) => (p.skill[k] || 0) + (k === 'explore' ? p.traits.curious + p.traits.brave : k === 'hunt' ? p.traits.brave : k === 'trade' ? p.traits.social + p.traits.curious * .5 : p.traits.diligent * .3) + R() * .2;
   const game = (W.animals || []).filter(a => (a.k === 'deer' || a.k === 'rabbit') && dist(a.x, a.y, v.x, v.y) < 18).length;
   const want = { explore: m.length >= 6 ? 1 : 0, trade: m.length >= 7 && tradePartner(v) ? 1 : 0, hunt: m.length >= 5 && game >= 4 ? Math.min(2, Math.ceil(game / 6)) : 0, farm: has(v, 'farming') ? Math.ceil(adults.length * .35) : 0, build: v.queue.length ? Math.min(2, Math.ceil(adults.length * .2)) : 0, chop: Math.ceil(adults.length * .2) };
-  const pool = adults.filter(p => p.id !== v.leader);
+  const locked = adults.filter(p => p.id !== v.leader && p.jobLock > day());   // just hired, just laid off, just opened a shop
+  const pool = adults.filter(p => p.id !== v.leader && !(p.jobLock > day()));
   const before = new Map(pool.map(p => [p.id, p.job]));
   for (const p of pool) p.job = 'gather';
   // workplaces of later ages take people away from gathering
@@ -1675,12 +1763,13 @@ function assignJobs(v) {
   const staff = {}; for (const b of W.blds) if (b.vil === v.id && b.type === 'inst' && INST[b.kind] && INST[b.kind].job) { const k = INST[b.kind]; staff[k.job] = (staff[k.job] || 0) + k.staff + (k.staff && m.length > 90 ? 1 : 0); }
   for (const j in staff) want[j] = Math.max(want[j] || 0, staff[j]);
   if (ei >= 3) want.gather = 0;
+  for (const p of locked) if (want[p.job] > 0) want[p.job]--;
   for (const k of ['explore', 'trade', 'hunt', 'healer', 'teacher', 'guard', 'firefighter', 'clerk', 'merchant', 'smith', 'shepherd', 'rail', 'factory', 'office', 'engineer', 'researcher', 'host', 'miller', 'banker', 'reporter', 'librarian', 'actor', 'gardener', 'farm', 'build', 'chop']) {
     const cands = pool.filter(p => p.job === 'gather').sort((a, b) => (before.get(b.id) === k) - (before.get(a.id) === k) || fit(b, k) - fit(a, k));
     for (let i = 0; i < want[k] && i < cands.length; i++) cands[i].job = k;
   }
   if (v.leader >= 0) { const l = byId(v.leader); if (l && l.alive) l.job = 'lead'; }
-  for (const p of pool) if (before.get(p.id) && before.get(p.id) !== p.job && R() < .5) life(p, `${JOBS[p.job]}${josa(JOBS[p.job], '이', '가')} 됨`);
+  for (const p of pool) if (before.get(p.id) && before.get(p.id) !== p.job && R() < .5) life(p, `${이가(jobName(p))} 됨`);
   for (const p of m) p.goal = goalOf(p, v);
 }
 function goalOf(p, v) {
@@ -3525,6 +3614,7 @@ function lifeDay() {
     if (age >= 16 && !p.dream && R() < .1) giveDream(p);
     if (age >= 16 && !p.habit && !p.noHabit) { if (R() < .55) giveHabit(p); else p.noHabit = true; }
     if (d % 4 === p.id % 4) dreamsDay(p);
+    if (age >= 6 && R() < 1 / (DPY * 2.5)) personalDay(p);
     // the madman's strange nights
     if (p.rare === 'mad' && age >= 18 && R() < .004) {
       const v = vilOf(p);
