@@ -46,13 +46,15 @@ body.panel-open .cmd button.cur::before{visibility:visible}
 .jobs .bar span{min-width:6em}
 #tip{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:30;width:min(420px,calc(100vw - 24px));padding:12px 14px}
 #tip[hidden]{display:none}#tip p{margin:0 0 10px;font-size:14px;line-height:1.6}#tip div{display:flex;gap:8px;align-items:center;justify-content:flex-end}#tip small{margin-right:auto;color:#8890b8}
-#mini-win{padding:4px;line-height:0}#mini{width:180px;height:auto;image-rendering:pixelated;cursor:pointer;display:block}
+#mini-win{padding:4px;line-height:0;position:relative}#mini-rel{position:absolute;right:6px;bottom:6px;line-height:1.2;font-size:11px;padding:1px 6px;background:rgba(10,14,40,.8);color:#cfd6ff;border:1px solid #5a6290;cursor:pointer}#mini-rel.on{background:#ffe58a;color:#1a1420}#mini{width:180px;height:auto;image-rendering:pixelated;cursor:pointer;display:block}
 @media (max-width:720px){#mini-win{display:none}}
 #people-q{width:100%;font:inherit;font-size:16px;padding:8px 10px;margin:0 0 8px;background:#0b1230;color:#eef0ff;border:2px solid #3b4fb0;border-radius:4px}
+.clan-tree{overflow:auto;max-height:340px;background:rgba(0,0,20,.25);border:1px solid #3a4170;padding:4px}.clan-tree svg{display:block}.lifeline{display:block;max-width:420px}
 #replay{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(4,6,20,.85);padding:12px}
-#replay[hidden]{display:none}#replay .win{display:flex;flex-direction:column;gap:6px;align-items:center;max-width:100%;padding:12px}
+#replay[hidden]{display:none}#replay .win{display:flex;flex-direction:column;gap:6px;align-items:center;max-width:100%;max-height:100%;overflow:auto;padding:12px}
 #replay b{font-size:16px;color:#ffe58a}#replay p{margin:0;min-height:1.4em;color:#cfd6ff;font-size:14px}#replay canvas{max-width:100%;height:auto;image-rendering:pixelated}
-#replay .rp-btns{display:flex;gap:8px}#replay small{color:#8890b8;font-size:12px}
+#replay .rp-btns{display:flex;gap:8px}#replay .rp-bar{position:relative;width:100%;max-width:720px}#replay .rp-strip{display:block;width:100%;height:8px;image-rendering:pixelated}#replay input[type=range]{width:100%;margin:2px 0 0}
+#replay .rp-ev{list-style:none;margin:0;padding:0;max-width:720px;width:100%;font-size:13px;color:#dfe4ff;min-height:3.6em;max-height:5.6em;overflow:auto}#replay .rp-ev li{margin:1px 0}#replay small{color:#8890b8;font-size:12px}
 #chapter{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at center,rgba(8,12,40,.82),rgba(4,6,20,.95));color:#fff;text-align:center;pointer-events:none;padding:20px}
 #chapter[hidden]{display:none}
 #chapter small{font-size:15px;letter-spacing:.3em;color:#ffe58a}
@@ -162,13 +164,13 @@ body.doc #view{cursor:default}
 <canvas id="view" aria-label="판도라 세계 지도"></canvas>
 <div id="hud-top">
   <div class="win" id="date-win"><b id="d-date"></b><span id="d-time"></span><span id="d-weather"></span><span id="d-pop"></span><button id="d-spot" hidden></button></div>
-  <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div><div class="win" id="mini-win"><canvas id="mini" class="pix" aria-label="작은 지도: 누르면 그곳으로 이동"></canvas></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
+  <div class="hud-r"><div class="win" id="speed-win" role="group" aria-label="시간 속도"><button data-s="0" title="멈춤 (스페이스)">❚❚</button><button data-s="1" class="on" title="보통">▶</button><button data-s="2" title="빠르게">▶▶</button><button data-s="3" title="아주 빠르게">▶▶▶</button><button data-s="4" title="세월이 흐르듯">⏭</button></div><div class="win" id="mini-win"><canvas id="mini" class="pix" aria-label="작은 지도: 누르면 그곳으로 이동"></canvas><button id="mini-rel" title="마을 사이 관계 보기: 금빛 점선 교역, 초록 동맹, 빨강 전쟁, 회색 조공">관계</button></div><div class="win" id="tool-win"><button id="doc-btn" title="다큐 모드 (D)">다큐</button><button id="snd-btn" title="소리">소리</button></div></div>
 </div>
 <div id="doc-sub" aria-live="polite"><b id="doc-who"></b><span id="doc-line"></span></div>
 <div id="hud-bottom">
   <div class="win cmd" role="menu"><button data-p="people">주민</button><button data-p="chron">연대기</button><button data-p="world">세계</button><button data-p="hand">손길</button><button data-p="opts">설정</button></div>
   <div class="win" id="tip" hidden role="dialog" aria-label="처음 안내"><p></p><div><small></small><button class="btn sm" data-tip="close">그만 보기</button><button class="btn sm" data-tip="next">다음 ▶</button></div></div>
-<div id="replay" hidden role="dialog" aria-label="역사 다시 보기"><div class="win"><b></b><p></p><canvas class="pix"></canvas><div class="rp-btns"><button class="btn" data-rp="play">❚❚ 멈춤</button><button class="btn" data-rp="close">닫기</button></div><small>점 크기는 인구, 색은 시대, 금테는 도시, 흰 선은 철도입니다.</small></div></div>
+<div id="replay" hidden role="dialog" aria-label="역사 다시 보기"><div class="win"><b></b><p></p><canvas class="pix"></canvas><div class="rp-bar"><canvas class="rp-strip pix"></canvas><input type="range" aria-label="연도 고르기"></div><div class="rp-btns"><button class="btn" data-rp="prev" aria-label="한 해 앞으로">◀</button><button class="btn" data-rp="play">❚❚ 멈춤</button><button class="btn" data-rp="next" aria-label="한 해 뒤로">▶</button><button class="btn" data-rp="speed">1배</button><button class="btn" data-rp="close">닫기</button></div><ul class="rp-ev"></ul><small>점 크기는 인구, 색은 시대, 금테는 도시, 흰 선은 철도, 금빛 점선은 교역길, 초록 선은 동맹, 빨간 선은 전쟁, 퍼지는 고리는 그해의 큰 사건입니다. 막대를 끌면 그해로 건너뜁니다.</small></div></div>
 <div id="chapter" hidden aria-live="polite"><small></small><b></b><p></p></div>
 <div class="win" id="msg-win" role="status" aria-live="polite"><canvas id="msg-face" width="32" height="32" hidden></canvas><span id="msg-date"></span><p id="msg-text"></p><i class="cursor">▼</i></div>
 </div>
@@ -1285,8 +1287,13 @@ function heroCheck(p) {
   if (ageOf(p) < 25) return;
   const big = W.events.filter(e => e.imp >= 3 && e.who.includes(p.id)).length;
   const v = vilOf(p); if (!v || !v.alive) return;
-  if (!(p.nick && big >= 1) && big < 3) return;
+  const led = W.vils.some(v => (v.pastLeaders || []).includes(p.id)) || W.vils.some(v => v.leader === p.id);
+  const score = big + (p.nick ? 2 : 0) + (led ? 1 : 0);
+  if (score < 5) return;
   W.heroes = W.heroes || []; if (W.heroes.some(h => h.id === p.id)) return;
+  // a hero is rare: one per place a generation, and the world remembers only so many at once
+  if (W.heroes.some(h => h.vil === v.id && day() - h.d < DPY * 25)) return;
+  if (W.heroes.filter(h => day() - h.d < DPY * 10).length >= 2) return;
   const hero = { id: p.id, name: p.nick ? `${p.nick} ${p.name}` : p.name, vil: v.id, d: day(), stat: -1 };
   W.heroes.push(hero); clanFame(p, 2, 'hero');
   later({ d: day() + RI(6, 18), k: 'statue', p: p.id });
@@ -1335,7 +1342,7 @@ function courtship() {
       if (q.vil !== p.vil && (aff(p, q) < 60 || aff(q, p) < 55)) continue;
       if (p.parents.some(x => q.parents.includes(x))) continue;
       const same = q.sex === p.sex; if (same && R() > .08) continue;
-      const cr = clanRelOf(p, q), s = Math.min(aff(p, q), aff(q, p)) + (cr ? (cr.feud ? (R() < .1 ? 0 : -25) : Math.min(8, cr.ties * 3)) : 0); if (s > bs) { bs = s; best = q; }
+      const cr = clanRelOf(p, q), s = Math.min(aff(p, q), aff(q, p)) + (cr ? (cr.feud ? (R() < .1 ? 0 : -25) : Math.min(12, cr.ties * 6)) : 0); if (s > bs) { bs = s; best = q; }
     }
     if (best) {
       p.partner = best.id; best.partner = p.id; p.lastPartner = best.id; best.lastPartner = p.id;
@@ -2173,7 +2180,7 @@ function lifeStory(p) {
   if (loss.length) { const L = loss.slice(-2).join(', '); parts.push(`${L} 먼저 떠나보냈다.`.replace(/(\S)( 먼저)/, (m, c) => c + josa(L, '을', '를') + ' 먼저').replace(/(을|를)(을|를) 먼저/, '$1 먼저')); }
   if (p.habit && p.habit.n > 20) parts.push(`${HABITS[p.habit.k].desc}던 사람으로 기억된다.`);
   const how = { '매연': '매연에', '갈증': '목말라', '늪 열병': '늪 열병으로', '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '추위 속에', '노환': '천수를 누리고', '부상': '부상으로', '늑대': '늑대에게 당해', '곰': '곰에게 당해', '결투': '결투 끝에', '전쟁': '싸움터에서', '익사': '물에 빠져', '사고': '뜻밖의 사고로', '실종': '숲으로 사라진 뒤' }[p.cause] || '';
-  parts.push(`${age}세에 ${how} 세상을 떠났다.`.replace('  ', ' '));
+  if (p.alive) parts.push(`지금 ${age}세, 이야기는 아직 이어지고 있다.`); else parts.push(`${age}세에 ${how} 세상을 떠났다.`.replace('  ', ' '));
   return parts.join(' ').replace(/\.\./g, '.');
 }
 function makeGrave(p) {
@@ -2440,13 +2447,37 @@ function doTrade(p, v, o, goods) {
   const route = W.routes.find(r => r.k === key);
   if (!route) { W.routes.push({ k: key, a: v.id, b: o.id, n: 1, d: day() }); addEvent('trade', `${v.name}의 ${이가(p.name)} ${o.name}에 처음으로 물건을 바꾸러 갔다. 두 마을 사이에 길이 났다.`, { imp: 2, who: [p.id], v: v.id, x: o.x, y: o.y }); }
   else route.n++;
+  const carried = carryGoods(p, v, o, route || W.routes[W.routes.length - 1]);
+  const bookish = carried === 'books' ? 3 : 1;
   // ideas, faith and news travel with traders
   const EARLY = ['fire', 'tools', 'wood', 'farming', 'storage', 'writing', 'metal', 'medicine'];
-  for (const t of o.tech) if (!has(v, t) && R() < (EARLY.includes(t) ? .15 : .025)) { v.tech.push(t); addEvent('spread', `상인 ${이가(p.name)} ${o.name}에서 ${TECH[t].name}의 지식을 배워 왔다.`, { imp: 2, who: [p.id], v: v.id }); }
+  for (const t of o.tech) if (!has(v, t) && R() < (EARLY.includes(t) ? .15 : .025) * bookish) { v.tech.push(t); addEvent('spread', `상인 ${이가(p.name)} ${o.name}에서 ${TECH[t].name}의 지식을 배워 왔다.`, { imp: 2, who: [p.id], v: v.id }); }
   for (const t of v.tech) if (!has(o, t) && R() < (EARLY.includes(t) ? .1 : .015)) o.tech.push(t);
   for (const q of members(o)) { if (dist(q.x, q.y, p.x, p.y) > 4 || ageOf(q) < 17) continue; addAff(p, q, RI(4, 12)); addAff(q, p, RI(3, 10)); for (const r of (q.heard || []).slice(-3)) { const rr = W.rumors.find(x => x.id === r); if (rr) hearRumor(p, rr, q); } }
   p.skill.trade = Math.min(1, (p.skill.trade || 0) + .03);
 }
+// ---------- what each place is known for: carried along by its traders ----------
+const GOODS = { grain: '곡식', fish: '생선', salt: '소금', timber: '목재', fur: '모피', stoneware: '돌그릇', iron: '철', cloth: '옷감', books: '책', glass: '유리', machines: '기계', chips: '칩' };
+function specialty(v) {
+  if (v.good && day() - v.goodD < DPY * 5) return v.good;
+  const e = eraIdx(v); let water = 0, wood = 0, rock = 0, sand = 0;
+  for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = v.x + dx, y = v.y + dy; if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue; const t = W.tile[idx(x, y)]; if (t <= T.WATER) water++; else if (woods(t)) wood++; else if (t === T.HILL || t === T.MOUNTAIN) rock++; else if (t === T.SAND || t === T.DESERT) sand++; }
+  let k = e >= 5 ? 'chips' : e >= 3 && W.blds.some(b => b.type === 'factory' && b.vil === v.id) ? 'machines' : has(v, 'printing') && R() < .5 ? 'books' : has(v, 'iron') && rock > 12 ? 'iron' : null;
+  if (!k) { const opts = [['grain', 10 + v.stock.food / 20], ['fish', water * .6], ['salt', water > 30 && sand > 4 ? 25 : 0], ['timber', wood * .5], ['fur', wood > 30 ? 12 : 0], ['stoneware', rock * .7], ['cloth', has(v, 'writing') ? 14 : 0], ['glass', sand > 15 && e >= 2 ? 20 : 0]].sort((a, b) => b[1] - a[1]); k = opts[0][0]; }
+  v.good = k; v.goodD = day(); return k;
+}
+function carryGoods(p, v, o, route) {
+  const g = specialty(v); route.g = route.g || {}; route.g[g] = (route.g[g] || 0) + 1;
+  o.got = o.got || [];
+  if (!o.got.includes(g)) {
+    o.got.push(g);
+    addEvent('trade', `${v.name}의 ${GOODS[g]}${josa(GOODS[g], '이', '가')} 처음으로 ${o.name}에 들어왔다. 사람들이 신기한 듯 만져 보았다.`, { imp: 2, who: [p.id], v: o.id, x: o.x, y: o.y });
+    for (const q of members(o)) if (R() < .2) remember(q, `${v.name}에서 온 ${GOODS[g]}${josa(GOODS[g], '을', '를')} 처음 보았다`, 1);
+  }
+  o.base[v.id] = (o.base[v.id] || 0) + 1;
+  return g;
+}
+function truceOf(a, b) { return (W.truces || []).find(t => ((t.a === a.id && t.b === b.id) || (t.a === b.id && t.b === a.id)) && t.until > day()); }
 function pactOf(a, b) { return W.pacts.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); }
 function warOf(a, b) { return W.wars.find(x => !x.over && ((x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id))); }
 function diploDay() {
@@ -2455,13 +2486,22 @@ function diploDay() {
     const a = vs[i], b = vs[j], ra = relation(a, b), rb = relation(b, a), pact = pactOf(a, b);
     const pk = 'pact' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id);
     if (!pact && ra >= 45 && rb >= 45 && R() < .02 && cool(pk, 6)) { W.pacts.push({ a: a.id, b: b.id, d: day() }); addEvent('pact', `${과와(a.name)} ${b.name}이 동맹을 맺었다. 한쪽이 굶주리면 다른 쪽이 돕기로 했다.`.replace(`${b.name}이`, 이가(b.name)), { imp: 3, v: a.id, x: a.x, y: a.y }); }
+    // envoys: a leader who wants a friend sends gifts; a wiser one sends them to an old enemy
+    if (!pact && !warOf(a, b) && dist(a.x, a.y, b.x, b.y) < 60 && R() < .004 && cool('envoy' + pk, 4)) {
+      const [from, to] = R() < .5 ? [a, b] : [b, a], L = byId(from.leader), r = relation(from, to);
+      if (L && ((r >= 15 && r < 45) || (r < -15 && r > -45 && L.traits.kind > .6)) && from.stock.food > 30) {
+        W.cool['envoy' + pk] = day(); from.stock.food -= 10; to.stock.food += 10;
+        from.base[to.id] = (from.base[to.id] || 0) + 6; to.base[from.id] = (to.base[from.id] || 0) + (r < 0 ? 12 : 8);
+        addEvent('pact', r < 0 ? `${from.name}의 지도자 ${이가(L.name)} 원수 ${to.name}에 화해의 선물을 보냈다. 곡식 열 자루와 함께 사절이 떠났다.` : `${이가(from.name)} ${to.name}에 사절을 보냈다. 곡식을 나누며 더 가까이 지내자고 했다.`, { imp: 2, who: [L.id], v: from.id, x: to.x, y: to.y });
+      }
+    }
     if (pact && (ra < -5 || rb < -5)) { W.cool[pk] = day(); W.pacts = W.pacts.filter(x => x !== pact); addEvent('pact', `${과와(a.name)} ${b.name}의 동맹이 깨졌다.`, { imp: 2, v: a.id }); }
   }
   for (const a of vs) {
     if (warOf(a, a)) continue;
     const L = byId(a.leader);
     for (const b of vs) {
-      if (a === b || warOf(a, b) || pactOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
+      if (a === b || warOf(a, b) || pactOf(a, b) || truceOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
       const pa = members(a).length, pb = members(b).length;
       if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool('war' + a.id, 6)) {
         W.cool['war' + a.id] = day();
@@ -2509,6 +2549,7 @@ function battle(a, b, w) {
   if (end) {
     w.over = true;
     const crush = members(win).length > members(lose).length * 1.8;
+    W.truces = W.truces || []; W.truces = W.truces.filter(t => t.until > day()); W.truces.push({ a: a.id, b: b.id, until: day() + DPY * 12 });
     if (crush && lose === b) { b.lord = a.id; addEvent('peace', `싸움이 끝났다. ${이가(b.name)} ${a.name}에 해마다 곡식을 바치기로 했다.`, { imp: 3, v: b.id, causes: [e.id] }); }
     else addEvent('peace', `${과와(a.name)} ${b.name}의 싸움이 끝났다. 두 마을은 지쳐 칼을 내려놓았다.`, { imp: 3, v: a.id, causes: [e.id] });
     for (const p of W.people) if (p.alive && p.captive && (p.captive === a.id || p.captive === b.id) && R() < .5) { const home = W.vils.find(v => v.id === p.captive); if (home && home.alive) { p.vil = home.id; bump(); p.home = -1; p.captive = 0; life(p, '포로에서 풀려나 고향으로 돌아옴'); addEvent('captive', `포로였던 ${이가(p.name)} 고향 ${home.name}으로 돌아왔다.`, { imp: 2, who: [p.id], v: home.id }); } }
@@ -2874,7 +2915,9 @@ function yearEnd(y) {
   W.years.push({ y, name, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
   // a small yearly snapshot for the history replay: where villages stood, how big, which age; and the railways
   W.hist = W.hist || [];
-  W.hist.push({ y, v: W.vils.filter(v => v.alive).map(v => [v.x, v.y, members(v).length, eraIdx(v), v.id, v.city ? 1 : 0]), r: W.rails.filter(r => r.done).map(r => [r.a, r.b]) });
+  W.hist.push({ y, v: W.vils.filter(v => v.alive).map(v => [v.x, v.y, members(v).length, eraIdx(v), v.id, v.city ? 1 : 0]), r: W.rails.filter(r => r.done).map(r => [r.a, r.b]),
+    p: W.pacts.map(x => [x.a, x.b]), w: W.wars.filter(x => !x.over).map(x => [x.a, x.b]), t: W.routes.filter(x => x.n >= 3).map(x => [x.a, x.b]),
+    e: W.events.filter(e => e.d > day() - DPY && e.imp >= 3 && e.x != null).sort((a, b) => b.imp - a.imp).slice(0, 4).map(e => [e.type, e.x, e.y, e.text.length > 70 ? e.text.slice(0, 68) + '…' : e.text]) });
   if (W.hist.length > 600) W.hist.splice(0, W.hist.length - 600);
   // long-gone people keep their name, family and life story, but let go of daily memories so saves stay small
   const old = day() - DPY * 8;
@@ -2927,7 +2970,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, clanRelOf, ckey, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
@@ -3945,10 +3988,31 @@ const P = Pandora, S = Art.S;
 const $ = (s) => document.querySelector(s);
 const view = $('#view'), ctx = view.getContext('2d');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// small settings live in localStorage; whole worlds live in IndexedDB, which has room for centuries of history.
+// Worlds are read into memory once at start-up so the rest of the game can keep asking for them synchronously.
+const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.');
+const idb = { db: null, mem: new Map() };
+const idbReady = new Promise((done) => {
+  let req; try { req = indexedDB.open('pandora', 1); } catch { return done(false); }
+  req.onupgradeneeded = () => req.result.createObjectStore('kv');
+  req.onerror = () => done(false);
+  req.onsuccess = () => {
+    idb.db = req.result;
+    const tx = idb.db.transaction('kv', 'readwrite'), os = tx.objectStore('kv'), cur = os.openCursor();
+    cur.onsuccess = () => { const c = cur.result; if (c) { idb.mem.set(c.key, c.value); c.continue(); } };
+    // move worlds saved by older versions out of localStorage
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && isWorld(k)) { const v = localStorage.getItem(k); os.put(v, k); idb.mem.set(k, v); } } } catch { }
+    tx.oncomplete = () => { try { for (const k of [...idb.mem.keys()]) localStorage.removeItem(k); } catch { } done(true); };
+    tx.onerror = () => done(true);
+  };
+});
 const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch { } }
+  get(k) { if (isWorld(k) && idb.mem.has(k)) return idb.mem.get(k); try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) {
+    if (isWorld(k) && idb.db) { idb.mem.set(k, v); try { idb.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); return true; } catch { } }
+    try { localStorage.setItem(k, v); return true; } catch { return false; }
+  },
+  del(k) { if (idb.mem.has(k)) { idb.mem.delete(k); try { idb.db.transaction('kv', 'readwrite').objectStore('kv').delete(k); } catch { } } try { localStorage.removeItem(k); } catch { } }
 };
 const SPEEDS = [0, 4, 20, 100, 400];
 // saves are compressed: big worlds would not fit the browser's storage otherwise
@@ -4321,6 +4385,8 @@ function renderPanel(first) {
     if (p.diary && p.diary.length) html += `<h4>일기</h4><ol class="diary">${p.diary.slice(-8).reverse().map(d => `<li><time>${P.dateStr(d.d)}</time>${esc(d.t)}</li>`).join('')}</ol>`;
     html += `<h4>가족</h4><dl><dt>부모</dt><dd>${parents}</dd><dt>배우자</dt><dd>${partner}</dd><dt>자녀</dt><dd>${kids}</dd></dl><button class="btn sm" data-tree="${p.id}">가계도 보기</button>`;
     if (relHtml) html += `<h4>인연</h4><ul class="rels">${relHtml}</ul>`;
+    html += `<h4>생애 연표</h4>${lifeLine(p)}`;
+    if (p.alive && P.ageOf(p) >= 16 && p.life.length >= 3) html += `<h4>지금까지의 이야기</h4><p class="story">${esc(P.lifeStory(p).replace('꿈꿨지만, 이루지 못한 채 눈을 감았다', '꿈꾸지만 아직 이루지 못했다'))}</p>`;
     html += `<h4>생애 기록</h4><ol class="life">${p.life.map(l => `<li><time>${P.dateStr(l.d)}</time>${esc(l.text)}</li>`).join('')}</ol>`;
     if (p.alive) html += `<div class="acts"><button class="btn" data-follow="${p.id}">${cam.follow && sel === p.id ? '따라가기 끄기' : '따라가기'}</button><button class="btn" data-goto="${p.id}">지도에서 보기</button>${aiButton('voice', p.id, '속마음 듣기 (AI)')}</div>${W.ai && W.ai['voice' + p.id] ? `<p class="story">“${esc(W.ai['voice' + p.id])}”</p>` : ''}`;
   } else if (panel === 'tree') {
@@ -4375,6 +4441,20 @@ function renderPanel(first) {
     const famous = P.members(v).filter(p => p.nick || p.rare).slice(0, 8);
     if (famous.length) html += `<h4>이름난 사람들</h4><p>${famous.map(p => `${personLink(p.id)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}`).join(' · ')}</p>`;
     const heroes = (W.heroes || []).filter(h => h.vil === v.id);
+    {
+      const sp = P.specialty(v), got = (v.got || []).map(k => P.GOODS[k]);
+      const others = W.vils.filter(o => o.alive && o !== v);
+      const rows = others.map(o => {
+        const war = P.warOf(v, o), pact = P.pactOf(v, o), truce = P.truceOf(v, o), route = W.routes.find(r => (r.a === v.id && r.b === o.id) || (r.a === o.id && r.b === v.id));
+        const lord = v.lord === o.id ? '이곳이 곡식을 바침' : o.lord === v.id ? '이곳에 곡식을 바침' : '';
+        const r = Math.round(P.relation(v, o));
+        const tag = war ? '<span class="bad">전쟁 중</span>' : pact ? '<span class="good">동맹</span>' : truce ? '<span class="dim">휴전</span>' : r <= -40 ? '<span class="bad">원한</span>' : r >= 30 ? '<span class="good">가까움</span>' : '';
+        if (!war && !pact && !truce && !lord && !route && Math.abs(r) < 30) return null;
+        const goods = route && route.g ? Object.entries(route.g).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => P.GOODS[k]).join('·') : '';
+        return [war ? 0 : pact ? 1 : lord ? 2 : truce ? 3 : 4, -Math.abs(r), `<li>${villageLink(o.id)} ${tag}${lord ? ` <span class="dim">${lord}</span>` : ''}${route ? ` <span class="dim">· 교역 ${route.n}번${goods ? ` (${goods})` : ''}</span>` : ''} <span class="dim">· 마음 ${r > 0 ? '+' : ''}${r}</span></li>`];
+      }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
+      html += `<h4>이웃과의 관계</h4><p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
+    }
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
     const evs = W.events.filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
     if (evs.length) html += `<h4>최근의 큰 일</h4><ul class="mem">${evs.map(e => `<li><a href="#" data-ev="${e.id}">${esc(e.text)}</a></li>`).join('')}</ul>`;
@@ -4395,6 +4475,7 @@ function renderPanel(first) {
       ${foes.length ? `<p class="bad">원수 가문: ${foes.map(([o, r]) => `<a href="#" data-clan="${o.id}">${esc(o.name)}</a> <span class="dim">(${esc(r.feud.why)})</span>`).join(' · ')}</p>` : ''}</div>`;
     const known = all.filter(p => p.nick || (W.heroes || []).some(h => h.id === p.id) || W.vils.some(v => v.leader === p.id)).slice(-10);
     if (known.length) html += `<h4>이름난 사람</h4><p>${known.map(p => `${personLink(p.id)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}${(W.heroes || []).some(h => h.id === p.id) ? ' <span class="good">영웅</span>' : ''}`).join(' · ')}</p>`;
+    html += `<h4>족보</h4>${clanTree(c)}`;
     if (live.length) html += `<h4>지금 살아 있는 사람</h4><p>${live.slice(0, 30).map(p => personLink(p.id)).join(' · ')}${live.length > 30 ? ` <span class="dim">외 ${live.length - 30}명</span>` : ''}</p>`;
   } else if (panel === 'hand') {
     title = '손길';
@@ -4709,38 +4790,104 @@ let lastSaveAt = 0;
 function autosave() { if (P.W) { store.set('pandora.auto', pack(P.serialize())); lastSaveDay = P.day(); lastSaveAt = performance.now(); } }
 
 // ---------- main loop ----------
+// ---------- clan genealogy: the house as a tree, roots at the top ----------
+function clanTree(c) {
+  const W = P.W, M = W.people.filter(p => p.clan === c.id); if (!M.length) return '<p class="dim">남은 기록이 없습니다.</p>';
+  const inM = new Map(M.map(p => [p.id, p])), heroes = new Set((W.heroes || []).map(h => h.id)), leaders = new Set(W.vils.map(v => v.leader));
+  const up = (p) => p.parents.map(id => inM.get(id)).find(Boolean);
+  // keep the line that matters when a house is big: the living, the remembered, and everyone above them
+  let keep = new Set(M.map(p => p.id));
+  if (M.length > 70) {
+    keep = new Set();
+    const mark = (p) => { while (p && !keep.has(p.id)) { keep.add(p.id); p = up(p); } };
+    for (const p of M) if (p.nick || heroes.has(p.id) || leaders.has(p.id) || p.id === c.founder) mark(p);
+    for (const p of M.filter(p => p.alive).slice(-40)) mark(p);
+  }
+  const N = M.filter(p => keep.has(p.id)), kids = new Map(N.map(p => [p.id, []])), roots = [];
+  for (const p of N) { const u = up(p); if (u && kids.has(u.id)) kids.get(u.id).push(p); else roots.push(p); }
+  const pos = new Map(); let leaf = 0, depthMax = 0;
+  const place = (p, d) => { depthMax = Math.max(depthMax, d); const ks = kids.get(p.id).sort((a, b) => a.born - b.born); if (!ks.length) { pos.set(p.id, [leaf++, d]); return; } ks.forEach(k => place(k, d + 1)); const xs = ks.map(k => pos.get(k.id)[0]); pos.set(p.id, [(Math.min(...xs) + Math.max(...xs)) / 2, d]); };
+  roots.sort((a, b) => a.born - b.born).forEach(r => place(r, 0));
+  const CW = 58, RH = 52, w = Math.max(1, leaf) * CW + 10, h = (depthMax + 1) * RH + 10;
+  let svg = '';
+  for (const p of N) { const u = up(p); if (!u || !pos.has(u.id)) continue; const [x1, y1] = pos.get(u.id), [x2, y2] = pos.get(p.id); const X1 = x1 * CW + CW / 2 + 5, X2 = x2 * CW + CW / 2 + 5, Y1 = y1 * RH + 18, Y2 = y2 * RH + 10; svg += `<path d="M${X1} ${Y1}V${(Y1 + Y2) / 2}H${X2}V${Y2}" fill="none" stroke="#5a6290" stroke-width="1.5"/>`; }
+  for (const p of N) {
+    const [x, d] = pos.get(p.id), X = x * CW + CW / 2 + 5, Y = d * RH + 14, hero = heroes.has(p.id), lead = leaders.has(p.id);
+    const col = hero ? '#ffd76a' : p.alive ? '#9ae0ff' : '#7a80a8';
+    svg += `<g data-person="${p.id}" style="cursor:pointer"><title>${esc(p.name)}${p.nick ? ` '${esc(p.nick)}'` : ''} · ${p.alive ? Math.floor(P.ageOf(p)) + '세' : `${P.yearOf(p.died)}년에 떠남`}</title><circle cx="${X}" cy="${Y}" r="${p.id === c.founder ? 7 : 5}" fill="${col}" stroke="${lead ? '#fff' : 'none'}" stroke-width="2"/><text x="${X}" y="${Y + 17}" text-anchor="middle" font-size="12" fill="${p.alive ? '#e8ecff' : '#9aa0c8'}">${esc(p.name)}</text>${hero ? `<text x="${X}" y="${Y - 9}" text-anchor="middle" font-size="11" fill="#ffd76a">♛</text>` : ''}</g>`;
+  }
+  return `<div class="clan-tree"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(c.name)} 가문 족보">${svg}</svg></div><p class="hint">파란 점은 살아 있는 사람, 금빛은 영웅, 흰 테는 지금의 지도자입니다.${M.length > N.length ? ` 사람이 많아 살아 있는 줄기와 이름난 사람의 줄기만 그렸습니다(${N.length}/${M.length}명).` : ''}</p>`;
+}
+// ---------- a life on one line: birth to now (or the end), with its turning points ----------
+const LIFE_MARK = [[/태어/, '#9ae0ff', '●'], [/(혼인|함께하기로|짝)/, '#ff8ab0', '♥'], [/(아이|낳)/, '#ffd0a0', '◆'], [/지도자/, '#ffd76a', '♛'], [/(별명|이름났)/, '#ffd76a', '★'], [/(발견|발명|찾아냄)/, '#e8f070', '✦'], [/(싸워|물리침|쓰러뜨림|전쟁|습격|결투|흉터)/, '#ff6a5a', '⚔'], [/(떠나|정착|옮겨)/, '#8ad0ff', '➜'], [/(앓|병)/, '#a0d070', '+']];
+function lifeLine(p) {
+  const end = p.alive ? P.day() : p.died, start = p.born, span = Math.max(1, end - start), W0 = 300, H0 = 46;
+  let svg = `<line x1="8" y1="24" x2="${W0 - 8}" y2="24" stroke="#5a6290" stroke-width="3" stroke-linecap="round"/>`;
+  const yrs = Math.floor(span / P.DPY);
+  for (let a = 10; a < yrs - 8; a += 10) { const x = 8 + (a * P.DPY / span) * (W0 - 16); svg += `<line x1="${x}" y1="20" x2="${x}" y2="28" stroke="#3a4170"/><text x="${x}" y="42" font-size="9" text-anchor="middle" fill="#7a80a8">${a}</text>`; }
+  for (const l of p.life) {
+    const m = LIFE_MARK.find(([re]) => re.test(l.text)) || [null, '#c8ccf0', '·'], x = 8 + Math.max(0, Math.min(1, (l.d - start) / span)) * (W0 - 16);
+    svg += `<text x="${x}" y="19" font-size="13" text-anchor="middle" fill="${m[1]}"><title>${P.dateStr(l.d)} · ${esc(l.text)}</title>${m[2]}</text>`;
+  }
+  svg += `<text x="${W0 - 8}" y="42" font-size="9" text-anchor="end" fill="#9aa0c8">${p.alive ? '지금' : '떠남'} ${yrs}세</text>`;
+  return `<svg class="lifeline" width="100%" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="생애 연표">${svg}</svg>`;
+}
 // ---------- history replay: the world's years as a short film over today's land ----------
 const ERA_DOT = ['#c8a070', '#e8c060', '#a0b0d0', '#e07050', '#60c0f0', '#80f0f8'];
+const EV_MARK = { myth: ['#d0b0ff', '✧'], merge: ['#9ae0ff', '∞'], wildfire: ['#ff7a3a', '♨'], 'famine-end': ['#9ae06a', '✿'], coup: ['#ff8ab0', '♛'], annex: ['#c0a0a0', '⚑'], prophecy: ['#d0b0ff', '✧'], wanderer: ['#c8ccf0', '➜'], migrate: ['#8ad0ff', '➜'], war: ['#ff5a4a', '⚔'], battle: ['#ff5a4a', '⚔'], raid: ['#ff8a4a', '⚔'], plague: ['#9ae06a', '☠'], famine: ['#e0b04a', '☠'], drought: ['#e0b04a', '☀'], flood: ['#5ab0ff', '≈'], found: ['#7ad0ff', '⌂'], era: ['#ffe58a', '★'], tech: ['#ffe58a', '✦'], discover: ['#ffe58a', '✦'], hero: ['#ffd0f0', '♛'], leader: ['#ffd0f0', '♛'], volcano: ['#ff7a3a', '▲'], fall: ['#c0a0a0', '✕'], ruin: ['#c0a0a0', '✕'], peace: ['#9ae0ff', '☮'], pact: ['#9ae0ff', '☮'], smog: ['#a0a0a0', '☁'], clan: ['#f0c0ff', '♥'] };
 function replay() {
   const W = P.W, H = W.hist || [];
   const box = $('#replay'); if (!box || H.length < 2) return;
   closePanel(); box.hidden = false;
-  const c = box.querySelector('canvas'), g = c.getContext('2d'), mw = P.MAP_W, mh = P.MAP_H, sc = Math.max(2, Math.floor(Math.min(innerWidth * .92 / mw, innerHeight * .72 / mh)));
+  const c = box.querySelector('canvas'), g = c.getContext('2d'), mw = P.MAP_W, mh = P.MAP_H, sc = Math.max(2, Math.floor(Math.min(innerWidth * .92 / mw, innerHeight * .5 / mh)));
   c.width = mw * sc; c.height = mh * sc;
   const land = document.createElement('canvas'); land.width = c.width; land.height = c.height; const lg = land.getContext('2d');
   for (let i = 0; i < mw * mh; i++) { lg.fillStyle = MINI_COL[W.tile[i]] || '#555'; lg.fillRect((i % mw) * sc, ((i / mw) | 0) * sc, sc, sc); }
   lg.fillStyle = 'rgba(8,10,30,.45)'; lg.fillRect(0, 0, land.width, land.height);
-  const per = Math.max(80, Math.min(400, 45000 / H.length)); let i = 0, t0 = performance.now(), playing = true;
-  const yearEl = box.querySelector('b'), noteEl = box.querySelector('p');
+  const bar = box.querySelector('input[type=range]'); bar.min = 0; bar.max = H.length - 1; bar.value = 0;
+  // the strip under the slider: each year coloured by its most advanced age, with a tick where something big happened
+  const strip = box.querySelector('.rp-strip'), sg = strip.getContext('2d'); strip.width = H.length; strip.height = 10;
+  H.forEach((h, k) => { sg.fillStyle = ERA_DOT[Math.max(0, ...h.v.map(v => v[3]))] || '#555'; sg.fillRect(k, 0, 1, 10); if ((h.e || []).some(e => e[0] === 'war' || e[0] === 'era' || e[0] === 'plague')) { sg.fillStyle = '#fff'; sg.fillRect(k, 0, 1, 3); } });
+  const base = Math.max(60, Math.min(400, 40000 / H.length)); let speed = 1, pos = 0, playing = true, lastT = 0;
+  const yearEl = box.querySelector('b'), noteEl = box.querySelector('p'), evEl = box.querySelector('.rp-ev');
+  let shown = -1;
   const frame = (now) => {
     if (box.hidden) return;
-    if (playing) i = Math.max(0, Math.min(H.length - 1, Math.floor((now - t0) / per)));
-    const h = H[i], pos = new Map(h.v.map(v => [v[4], v]));
+    if (!lastT) lastT = now;
+    if (playing) { pos = Math.min(H.length - 1, pos + (now - lastT) / base * speed); bar.value = Math.floor(pos); }
+    lastT = now;
+    const i = Math.max(0, Math.min(H.length - 1, Math.floor(pos))), h = H[i], at = new Map(h.v.map(v => [v[4], v])), frac = pos - i;
     g.drawImage(land, 0, 0);
     g.strokeStyle = '#e0e4ec'; g.lineWidth = Math.max(1, sc / 2);
-    for (const [a, b] of h.r) { const A = pos.get(a), B = pos.get(b); if (A && B) { g.beginPath(); g.moveTo(A[0] * sc, A[1] * sc); g.lineTo(B[0] * sc, B[1] * sc); g.stroke(); } }
+    for (const [a, b] of h.r) { const A = at.get(a), B = at.get(b); if (A && B) { g.beginPath(); g.moveTo(A[0] * sc, A[1] * sc); g.lineTo(B[0] * sc, B[1] * sc); g.stroke(); } }
+    drawRelations(g, sc, h.v, h.p, h.w, h.t, null);
     for (const [x, y, n, e, , city] of h.v) { const r = Math.max(2, Math.sqrt(n) * sc * .55); g.fillStyle = ERA_DOT[e] || '#fff'; g.beginPath(); g.arc(x * sc, y * sc, r, 0, Math.PI * 2); g.fill(); if (city) { g.strokeStyle = '#ffe58a'; g.lineWidth = 2; g.stroke(); } }
-    const yr = W.years.find(y => y.y === h.y), pop = h.v.reduce((a, v) => a + v[2], 0), top = Math.max(0, ...h.v.map(v => v[3]));
-    yearEl.textContent = `세계력 ${h.y}년 · ${P.ERA_NAMES[P.ERAS[top]]} 시대 · ${pop}명 · 마을 ${h.v.length}곳`;
-    noteEl.textContent = yr && yr.name ? `「${yr.name}」` : '';
-    if (playing && i >= H.length - 1) playing = false;
-    box.querySelector('[data-rp="play"]').textContent = playing ? '❚❚ 멈춤' : (i >= H.length - 1 ? '↺ 처음부터' : '▶ 계속');
+    // big events of the year ripple out from where they happened
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.max(12, sc * 3)}px sans-serif`;
+    for (const [t, x, y] of h.e || []) {
+      const [col, ch] = EV_MARK[t] || ['#ffffff', '•'], rr = (4 + frac * 10) * sc / 2;
+      g.globalAlpha = 1 - frac * .8; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(x * sc, y * sc, rr, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = col; g.fillText(ch, x * sc, y * sc - rr - sc);
+    }
+    if (i !== shown) {
+      shown = i;
+      const yr = W.years.find(y => y.y === h.y), pop = h.v.reduce((a, v) => a + v[2], 0), top = Math.max(0, ...h.v.map(v => v[3]));
+      yearEl.textContent = `세계력 ${h.y}년 · ${P.ERA_NAMES[P.ERAS[top]]} 시대 · ${pop}명 · 마을 ${h.v.length}곳`;
+      noteEl.textContent = yr && yr.name ? `「${yr.name}」` : '';
+      evEl.innerHTML = (h.e || []).map(([t, , , tx]) => `<li><span style="color:${(EV_MARK[t] || ['#fff'])[0]}">${(EV_MARK[t] || ['', '•'])[1]}</span> ${esc(tx)}</li>`).join('');
+    }
+    if (playing && pos >= H.length - 1) playing = false;
+    box.querySelector('[data-rp="play"]').textContent = playing ? '❚❚ 멈춤' : (pos >= H.length - 1 ? '↺ 처음부터' : '▶ 계속');
     requestAnimationFrame(frame);
   };
+  bar.oninput = () => { pos = +bar.value; playing = false; };
   box.onclick = (e) => {
     const b = e.target.closest('[data-rp]'); if (!b) return;
-    if (b.dataset.rp === 'close') { box.hidden = true; return; }
-    if (playing) { playing = false; } else { if (i >= H.length - 1) i = 0; t0 = performance.now() - i * per; playing = true; }
+    const k = b.dataset.rp;
+    if (k === 'close') { box.hidden = true; return; }
+    if (k === 'speed') { speed = speed >= 4 ? 1 : speed * 2; b.textContent = `${speed}배`; return; }
+    if (k === 'prev' || k === 'next') { playing = false; pos = Math.max(0, Math.min(H.length - 1, Math.floor(pos) + (k === 'prev' ? -1 : 1))); bar.value = pos; return; }
+    if (playing) playing = false; else { if (pos >= H.length - 1) pos = 0; playing = true; }
   };
   requestAnimationFrame(frame);
 }
@@ -4766,9 +4913,20 @@ function miniDraw() {
   g.drawImage(MINI.base, 0, 0);
   const hw = VW / cam.z / S * sc, hh = VH / cam.z / S * sc, cx = cam.x / S * sc, cy = cam.y / S * sc;
   g.strokeStyle = '#ffe58a'; g.lineWidth = 1; g.strokeRect(Math.round(cx - hw / 2) + .5, Math.round(cy - hh / 2) + .5, Math.round(hw), Math.round(hh));
+  if (MINI.rel) drawRelations(g, sc, W.vils.filter(v => v.alive).map(v => [v.x, v.y, 0, 0, v.id]), W.pacts.map(x => [x.a, x.b]), W.wars.filter(x => !x.over).map(x => [x.a, x.b]), W.routes.filter(x => x.n >= 3).map(x => [x.a, x.b]), W.vils.filter(v => v.alive && v.lord >= 0).map(v => [v.id, v.lord]));
   if (sel) { const p = P.byId(sel); if (p && p.alive) { g.fillStyle = '#fff'; g.fillRect(p.x * sc - 1, p.y * sc - 1, 3, 3); } }
 }
+// gold dashes for trade, green for alliances, red for war, grey arrows for tribute
+function drawRelations(g, sc, vils, pacts, wars, routes, lords) {
+  const at = new Map(vils.map(v => [v[4], v]));
+  const line = (pairs, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); for (const [a, b] of pairs || []) { const A = at.get(a), B = at.get(b); if (!A || !B) continue; g.beginPath(); g.moveTo(A[0] * sc, A[1] * sc); g.lineTo(B[0] * sc, B[1] * sc); g.stroke(); } g.setLineDash([]); };
+  line(routes, 'rgba(255,214,110,.8)', Math.max(1, sc / 3), [sc, sc]);
+  line(lords, 'rgba(200,200,220,.7)', Math.max(1, sc / 3), [sc / 2, sc]);
+  line(pacts, '#6ef08a', Math.max(1.5, sc / 2), []);
+  line(wars, '#ff4a3a', Math.max(2, sc * .7), []);
+}
 document.addEventListener('click', (e) => {
+  if (e.target.closest('#mini-rel')) { MINI.rel = !MINI.rel; e.target.closest('#mini-rel').classList.toggle('on', MINI.rel); return; }
   const c = e.target.closest('#mini'); if (!c) return;
   const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * P.MAP_W, y = (e.clientY - r.top) / r.height * P.MAP_H;
   centerOn(Math.floor(x), Math.floor(y)); cam.follow = false;
@@ -4897,7 +5055,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.tip === 'next') tip(+$('#tip').dataset.i + 1); else { $('#tip').hidden = true; store.set('pandora.tips', 'done'); }
 });
 $('#t-new').addEventListener('click', () => start('new'));
-if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); }
+idbReady.then(() => { if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
 $('#t-seed').value = Math.floor(Math.random() * 99999);
 

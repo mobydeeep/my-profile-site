@@ -1097,8 +1097,13 @@ function heroCheck(p) {
   if (ageOf(p) < 25) return;
   const big = W.events.filter(e => e.imp >= 3 && e.who.includes(p.id)).length;
   const v = vilOf(p); if (!v || !v.alive) return;
-  if (!(p.nick && big >= 1) && big < 3) return;
+  const led = W.vils.some(v => (v.pastLeaders || []).includes(p.id)) || W.vils.some(v => v.leader === p.id);
+  const score = big + (p.nick ? 2 : 0) + (led ? 1 : 0);
+  if (score < 5) return;
   W.heroes = W.heroes || []; if (W.heroes.some(h => h.id === p.id)) return;
+  // a hero is rare: one per place a generation, and the world remembers only so many at once
+  if (W.heroes.some(h => h.vil === v.id && day() - h.d < DPY * 25)) return;
+  if (W.heroes.filter(h => day() - h.d < DPY * 10).length >= 2) return;
   const hero = { id: p.id, name: p.nick ? `${p.nick} ${p.name}` : p.name, vil: v.id, d: day(), stat: -1 };
   W.heroes.push(hero); clanFame(p, 2, 'hero');
   later({ d: day() + RI(6, 18), k: 'statue', p: p.id });
@@ -1147,7 +1152,7 @@ function courtship() {
       if (q.vil !== p.vil && (aff(p, q) < 60 || aff(q, p) < 55)) continue;
       if (p.parents.some(x => q.parents.includes(x))) continue;
       const same = q.sex === p.sex; if (same && R() > .08) continue;
-      const cr = clanRelOf(p, q), s = Math.min(aff(p, q), aff(q, p)) + (cr ? (cr.feud ? (R() < .1 ? 0 : -25) : Math.min(8, cr.ties * 3)) : 0); if (s > bs) { bs = s; best = q; }
+      const cr = clanRelOf(p, q), s = Math.min(aff(p, q), aff(q, p)) + (cr ? (cr.feud ? (R() < .1 ? 0 : -25) : Math.min(12, cr.ties * 6)) : 0); if (s > bs) { bs = s; best = q; }
     }
     if (best) {
       p.partner = best.id; best.partner = p.id; p.lastPartner = best.id; best.lastPartner = p.id;
@@ -1985,7 +1990,7 @@ function lifeStory(p) {
   if (loss.length) { const L = loss.slice(-2).join(', '); parts.push(`${L} 먼저 떠나보냈다.`.replace(/(\S)( 먼저)/, (m, c) => c + josa(L, '을', '를') + ' 먼저').replace(/(을|를)(을|를) 먼저/, '$1 먼저')); }
   if (p.habit && p.habit.n > 20) parts.push(`${HABITS[p.habit.k].desc}던 사람으로 기억된다.`);
   const how = { '매연': '매연에', '갈증': '목말라', '늪 열병': '늪 열병으로', '굶주림': '굶주림 끝에', '역병': '역병으로', '추위': '추위 속에', '노환': '천수를 누리고', '부상': '부상으로', '늑대': '늑대에게 당해', '곰': '곰에게 당해', '결투': '결투 끝에', '전쟁': '싸움터에서', '익사': '물에 빠져', '사고': '뜻밖의 사고로', '실종': '숲으로 사라진 뒤' }[p.cause] || '';
-  parts.push(`${age}세에 ${how} 세상을 떠났다.`.replace('  ', ' '));
+  if (p.alive) parts.push(`지금 ${age}세, 이야기는 아직 이어지고 있다.`); else parts.push(`${age}세에 ${how} 세상을 떠났다.`.replace('  ', ' '));
   return parts.join(' ').replace(/\.\./g, '.');
 }
 function makeGrave(p) {
@@ -2252,13 +2257,37 @@ function doTrade(p, v, o, goods) {
   const route = W.routes.find(r => r.k === key);
   if (!route) { W.routes.push({ k: key, a: v.id, b: o.id, n: 1, d: day() }); addEvent('trade', `${v.name}의 ${이가(p.name)} ${o.name}에 처음으로 물건을 바꾸러 갔다. 두 마을 사이에 길이 났다.`, { imp: 2, who: [p.id], v: v.id, x: o.x, y: o.y }); }
   else route.n++;
+  const carried = carryGoods(p, v, o, route || W.routes[W.routes.length - 1]);
+  const bookish = carried === 'books' ? 3 : 1;
   // ideas, faith and news travel with traders
   const EARLY = ['fire', 'tools', 'wood', 'farming', 'storage', 'writing', 'metal', 'medicine'];
-  for (const t of o.tech) if (!has(v, t) && R() < (EARLY.includes(t) ? .15 : .025)) { v.tech.push(t); addEvent('spread', `상인 ${이가(p.name)} ${o.name}에서 ${TECH[t].name}의 지식을 배워 왔다.`, { imp: 2, who: [p.id], v: v.id }); }
+  for (const t of o.tech) if (!has(v, t) && R() < (EARLY.includes(t) ? .15 : .025) * bookish) { v.tech.push(t); addEvent('spread', `상인 ${이가(p.name)} ${o.name}에서 ${TECH[t].name}의 지식을 배워 왔다.`, { imp: 2, who: [p.id], v: v.id }); }
   for (const t of v.tech) if (!has(o, t) && R() < (EARLY.includes(t) ? .1 : .015)) o.tech.push(t);
   for (const q of members(o)) { if (dist(q.x, q.y, p.x, p.y) > 4 || ageOf(q) < 17) continue; addAff(p, q, RI(4, 12)); addAff(q, p, RI(3, 10)); for (const r of (q.heard || []).slice(-3)) { const rr = W.rumors.find(x => x.id === r); if (rr) hearRumor(p, rr, q); } }
   p.skill.trade = Math.min(1, (p.skill.trade || 0) + .03);
 }
+// ---------- what each place is known for: carried along by its traders ----------
+const GOODS = { grain: '곡식', fish: '생선', salt: '소금', timber: '목재', fur: '모피', stoneware: '돌그릇', iron: '철', cloth: '옷감', books: '책', glass: '유리', machines: '기계', chips: '칩' };
+function specialty(v) {
+  if (v.good && day() - v.goodD < DPY * 5) return v.good;
+  const e = eraIdx(v); let water = 0, wood = 0, rock = 0, sand = 0;
+  for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = v.x + dx, y = v.y + dy; if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue; const t = W.tile[idx(x, y)]; if (t <= T.WATER) water++; else if (woods(t)) wood++; else if (t === T.HILL || t === T.MOUNTAIN) rock++; else if (t === T.SAND || t === T.DESERT) sand++; }
+  let k = e >= 5 ? 'chips' : e >= 3 && W.blds.some(b => b.type === 'factory' && b.vil === v.id) ? 'machines' : has(v, 'printing') && R() < .5 ? 'books' : has(v, 'iron') && rock > 12 ? 'iron' : null;
+  if (!k) { const opts = [['grain', 10 + v.stock.food / 20], ['fish', water * .6], ['salt', water > 30 && sand > 4 ? 25 : 0], ['timber', wood * .5], ['fur', wood > 30 ? 12 : 0], ['stoneware', rock * .7], ['cloth', has(v, 'writing') ? 14 : 0], ['glass', sand > 15 && e >= 2 ? 20 : 0]].sort((a, b) => b[1] - a[1]); k = opts[0][0]; }
+  v.good = k; v.goodD = day(); return k;
+}
+function carryGoods(p, v, o, route) {
+  const g = specialty(v); route.g = route.g || {}; route.g[g] = (route.g[g] || 0) + 1;
+  o.got = o.got || [];
+  if (!o.got.includes(g)) {
+    o.got.push(g);
+    addEvent('trade', `${v.name}의 ${GOODS[g]}${josa(GOODS[g], '이', '가')} 처음으로 ${o.name}에 들어왔다. 사람들이 신기한 듯 만져 보았다.`, { imp: 2, who: [p.id], v: o.id, x: o.x, y: o.y });
+    for (const q of members(o)) if (R() < .2) remember(q, `${v.name}에서 온 ${GOODS[g]}${josa(GOODS[g], '을', '를')} 처음 보았다`, 1);
+  }
+  o.base[v.id] = (o.base[v.id] || 0) + 1;
+  return g;
+}
+function truceOf(a, b) { return (W.truces || []).find(t => ((t.a === a.id && t.b === b.id) || (t.a === b.id && t.b === a.id)) && t.until > day()); }
 function pactOf(a, b) { return W.pacts.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); }
 function warOf(a, b) { return W.wars.find(x => !x.over && ((x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id))); }
 function diploDay() {
@@ -2267,13 +2296,22 @@ function diploDay() {
     const a = vs[i], b = vs[j], ra = relation(a, b), rb = relation(b, a), pact = pactOf(a, b);
     const pk = 'pact' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id);
     if (!pact && ra >= 45 && rb >= 45 && R() < .02 && cool(pk, 6)) { W.pacts.push({ a: a.id, b: b.id, d: day() }); addEvent('pact', `${과와(a.name)} ${b.name}이 동맹을 맺었다. 한쪽이 굶주리면 다른 쪽이 돕기로 했다.`.replace(`${b.name}이`, 이가(b.name)), { imp: 3, v: a.id, x: a.x, y: a.y }); }
+    // envoys: a leader who wants a friend sends gifts; a wiser one sends them to an old enemy
+    if (!pact && !warOf(a, b) && dist(a.x, a.y, b.x, b.y) < 60 && R() < .004 && cool('envoy' + pk, 4)) {
+      const [from, to] = R() < .5 ? [a, b] : [b, a], L = byId(from.leader), r = relation(from, to);
+      if (L && ((r >= 15 && r < 45) || (r < -15 && r > -45 && L.traits.kind > .6)) && from.stock.food > 30) {
+        W.cool['envoy' + pk] = day(); from.stock.food -= 10; to.stock.food += 10;
+        from.base[to.id] = (from.base[to.id] || 0) + 6; to.base[from.id] = (to.base[from.id] || 0) + (r < 0 ? 12 : 8);
+        addEvent('pact', r < 0 ? `${from.name}의 지도자 ${이가(L.name)} 원수 ${to.name}에 화해의 선물을 보냈다. 곡식 열 자루와 함께 사절이 떠났다.` : `${이가(from.name)} ${to.name}에 사절을 보냈다. 곡식을 나누며 더 가까이 지내자고 했다.`, { imp: 2, who: [L.id], v: from.id, x: to.x, y: to.y });
+      }
+    }
     if (pact && (ra < -5 || rb < -5)) { W.cool[pk] = day(); W.pacts = W.pacts.filter(x => x !== pact); addEvent('pact', `${과와(a.name)} ${b.name}의 동맹이 깨졌다.`, { imp: 2, v: a.id }); }
   }
   for (const a of vs) {
     if (warOf(a, a)) continue;
     const L = byId(a.leader);
     for (const b of vs) {
-      if (a === b || warOf(a, b) || pactOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
+      if (a === b || warOf(a, b) || pactOf(a, b) || truceOf(a, b) || a.lord === b.id || b.lord === a.id) continue;
       const pa = members(a).length, pb = members(b).length;
       if (relation(a, b) < -40 && pa > pb * 1.3 && pa >= 8 && (a.eth.war >= 1 || (L && L.traits.ambitious > .65)) && dist(a.x, a.y, b.x, b.y) < 50 && R() < .015 && cool('war' + a.id, 6)) {
         W.cool['war' + a.id] = day();
@@ -2321,6 +2359,7 @@ function battle(a, b, w) {
   if (end) {
     w.over = true;
     const crush = members(win).length > members(lose).length * 1.8;
+    W.truces = W.truces || []; W.truces = W.truces.filter(t => t.until > day()); W.truces.push({ a: a.id, b: b.id, until: day() + DPY * 12 });
     if (crush && lose === b) { b.lord = a.id; addEvent('peace', `싸움이 끝났다. ${이가(b.name)} ${a.name}에 해마다 곡식을 바치기로 했다.`, { imp: 3, v: b.id, causes: [e.id] }); }
     else addEvent('peace', `${과와(a.name)} ${b.name}의 싸움이 끝났다. 두 마을은 지쳐 칼을 내려놓았다.`, { imp: 3, v: a.id, causes: [e.id] });
     for (const p of W.people) if (p.alive && p.captive && (p.captive === a.id || p.captive === b.id) && R() < .5) { const home = W.vils.find(v => v.id === p.captive); if (home && home.alive) { p.vil = home.id; bump(); p.home = -1; p.captive = 0; life(p, '포로에서 풀려나 고향으로 돌아옴'); addEvent('captive', `포로였던 ${이가(p.name)} 고향 ${home.name}으로 돌아왔다.`, { imp: 2, who: [p.id], v: home.id }); } }
@@ -2686,7 +2725,9 @@ function yearEnd(y) {
   W.years.push({ y, name, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
   // a small yearly snapshot for the history replay: where villages stood, how big, which age; and the railways
   W.hist = W.hist || [];
-  W.hist.push({ y, v: W.vils.filter(v => v.alive).map(v => [v.x, v.y, members(v).length, eraIdx(v), v.id, v.city ? 1 : 0]), r: W.rails.filter(r => r.done).map(r => [r.a, r.b]) });
+  W.hist.push({ y, v: W.vils.filter(v => v.alive).map(v => [v.x, v.y, members(v).length, eraIdx(v), v.id, v.city ? 1 : 0]), r: W.rails.filter(r => r.done).map(r => [r.a, r.b]),
+    p: W.pacts.map(x => [x.a, x.b]), w: W.wars.filter(x => !x.over).map(x => [x.a, x.b]), t: W.routes.filter(x => x.n >= 3).map(x => [x.a, x.b]),
+    e: W.events.filter(e => e.d > day() - DPY && e.imp >= 3 && e.x != null).sort((a, b) => b.imp - a.imp).slice(0, 4).map(e => [e.type, e.x, e.y, e.text.length > 70 ? e.text.slice(0, 68) + '…' : e.text]) });
   if (W.hist.length > 600) W.hist.splice(0, W.hist.length - 600);
   // long-gone people keep their name, family and life story, but let go of daily memories so saves stay small
   const old = day() - DPY * 8;
@@ -2739,7 +2780,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, clanRelOf, ckey, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

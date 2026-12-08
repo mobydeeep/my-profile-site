@@ -7,10 +7,31 @@ const P = Pandora, S = Art.S;
 const $ = (s) => document.querySelector(s);
 const view = $('#view'), ctx = view.getContext('2d');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// small settings live in localStorage; whole worlds live in IndexedDB, which has room for centuries of history.
+// Worlds are read into memory once at start-up so the rest of the game can keep asking for them synchronously.
+const isWorld = (k) => k === 'pandora.auto' || k.startsWith('pandora.slot.');
+const idb = { db: null, mem: new Map() };
+const idbReady = new Promise((done) => {
+  let req; try { req = indexedDB.open('pandora', 1); } catch { return done(false); }
+  req.onupgradeneeded = () => req.result.createObjectStore('kv');
+  req.onerror = () => done(false);
+  req.onsuccess = () => {
+    idb.db = req.result;
+    const tx = idb.db.transaction('kv', 'readwrite'), os = tx.objectStore('kv'), cur = os.openCursor();
+    cur.onsuccess = () => { const c = cur.result; if (c) { idb.mem.set(c.key, c.value); c.continue(); } };
+    // move worlds saved by older versions out of localStorage
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && isWorld(k)) { const v = localStorage.getItem(k); os.put(v, k); idb.mem.set(k, v); } } } catch { }
+    tx.oncomplete = () => { try { for (const k of [...idb.mem.keys()]) localStorage.removeItem(k); } catch { } done(true); };
+    tx.onerror = () => done(true);
+  };
+});
 const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch { } }
+  get(k) { if (isWorld(k) && idb.mem.has(k)) return idb.mem.get(k); try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) {
+    if (isWorld(k) && idb.db) { idb.mem.set(k, v); try { idb.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); return true; } catch { } }
+    try { localStorage.setItem(k, v); return true; } catch { return false; }
+  },
+  del(k) { if (idb.mem.has(k)) { idb.mem.delete(k); try { idb.db.transaction('kv', 'readwrite').objectStore('kv').delete(k); } catch { } } try { localStorage.removeItem(k); } catch { } }
 };
 const SPEEDS = [0, 4, 20, 100, 400];
 // saves are compressed: big worlds would not fit the browser's storage otherwise
@@ -383,6 +404,8 @@ function renderPanel(first) {
     if (p.diary && p.diary.length) html += `<h4>일기</h4><ol class="diary">${p.diary.slice(-8).reverse().map(d => `<li><time>${P.dateStr(d.d)}</time>${esc(d.t)}</li>`).join('')}</ol>`;
     html += `<h4>가족</h4><dl><dt>부모</dt><dd>${parents}</dd><dt>배우자</dt><dd>${partner}</dd><dt>자녀</dt><dd>${kids}</dd></dl><button class="btn sm" data-tree="${p.id}">가계도 보기</button>`;
     if (relHtml) html += `<h4>인연</h4><ul class="rels">${relHtml}</ul>`;
+    html += `<h4>생애 연표</h4>${lifeLine(p)}`;
+    if (p.alive && P.ageOf(p) >= 16 && p.life.length >= 3) html += `<h4>지금까지의 이야기</h4><p class="story">${esc(P.lifeStory(p).replace('꿈꿨지만, 이루지 못한 채 눈을 감았다', '꿈꾸지만 아직 이루지 못했다'))}</p>`;
     html += `<h4>생애 기록</h4><ol class="life">${p.life.map(l => `<li><time>${P.dateStr(l.d)}</time>${esc(l.text)}</li>`).join('')}</ol>`;
     if (p.alive) html += `<div class="acts"><button class="btn" data-follow="${p.id}">${cam.follow && sel === p.id ? '따라가기 끄기' : '따라가기'}</button><button class="btn" data-goto="${p.id}">지도에서 보기</button>${aiButton('voice', p.id, '속마음 듣기 (AI)')}</div>${W.ai && W.ai['voice' + p.id] ? `<p class="story">“${esc(W.ai['voice' + p.id])}”</p>` : ''}`;
   } else if (panel === 'tree') {
@@ -437,6 +460,20 @@ function renderPanel(first) {
     const famous = P.members(v).filter(p => p.nick || p.rare).slice(0, 8);
     if (famous.length) html += `<h4>이름난 사람들</h4><p>${famous.map(p => `${personLink(p.id)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}`).join(' · ')}</p>`;
     const heroes = (W.heroes || []).filter(h => h.vil === v.id);
+    {
+      const sp = P.specialty(v), got = (v.got || []).map(k => P.GOODS[k]);
+      const others = W.vils.filter(o => o.alive && o !== v);
+      const rows = others.map(o => {
+        const war = P.warOf(v, o), pact = P.pactOf(v, o), truce = P.truceOf(v, o), route = W.routes.find(r => (r.a === v.id && r.b === o.id) || (r.a === o.id && r.b === v.id));
+        const lord = v.lord === o.id ? '이곳이 곡식을 바침' : o.lord === v.id ? '이곳에 곡식을 바침' : '';
+        const r = Math.round(P.relation(v, o));
+        const tag = war ? '<span class="bad">전쟁 중</span>' : pact ? '<span class="good">동맹</span>' : truce ? '<span class="dim">휴전</span>' : r <= -40 ? '<span class="bad">원한</span>' : r >= 30 ? '<span class="good">가까움</span>' : '';
+        if (!war && !pact && !truce && !lord && !route && Math.abs(r) < 30) return null;
+        const goods = route && route.g ? Object.entries(route.g).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => P.GOODS[k]).join('·') : '';
+        return [war ? 0 : pact ? 1 : lord ? 2 : truce ? 3 : 4, -Math.abs(r), `<li>${villageLink(o.id)} ${tag}${lord ? ` <span class="dim">${lord}</span>` : ''}${route ? ` <span class="dim">· 교역 ${route.n}번${goods ? ` (${goods})` : ''}</span>` : ''} <span class="dim">· 마음 ${r > 0 ? '+' : ''}${r}</span></li>`];
+      }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
+      html += `<h4>이웃과의 관계</h4><p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
+    }
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
     const evs = W.events.filter(e => e.v === v.id && e.imp >= 3).slice(-6).reverse();
     if (evs.length) html += `<h4>최근의 큰 일</h4><ul class="mem">${evs.map(e => `<li><a href="#" data-ev="${e.id}">${esc(e.text)}</a></li>`).join('')}</ul>`;
@@ -457,6 +494,7 @@ function renderPanel(first) {
       ${foes.length ? `<p class="bad">원수 가문: ${foes.map(([o, r]) => `<a href="#" data-clan="${o.id}">${esc(o.name)}</a> <span class="dim">(${esc(r.feud.why)})</span>`).join(' · ')}</p>` : ''}</div>`;
     const known = all.filter(p => p.nick || (W.heroes || []).some(h => h.id === p.id) || W.vils.some(v => v.leader === p.id)).slice(-10);
     if (known.length) html += `<h4>이름난 사람</h4><p>${known.map(p => `${personLink(p.id)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}${(W.heroes || []).some(h => h.id === p.id) ? ' <span class="good">영웅</span>' : ''}`).join(' · ')}</p>`;
+    html += `<h4>족보</h4>${clanTree(c)}`;
     if (live.length) html += `<h4>지금 살아 있는 사람</h4><p>${live.slice(0, 30).map(p => personLink(p.id)).join(' · ')}${live.length > 30 ? ` <span class="dim">외 ${live.length - 30}명</span>` : ''}</p>`;
   } else if (panel === 'hand') {
     title = '손길';
@@ -771,38 +809,104 @@ let lastSaveAt = 0;
 function autosave() { if (P.W) { store.set('pandora.auto', pack(P.serialize())); lastSaveDay = P.day(); lastSaveAt = performance.now(); } }
 
 // ---------- main loop ----------
+// ---------- clan genealogy: the house as a tree, roots at the top ----------
+function clanTree(c) {
+  const W = P.W, M = W.people.filter(p => p.clan === c.id); if (!M.length) return '<p class="dim">남은 기록이 없습니다.</p>';
+  const inM = new Map(M.map(p => [p.id, p])), heroes = new Set((W.heroes || []).map(h => h.id)), leaders = new Set(W.vils.map(v => v.leader));
+  const up = (p) => p.parents.map(id => inM.get(id)).find(Boolean);
+  // keep the line that matters when a house is big: the living, the remembered, and everyone above them
+  let keep = new Set(M.map(p => p.id));
+  if (M.length > 70) {
+    keep = new Set();
+    const mark = (p) => { while (p && !keep.has(p.id)) { keep.add(p.id); p = up(p); } };
+    for (const p of M) if (p.nick || heroes.has(p.id) || leaders.has(p.id) || p.id === c.founder) mark(p);
+    for (const p of M.filter(p => p.alive).slice(-40)) mark(p);
+  }
+  const N = M.filter(p => keep.has(p.id)), kids = new Map(N.map(p => [p.id, []])), roots = [];
+  for (const p of N) { const u = up(p); if (u && kids.has(u.id)) kids.get(u.id).push(p); else roots.push(p); }
+  const pos = new Map(); let leaf = 0, depthMax = 0;
+  const place = (p, d) => { depthMax = Math.max(depthMax, d); const ks = kids.get(p.id).sort((a, b) => a.born - b.born); if (!ks.length) { pos.set(p.id, [leaf++, d]); return; } ks.forEach(k => place(k, d + 1)); const xs = ks.map(k => pos.get(k.id)[0]); pos.set(p.id, [(Math.min(...xs) + Math.max(...xs)) / 2, d]); };
+  roots.sort((a, b) => a.born - b.born).forEach(r => place(r, 0));
+  const CW = 58, RH = 52, w = Math.max(1, leaf) * CW + 10, h = (depthMax + 1) * RH + 10;
+  let svg = '';
+  for (const p of N) { const u = up(p); if (!u || !pos.has(u.id)) continue; const [x1, y1] = pos.get(u.id), [x2, y2] = pos.get(p.id); const X1 = x1 * CW + CW / 2 + 5, X2 = x2 * CW + CW / 2 + 5, Y1 = y1 * RH + 18, Y2 = y2 * RH + 10; svg += `<path d="M${X1} ${Y1}V${(Y1 + Y2) / 2}H${X2}V${Y2}" fill="none" stroke="#5a6290" stroke-width="1.5"/>`; }
+  for (const p of N) {
+    const [x, d] = pos.get(p.id), X = x * CW + CW / 2 + 5, Y = d * RH + 14, hero = heroes.has(p.id), lead = leaders.has(p.id);
+    const col = hero ? '#ffd76a' : p.alive ? '#9ae0ff' : '#7a80a8';
+    svg += `<g data-person="${p.id}" style="cursor:pointer"><title>${esc(p.name)}${p.nick ? ` '${esc(p.nick)}'` : ''} · ${p.alive ? Math.floor(P.ageOf(p)) + '세' : `${P.yearOf(p.died)}년에 떠남`}</title><circle cx="${X}" cy="${Y}" r="${p.id === c.founder ? 7 : 5}" fill="${col}" stroke="${lead ? '#fff' : 'none'}" stroke-width="2"/><text x="${X}" y="${Y + 17}" text-anchor="middle" font-size="12" fill="${p.alive ? '#e8ecff' : '#9aa0c8'}">${esc(p.name)}</text>${hero ? `<text x="${X}" y="${Y - 9}" text-anchor="middle" font-size="11" fill="#ffd76a">♛</text>` : ''}</g>`;
+  }
+  return `<div class="clan-tree"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(c.name)} 가문 족보">${svg}</svg></div><p class="hint">파란 점은 살아 있는 사람, 금빛은 영웅, 흰 테는 지금의 지도자입니다.${M.length > N.length ? ` 사람이 많아 살아 있는 줄기와 이름난 사람의 줄기만 그렸습니다(${N.length}/${M.length}명).` : ''}</p>`;
+}
+// ---------- a life on one line: birth to now (or the end), with its turning points ----------
+const LIFE_MARK = [[/태어/, '#9ae0ff', '●'], [/(혼인|함께하기로|짝)/, '#ff8ab0', '♥'], [/(아이|낳)/, '#ffd0a0', '◆'], [/지도자/, '#ffd76a', '♛'], [/(별명|이름났)/, '#ffd76a', '★'], [/(발견|발명|찾아냄)/, '#e8f070', '✦'], [/(싸워|물리침|쓰러뜨림|전쟁|습격|결투|흉터)/, '#ff6a5a', '⚔'], [/(떠나|정착|옮겨)/, '#8ad0ff', '➜'], [/(앓|병)/, '#a0d070', '+']];
+function lifeLine(p) {
+  const end = p.alive ? P.day() : p.died, start = p.born, span = Math.max(1, end - start), W0 = 300, H0 = 46;
+  let svg = `<line x1="8" y1="24" x2="${W0 - 8}" y2="24" stroke="#5a6290" stroke-width="3" stroke-linecap="round"/>`;
+  const yrs = Math.floor(span / P.DPY);
+  for (let a = 10; a < yrs - 8; a += 10) { const x = 8 + (a * P.DPY / span) * (W0 - 16); svg += `<line x1="${x}" y1="20" x2="${x}" y2="28" stroke="#3a4170"/><text x="${x}" y="42" font-size="9" text-anchor="middle" fill="#7a80a8">${a}</text>`; }
+  for (const l of p.life) {
+    const m = LIFE_MARK.find(([re]) => re.test(l.text)) || [null, '#c8ccf0', '·'], x = 8 + Math.max(0, Math.min(1, (l.d - start) / span)) * (W0 - 16);
+    svg += `<text x="${x}" y="19" font-size="13" text-anchor="middle" fill="${m[1]}"><title>${P.dateStr(l.d)} · ${esc(l.text)}</title>${m[2]}</text>`;
+  }
+  svg += `<text x="${W0 - 8}" y="42" font-size="9" text-anchor="end" fill="#9aa0c8">${p.alive ? '지금' : '떠남'} ${yrs}세</text>`;
+  return `<svg class="lifeline" width="100%" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="생애 연표">${svg}</svg>`;
+}
 // ---------- history replay: the world's years as a short film over today's land ----------
 const ERA_DOT = ['#c8a070', '#e8c060', '#a0b0d0', '#e07050', '#60c0f0', '#80f0f8'];
+const EV_MARK = { myth: ['#d0b0ff', '✧'], merge: ['#9ae0ff', '∞'], wildfire: ['#ff7a3a', '♨'], 'famine-end': ['#9ae06a', '✿'], coup: ['#ff8ab0', '♛'], annex: ['#c0a0a0', '⚑'], prophecy: ['#d0b0ff', '✧'], wanderer: ['#c8ccf0', '➜'], migrate: ['#8ad0ff', '➜'], war: ['#ff5a4a', '⚔'], battle: ['#ff5a4a', '⚔'], raid: ['#ff8a4a', '⚔'], plague: ['#9ae06a', '☠'], famine: ['#e0b04a', '☠'], drought: ['#e0b04a', '☀'], flood: ['#5ab0ff', '≈'], found: ['#7ad0ff', '⌂'], era: ['#ffe58a', '★'], tech: ['#ffe58a', '✦'], discover: ['#ffe58a', '✦'], hero: ['#ffd0f0', '♛'], leader: ['#ffd0f0', '♛'], volcano: ['#ff7a3a', '▲'], fall: ['#c0a0a0', '✕'], ruin: ['#c0a0a0', '✕'], peace: ['#9ae0ff', '☮'], pact: ['#9ae0ff', '☮'], smog: ['#a0a0a0', '☁'], clan: ['#f0c0ff', '♥'] };
 function replay() {
   const W = P.W, H = W.hist || [];
   const box = $('#replay'); if (!box || H.length < 2) return;
   closePanel(); box.hidden = false;
-  const c = box.querySelector('canvas'), g = c.getContext('2d'), mw = P.MAP_W, mh = P.MAP_H, sc = Math.max(2, Math.floor(Math.min(innerWidth * .92 / mw, innerHeight * .72 / mh)));
+  const c = box.querySelector('canvas'), g = c.getContext('2d'), mw = P.MAP_W, mh = P.MAP_H, sc = Math.max(2, Math.floor(Math.min(innerWidth * .92 / mw, innerHeight * .5 / mh)));
   c.width = mw * sc; c.height = mh * sc;
   const land = document.createElement('canvas'); land.width = c.width; land.height = c.height; const lg = land.getContext('2d');
   for (let i = 0; i < mw * mh; i++) { lg.fillStyle = MINI_COL[W.tile[i]] || '#555'; lg.fillRect((i % mw) * sc, ((i / mw) | 0) * sc, sc, sc); }
   lg.fillStyle = 'rgba(8,10,30,.45)'; lg.fillRect(0, 0, land.width, land.height);
-  const per = Math.max(80, Math.min(400, 45000 / H.length)); let i = 0, t0 = performance.now(), playing = true;
-  const yearEl = box.querySelector('b'), noteEl = box.querySelector('p');
+  const bar = box.querySelector('input[type=range]'); bar.min = 0; bar.max = H.length - 1; bar.value = 0;
+  // the strip under the slider: each year coloured by its most advanced age, with a tick where something big happened
+  const strip = box.querySelector('.rp-strip'), sg = strip.getContext('2d'); strip.width = H.length; strip.height = 10;
+  H.forEach((h, k) => { sg.fillStyle = ERA_DOT[Math.max(0, ...h.v.map(v => v[3]))] || '#555'; sg.fillRect(k, 0, 1, 10); if ((h.e || []).some(e => e[0] === 'war' || e[0] === 'era' || e[0] === 'plague')) { sg.fillStyle = '#fff'; sg.fillRect(k, 0, 1, 3); } });
+  const base = Math.max(60, Math.min(400, 40000 / H.length)); let speed = 1, pos = 0, playing = true, lastT = 0;
+  const yearEl = box.querySelector('b'), noteEl = box.querySelector('p'), evEl = box.querySelector('.rp-ev');
+  let shown = -1;
   const frame = (now) => {
     if (box.hidden) return;
-    if (playing) i = Math.max(0, Math.min(H.length - 1, Math.floor((now - t0) / per)));
-    const h = H[i], pos = new Map(h.v.map(v => [v[4], v]));
+    if (!lastT) lastT = now;
+    if (playing) { pos = Math.min(H.length - 1, pos + (now - lastT) / base * speed); bar.value = Math.floor(pos); }
+    lastT = now;
+    const i = Math.max(0, Math.min(H.length - 1, Math.floor(pos))), h = H[i], at = new Map(h.v.map(v => [v[4], v])), frac = pos - i;
     g.drawImage(land, 0, 0);
     g.strokeStyle = '#e0e4ec'; g.lineWidth = Math.max(1, sc / 2);
-    for (const [a, b] of h.r) { const A = pos.get(a), B = pos.get(b); if (A && B) { g.beginPath(); g.moveTo(A[0] * sc, A[1] * sc); g.lineTo(B[0] * sc, B[1] * sc); g.stroke(); } }
+    for (const [a, b] of h.r) { const A = at.get(a), B = at.get(b); if (A && B) { g.beginPath(); g.moveTo(A[0] * sc, A[1] * sc); g.lineTo(B[0] * sc, B[1] * sc); g.stroke(); } }
+    drawRelations(g, sc, h.v, h.p, h.w, h.t, null);
     for (const [x, y, n, e, , city] of h.v) { const r = Math.max(2, Math.sqrt(n) * sc * .55); g.fillStyle = ERA_DOT[e] || '#fff'; g.beginPath(); g.arc(x * sc, y * sc, r, 0, Math.PI * 2); g.fill(); if (city) { g.strokeStyle = '#ffe58a'; g.lineWidth = 2; g.stroke(); } }
-    const yr = W.years.find(y => y.y === h.y), pop = h.v.reduce((a, v) => a + v[2], 0), top = Math.max(0, ...h.v.map(v => v[3]));
-    yearEl.textContent = `세계력 ${h.y}년 · ${P.ERA_NAMES[P.ERAS[top]]} 시대 · ${pop}명 · 마을 ${h.v.length}곳`;
-    noteEl.textContent = yr && yr.name ? `「${yr.name}」` : '';
-    if (playing && i >= H.length - 1) playing = false;
-    box.querySelector('[data-rp="play"]').textContent = playing ? '❚❚ 멈춤' : (i >= H.length - 1 ? '↺ 처음부터' : '▶ 계속');
+    // big events of the year ripple out from where they happened
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.max(12, sc * 3)}px sans-serif`;
+    for (const [t, x, y] of h.e || []) {
+      const [col, ch] = EV_MARK[t] || ['#ffffff', '•'], rr = (4 + frac * 10) * sc / 2;
+      g.globalAlpha = 1 - frac * .8; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(x * sc, y * sc, rr, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = col; g.fillText(ch, x * sc, y * sc - rr - sc);
+    }
+    if (i !== shown) {
+      shown = i;
+      const yr = W.years.find(y => y.y === h.y), pop = h.v.reduce((a, v) => a + v[2], 0), top = Math.max(0, ...h.v.map(v => v[3]));
+      yearEl.textContent = `세계력 ${h.y}년 · ${P.ERA_NAMES[P.ERAS[top]]} 시대 · ${pop}명 · 마을 ${h.v.length}곳`;
+      noteEl.textContent = yr && yr.name ? `「${yr.name}」` : '';
+      evEl.innerHTML = (h.e || []).map(([t, , , tx]) => `<li><span style="color:${(EV_MARK[t] || ['#fff'])[0]}">${(EV_MARK[t] || ['', '•'])[1]}</span> ${esc(tx)}</li>`).join('');
+    }
+    if (playing && pos >= H.length - 1) playing = false;
+    box.querySelector('[data-rp="play"]').textContent = playing ? '❚❚ 멈춤' : (pos >= H.length - 1 ? '↺ 처음부터' : '▶ 계속');
     requestAnimationFrame(frame);
   };
+  bar.oninput = () => { pos = +bar.value; playing = false; };
   box.onclick = (e) => {
     const b = e.target.closest('[data-rp]'); if (!b) return;
-    if (b.dataset.rp === 'close') { box.hidden = true; return; }
-    if (playing) { playing = false; } else { if (i >= H.length - 1) i = 0; t0 = performance.now() - i * per; playing = true; }
+    const k = b.dataset.rp;
+    if (k === 'close') { box.hidden = true; return; }
+    if (k === 'speed') { speed = speed >= 4 ? 1 : speed * 2; b.textContent = `${speed}배`; return; }
+    if (k === 'prev' || k === 'next') { playing = false; pos = Math.max(0, Math.min(H.length - 1, Math.floor(pos) + (k === 'prev' ? -1 : 1))); bar.value = pos; return; }
+    if (playing) playing = false; else { if (pos >= H.length - 1) pos = 0; playing = true; }
   };
   requestAnimationFrame(frame);
 }
@@ -828,9 +932,20 @@ function miniDraw() {
   g.drawImage(MINI.base, 0, 0);
   const hw = VW / cam.z / S * sc, hh = VH / cam.z / S * sc, cx = cam.x / S * sc, cy = cam.y / S * sc;
   g.strokeStyle = '#ffe58a'; g.lineWidth = 1; g.strokeRect(Math.round(cx - hw / 2) + .5, Math.round(cy - hh / 2) + .5, Math.round(hw), Math.round(hh));
+  if (MINI.rel) drawRelations(g, sc, W.vils.filter(v => v.alive).map(v => [v.x, v.y, 0, 0, v.id]), W.pacts.map(x => [x.a, x.b]), W.wars.filter(x => !x.over).map(x => [x.a, x.b]), W.routes.filter(x => x.n >= 3).map(x => [x.a, x.b]), W.vils.filter(v => v.alive && v.lord >= 0).map(v => [v.id, v.lord]));
   if (sel) { const p = P.byId(sel); if (p && p.alive) { g.fillStyle = '#fff'; g.fillRect(p.x * sc - 1, p.y * sc - 1, 3, 3); } }
 }
+// gold dashes for trade, green for alliances, red for war, grey arrows for tribute
+function drawRelations(g, sc, vils, pacts, wars, routes, lords) {
+  const at = new Map(vils.map(v => [v[4], v]));
+  const line = (pairs, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); for (const [a, b] of pairs || []) { const A = at.get(a), B = at.get(b); if (!A || !B) continue; g.beginPath(); g.moveTo(A[0] * sc, A[1] * sc); g.lineTo(B[0] * sc, B[1] * sc); g.stroke(); } g.setLineDash([]); };
+  line(routes, 'rgba(255,214,110,.8)', Math.max(1, sc / 3), [sc, sc]);
+  line(lords, 'rgba(200,200,220,.7)', Math.max(1, sc / 3), [sc / 2, sc]);
+  line(pacts, '#6ef08a', Math.max(1.5, sc / 2), []);
+  line(wars, '#ff4a3a', Math.max(2, sc * .7), []);
+}
 document.addEventListener('click', (e) => {
+  if (e.target.closest('#mini-rel')) { MINI.rel = !MINI.rel; e.target.closest('#mini-rel').classList.toggle('on', MINI.rel); return; }
   const c = e.target.closest('#mini'); if (!c) return;
   const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * P.MAP_W, y = (e.clientY - r.top) / r.height * P.MAP_H;
   centerOn(Math.floor(x), Math.floor(y)); cam.follow = false;
@@ -959,7 +1074,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.tip === 'next') tip(+$('#tip').dataset.i + 1); else { $('#tip').hidden = true; store.set('pandora.tips', 'done'); }
 });
 $('#t-new').addEventListener('click', () => start('new'));
-if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); }
+idbReady.then(() => { if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
 $('#t-seed').value = Math.floor(Math.random() * 99999);
 
