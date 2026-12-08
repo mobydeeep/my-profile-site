@@ -53,6 +53,13 @@ function draw(t) {
     if (p.train && p.train.on) continue;   // inside the train
     objs.push([p.fy + (p.y - p.fy) * fr + .2, 'p', p]);
   }
+  // boats on their water roads
+  for (const bt of W.boats || []) {
+    const end = bt.path.length - 1, tt = Math.max(0, Math.min(end, bt.t + (bt.wait > 0 || bt.idle ? 0 : bt.dir * .9 * fr))), i0 = Math.floor(tt), i1 = Math.min(end, i0 + 1), f = tt - i0, a0 = bt.path[i0], a1 = bt.path[i1];
+    const x = (a0 % P.MAP_W) * (1 - f) + (a1 % P.MAP_W) * f, y = ((a0 / P.MAP_W) | 0) * (1 - f) + ((a1 / P.MAP_W) | 0) * f;
+    if (x < tx0 - 1 || x > tx1 + 1 || y < ty0 - 1 || y > ty1 + 1) continue;
+    objs.push([y + .1, 'boat', { x, y, left: (a1 % P.MAP_W) < (a0 % P.MAP_W) ? bt.dir > 0 : bt.dir < 0, bt }]);
+  }
   // trains: an engine and two cars along the line
   for (const r of W.rails || []) {
     if (!r.done) continue;
@@ -80,6 +87,8 @@ function draw(t) {
       ctx.drawImage(Art.animalSprite(a.k, a.dir, mv ? Math.floor(t / 180) % 2 : 0), Math.round(wx), Math.round(wy - 2));
     } else if (kind === 's') {
       Art.sapling(ctx, o[0] * S, o[1] * S);
+    } else if (kind === 'boat') {
+      const va = vilMap.get(o.bt.a); Art.boat(ctx, o.x * S, o.y * S, o.left, va ? P.ERAS.indexOf(Art.eraOf(va, P)) : 1, t);
     } else if (kind === 't') {
       const va = vilMap.get(o.r.a), vb = vilMap.get(o.r.b);
       const era = Math.max(P.ERAS.indexOf(Art.eraOf(va, P)), P.ERAS.indexOf(Art.eraOf(vb, P)));

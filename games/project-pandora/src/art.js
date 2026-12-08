@@ -602,10 +602,13 @@ const SIGN_ICON = {   // 8x8 pixel marks, '#' = sign colour, '.' = empty
   leaf: ['....###.', '..#####.', '.######.', '.#####..', '.####...', '#.......', '........', '........'],
   flask: ['..###...', '...#....', '...#....', '..###...', '.#####..', '#######.', '#######.', '........'],
   star: ['...#....', '...#....', '#######.', '.#####..', '..###...', '.##.##..', '#.....#.', '........'],
+  anchor: ['...##...', '..#..#..', '...##...', '...##...', '#..##..#', '##.##.##', '.######.', '..####..'],
+  horse: ['......##', '.....###', '######..', '######..', '#.#..#..', '#.#..#..', '........', '........'],
+  car: ['........', '..####..', '.#....#.', '########', '########', '.##..##.', '........', '........'],
   swords: ['#......#', '.#....#.', '..#..#..', '...##...', '...##...', '..#..#..', '.#....#.', '##....##'],
   bow: ['.##.....', '#..#....', '#...#...', '#....#.#', '#...#..#', '#..#...#', '.##.....', '........'],
 };
-const SIGN_COL = { swords: '#606878', cross: '#e03a3a', book: '#5a7ad8', book2: '#8a5a3a', shield: '#3a5ad8', flame: '#e8602a', coin: '#e8b030', cart: '#3aa86a', hammer: '#707070', wheel: '#8a6a3a', bed: '#a05ad0', flag: '#d83a5a', paper: '#404040', mug: '#a0603a', mask: '#c040a0', leaf: '#3aa040', flask: '#30b0c0', star: '#e8c030', bow: '#7a5a2a' };
+const SIGN_COL = { anchor: '#2a5a9a', horse: '#8a5a2a', car: '#3a6ad8', swords: '#606878', cross: '#e03a3a', book: '#5a7ad8', book2: '#8a5a3a', shield: '#3a5ad8', flame: '#e8602a', coin: '#e8b030', cart: '#3aa86a', hammer: '#707070', wheel: '#8a6a3a', bed: '#a05ad0', flag: '#d83a5a', paper: '#404040', mug: '#a0603a', mask: '#c040a0', leaf: '#3aa040', flask: '#30b0c0', star: '#e8c030', bow: '#7a5a2a' };
 // which picture each institution stands on, by age
 function instBase(kind, era, id, color) {
   const e = ERA_I[era] ?? 2, pickF = (...xs) => xs[id % xs.length];
@@ -629,12 +632,23 @@ function instBase(kind, era, id, color) {
     case 'library': return e <= 2 ? T('house_medieval') : e <= 4 ? F('ancient', 'temple') : F('future', 'dome');
     case 'theater': return e <= 4 ? F('ancient', 'temple') : F('future', 'dome_pink');
     case 'lab': return e >= 5 ? F('future', 'dome_pink') : F('modern', 'store');
+    case 'port': return e <= 2 ? F('medieval', 'stall_blue') : e === 3 ? F('industrial', 'station') : F('modern', 'store');
+    case 'stable': return F('medieval', 'workshop');
+    case 'garage': return garageCanvas();
     case 'barracks': return e <= 2 ? F('medieval', 'tower') : e === 3 ? F('industrial', 'rowhouse') : e === 4 ? F('modern', 'store') : F('future', 'dome');
     case 'park': return parkCanvas();
   }
   return T('house_medieval');
 }
 const ERA_I = { stone: 0, ancient: 1, medieval: 2, industrial: 3, modern: 4, future: 5 };
+let garC = null;
+function garageCanvas() {   // a car park: painted bays and a couple of cars
+  if (garC) return garC;
+  garC = canvas(48, 32); const g = garC.getContext('2d');
+  g.fillStyle = '#4a4a52'; g.fillRect(0, 4, 48, 28); g.fillStyle = '#e8e8e8'; for (let x = 2; x < 48; x += 12) g.fillRect(x, 6, 1, 10);
+  for (const [n, x] of [['car_red', 3], ['car_white', 26]]) { const f = PandoraArt.frame('modern', n); if (f) g.drawImage(PandoraArt.images.modern, f[0], f[1], f[2], f[3], x, 6, f[2] * .6, f[3] * .6); }
+  return garC;
+}
 let parkC = null;
 function parkCanvas() {
   if (parkC) return parkC;
@@ -671,6 +685,10 @@ function houseVariant(era, id, color) {
 
 // ---------- vehicles: drawn from little pixel maps (horse, bicycle, carriage) or taken from the age's sheet (cars, hovercars) ----------
 const RIDE_PX = {
+  bus: { pal: { y: '#3aa86a', d: '#22704a', w: '#cfe8ff', k: '#2a2a32', l: '#ffe58a' }, rows: [
+    '.dddddddddddddddddddddddd.', 'dyyyyyyyyyyyyyyyyyyyyyyyyd', 'dywwyywwyywwyywwyywwyywwyd', 'dywwyywwyywwyywwyywwyywwyd', 'dyyyyyyyyyyyyyyyyyyyyyyyyl', 'dyyyyyyyyyyyyyyyyyyyyyyyyl', 'dddddddddddddddddddddddddd', '...kkk..............kkk...', '...kkk..............kkk...'] },
+  hover: { pal: { b: '#7a5ad8', d: '#4a3a98', w: '#cfe8ff', c: '#60f0ff' }, rows: [
+    '.....dddddd.....', '....dwwwwwwd....', '..ddbbbbbbbbdd..', '.dbbbbbbbbbbbbd.', 'dbbbbbbbbbbbbbbd', '.dddddddddddddd.', '..c.c.c..c.c.c..', '................'] },
   horse: { pal: { b: '#7a4a2a', d: '#4a2a16', m: '#2a1a10', w: '#e8dcc8' }, rows: [
     '............mm..', '...........mbbm.', '..........mbbbbd', '.........mbbbb..', 'm.bbbbbbbbbbb...', 'mbbbbbbbbbbbb...', '.bbbbbbbbbbbb...', '.bbbbbbbbbbbd...', '..b.b....b.b....', '..d.d....d.d....', '..d..d..d..d....', '................'] },
   horse2: { pal: { b: '#7a4a2a', d: '#4a2a16', m: '#2a1a10' }, rows: [
@@ -687,14 +705,27 @@ function pxSprite(key, flip) {
   d.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (d.pal[ch]) { g.fillStyle = d.pal[ch]; g.fillRect(flip ? w - 1 - x : x, y, 1, 1); } }));
   RIDE_C.set(k, c); return c;
 }
+// a boat: a sail on the old waters, a funnel and smoke later, a sleek hull last
+function boat(g, x, y, left, era, t) {
+  const bob = Math.round(Math.sin(t / 400 + x) * 1), c = canvas(20, 18), q = c.getContext('2d');
+  q.fillStyle = era >= 4 ? '#e8e8f0' : '#7a4a2a'; q.fillRect(2, 11, 16, 4); q.fillRect(4, 15, 12, 1);
+  if (era <= 2) { q.fillStyle = '#5a3416'; q.fillRect(9, 1, 1, 10); q.fillStyle = '#f4ecd8'; q.beginPath(); q.moveTo(10, 2); q.lineTo(17, 10); q.lineTo(10, 10); q.fill(); }
+  else { q.fillStyle = era >= 5 ? '#60f0ff' : '#c83a3a'; q.fillRect(6, 7, 8, 4); q.fillStyle = '#2a2a32'; q.fillRect(11, 3, 2, 4); }
+  q.fillStyle = 'rgba(255,255,255,.6)'; q.fillRect(0, 15, 3, 1); q.fillRect(17, 15, 3, 1);
+  g.save(); if (left) { g.translate(x + 8, 0); g.scale(-1, 1); g.translate(-(x + 8), 0); }
+  g.drawImage(c, x - 2, y - 4 + bob); if (era >= 3 && era <= 4) { g.fillStyle = 'rgba(120,120,130,.5)'; g.fillRect(x + 9 + Math.sin(t / 200) * 1, y - 9 + bob, 3, 3); }
+  g.restore();
+}
 // draw a rider: returns how far up the person sprite should sit (or null when the vehicle hides them, like a car)
 function drawRide(g, kind, x, y, dir, frame, id) {
   const left = dir === 1;
-  if (kind === 'car' || kind === 'hover') {
-    const f = kind === 'car' ? PandoraArt.frame('modern', ['car_blue', 'car_red', 'car_white'][id % 3]) : PandoraArt.frame('future', 'hovercar');
-    const img = PandoraArt.images[kind === 'car' ? 'modern' : 'future']; if (!f || !img) return 0;
+  if (kind === 'bus') { g.drawImage(pxSprite('bus', left), x - 5, y + 2); return null; }
+  if (kind === 'hover') { g.drawImage(pxSprite('hover', left), x, y + 2 + (frame % 2)); return null; }
+  if (kind === 'car') {
+    const f = PandoraArt.frame('modern', ['car_blue', 'car_red', 'car_white'][id % 3]);
+    const img = PandoraArt.images.modern; if (!f || !img) return 0;
     g.save(); if (left) { g.translate(x + 8, 0); g.scale(-1, 1); g.translate(-(x + 8), 0); }
-    g.drawImage(img, f[0], f[1], f[2], f[3], x - 8, y + (kind === 'hover' ? -2 + (frame % 2) : 0), f[2], f[3]); g.restore(); return null;
+    g.drawImage(img, f[0], f[1], f[2], f[3], x - 3, y + 2, Math.round(f[2] * .7), Math.round(f[3] * .7)); g.restore(); return null;
   }
   if (kind === 'horse') { g.drawImage(pxSprite(frame % 2 ? 'horse2' : 'horse', left), x, y + 4); return 6; }
   if (kind === 'bike') { g.drawImage(pxSprite('bike', left), x, y + 8); return 3; }
@@ -708,7 +739,7 @@ function buildingAny(g, b, v, P, x, y, t, lit) {
   const put = (c, dy = 1) => { let cc = lit ? litOf(c) : c; if (snowOn && b.type !== 'fire') cc = snowOf(cc); g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
   if (b.type === 'hut') return put(roofed('hut', color));
   if (b.type === 'house') return put(houseVariant(era, b.id, color));
-  if (b.type === 'inst') { const k = b.kind; const icon = { totem: null, lodge: 'bow', market: 'cart', mart: 'cart', school: 'book', clinic: 'cross', smithy: 'hammer', mill: 'wheel', inn: 'bed', pub: 'mug', hall: 'flag', guard: 'shield', fire: 'flame', bank: 'coin', press: 'paper', library: 'book2', theater: 'mask', park: null, lab: 'flask', barracks: 'swords' }[k]; return put(instSprite(k, era, b.id, color, icon), 2); }
+  if (b.type === 'inst') { const k = b.kind; const icon = { totem: null, lodge: 'bow', market: 'cart', mart: 'cart', school: 'book', clinic: 'cross', smithy: 'hammer', mill: 'wheel', inn: 'bed', pub: 'mug', hall: 'flag', guard: 'shield', fire: 'flame', bank: 'coin', press: 'paper', library: 'book2', theater: 'mask', park: null, lab: 'flask', barracks: 'swords', stable: 'horse', garage: 'car', port: 'anchor' }[k]; return put(instSprite(k, era, b.id, color, icon), 2); }
   if (b.type === 'granary') return put(roofed('store_' + era, color));
   if (b.type === 'fire') {
     const f = FIRE_ART[era]; if (f) return PandoraArt.drawBottom(g, f[0], f[1], cx, by + 1);
@@ -732,7 +763,7 @@ function iconURL(name) {
   iconCache.set(name, u); return u;
 }
 
-return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, setSnow, sapling, drawRide,
+return { S, hash, shade, canvas, drawTile, buildTerrain, personSprite, building, banner, stock, balloon, animalSprite, setSnow, sapling, drawRide, boat,
   PACK, ready: () => packReady, trainCar, eraFor, packLoad, eraOf, personSpriteAny, buildingAny, balloonAny, portraitURL, portraitCanvasOf, moodOf, iconURL };
 })();
 if (typeof module !== 'undefined') module.exports = Art;

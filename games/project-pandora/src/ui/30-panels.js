@@ -245,6 +245,14 @@ function renderPanel(first) {
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
+    { const lines = [];
+      for (const r of W.rails || []) { if (!r.done) continue; const st = P.railStops(r); if (!st.some(x => x.v === v.id)) continue; const names = st.map(x => (W.vils.find(o => o.id === x.v) || {}).name).filter(Boolean);
+        lines.push(`🚂 ${esc(names.join(' – '))} <span class="dim">· ${r.idle ? '기관사가 없어 멈춤' : `기관사 ${r.drv >= 0 && P.byId(r.drv) ? personLink(r.drv) : '?'}`} · 지금 ${r.now || 0}명 탑승 · 지금까지 ${r.pax || 0}명 · 화물 ${Math.round(r.cargo || 0)}</span>`); }
+      for (const bt of W.boats || []) { if (bt.a !== v.id && bt.b !== v.id) continue; const o = W.vils.find(x => x.id === (bt.a === v.id ? bt.b : bt.a)); if (o) lines.push(`⛵ ${esc(o.name)}까지 뱃길 <span class="dim">· ${bt.idle ? '뱃사공이 없어 묶여 있음' : `${bt.trips}번 오감`} · 화물 ${Math.round(bt.cargo || 0)}</span>`); }
+      const cars = P.members(v).filter(p => p.vehicle).reduce((a, p) => (a[p.vehicle] = (a[p.vehicle] || 0) + 1, a), {});
+      const VN = { horse: '말', bike: '자전거', car: '자동차', hover: '호버카' }, vs = Object.entries(cars).map(([k, n]) => `${VN[k] || k} ${n}`);
+      if (vs.length) lines.push(`<span class="dim">탈것: ${vs.join(' · ')}</span>`);
+      if (lines.length) html += `<h4>오가는 길</h4>${lines.map(l => `<p>${l}</p>`).join('')}`; }
     if (v.alive) { const war = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id));
       html += `<h4>마을에 내리는 뜻</h4><div class="cmds"><button class="btn" data-vcmd="fest">잔치를 열게 하기</button><button class="btn" data-vcmd="go">🎯 모두 한곳으로 모으기</button><button class="btn" data-vcmd="work">모두 일하러</button><button class="btn" data-vcmd="rest">쉬는 날 주기</button>${war ? '<button class="btn" data-vcmd="peace">싸움 멈추기</button>' : ''}</div>`; }
     { const ins = W.blds.filter(b => b.vil === v.id && b.type === 'inst');

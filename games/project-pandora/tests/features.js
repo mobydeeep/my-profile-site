@@ -80,6 +80,8 @@ ok(W.blds.some(b => b.type === 'inst'), 'institutions exist');
 ok(P.alive().some(q => (q.coin || 0) > 0), 'work pays');
 // ---- vehicles: long trips in later ages are ridden
 ok(P.RIDES.car[0] > 1 && P.RIDES.horse[0] > 1, 'vehicles are faster than walking');
+// ---- the line stops at towns it passes
+{ const r = (W.rails || []).find(x => x.id === 999); if (r) ok(P.railStops(r).length >= 2, 'a line has its stops'); }
 
 // ---- the save still round-trips with all of this in it
 { const s = P.serialize(); P.load(JSON.parse(s)); ok(P.alive().length > 0, 'save round-trips'); }
