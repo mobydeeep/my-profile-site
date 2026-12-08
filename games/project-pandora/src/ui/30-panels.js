@@ -97,7 +97,9 @@ function voiceOf(p) {
   return lines.slice(0, 3).join(' ');
 }
 // windows that grew long fold their later sections; the first few stay open, and the viewer's choices are remembered
-const FOLD = { person: ['생애 연표', '지금까지의 이야기', '인연'], vil: ['이웃과의 관계', '주민'], clan: ['족보', '이름난 사람'], faith: [] };
+// the god's powers, in four kinds
+const HAND_GROUPS = [['은혜', ['rain', 'heal', 'bless', 'calm', 'wanderer', 'golden', 'wisdom', 'revive']], ['계시', ['dream', 'prophecy']], ['벌', ['smite', 'plague', 'storm', 'discord']], ['땅', ['land', 'bridge', 'meteor']]];
+const FOLD = { hand: ['은혜', '계시', '벌', '땅', '아직'], person: ['생애 연표', '지금까지의 이야기', '인연', '신의 손'], vil: ['이웃과의 관계', '주민', '마을에 내리는 뜻'], clan: ['족보', '이름난 사람'], faith: [] };
 const folded = {};
 function foldSections(html, kind) {
   const parts = html.split('<h4>'); if (parts.length < 4) return html;
@@ -154,10 +156,10 @@ function renderPanel(first) {
       const act = P.actText(p) ? esc(P.actText(p)) : p.act?.type === 'fest' ? P.FEST_TEXT[v?.fest?.k] || P.ACT_TEXT.fest : p.act?.type === 'habit' && p.habit ? P.HABITS[p.habit.k].act : P.ACT_TEXT[p.act?.type] || '쉬는 중';
       html += `<dl><dt>지금</dt><dd>${act}${p.sick ? ' · <span class="bad">앓는 중</span>' : ''}${p.preg ? ' · 아이를 가짐' : ''}${p.grief > 0 ? ' · <span class="dim">상중</span>' : ''}</dd><dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
       if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
-      html += `<h4>신의 손 <small>이 사람을 움직입니다 · 화면 가운데가 목적지</small></h4><div class="cmds">
-        <button class="btn" data-cmd="go">화면 가운데로 보내기</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
-        <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">화면 가운데에 새 마을 세우기</button>' : ''}
-        ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.ORDER_JOBS].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
+      html += `<h4>신의 손 <small>이 사람을 움직입니다</small></h4><div class="cmds">
+        <button class="btn" data-cmd="go">🎯 보낼 곳 고르기 (G)</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
+        <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${(W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd ? 'disabled' : ''}>축복하기</button><button class="btn" data-miracle="smite" data-on="1" ${(W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd ? 'disabled' : ''}>벼락 내리기</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
+        ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.orderJobs(p)].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
     } else {
       if (P.reviveWho(p.id) === p) html += `<p><button class="btn" data-miracle="revive">이 사람을 되살린다</button></p>`;
       html += `<dl><dt>떠난 날</dt><dd>${P.dateStr(p.died)} · ${esc(p.cause)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}</dl>`;
@@ -238,6 +240,8 @@ function renderPanel(first) {
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
+    if (v.alive) { const war = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id));
+      html += `<h4>마을에 내리는 뜻</h4><div class="cmds"><button class="btn" data-vcmd="fest">잔치를 열게 하기</button><button class="btn" data-vcmd="go">🎯 모두 한곳으로 모으기</button><button class="btn" data-vcmd="work">모두 일하러</button><button class="btn" data-vcmd="rest">쉬는 날 주기</button>${war ? '<button class="btn" data-vcmd="peace">싸움 멈추기</button>' : ''}</div>`; }
     { const ins = W.blds.filter(b => b.vil === v.id && b.type === 'inst');
       if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; return `<li><b>${esc(P.instName(b, v))}</b>${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
     const relics = (W.relics || []).filter(r => r.vil === v.id);
@@ -317,8 +321,12 @@ function renderPanel(first) {
     if (htab === 'hand') {
     html += `<p class="dim">세계는 스스로 굴러갑니다. 가끔 위에서 작은 손길을 보탤 수 있습니다. 손길은 '기적'으로 연대기에 남고, 다시 쓰려면 며칠을 기다려야 합니다.</p>
       <p class="dim">하늘의 선물에는 대가가 따를 수 있습니다. 대가는 바로 오지 않고, 오지 않을 수도 있습니다.</p>
-      <div class="hand">${Object.entries(P.MIRACLES).filter(([, m]) => !m.hidden).map(([k, m]) => `<div class="mir">${(() => { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)], can = k === 'bridge' ? null : P.miracleCan(k, sel, at), need = (m.target || m.at) && !can; return `<button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? (m.at ? ' <small>(화면 가운데에 알맞은 땅이 없어요)</small>' : ' <small>(사람을 먼저 고르세요)</small>') : ''}</button>`; })()}${m.tip ? `<small class="dim">${m.tip}</small>` : ''}<small class="price">대가: ${m.price}</small></div>`).join('')}</div>
+      ${HAND_GROUPS.map(([gname, keys]) => `<h4>${gname}</h4><div class="hand">${keys.filter(k => P.MIRACLES[k] && !P.MIRACLES[k].hidden).map(k => { const m = P.MIRACLES[k];
+        const can = m.at || k === 'bridge' ? null : P.miracleCan(k, sel, null), need = m.target && !can;
+        return `<div class="mir"><button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? ' <small>(사람을 먼저 고르세요)</small>' : m.at ? ' <small>🎯 지도에서 고름</small>' : ''}</button>${m.tip ? `<small class="dim">${m.tip}</small>` : ''}<small class="price">대가: ${m.price}</small></div>`; }).join('')}</div>`).join('')}
       <p class="dim">꿈은 ${target && target.alive ? `지금 고른 ${esc(target.name)}에게` : '아무에게나'} 내립니다. 지금까지 내린 손길: ${W.divine || 0}번</p>`;
+    const owed = (W.later || []).filter(l => l.k === 'price' && P.MIRACLES[l.m]);
+    if (owed.length) html += `<h4>아직 치르지 않은 대가 <small>${owed.length}</small></h4>${owed.slice(0, 6).map(l => `<p class="dim">${esc(P.MIRACLES[l.m].name)} — ${l.d - P.day() <= 3 ? '곧' : `${Math.max(1, Math.round((l.d - P.day()) / P.DPY * 4))}철 안에`}찾아올 수 있음</p>`).join('')}`;
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
     } else {

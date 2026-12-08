@@ -15,7 +15,8 @@ function draw(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#2b5aa6'; ctx.fillRect(0, 0, view.width, view.height);
   if (sel && cam.follow) { const p = P.byId(sel); if (p && p.alive) { const fr = Math.min(1, acc); cam.x += ((p.fx + (p.x - p.fx) * fr) * S + 8 - cam.x) * .15; cam.y += ((p.fy + (p.y - p.fy) * fr) * S + 8 - cam.y) * .15; clampCam(); } }
-  const k = cam.z * dpr, ox = Math.round(view.width / 2 - cam.x * k), oy = Math.round(view.height / 2 - cam.y * k);
+  const shk = shake > 0 ? (shake--, shake) : 0;   // the ground jolts when a power lands
+  const k = cam.z * dpr, ox = Math.round(view.width / 2 - cam.x * k + (shk ? (Math.random() - .5) * shk * dpr : 0)), oy = Math.round(view.height / 2 - cam.y * k + (shk ? (Math.random() - .5) * shk * dpr : 0));
   ctx.setTransform(k, 0, 0, k, ox, oy);
   ctx.drawImage(terrain, 0, 0);
   // visible window in tiles
@@ -191,14 +192,20 @@ function draw(t) {
   };
   if (cam.z >= 2) {
     ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
-    if (cam.z >= 2.6) for (const b of W.blds) { if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue; const v = W.vils.find(x => x.id === b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22); ctx.globalAlpha = 1; }
-    if (cam.z >= 2.6) for (const b of W.blds) { if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue; const v = W.vils.find(x => x.id === b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22); ctx.globalAlpha = 1; }
+    if (cam.z >= 3) { const taken = []; for (const b of W.blds) {   // institution names, skipping any that would sit on top of another
+      if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue;
+      const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S + 22) * k; if (taken.some(([x, y]) => Math.abs(x - sx) < 70 * dpr && Math.abs(y - sy) < 14 * dpr)) continue; taken.push([sx, sy]);
+      const v = vilMap.get(b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22, '#d8f0ff'); ctx.globalAlpha = 1; } }
     for (const pl of cam.z >= 3.5 ? W.places || [] : []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
     for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * P.MAP_W + r.x]) continue; if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
   for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
   if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
+  // choosing a place for an order or a power: a ring under the pointer; afterwards a brief mark where it landed
+  if (aim && aim.hover) { const [hx, hy] = aim.hover, sx = ox + (hx * S + 8) * k, sy = oy + (hy * S + 8) * k, r = (10 + Math.sin(t / 150) * 3) * k;
+    ctx.strokeStyle = aim.bad ? 'rgba(255,90,90,.95)' : 'rgba(255,236,140,.95)'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx - r * 1.4, sy); ctx.lineTo(sx + r * 1.4, sy); ctx.moveTo(sx, sy - r * 1.4); ctx.lineTo(sx, sy + r * 1.4); ctx.stroke(); }
+  drawFx(t, ox, oy, k);
   if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
   // overheard words: a few at a time, nearest the middle of the screen first
   if (speech.length) {

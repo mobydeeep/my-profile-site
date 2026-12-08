@@ -609,6 +609,12 @@ function choose(p) {
 // later-age work: go to the factory, station, office tower or spire and put in hours
 const WORKPLACE = { merchant: ['inst:market', 'inst:mart'], host: ['inst:inn', 'inst:pub'], clerk: ['inst:hall'], guard: ['inst:guard'], firefighter: ['inst:fire'], miller: ['inst:mill'], banker: ['inst:bank'], reporter: ['inst:press'], librarian: ['inst:library'], actor: ['inst:theater'], gardener: ['inst:park'], researcher: ['inst:lab'],
   shepherd: ['house', 'hut'], healer: ['inst:clinic', 'shrine', 'house', 'hut'], teacher: ['inst:school', 'temple', 'house', 'hut'], smith: ['inst:smithy', 'house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
+// sent to work by a word from above: a workplace if the trade has one, else the trade's own task (field, woods, hunt...)
+function goWork(p, v) {
+  if (WORKPLACE[p.job]) return actWork(p, v);
+  p.hunger = Math.max(p.hunger, 70); p.energy = Math.max(p.energy, 70); p.social = Math.max(p.social || 0, 70);   // nothing else pressing
+  choose(p); return !!p.act;
+}
 function actWork(p, v) {
   let b = null;
   for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? W.blds.find(x => x.vil === v.id && x.type === 'inst' && x.kind === t.slice(5)) : W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
@@ -625,6 +631,10 @@ function actDrift(p, v) {
 
 function finishAct(p) {
   const a = p.act, v = vilOf(p); if (!a) return;
+  if (a.data && a.data.order && !a.data.told) {   // the god sent them: say when they get there (or give up)
+    a.data.told = 1; const there = dist(p.x, p.y, a.tx, a.ty) <= 2;
+    addEvent('life', there ? `${이가(p.name)} 알 수 없는 이끌림을 따라 ${placeName(a.tx, a.ty)}에 닿았다.` : `${이가(p.name)} 이끌림을 따라가다 길을 잃고 돌아섰다.`, { imp: 1, who: [p.id], v: p.vil, x: p.x, y: p.y });
+  }
   const i = idx(a.tx, a.ty);
   if (reserved.get(i) === p.id) reserved.delete(i);
   if (p.dl) p.dl[a.type] = (p.dl[a.type] || 0) + 1;
@@ -2124,6 +2134,14 @@ function nearestPerson(x, y, r, test = () => true) {
   let b = null, bd = r + 1; for (const p of alive()) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } return b; }
 function giveNick(p, nick) { if (p.nick) return; p.nick = nick; life(p, `'${nick}'라는 별명으로 불리게 됨`); clanFame(p, 1, 'nick'); }
 function later(o) { W.later.push(o); }
+// a name for a spot: a named place nearby, else the nearest town and which way from it
+function placeName(x, y) {
+  const pl = placeNear(x, y, 5); if (pl) return pl.name;
+  const v = W.vils.filter(o => o.alive).sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y))[0];
+  if (!v) return '낯선 땅'; const d = dist(v.x, v.y, x, y); if (d < 6) return v.name;
+  const dx = x - v.x, dy = y - v.y, dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '동쪽' : '서쪽') : (dy > 0 ? '남쪽' : '북쪽');
+  return `${v.name} ${dir}의 ${TERRAIN_NAMES[W.tile[idx(x, y)]] || '땅'}`;
+}
 function placeNear(x, y, r = 4) { let b = null, bd = r + 1; for (const pl of W.places) { const d = dist(pl.x, pl.y, x, y); if (d < bd) { bd = d; b = pl; } } return b; }
 
 // ---------- place names ----------
@@ -3012,19 +3030,19 @@ function vilStats(v) {
 }
 // ---------- the hand from above: small nudges a watcher may give ----------
 const MIRACLES = {
-  smite: { name: '벼락을 내리친다', cd: 4, price: '하늘을 두려워한 사람들이 제물을 바치느라 곳간을 비울 수 있다', at: true, tip: '고른 사람이 있으면 그 사람에게, 없으면 화면 가운데에' },
-  wisdom: { name: '지혜를 내린다', cd: 16, price: '서둘러 얻은 지식은 사고를 부르기도 한다', at: true, tip: '화면 가운데에서 가장 가까운 마을이 다음 기술을 깨친다' },
+  smite: { name: '벼락을 내리친다', cd: 4, price: '하늘을 두려워한 사람들이 제물을 바치느라 곳간을 비울 수 있다', at: true, tip: '누른 곳에 떨어집니다. 사람을 누르면 그 사람에게' },
+  wisdom: { name: '지혜를 내린다', cd: 16, price: '서둘러 얻은 지식은 사고를 부르기도 한다', at: true, tip: '누른 곳에서 가장 가까운 마을이 다음 기술을 깨친다' },
   revive: { name: '죽은 이를 되살린다', cd: 30, price: '되살아난 이를 두려워하는 사람들이 생긴다', tip: '고른 고인이나, 가장 최근에 세상을 떠난 이' },
   golden: { name: '황금기를 연다', cd: 48, price: '한 해의 풍요가 끝나면 사람들이 게을러진다', tip: '온 세상에 한 해 동안 풍년과 평화' },
-  plague: { name: '역병을 내린다', cd: 12, price: '살아남은 이들이 하늘을 원망한다', at: true, tip: '화면 가운데 마을에 벌을' },
+  plague: { name: '역병을 내린다', cd: 12, price: '살아남은 이들이 하늘을 원망한다', at: true, tip: '누른 곳에서 가장 가까운 마을에 벌을' },
   storm: { name: '폭풍을 부른다', cd: 6, price: '바람이 지붕과 밭을 할퀸다', tip: '온 세상에 사흘 동안 폭풍' },
-  discord: { name: '불화의 씨를 뿌린다', cd: 12, price: '미움은 하늘이 거둔다 해도 쉽게 사라지지 않는다', at: true, tip: '화면 가운데 마을과 그 이웃 사이에' },
-  meteor: { name: '별똥별을 떨어뜨린다', cd: 20, price: '떨어진 자리 둘레의 짐승과 나무가 사라진다', at: true, tip: '화면 가운데에 쇠붙이가 가득한 구덩이' },
+  discord: { name: '불화의 씨를 뿌린다', cd: 12, price: '미움은 하늘이 거둔다 해도 쉽게 사라지지 않는다', at: true, tip: '누른 곳의 마을과 가장 가까운 이웃 사이에' },
+  meteor: { name: '별똥별을 떨어뜨린다', cd: 20, price: '떨어진 자리 둘레의 짐승과 나무가 사라진다', at: true, tip: '누른 곳에 쇠붙이가 가득한 구덩이가 생긴다' },
   rain: { name: '단비와 풍년을 내린다', cd: 8, price: '물이 불어 밭이 잠기거나, 남은 곡식에 벌레가 끓을 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다', hidden: true }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
   heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' },
   bless: { name: '한 사람을 축복한다', cd: 6, price: '이웃들이 그 사람을 시샘할 수 있다', target: true }, bridge: { name: '물 위에 다리를 놓는다', cd: 12, price: '다리를 건너 원한도 병도 오갈 수 있다' },
   prophecy: { name: '예언을 꿈꾸게 한다', cd: 10, price: '예언이 빗나가면 믿음이 흔들린다' },
-  land: { name: '보는 곳의 땅을 손본다', cd: 5, price: '늪을 메우면 약초가, 숲을 일으키면 늑대가 따라온다', at: true },
+  land: { name: '땅을 손본다', cd: 5, tip: '누른 곳 둘레의 늪을 메우거나 빈 땅에 숲을 일으킨다', price: '늪을 메우면 약초가, 숲을 일으키면 늑대가 따라온다', at: true },
   grove: { name: '보는 곳에 숲을 일으킨다', cd: 5, price: '숲이 깊어지면 늑대도 돌아온다', at: true, hidden: true }, fill: { name: '보는 곳의 늪을 메운다', cd: 5, price: '물새와 약초가 사라질 수 있다', at: true, hidden: true }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
 };
 // every gift from the sky leaves a debt; it may or may not be called in
@@ -3299,6 +3317,9 @@ function miracle(k, target, at) {
 }
 
 // ---------- the hand on one person: send them, set them to work or rest, make them meet someone, change their trade, found a town ----------
+// the trades a person can be set to in their town's age (a stone-age healer, but no stone-age researcher)
+const ORDER_MIN_ERA = { farm: 1, build: 0, chop: 0, gather: 0, hunt: 0, explore: 0, trade: 1, healer: 0, teacher: 1, smith: 1, merchant: 1, guard: 2, factory: 3, office: 4, engineer: 4, researcher: 4, actor: 1 };
+const orderJobs = (p) => { const e = eraIdx(vilOf(p)); return ORDER_JOBS.filter(j => e >= (ORDER_MIN_ERA[j] ?? 0) && !(j === 'gather' && e >= 3) && !(j === 'hunt' && e >= 4)); };
 const ORDER_JOBS = ['farm', 'build', 'chop', 'gather', 'hunt', 'explore', 'trade', 'healer', 'teacher', 'smith', 'merchant', 'guard', 'factory', 'office', 'engineer', 'researcher', 'actor'];
 function command(pid, kind, a, b) {
   const p = byId(pid); if (!p || !p.alive) return false;
@@ -3309,7 +3330,7 @@ function command(pid, kind, a, b) {
     if (!setAct(p, 'idle', sp[0], sp[1], RI(30, 50), { order: 1 })) return false;
     say('어디선가 부르는 소리가…'); life(p, '알 수 없는 이끌림에 길을 떠남'); return true;
   }
-  if (kind === 'work') { p.act = null; p.path = null; if (v && actWork(p, v)) { say('일하러 가자!'); return true; } return false; }
+  if (kind === 'work') { p.act = null; p.path = null; if (v && goWork(p, v)) { say('일하러 가자!'); return true; } return false; }
   if (kind === 'rest') {
     const h = p.home >= 0 && bldById(p.home); p.energy = Math.min(p.energy, 30);
     if (!setAct(p, 'sleep', h ? h.x : p.x, h ? h.y : p.y, 0)) return false; say('좀 쉬어야겠어'); return true;
@@ -3322,7 +3343,7 @@ function command(pid, kind, a, b) {
     addAff(p, q, 8); addAff(q, p, 8); say(`${q.name}에게 가 봐야겠어`); return true;
   }
   if (kind === 'job') {
-    if (!ORDER_JOBS.includes(a) || ageOf(p) < 14) return false;
+    if (!orderJobs(p).includes(a) || ageOf(p) < 14) return false;
     p.job = a; p.jobLock = day() + DPY * 6; life(p, `${로(jobName(p))} 일하기로 마음먹음`); say(`이제 ${jobName(p)}${josa(jobName(p), '이', '가')} 될 거야`); return true;
   }
   if (kind === 'found') {
@@ -3339,6 +3360,36 @@ function command(pid, kind, a, b) {
     assignJobs(nv); return true;
   }
   return false;
+}
+
+// ---------- the hand on a whole town: a feast, a muster, a day of rest, a working day, peace with its enemies, all to one spot ----------
+function villageCommand(vid, kind, x, y) {
+  const v = W.vils.find(o => o.id === vid && o.alive); if (!v) return false;
+  const m = members(v).filter(p => ageOf(p) >= 6), d = day();
+  W.vcmd = W.vcmd || {}; if (W.vcmd[v.id + kind] != null && d - W.vcmd[v.id + kind] < 3) return false;   // a town will not jump at every word
+  let n = 0;
+  if (kind === 'fest') {
+    const f = startFest(v, seasonOf(d) === 2 ? 'harvest' : 'spring', v.x, v.y + 1, 16, 22); if (!f) return false;
+    addEvent('fest', `하늘의 뜻이라며 ${v.name}에 잔치가 열렸다. 사람들은 일손을 놓고 광장으로 모였다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+  } else if (kind === 'go') {
+    const sp = nearestTile(x, y, 5, (a, b) => passable(a, b)); if (!sp) return false;
+    for (const p of m) if (ageOf(p) >= 14 && setAct(p, 'idle', sp[0] + RI(-2, 2), sp[1] + RI(-2, 2), RI(20, 40), { order: 1, told: 1 })) n++;
+    if (!n) return false;
+    addEvent('life', `${v.name} 사람 ${n}명이 무언가에 이끌려 ${placeName(sp[0], sp[1])}(으)로 줄지어 걸어갔다.`.replace(/\(으\)로/, josa(placeName(sp[0], sp[1]), '으로', '로')), { imp: 2, v: v.id, x: sp[0], y: sp[1] });
+  } else if (kind === 'work') {
+    for (const p of m) if (ageOf(p) >= 14 && ageOf(p) < 62) { p.act = null; p.path = null; if (goWork(p, v)) n++; }
+    for (const p of m) p.traits.diligent = Math.min(1, p.traits.diligent + .01);
+    addEvent('life', `${v.name}의 온 마을이 새벽부터 일터로 나섰다.`, { imp: 1, v: v.id });
+  } else if (kind === 'rest') {
+    for (const p of m) { p.act = null; p.path = null; p.energy = Math.min(100, p.energy + 30); if (actLeisure(p, v, false)) n++; p.social = Math.min(100, (p.social || 0) + 15); }
+    addEvent('life', `${v.name}에 쉬는 날이 내려졌다. 사람들은 장터와 공원으로 흩어졌다.`, { imp: 1, v: v.id });
+  } else if (kind === 'peace') {
+    const ws = W.wars.filter(w => !w.over && (w.a === v.id || w.b === v.id)); if (!ws.length) return false;
+    W.truces = (W.truces || []).filter(t => t.until > d);
+    for (const w of ws) { w.over = true; W.truces.push({ a: w.a, b: w.b, until: d + DPY * 8 }); }
+    addEvent('miracle', `하늘이 ${v.name}의 싸움을 멈추게 했다. 양쪽 병사들이 동시에 창을 내려놓았다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  } else return false;
+  W.vcmd[v.id + kind] = d; return true;
 }
 
 // ---------- cities: a big village swallows its small neighbours peacefully and becomes a city ----------
@@ -3916,7 +3967,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, reviveWho, ORDER_JOBS, findPath, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, reviveWho, ORDER_JOBS, orderJobs, findPath, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

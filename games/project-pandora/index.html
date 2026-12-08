@@ -67,6 +67,8 @@ body.big #panel-body{font-size:16px;line-height:1.7}body.big #panel-body small,b
 .fold{margin:6px 0;border-top:1px solid #2a3060}.fold>summary{cursor:pointer;list-style:none;padding:6px 0 4px;color:#ffe58a;font-weight:bold;font-size:14px}.fold>summary::-webkit-details-marker{display:none}.fold>summary::before{content:'▸ ';color:#8890b8}.fold[open]>summary::before{content:'▾ '}
 .mob-only{display:none}@media (max-width:720px){.mob-only{display:inline-block}}#mini-tog.on{background:#ffe58a;color:#1a1420}
 .line-story{list-style:none;padding:0;margin:0}.line-story li{display:flex;gap:8px;align-items:flex-start;margin:6px 0;padding-bottom:6px;border-bottom:1px dashed #2a3060}.line-story img{width:48px;height:48px}.line-story p{margin:2px 0}
+#aim-bar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;background:rgba(30,24,44,.94);color:#ffe58a;border:2px solid #ffe58a;padding:6px 10px;display:flex;gap:10px;align-items:center;font-size:14px;max-width:92vw;box-shadow:0 2px 0 #000}
+#aim-bar .btn{font-size:12px}
 .cmds{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.cmds .btn{font-size:12px;padding:3px 6px}
 .now{color:#ffe58a;font-size:13px;margin:2px 0}
 .toast{max-width:min(92vw,520px);padding:10px 14px;background:rgba(14,18,52,.96);color:#ffe58a;border:2px solid #ffe58a;font-size:14px;line-height:1.5;transition:opacity .8s;pointer-events:none}.toast.out{opacity:0}body.panel-open #toasts{left:calc((100% - 430px) / 2)}@media (max-width:720px){#toasts,body.panel-open #toasts{left:50%;bottom:auto;top:12px;width:92vw}}
@@ -820,6 +822,12 @@ function choose(p) {
 // later-age work: go to the factory, station, office tower or spire and put in hours
 const WORKPLACE = { merchant: ['inst:market', 'inst:mart'], host: ['inst:inn', 'inst:pub'], clerk: ['inst:hall'], guard: ['inst:guard'], firefighter: ['inst:fire'], miller: ['inst:mill'], banker: ['inst:bank'], reporter: ['inst:press'], librarian: ['inst:library'], actor: ['inst:theater'], gardener: ['inst:park'], researcher: ['inst:lab'],
   shepherd: ['house', 'hut'], healer: ['inst:clinic', 'shrine', 'house', 'hut'], teacher: ['inst:school', 'temple', 'house', 'hut'], smith: ['inst:smithy', 'house', 'hut'], factory: ['factory'], rail: ['station'], office: ['tower2', 'station', 'house'], engineer: ['spire', 'tower2', 'factory'] };
+// sent to work by a word from above: a workplace if the trade has one, else the trade's own task (field, woods, hunt...)
+function goWork(p, v) {
+  if (WORKPLACE[p.job]) return actWork(p, v);
+  p.hunger = Math.max(p.hunger, 70); p.energy = Math.max(p.energy, 70); p.social = Math.max(p.social || 0, 70);   // nothing else pressing
+  choose(p); return !!p.act;
+}
 function actWork(p, v) {
   let b = null;
   for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? W.blds.find(x => x.vil === v.id && x.type === 'inst' && x.kind === t.slice(5)) : W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
@@ -836,6 +844,10 @@ function actDrift(p, v) {
 
 function finishAct(p) {
   const a = p.act, v = vilOf(p); if (!a) return;
+  if (a.data && a.data.order && !a.data.told) {   // the god sent them: say when they get there (or give up)
+    a.data.told = 1; const there = dist(p.x, p.y, a.tx, a.ty) <= 2;
+    addEvent('life', there ? `${이가(p.name)} 알 수 없는 이끌림을 따라 ${placeName(a.tx, a.ty)}에 닿았다.` : `${이가(p.name)} 이끌림을 따라가다 길을 잃고 돌아섰다.`, { imp: 1, who: [p.id], v: p.vil, x: p.x, y: p.y });
+  }
   const i = idx(a.tx, a.ty);
   if (reserved.get(i) === p.id) reserved.delete(i);
   if (p.dl) p.dl[a.type] = (p.dl[a.type] || 0) + 1;
@@ -2335,6 +2347,14 @@ function nearestPerson(x, y, r, test = () => true) {
   let b = null, bd = r + 1; for (const p of alive()) { if (!p.alive || !test(p)) continue; const d = dist(x, y, p.x, p.y); if (d < bd) { bd = d; b = p; } } return b; }
 function giveNick(p, nick) { if (p.nick) return; p.nick = nick; life(p, `'${nick}'라는 별명으로 불리게 됨`); clanFame(p, 1, 'nick'); }
 function later(o) { W.later.push(o); }
+// a name for a spot: a named place nearby, else the nearest town and which way from it
+function placeName(x, y) {
+  const pl = placeNear(x, y, 5); if (pl) return pl.name;
+  const v = W.vils.filter(o => o.alive).sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y))[0];
+  if (!v) return '낯선 땅'; const d = dist(v.x, v.y, x, y); if (d < 6) return v.name;
+  const dx = x - v.x, dy = y - v.y, dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '동쪽' : '서쪽') : (dy > 0 ? '남쪽' : '북쪽');
+  return `${v.name} ${dir}의 ${TERRAIN_NAMES[W.tile[idx(x, y)]] || '땅'}`;
+}
 function placeNear(x, y, r = 4) { let b = null, bd = r + 1; for (const pl of W.places) { const d = dist(pl.x, pl.y, x, y); if (d < bd) { bd = d; b = pl; } } return b; }
 
 // ---------- place names ----------
@@ -3223,19 +3243,19 @@ function vilStats(v) {
 }
 // ---------- the hand from above: small nudges a watcher may give ----------
 const MIRACLES = {
-  smite: { name: '벼락을 내리친다', cd: 4, price: '하늘을 두려워한 사람들이 제물을 바치느라 곳간을 비울 수 있다', at: true, tip: '고른 사람이 있으면 그 사람에게, 없으면 화면 가운데에' },
-  wisdom: { name: '지혜를 내린다', cd: 16, price: '서둘러 얻은 지식은 사고를 부르기도 한다', at: true, tip: '화면 가운데에서 가장 가까운 마을이 다음 기술을 깨친다' },
+  smite: { name: '벼락을 내리친다', cd: 4, price: '하늘을 두려워한 사람들이 제물을 바치느라 곳간을 비울 수 있다', at: true, tip: '누른 곳에 떨어집니다. 사람을 누르면 그 사람에게' },
+  wisdom: { name: '지혜를 내린다', cd: 16, price: '서둘러 얻은 지식은 사고를 부르기도 한다', at: true, tip: '누른 곳에서 가장 가까운 마을이 다음 기술을 깨친다' },
   revive: { name: '죽은 이를 되살린다', cd: 30, price: '되살아난 이를 두려워하는 사람들이 생긴다', tip: '고른 고인이나, 가장 최근에 세상을 떠난 이' },
   golden: { name: '황금기를 연다', cd: 48, price: '한 해의 풍요가 끝나면 사람들이 게을러진다', tip: '온 세상에 한 해 동안 풍년과 평화' },
-  plague: { name: '역병을 내린다', cd: 12, price: '살아남은 이들이 하늘을 원망한다', at: true, tip: '화면 가운데 마을에 벌을' },
+  plague: { name: '역병을 내린다', cd: 12, price: '살아남은 이들이 하늘을 원망한다', at: true, tip: '누른 곳에서 가장 가까운 마을에 벌을' },
   storm: { name: '폭풍을 부른다', cd: 6, price: '바람이 지붕과 밭을 할퀸다', tip: '온 세상에 사흘 동안 폭풍' },
-  discord: { name: '불화의 씨를 뿌린다', cd: 12, price: '미움은 하늘이 거둔다 해도 쉽게 사라지지 않는다', at: true, tip: '화면 가운데 마을과 그 이웃 사이에' },
-  meteor: { name: '별똥별을 떨어뜨린다', cd: 20, price: '떨어진 자리 둘레의 짐승과 나무가 사라진다', at: true, tip: '화면 가운데에 쇠붙이가 가득한 구덩이' },
+  discord: { name: '불화의 씨를 뿌린다', cd: 12, price: '미움은 하늘이 거둔다 해도 쉽게 사라지지 않는다', at: true, tip: '누른 곳의 마을과 가장 가까운 이웃 사이에' },
+  meteor: { name: '별똥별을 떨어뜨린다', cd: 20, price: '떨어진 자리 둘레의 짐승과 나무가 사라진다', at: true, tip: '누른 곳에 쇠붙이가 가득한 구덩이가 생긴다' },
   rain: { name: '단비와 풍년을 내린다', cd: 8, price: '물이 불어 밭이 잠기거나, 남은 곡식에 벌레가 끓을 수 있다' }, bounty: { name: '풍년을 내린다', cd: 10, price: '이듬해 벌레와 들쥐가 들끓을 수 있다', hidden: true }, wanderer: { name: '나그네를 보낸다', cd: 4, price: '나그네가 낯선 병을 묻혀 올 수 있다' },
   heal: { name: '병을 거둔다', cd: 8, price: '아무도 몸을 살피지 않아 병이 다시 돌 수 있다' },
   bless: { name: '한 사람을 축복한다', cd: 6, price: '이웃들이 그 사람을 시샘할 수 있다', target: true }, bridge: { name: '물 위에 다리를 놓는다', cd: 12, price: '다리를 건너 원한도 병도 오갈 수 있다' },
   prophecy: { name: '예언을 꿈꾸게 한다', cd: 10, price: '예언이 빗나가면 믿음이 흔들린다' },
-  land: { name: '보는 곳의 땅을 손본다', cd: 5, price: '늪을 메우면 약초가, 숲을 일으키면 늑대가 따라온다', at: true },
+  land: { name: '땅을 손본다', cd: 5, tip: '누른 곳 둘레의 늪을 메우거나 빈 땅에 숲을 일으킨다', price: '늪을 메우면 약초가, 숲을 일으키면 늑대가 따라온다', at: true },
   grove: { name: '보는 곳에 숲을 일으킨다', cd: 5, price: '숲이 깊어지면 늑대도 돌아온다', at: true, hidden: true }, fill: { name: '보는 곳의 늪을 메운다', cd: 5, price: '물새와 약초가 사라질 수 있다', at: true, hidden: true }, dream: { name: '꿈을 꾸게 한다', cd: 3, price: '꿈에 사로잡혀 가족과 일을 소홀히 할 수 있다' }, calm: { name: '다툼을 잠재운다', cd: 8, price: '눌러 둔 미움이 몇 해 뒤 다시 터질 수 있다' },
 };
 // every gift from the sky leaves a debt; it may or may not be called in
@@ -3510,6 +3530,9 @@ function miracle(k, target, at) {
 }
 
 // ---------- the hand on one person: send them, set them to work or rest, make them meet someone, change their trade, found a town ----------
+// the trades a person can be set to in their town's age (a stone-age healer, but no stone-age researcher)
+const ORDER_MIN_ERA = { farm: 1, build: 0, chop: 0, gather: 0, hunt: 0, explore: 0, trade: 1, healer: 0, teacher: 1, smith: 1, merchant: 1, guard: 2, factory: 3, office: 4, engineer: 4, researcher: 4, actor: 1 };
+const orderJobs = (p) => { const e = eraIdx(vilOf(p)); return ORDER_JOBS.filter(j => e >= (ORDER_MIN_ERA[j] ?? 0) && !(j === 'gather' && e >= 3) && !(j === 'hunt' && e >= 4)); };
 const ORDER_JOBS = ['farm', 'build', 'chop', 'gather', 'hunt', 'explore', 'trade', 'healer', 'teacher', 'smith', 'merchant', 'guard', 'factory', 'office', 'engineer', 'researcher', 'actor'];
 function command(pid, kind, a, b) {
   const p = byId(pid); if (!p || !p.alive) return false;
@@ -3520,7 +3543,7 @@ function command(pid, kind, a, b) {
     if (!setAct(p, 'idle', sp[0], sp[1], RI(30, 50), { order: 1 })) return false;
     say('어디선가 부르는 소리가…'); life(p, '알 수 없는 이끌림에 길을 떠남'); return true;
   }
-  if (kind === 'work') { p.act = null; p.path = null; if (v && actWork(p, v)) { say('일하러 가자!'); return true; } return false; }
+  if (kind === 'work') { p.act = null; p.path = null; if (v && goWork(p, v)) { say('일하러 가자!'); return true; } return false; }
   if (kind === 'rest') {
     const h = p.home >= 0 && bldById(p.home); p.energy = Math.min(p.energy, 30);
     if (!setAct(p, 'sleep', h ? h.x : p.x, h ? h.y : p.y, 0)) return false; say('좀 쉬어야겠어'); return true;
@@ -3533,7 +3556,7 @@ function command(pid, kind, a, b) {
     addAff(p, q, 8); addAff(q, p, 8); say(`${q.name}에게 가 봐야겠어`); return true;
   }
   if (kind === 'job') {
-    if (!ORDER_JOBS.includes(a) || ageOf(p) < 14) return false;
+    if (!orderJobs(p).includes(a) || ageOf(p) < 14) return false;
     p.job = a; p.jobLock = day() + DPY * 6; life(p, `${로(jobName(p))} 일하기로 마음먹음`); say(`이제 ${jobName(p)}${josa(jobName(p), '이', '가')} 될 거야`); return true;
   }
   if (kind === 'found') {
@@ -3550,6 +3573,36 @@ function command(pid, kind, a, b) {
     assignJobs(nv); return true;
   }
   return false;
+}
+
+// ---------- the hand on a whole town: a feast, a muster, a day of rest, a working day, peace with its enemies, all to one spot ----------
+function villageCommand(vid, kind, x, y) {
+  const v = W.vils.find(o => o.id === vid && o.alive); if (!v) return false;
+  const m = members(v).filter(p => ageOf(p) >= 6), d = day();
+  W.vcmd = W.vcmd || {}; if (W.vcmd[v.id + kind] != null && d - W.vcmd[v.id + kind] < 3) return false;   // a town will not jump at every word
+  let n = 0;
+  if (kind === 'fest') {
+    const f = startFest(v, seasonOf(d) === 2 ? 'harvest' : 'spring', v.x, v.y + 1, 16, 22); if (!f) return false;
+    addEvent('fest', `하늘의 뜻이라며 ${v.name}에 잔치가 열렸다. 사람들은 일손을 놓고 광장으로 모였다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+  } else if (kind === 'go') {
+    const sp = nearestTile(x, y, 5, (a, b) => passable(a, b)); if (!sp) return false;
+    for (const p of m) if (ageOf(p) >= 14 && setAct(p, 'idle', sp[0] + RI(-2, 2), sp[1] + RI(-2, 2), RI(20, 40), { order: 1, told: 1 })) n++;
+    if (!n) return false;
+    addEvent('life', `${v.name} 사람 ${n}명이 무언가에 이끌려 ${placeName(sp[0], sp[1])}(으)로 줄지어 걸어갔다.`.replace(/\(으\)로/, josa(placeName(sp[0], sp[1]), '으로', '로')), { imp: 2, v: v.id, x: sp[0], y: sp[1] });
+  } else if (kind === 'work') {
+    for (const p of m) if (ageOf(p) >= 14 && ageOf(p) < 62) { p.act = null; p.path = null; if (goWork(p, v)) n++; }
+    for (const p of m) p.traits.diligent = Math.min(1, p.traits.diligent + .01);
+    addEvent('life', `${v.name}의 온 마을이 새벽부터 일터로 나섰다.`, { imp: 1, v: v.id });
+  } else if (kind === 'rest') {
+    for (const p of m) { p.act = null; p.path = null; p.energy = Math.min(100, p.energy + 30); if (actLeisure(p, v, false)) n++; p.social = Math.min(100, (p.social || 0) + 15); }
+    addEvent('life', `${v.name}에 쉬는 날이 내려졌다. 사람들은 장터와 공원으로 흩어졌다.`, { imp: 1, v: v.id });
+  } else if (kind === 'peace') {
+    const ws = W.wars.filter(w => !w.over && (w.a === v.id || w.b === v.id)); if (!ws.length) return false;
+    W.truces = (W.truces || []).filter(t => t.until > d);
+    for (const w of ws) { w.over = true; W.truces.push({ a: w.a, b: w.b, until: d + DPY * 8 }); }
+    addEvent('miracle', `하늘이 ${v.name}의 싸움을 멈추게 했다. 양쪽 병사들이 동시에 창을 내려놓았다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
+  } else return false;
+  W.vcmd[v.id + kind] = d; return true;
 }
 
 // ---------- cities: a big village swallows its small neighbours peacefully and becomes a city ----------
@@ -4127,7 +4180,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, reviveWho, ORDER_JOBS, findPath, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, reviveWho, ORDER_JOBS, orderJobs, findPath, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
@@ -5380,7 +5433,8 @@ function draw(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#2b5aa6'; ctx.fillRect(0, 0, view.width, view.height);
   if (sel && cam.follow) { const p = P.byId(sel); if (p && p.alive) { const fr = Math.min(1, acc); cam.x += ((p.fx + (p.x - p.fx) * fr) * S + 8 - cam.x) * .15; cam.y += ((p.fy + (p.y - p.fy) * fr) * S + 8 - cam.y) * .15; clampCam(); } }
-  const k = cam.z * dpr, ox = Math.round(view.width / 2 - cam.x * k), oy = Math.round(view.height / 2 - cam.y * k);
+  const shk = shake > 0 ? (shake--, shake) : 0;   // the ground jolts when a power lands
+  const k = cam.z * dpr, ox = Math.round(view.width / 2 - cam.x * k + (shk ? (Math.random() - .5) * shk * dpr : 0)), oy = Math.round(view.height / 2 - cam.y * k + (shk ? (Math.random() - .5) * shk * dpr : 0));
   ctx.setTransform(k, 0, 0, k, ox, oy);
   ctx.drawImage(terrain, 0, 0);
   // visible window in tiles
@@ -5556,14 +5610,20 @@ function draw(t) {
   };
   if (cam.z >= 2) {
     ctx.font = `${10 * dpr}px Galmuri11, "Galmuri11", monospace`;
-    if (cam.z >= 2.6) for (const b of W.blds) { if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue; const v = W.vils.find(x => x.id === b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22); ctx.globalAlpha = 1; }
-    if (cam.z >= 2.6) for (const b of W.blds) { if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue; const v = W.vils.find(x => x.id === b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22); ctx.globalAlpha = 1; }
+    if (cam.z >= 3) { const taken = []; for (const b of W.blds) {   // institution names, skipping any that would sit on top of another
+      if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue;
+      const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S + 22) * k; if (taken.some(([x, y]) => Math.abs(x - sx) < 70 * dpr && Math.abs(y - sy) < 14 * dpr)) continue; taken.push([sx, sy]);
+      const v = vilMap.get(b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22, '#d8f0ff'); ctx.globalAlpha = 1; } }
     for (const pl of cam.z >= 3.5 ? W.places || [] : []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
     for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * P.MAP_W + r.x]) continue; if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;
   }
   for (const v of W.vils) if (v.alive) label(`${v.city ? '◆ ' : ''}${v.name}${v.city ? ' 시' : ''} · ${v.pop || P.members(v).length}`, v.x * S + 10, v.y * S - 12, v.foreign ? '#ffd0a0' : '#ffe58a');
   if (tapInfo && t < tapInfo.until) label(tapInfo.text, tapInfo.x * S + 8, tapInfo.y * S + 2, '#cfe8ff');
+  // choosing a place for an order or a power: a ring under the pointer; afterwards a brief mark where it landed
+  if (aim && aim.hover) { const [hx, hy] = aim.hover, sx = ox + (hx * S + 8) * k, sy = oy + (hy * S + 8) * k, r = (10 + Math.sin(t / 150) * 3) * k;
+    ctx.strokeStyle = aim.bad ? 'rgba(255,90,90,.95)' : 'rgba(255,236,140,.95)'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx - r * 1.4, sy); ctx.lineTo(sx + r * 1.4, sy); ctx.moveTo(sx, sy - r * 1.4); ctx.lineTo(sx, sy + r * 1.4); ctx.stroke(); }
+  drawFx(t, ox, oy, k);
   if (sel) { const p = P.byId(sel); if (p && p.alive) label(p.name, (p.fx + (p.x - p.fx) * fr) * S + 8, (p.fy + (p.y - p.fy) * fr) * S - (p.emote ? 26 : 12)); }
   // overheard words: a few at a time, nearest the middle of the screen first
   if (speech.length) {
@@ -5787,7 +5847,9 @@ function voiceOf(p) {
   return lines.slice(0, 3).join(' ');
 }
 // windows that grew long fold their later sections; the first few stay open, and the viewer's choices are remembered
-const FOLD = { person: ['생애 연표', '지금까지의 이야기', '인연'], vil: ['이웃과의 관계', '주민'], clan: ['족보', '이름난 사람'], faith: [] };
+// the god's powers, in four kinds
+const HAND_GROUPS = [['은혜', ['rain', 'heal', 'bless', 'calm', 'wanderer', 'golden', 'wisdom', 'revive']], ['계시', ['dream', 'prophecy']], ['벌', ['smite', 'plague', 'storm', 'discord']], ['땅', ['land', 'bridge', 'meteor']]];
+const FOLD = { hand: ['은혜', '계시', '벌', '땅', '아직'], person: ['생애 연표', '지금까지의 이야기', '인연', '신의 손'], vil: ['이웃과의 관계', '주민', '마을에 내리는 뜻'], clan: ['족보', '이름난 사람'], faith: [] };
 const folded = {};
 function foldSections(html, kind) {
   const parts = html.split('<h4>'); if (parts.length < 4) return html;
@@ -5844,10 +5906,10 @@ function renderPanel(first) {
       const act = P.actText(p) ? esc(P.actText(p)) : p.act?.type === 'fest' ? P.FEST_TEXT[v?.fest?.k] || P.ACT_TEXT.fest : p.act?.type === 'habit' && p.habit ? P.HABITS[p.habit.k].act : P.ACT_TEXT[p.act?.type] || '쉬는 중';
       html += `<dl><dt>지금</dt><dd>${act}${p.sick ? ' · <span class="bad">앓는 중</span>' : ''}${p.preg ? ' · 아이를 가짐' : ''}${p.grief > 0 ? ' · <span class="dim">상중</span>' : ''}</dd><dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
       if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
-      html += `<h4>신의 손 <small>이 사람을 움직입니다 · 화면 가운데가 목적지</small></h4><div class="cmds">
-        <button class="btn" data-cmd="go">화면 가운데로 보내기</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
-        <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">화면 가운데에 새 마을 세우기</button>' : ''}
-        ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.ORDER_JOBS].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
+      html += `<h4>신의 손 <small>이 사람을 움직입니다</small></h4><div class="cmds">
+        <button class="btn" data-cmd="go">🎯 보낼 곳 고르기 (G)</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
+        <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${(W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd ? 'disabled' : ''}>축복하기</button><button class="btn" data-miracle="smite" data-on="1" ${(W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd ? 'disabled' : ''}>벼락 내리기</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
+        ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.orderJobs(p)].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
     } else {
       if (P.reviveWho(p.id) === p) html += `<p><button class="btn" data-miracle="revive">이 사람을 되살린다</button></p>`;
       html += `<dl><dt>떠난 날</dt><dd>${P.dateStr(p.died)} · ${esc(p.cause)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}</dl>`;
@@ -5928,6 +5990,8 @@ function renderPanel(first) {
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
+    if (v.alive) { const war = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id));
+      html += `<h4>마을에 내리는 뜻</h4><div class="cmds"><button class="btn" data-vcmd="fest">잔치를 열게 하기</button><button class="btn" data-vcmd="go">🎯 모두 한곳으로 모으기</button><button class="btn" data-vcmd="work">모두 일하러</button><button class="btn" data-vcmd="rest">쉬는 날 주기</button>${war ? '<button class="btn" data-vcmd="peace">싸움 멈추기</button>' : ''}</div>`; }
     { const ins = W.blds.filter(b => b.vil === v.id && b.type === 'inst');
       if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; return `<li><b>${esc(P.instName(b, v))}</b>${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
     const relics = (W.relics || []).filter(r => r.vil === v.id);
@@ -6007,8 +6071,12 @@ function renderPanel(first) {
     if (htab === 'hand') {
     html += `<p class="dim">세계는 스스로 굴러갑니다. 가끔 위에서 작은 손길을 보탤 수 있습니다. 손길은 '기적'으로 연대기에 남고, 다시 쓰려면 며칠을 기다려야 합니다.</p>
       <p class="dim">하늘의 선물에는 대가가 따를 수 있습니다. 대가는 바로 오지 않고, 오지 않을 수도 있습니다.</p>
-      <div class="hand">${Object.entries(P.MIRACLES).filter(([, m]) => !m.hidden).map(([k, m]) => `<div class="mir">${(() => { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)], can = k === 'bridge' ? null : P.miracleCan(k, sel, at), need = (m.target || m.at) && !can; return `<button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? (m.at ? ' <small>(화면 가운데에 알맞은 땅이 없어요)</small>' : ' <small>(사람을 먼저 고르세요)</small>') : ''}</button>`; })()}${m.tip ? `<small class="dim">${m.tip}</small>` : ''}<small class="price">대가: ${m.price}</small></div>`).join('')}</div>
+      ${HAND_GROUPS.map(([gname, keys]) => `<h4>${gname}</h4><div class="hand">${keys.filter(k => P.MIRACLES[k] && !P.MIRACLES[k].hidden).map(k => { const m = P.MIRACLES[k];
+        const can = m.at || k === 'bridge' ? null : P.miracleCan(k, sel, null), need = m.target && !can;
+        return `<div class="mir"><button class="btn" data-miracle="${k}" ${ready(k) && !need ? '' : 'disabled'}>${m.name}${!ready(k) ? ` <small>(${left(k)}일 뒤)</small>` : need ? ' <small>(사람을 먼저 고르세요)</small>' : m.at ? ' <small>🎯 지도에서 고름</small>' : ''}</button>${m.tip ? `<small class="dim">${m.tip}</small>` : ''}<small class="price">대가: ${m.price}</small></div>`; }).join('')}</div>`).join('')}
       <p class="dim">꿈은 ${target && target.alive ? `지금 고른 ${esc(target.name)}에게` : '아무에게나'} 내립니다. 지금까지 내린 손길: ${W.divine || 0}번</p>`;
+    const owed = (W.later || []).filter(l => l.k === 'price' && P.MIRACLES[l.m]);
+    if (owed.length) html += `<h4>아직 치르지 않은 대가 <small>${owed.length}</small></h4>${owed.slice(0, 6).map(l => `<p class="dim">${esc(P.MIRACLES[l.m].name)} — ${l.d - P.day() <= 3 ? '곧' : `${Math.max(1, Math.round((l.d - P.day()) / P.DPY * 4))}철 안에`}찾아올 수 있음</p>`).join('')}`;
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
     } else {
@@ -6770,6 +6838,87 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function setSpeed(s) { speed = s; document.querySelectorAll('#speed-win button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+// ui/85-aim.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
+// ---------- choosing a spot on the map for an order or a power, and the flash when a power lands ----------
+// aim = { type: 'cmd' | 'miracle', key, pid, hover: [x, y], bad }
+let aim = null;
+const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + ((c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? a : b); };
+const AIM_TEXT = {
+  go: (p) => `${jo(p.name, '을', '를')} 보낼 곳을 지도에서 누르세요`, found: (p) => `${jo(p.name, '이', '가')} 새 마을을 세울 풀밭을 누르세요`,
+  smite: () => '벼락이 떨어질 곳을 누르세요 (사람을 누르면 그 사람에게)', wisdom: () => '지혜를 받을 마을 근처를 누르세요', plague: () => '벌을 받을 마을을 누르세요',
+  discord: () => '불화가 시작될 마을을 누르세요', meteor: () => '별이 떨어질 곳을 누르세요', land: () => '손볼 땅을 누르세요', vgo: () => '마을 사람들을 모을 곳을 누르세요',
+};
+function aimBar() {
+  let bar = document.getElementById('aim-bar');
+  if (!aim) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'aim-bar'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
+  const p = aim.type === 'cmd' && aim.pid != null && P.byId(aim.pid), f = AIM_TEXT[aim.type === 'vcmd' ? 'vgo' : aim.key];
+  bar.innerHTML = `<span>🎯 ${esc(f ? f(p || { name: '그 사람' }) : '지도에서 곳을 누르세요')}</span><button class="btn" id="aim-cancel">취소</button>`;
+}
+function startAim(type, key, pid) {
+  aim = { type, key, pid, hover: null };
+  if (innerWidth < 720) closePanel();   // the window would hide the map on a phone
+  aimBar();
+}
+function endAim() { aim = null; aimBar(); }
+document.addEventListener('click', (e) => { if (e.target.id === 'aim-cancel') { endAim(); toast('취소했습니다.'); } });
+view.addEventListener('pointermove', (e) => {
+  if (!aim || e.pointerType === 'touch') return;
+  const r = view.getBoundingClientRect(), [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top), x = Math.floor(wx / S), y = Math.floor(wy / S);
+  aim.hover = [x, y]; aim.bad = !(x >= 0 && y >= 0 && x < P.MAP_W && y < P.MAP_H) || (aim.type === 'miracle' && !P.miracleCan(aim.key, sel, [x, y]));
+});
+// returns true when the tap was used for aiming
+function aimTap(wx, wy, person) {
+  if (!aim) return false;
+  const x = Math.floor(wx / S), y = Math.floor(wy / S);
+  if (!(x >= 0 && y >= 0 && x < P.MAP_W && y < P.MAP_H)) { toast('지도 밖입니다.'); return true; }
+  const a = aim;
+  if (a.type === 'cmd') {
+    const ok = P.command(a.pid, a.key, x, y);
+    if (ok) { endAim(); fx('ring', x, y); toast(a.key === 'found' ? '새 마을이 세워졌습니다!' : `길을 나섭니다. 닿으면 소식으로 알려 드려요.`); feed(); if (panel) renderPanel(false); }
+    else toast(a.key === 'found' ? '여기엔 세울 수 없습니다. 풀밭이어야 하고, 다른 마을과 8칸 넘게 떨어져야 합니다.' : '그곳에는 갈 수 없습니다. 물이나 막힌 곳인지 보세요.');
+    return true;
+  }
+  if (a.type === 'vcmd') {
+    if (P.villageCommand(a.pid, a.key, x, y)) { endAim(); fx('ring', x, y); toast('마을 사람들이 그곳으로 모입니다.'); feed(); } else toast('그곳으로는 모을 수 없습니다.');
+    return true;
+  }
+  const target = a.key === 'smite' && person ? person.id : sel;
+  if (!P.miracleCan(a.key, target, [x, y])) { toast('그곳에는 이 손길을 내릴 수 없습니다.'); return true; }
+  saveSlot(`갈림길: ${P.MIRACLES[a.key].name} 직전`);
+  if (P.miracle(a.key, a.key === 'smite' ? (person ? person.id : null) : target, [x, y])) {
+    endAim(); fx(a.key, x, y); feed(); if (panel) renderPanel(false);
+    if (['land', 'meteor'].includes(a.key)) { rebuildTerrain(); MINI.day = -1; }
+  } else toast('지금은 내릴 수 없습니다.');
+  return true;
+}
+// ---------- effects: lightning, a falling star, a ring where an order points ----------
+const fxs = [];
+let shake = 0;
+function fx(kind, x, y) {
+  fxs.push({ kind, x, y, t0: performance.now() });
+  if (kind === 'smite') { shake = 10; if (snd.on && snd.ac) try { tone(90, 30, .9, .6, 'sawtooth', 0, snd.fx); tone(60, 20, 1.2, .4, 'square', .05, snd.fx); } catch { } }
+  if (kind === 'meteor') { shake = 16; if (snd.on && snd.ac) try { tone(900, 60, 1.1, .35, 'sine', 0, snd.fx); tone(70, 25, 1, .6, 'sawtooth', .5, snd.fx); } catch { } }
+}
+function drawFx(t, ox, oy, k) {
+  for (let i = fxs.length - 1; i >= 0; i--) {
+    const f = fxs[i], age = t - f.t0, sx = ox + (f.x * S + 8) * k, sy = oy + (f.y * S + 8) * k;
+    if (age > 1400) { fxs.splice(i, 1); continue; }
+    if (f.kind === 'smite' && age < 500) {   // a white flash and a jagged bolt from the top of the screen
+      ctx.fillStyle = `rgba(255,255,255,${.5 * (1 - age / 500)})`; ctx.fillRect(0, 0, view.width, view.height);
+      ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); let bx = sx, by = 0; ctx.moveTo(bx, by);
+      for (let j = 1; j <= 8; j++) { by = sy * j / 8; bx = sx + (j < 8 ? ((f.t0 * 7 + j * 131) % 40 - 20) * dpr : 0); ctx.lineTo(bx, by); } ctx.stroke();
+    } else if (f.kind === 'meteor' && age < 900) {   // a streak falling in from the upper left, then a burst
+      const q = Math.min(1, age / 500), hx = sx - (1 - q) * 300 * dpr, hy = sy - (1 - q) * 300 * dpr;
+      ctx.strokeStyle = 'rgba(255,200,120,.9)'; ctx.lineWidth = 4 * dpr; ctx.beginPath(); ctx.moveTo(hx - 60 * dpr, hy - 60 * dpr); ctx.lineTo(hx, hy); ctx.stroke();
+      if (q >= 1) { const r = (age - 500) / 400 * 60 * k; ctx.fillStyle = `rgba(255,170,80,${.6 * (1 - (age - 500) / 400)})`; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); }
+    } else if (f.kind === 'plague' || f.kind === 'discord') {
+      ctx.fillStyle = f.kind === 'plague' ? `rgba(120,200,80,${.35 * (1 - age / 1400)})` : `rgba(180,60,200,${.3 * (1 - age / 1400)})`; ctx.beginPath(); ctx.arc(sx, sy, (20 + age / 20) * k, 0, Math.PI * 2); ctx.fill();
+    } else {   // a golden ring that widens and fades
+      ctx.strokeStyle = `rgba(255,230,120,${1 - age / 1400})`; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx, sy, (6 + age / 30) * k, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+}
 // ui/90-input.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- input ----------
 const pointers = new Map(); let drag = null, pinch = null;
@@ -6795,6 +6944,7 @@ function tap(sx, sy) {
   const r = view.getBoundingClientRect(); const [wx, wy] = toWorld(sx - r.left, sy - r.top);
   let best = null, bd = 14 * 14;
   for (const p of P.alive()) { const dx = p.x * S + 8 - wx, dy = p.y * S + (Art.ready() ? 1 : 5) - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
+  if (aim && aimTap(wx, wy, best)) return;
   if (best) { sel = best.id; openPanel('person', best.id); return; }
   for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
   sel = null; cam.follow = false;
@@ -6803,7 +6953,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-cmd],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-cmd],[data-vcmd],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -6817,8 +6967,11 @@ document.addEventListener('click', (e) => {
   if (a.dataset.person) { const p = P.byId(+a.dataset.person); sel = p && p.alive ? p.id : sel; openPanel('person', +a.dataset.person); }
   else if (a.dataset.vil) { const v = P.W.vils.find(x => x.id === +a.dataset.vil); if (v) { if (v.alive || !v.merged) { centerOn(v.x, v.y); cam.follow = false; } openPanel('vil', v.id); } }
   else if (a.dataset.gotoVil) { const v = P.W.vils.find(x => x.id === +a.dataset.gotoVil); if (v) { centerOn(v.x, v.y); cam.follow = false; if (innerWidth < 720) closePanel(); } }
+  else if (a.dataset.vcmd) { const vid = panelArg; if (a.dataset.vcmd === 'go') startAim('vcmd', 'go', vid); else { const ok = P.villageCommand(vid, a.dataset.vcmd); toast(ok ? ({ fest: '잔치 준비가 시작됩니다.', work: '모두 일터로 나섭니다.', rest: '오늘은 쉬는 날입니다.', peace: '싸움이 멈췄습니다.' })[a.dataset.vcmd] : '지금은 따르지 않습니다. (같은 뜻은 사흘에 한 번)'); if (ok) { feed(); renderPanel(false); } } }
+  else if (a.dataset.cmd === 'go' || a.dataset.cmd === 'found') { if (sel) startAim('cmd', a.dataset.cmd, sel); }
   else if (a.dataset.cmd) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; const ok = P.command(sel, a.dataset.cmd, at[0], at[1]); toast(ok ? ({ go: '그 사람이 길을 나섭니다.', work: '일하러 갑니다.', rest: '쉬러 갑니다.', meet: '아끼는 이를 찾아갑니다.', found: '새 마을이 세워졌습니다!' })[a.dataset.cmd] : ({ go: '그곳에는 갈 수 없습니다.', found: '그곳에는 마을을 세울 수 없습니다. 다른 마을과 조금 떨어진 풀밭을 화면 가운데에 두세요.' })[a.dataset.cmd] || '지금은 따르지 않습니다.'); if (ok) { feed(); renderPanel(false); } }
-  else if (a.dataset.miracle) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; if (P.miracleCan(a.dataset.miracle, sel, at)) saveSlot(`갈림길: ${P.MIRACLES[a.dataset.miracle].name} 직전`); if (P.miracle(a.dataset.miracle, sel, at)) { feed(); renderPanel(false); if (['bridge', 'fill', 'grove', 'land'].includes(a.dataset.miracle)) { rebuildTerrain(); MINI.day = -1; } } else if (a.dataset.miracle === 'bridge') toast('물에 막혀 오가지 못하는 이웃 마을이 없습니다. 다리를 놓을 곳이 없어요.'); }
+  else if (a.dataset.miracle && P.MIRACLES[a.dataset.miracle].at && !(a.dataset.miracle === 'smite' && sel && P.byId(sel)?.alive && a.dataset.on)) { startAim('miracle', a.dataset.miracle, sel); }
+  else if (a.dataset.miracle) { const at = [Math.floor(cam.x / S), Math.floor(cam.y / S)]; if (P.miracleCan(a.dataset.miracle, sel, at)) saveSlot(`갈림길: ${P.MIRACLES[a.dataset.miracle].name} 직전`); if (P.miracle(a.dataset.miracle, sel, at)) { { const tp = sel && P.byId(sel); fx(a.dataset.miracle, tp ? tp.x : at[0], tp ? tp.y : at[1]); } feed(); renderPanel(false); if (['bridge', 'fill', 'grove', 'land'].includes(a.dataset.miracle)) { rebuildTerrain(); MINI.day = -1; } } else if (a.dataset.miracle === 'bridge') toast('물에 막혀 오가지 못하는 이웃 마을이 없습니다. 다리를 놓을 곳이 없어요.'); }
   else if (a.dataset.clan) { openPanel('clan', +a.dataset.clan); }
   else if (a.dataset.faith) { openPanel('faith', +a.dataset.faith); }
   else if (a.dataset.spot) { const p = P.byId(+a.dataset.spot); if (p) { sel = p.id; openPanel('person', p.id); } }
@@ -6858,10 +7011,11 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.s !== undefined) setSpeed(+a.dataset.s);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input')) return;
+  if (e.target.matches('input, select, textarea')) return;
   if (e.key === ' ') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
   if (e.key >= '1' && e.key <= '4') setSpeed(+e.key);
-  if (e.key === 'Escape') closePanel();
+  if (e.key === 'Escape') { if (aim) { endAim(); return; } closePanel(); }
+  if ((e.key === 'g' || e.key === 'G') && sel && P.byId(sel)?.alive) startAim('cmd', 'go', sel);
   if (e.key === 'd' || e.key === 'D') setDoc(!doc.on);
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   // windows by their first sound: 주민 p, 연대기 c, 세계 w, 손길 h, 설정 o; m map layers; f follow; l family line; , . previous/next person
