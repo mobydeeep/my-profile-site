@@ -213,6 +213,11 @@ function draw(t) {
       if (b.type !== 'inst' || b.x < tx0 || b.x > tx1 || b.y < ty0 || b.y > ty1) continue;
       const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S + 22) * k; if (taken.some(([x, y]) => Math.abs(x - sx) < 70 * dpr && Math.abs(y - sy) < 14 * dpr)) continue; taken.push([sx, sy]);
       const v = vilMap.get(b.vil); ctx.globalAlpha = .85; label(P.instName(b, v), b.x * S + 8, b.y * S + 22, '#d8f0ff'); ctx.globalAlpha = 1; } }
+    if (cam.z >= 2 && cam.z < 4) for (const v of W.vils) {   // a city's quarters, named where their buildings gather
+      if (!v.alive || !v.city || Math.abs(v.x - (tx0 + tx1) / 2) > (tx1 - tx0) || Math.abs(v.y - (ty0 + ty1) / 2) > (ty1 - ty0)) continue;
+      const Q = [['공장 지대', b => b.type === 'factory'], ['상가', b => b.type === 'inst' && ['market', 'mart', 'pub', 'bank', 'inn', 'theater'].includes(b.kind)], ['관청가', b => b.type === 'inst' && ['hall', 'guard', 'fire', 'press', 'library'].includes(b.kind)]];
+      for (const [name, f] of Q) { const bs = W.blds.filter(b => b.vil === v.id && f(b)); if (bs.length < 2) continue; const cx = bs.reduce((s, b) => s + b.x, 0) / bs.length, cy = bs.reduce((s, b) => s + b.y, 0) / bs.length; ctx.globalAlpha = .65; label(`〔${name}〕`, cx * S + 8, cy * S - 20, '#c8f0c8'); ctx.globalAlpha = 1; }
+    }
     for (const pl of cam.z >= 3.5 ? W.places || [] : []) { const sx = ox + (pl.x * S + 8) * k, sy = oy + (pl.y * S + 20) * k; if (sx < -80 || sy < -20 || sx > view.width + 80 || sy > view.height + 20) continue; ctx.fillStyle = 'rgba(8,12,32,.55)'; const w = ctx.measureText(pl.name).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#d8e4ff'; ctx.fillText(pl.name, sx, sy - 1.5 * dpr); }
     for (const r of W.ruins || []) { if (W.seen && !W.seen[r.y * P.MAP_W + r.x]) continue; if (cam.z < 4 && W.vils.some(v => v.alive && Math.abs(v.x - r.x) <= 4 && Math.abs(v.y - r.y) <= 4)) continue; const sx = ox + (r.x * S + 8) * k, sy = oy + (r.y * S + 14) * k; ctx.fillStyle = 'rgba(8,12,32,.55)'; const tx = `옛 ${r.name}`; const w = ctx.measureText(tx).width + 6 * dpr; ctx.fillRect(sx - w / 2, sy - 12 * dpr, w, 12 * dpr); ctx.fillStyle = '#b8a890'; ctx.fillText(tx, sx, sy - 1.5 * dpr); }
     ctx.font = `${11 * dpr}px Galmuri11, "Galmuri11", monospace`;

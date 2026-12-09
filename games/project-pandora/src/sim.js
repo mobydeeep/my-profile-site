@@ -214,6 +214,15 @@ function findPath(sx, sy, tx, ty, maxN = Math.max(3500, MAP_W * MAP_H * .35)) {
   }
   if (sx === tx && sy === ty) return [];
   const N = MAP_W * MAP_H, start = idx(sx, sy), goal = idx(tx, ty);
+  // the same trips are made again and again (home to work, home to the pub): remember today's answers
+  if (PC.day !== day() || PC.map.size > 4000) { PC.day = day(); PC.map.clear(); }
+  if (maxN !== Math.max(3500, N * .35)) return findPathRaw(sx, sy, tx, ty, start, goal, N, maxN);   // only ordinary searches are remembered
+  const ck = start * N + goal, hit = PC.map.get(ck);
+  if (hit !== undefined) return hit === null ? null : hit.slice();
+  const res = findPathRaw(sx, sy, tx, ty, start, goal, N, maxN); PC.map.set(ck, res); return res === null ? null : res.slice();
+}
+const PC = { day: -1, map: new Map() };
+function findPathRaw(sx, sy, tx, ty, start, goal, N, maxN) {
   const comp = components(); if (comp[start] !== comp[goal]) return null;
   if (!PF.g || PF.g.length !== N) { PF.g = new Float32Array(N); PF.from = new Int32Array(N); PF.seen = new Uint32Array(N); PF.hk = new Float32Array(N * 4); PF.hv = new Int32Array(N * 4); PF.stamp = 0; }
   const g = PF.g, from = PF.from, seen = PF.seen, hk = PF.hk, hv = PF.hv, st = ++PF.stamp;
@@ -633,7 +642,7 @@ function goWork(p, v) {
 }
 function actWork(p, v) {
   let b = p.work != null ? bldById(p.work) : null; if (b && b.vil !== v.id) b = null;
-  if (!b)   for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? W.blds.find(x => x.vil === v.id && x.type === 'inst' && x.kind === t.slice(5)) : W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
+  if (!b)   for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? vilInsts(v).find(x => x.kind === t.slice(5)) : W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
   if (!b) return false;
   return setAct(p, 'work', b.x, b.y, RI(14, 24), { b: b.id });
 }
@@ -1150,7 +1159,7 @@ function instAge(v) {
     if (b.vil !== v.id || b.type !== 'inst' || !INST[b.kind]) continue;
     const nx = INST_NEXT[b.kind], over = instsOf(v, b.kind).length > instWant(v, b.kind) + 2;   // too many of one kind: the least of them closes
     if (over) { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); addEvent('build', `${v.name}의 ${instName(b, v)} 하나가 손님이 없어 문을 닫았다.`, { imp: 1, v: v.id, x: b.x, y: b.y }); return; }
-    if (e <= INST[b.kind].era[1] + (nx ? 0 : 1)) continue;
+    if (e <= INST[b.kind].era[1]) continue;
     if (nx && INST[nx] && e >= INST[nx].era[0] && instsOf(v, nx).length < instWant(v, nx) + 1) { const old = instName(b, v); b.kind = nx; addEvent('build', `${v.name}의 ${old} 자리에 ${이가(instName(b, v))} 들어섰다.`, { imp: 1, v: v.id, x: b.x, y: b.y }); }
     else { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); }
     return;   // one a day is plenty
@@ -2231,9 +2240,11 @@ function migrate(v, cause) {
   if (!target) {
     let best = null, bs = 0;
     for (let k = 0; k < 60; k++) {
-      const a = R() * Math.PI * 2, r = RI(16, 42), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
+      const a = R() * Math.PI * 2, r = RI(16, Math.round(42 * Math.max(1, MAP_W / 140))), x = Math.round(v.x + Math.cos(a) * r), y = Math.round(v.y + Math.sin(a) * r);
       if (!passable(x, y) || !grassy(W.tile[idx(x, y)]) || W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 17)) continue;
-      const sc = siteScore(x, y); if (sc > bs) { bs = sc; best = [x, y]; }
+      // open country is worth more: settlers spread out over a big map instead of crowding one corner
+      const dn = Math.min(...W.vils.filter(o => o.alive).map(o => dist(o.x, o.y, x, y)));
+      const sc = siteScore(x, y) * (1 + Math.min(dn, 45) / 70); if (sc > bs) { bs = sc; best = [x, y]; }
     }
     target = best;
   }
@@ -2999,6 +3010,7 @@ function splitVillage(v, head, followers, cause) {
 // ---------- the land itself changes: slides, new lakes, wandering rivers, lava that makes new shore ----------
 function geo(i, t) {
   const old = W.tile[i]; if (old === t) return false;
+  PC.map.clear();   // the land changed: yesterday's ways may be wrong
   setTile(i, t); W.geo = W.geo || []; W.geo.push([i, old, t]);
   if (t <= T.WATER || t === T.MOUNTAIN) { W.wood[i] = 0; if (W.farm[i]) W.farm[i] = null; W.bush[i] = 0; W.berry[i] = 0; if (W.road) W.road[i] = 0; const b = W.bld[i] >= 0 && W.blds.find(x => x.id === W.bld[i]); if (b && b.type !== 'statue') { W.blds = W.blds.filter(x => x !== b); W.bld[i] = -1; } }
   PF.comp = null; PF.compW = null;
@@ -3167,12 +3179,13 @@ function doTrade(p, v, o, goods) {
   p.skill.trade = Math.min(1, (p.skill.trade || 0) + .03);
 }
 // ---------- what each place is known for: carried along by its traders ----------
-const GOODS = { grain: '곡식', fish: '생선', salt: '소금', timber: '목재', fur: '모피', stoneware: '돌그릇', iron: '철', cloth: '옷감', books: '책', glass: '유리', machines: '기계', chips: '칩' };
+const GOODS = { spice: '향신료', oil: '석유', grain: '곡식', fish: '생선', salt: '소금', timber: '목재', fur: '모피', stoneware: '돌그릇', iron: '철', cloth: '옷감', books: '책', glass: '유리', machines: '기계', chips: '칩' };
 function specialty(v) {
   if (v.good && day() - v.goodD < DPY * 5) return v.good;
   const e = eraIdx(v); let water = 0, wood = 0, rock = 0, sand = 0;
   for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = v.x + dx, y = v.y + dy; if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue; const t = W.tile[idx(x, y)]; if (t <= T.WATER) water++; else if (woods(t)) wood++; else if (t === T.HILL || t === T.MOUNTAIN) rock++; else if (t === T.SAND || t === T.DESERT) sand++; }
-  let k = e >= 5 ? 'chips' : e >= 3 && W.blds.some(b => b.type === 'factory' && b.vil === v.id) ? 'machines' : has(v, 'printing') && R() < .5 ? 'books' : has(v, 'iron') && rock > 12 ? 'iron' : null;
+  let jungle = 0, dry = 0; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = v.x + dx, y = v.y + dy; if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue; const t = W.tile[idx(x, y)]; if (t === T.JUNGLE) jungle++; if (t === T.DESERT || t === T.SWAMP) dry++; }
+  let k = e >= 3 && e <= 4 && dry > 18 ? 'oil' : e >= 1 && jungle > 14 ? 'spice' : e >= 5 ? 'chips' : e >= 3 && W.blds.some(b => b.type === 'factory' && b.vil === v.id) ? 'machines' : has(v, 'printing') && R() < .5 ? 'books' : has(v, 'iron') && rock > 12 ? 'iron' : null;
   if (!k) { const opts = [['grain', 10 + v.stock.food / 20], ['fish', water * .6], ['salt', water > 30 && sand > 4 ? 25 : 0], ['timber', wood * .5], ['fur', wood > 30 ? 12 : 0], ['stoneware', rock * .7], ['cloth', has(v, 'writing') ? 14 : 0], ['glass', sand > 15 && e >= 2 ? 20 : 0]].sort((a, b) => b[1] - a[1]); k = opts[0][0]; }
   v.good = k; v.goodD = day(); return k;
 }
@@ -3939,7 +3952,7 @@ const TITLES = {
 };
 function govFor(v) {
   const e = eraIdx(v), n = members(v).length, L = v.leader >= 0 ? byId(v.leader) : null, d = day();
-  if (v.coup != null && d - v.coup < DPY * 12 && e >= 1) return 'junta';
+  if (v.coup != null && d - v.coup < DPY * 12 && e >= 2 && n >= 20) return 'junta';   // soldiers rule only where there is an army to speak of
   if (L && L.nick === '예언자') return 'priest';
   if (v.elect && e >= 2) return 'elect';
   const big = W.vils.filter(o => o.alive).sort((a, b) => members(b).length - members(a).length)[0];
@@ -4069,6 +4082,16 @@ function govDay() {
   }
 }
 // houses nobody lives in grow shabby, and after long enough are taken down
+// people build their own bridges once they know stonework: a short crossing between two towns the water keeps apart
+function bridgeYear() {
+  if (R() > .25) return;
+  const best = bridgePlan(); if (!best || best.line.length > 6) return;
+  if (eraIdx(best.a) < 2 && eraIdx(best.b) < 2) return;
+  for (const i of best.line) if (W.tile[i] <= T.WATER) { geo(i, T.SAND); if (W.road) { W.road[i] = 1; W.wear[i] = 80; } }
+  best.a.base[best.b.id] = (best.a.base[best.b.id] || 0) + 8; best.b.base[best.a.id] = (best.b.base[best.a.id] || 0) + 8;
+  const e = addEvent('build', `${과와(best.a.name)} ${best.b.name} 사람들이 함께 돌을 날라 물 위에 다리를 놓았다. 이제 걸어서 오갈 수 있다.`, { imp: 2, v: best.a.id, x: best.a.x, y: best.a.y });
+  const mid = best.line[best.line.length >> 1]; namePlace(mid % MAP_W, (mid / MAP_W) | 0, 'find', {}, e);
+}
 function shabbyYear() {
   const lived = new Set(); for (const p of W.people) if (p.alive && p.home >= 0) lived.add(p.home);
   for (const b of W.blds.slice()) { if (b.type !== 'house' && b.type !== 'hut') continue;
@@ -4456,7 +4479,7 @@ function yearEnd(y) {
   }
   cycleCheck(y);
   emptyingDay();
-  govDay(); boatsYear(); societyYear(); shabbyYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
+  govDay(); boatsYear(); societyYear(); shabbyYear(); bridgeYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });

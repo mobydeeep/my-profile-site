@@ -55,10 +55,11 @@ ok(W.blds.some(b => b.type === 'inst'), 'institutions exist');
 
 // ---- a railway: lay one between two towns, give it a driver, see it carry people faster than walking
 {
-  const [a, b] = vs().sort((x, y) => P.members(y).length - P.members(x).length);
+  const top = vs().sort((x, y) => P.members(y).length - P.members(x).length).slice(0, 8); let a = null, b = null;
+  for (const x of top) { for (const y of top) if (x !== y && P.findPath(x.x, x.y, y.x, y.y, 20000)) { a = x; b = y; break; } if (a) break; }   // two towns on the same land
   if (a && b) {
     for (const t of Object.keys(P.TECH)) for (const v2 of [a, b]) if (!v2.tech.includes(t)) v2.tech.push(t);   // both towns reach the industrial age and past
-    const path = P.findPath(a.x + 2, a.y, b.x - 2, b.y, 20000);
+    const path = P.findPath(a.x, a.y, b.x, b.y, 20000) || P.findPath(a.x + 2, a.y, b.x - 2, b.y, 20000);
     ok(!!path && path.length > 10, 'a path for the railway');
     if (path) {
       const r = { id: 999, a: a.id, b: b.id, path: path.map(([x, y]) => y * P.MAP_W + x), done: true, t: 0, dir: 1 };
