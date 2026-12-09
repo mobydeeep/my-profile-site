@@ -64,7 +64,8 @@ function draw(t) {
   for (const r of W.rails || []) {
     if (!r.done) continue;
     const end = r.path.length - 1, head = Math.max(0, Math.min(end, r.t + (r.wait > 0 || r.idle ? 0 : r.dir * P.TRAIN_SPEED * fr)));
-    for (let k = 0; k < 3; k++) {
+    const cars = 3 + Math.min(2, Math.floor((r.now || 0) / 4));   // a fuller train runs longer
+    for (let k = 0; k < cars; k++) {
       const tt = head - r.dir * k * 1.05; if (tt < 0 || tt > end) continue;
       const i0 = Math.floor(tt), i1 = Math.min(end, i0 + 1), f = tt - i0, a0 = r.path[i0], a1 = r.path[i1];
       const x = (a0 % P.MAP_W) * (1 - f) + (a1 % P.MAP_W) * f, y = ((a0 / P.MAP_W) | 0) * (1 - f) + ((a1 / P.MAP_W) | 0) * f;
@@ -109,6 +110,7 @@ function draw(t) {
       const riding = p.ride && moving ? Art.drawRide(ctx, p.ride, Math.round(wx), Math.round(wy), p.dir, Math.floor(t / 120), p.id) : 0;
       const spr = Art.personSpriteAny(p, P, riding ? 0 : dfr, riding ? null : personTool(p), (moving && !riding) || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce - (riding || 0);
       if (riding !== null) ctx.drawImage(spr, Math.round(wx), top);
+      if (season === 3 && riding !== null && P.ageOf(p) >= 3) { ctx.fillStyle = ['#c83a3a', '#3a6ad8', '#e8b030', '#3aa86a', '#a05ad0'][p.id % 5]; ctx.fillRect(Math.round(wx) + 5, top + Math.round(spr.height * .42), 6, 2); }   // scarves in winter
       if (p.act && p.act.type === 'play' && p.act.data && p.act.data.kite) {   // a kite on a string, tugging in the wind
         const kx = Math.round(wx + 14 + Math.sin(t / 500 + p.id) * 4), ky = Math.round(top - 22 + Math.cos(t / 400 + p.id) * 3);
         ctx.strokeStyle = 'rgba(240,240,240,.7)'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(Math.round(wx) + 10, top + 6); ctx.lineTo(kx + 3, ky + 6); ctx.stroke();

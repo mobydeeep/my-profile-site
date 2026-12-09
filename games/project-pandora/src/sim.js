@@ -2184,7 +2184,7 @@ function famineDay(v, m) {
   if (v.famineDays >= 3 && v.leader >= 0 && R() < .18 && members(v).filter(p => ageOf(p) >= 20).length >= 2 && !(v.ousted && day() - v.ousted < DPY)) {
     v.ousted = day();
     const old = byId(v.leader); v.leader = -1;
-    if (old) { old.job = 'gather'; remember(old, '굶주린 사람들이 나를 따르지 않게 되었다', 3); life(old, '기근 속에 지도자 자리를 잃음'); }
+    if (old) { old.job = 'gather'; remember(old, '굶주린 사람들이 나를 따르지 않게 되었다', 3); life(old, `기근 속에 ${leaderTitle(v)} 자리를 잃음`); }
     electLeader(v, old ? old.id : -1);
     const cur = byId(v.leader), e = W.events[W.events.length - 1];
     if (cur && old && cur !== old && e.type === 'leader') { e.text = `굶주림에 지친 ${v.name} 사람들이 ${old.name} 대신 ${을를(cur.name)} 따르기 시작했다.`; e.causes = [v.famine]; e.imp = 3; }
@@ -2619,7 +2619,7 @@ function actHunt(p, v) {
 
 // ---------- dreams ----------
 const DREAMS = {
-  lead: { text: '마을을 이끄는 사람이 되는 것', done: '마을의 지도자가 되었다' },
+  lead: { text: '마을을 이끄는 사람이 되는 것', done: '마을을 이끄는 자리에 올랐다' },
   far: { text: '세상 끝을 보는 것', done: '아무도 가 보지 못한 먼 땅을 밟았다' },
   family: { text: '아이들로 북적이는 집', done: '아이 셋을 키워 냈다' },
   house: { text: '가족을 위한 튼튼한 나무 집', done: '가족의 나무 집을 지었다' },
@@ -2842,10 +2842,12 @@ function lifeStory(p) {
 function makeGrave(p) {
   const v = vilOf(p); if (!v || !v.alive) return null;
   if (!v.cem) { const r = tabooOf(v, 'bury') ? [9, 11] : [5, 7]; const sp = freeSpot(v, r[0], r[1]); if (!sp) return null; v.cem = { x: sp[0], y: sp[1] }; }
-  const sp = nearestTile(v.cem.x, v.cem.y, 3, (x, y, i) => buildable(W.tile[i]) && W.bld[i] < 0 && !W.farm[i] && !W.road[i] && W.wear[i] < 15 && !(x === v.x && y === v.y));
+  const okG = (x, y, i) => buildable(W.tile[i]) && W.bld[i] < 0 && !W.farm[i] && !W.road[i] && W.wear[i] < 15 && !(x === v.x && y === v.y);
+  const sp = nearestTile(v.cem.x, v.cem.y, 2, okG) || nearestTile(v.cem.x, v.cem.y, 3, okG);   // keep the graveyard tight
   if (!sp) return null;
   const old = W.blds.filter(b => b.type === 'grave' && b.vil === v.id);
-  if (old.length >= 30) { const o = old[0]; W.blds = W.blds.filter(b => b !== o); W.bld[idx(o.x, o.y)] = -1; ephemeral.dirty.push(idx(o.x, o.y)); }
+  // the forgotten go first; heroes keep their stones
+  if (old.length >= 16) { const o = old.find(b => !(byId(b.who) || {}).nick && !(W.heroes || []).some(h => h.id === b.who)) || old[0]; W.blds = W.blds.filter(b => b !== o); W.bld[idx(o.x, o.y)] = -1; ephemeral.dirty.push(idx(o.x, o.y)); }
   const b = placeBuilding('grave', sp[0], sp[1], v); b.who = p.id; b.text = epitaph(p); p.grave = b.id;
   return b;
 }
@@ -2966,7 +2968,7 @@ function societyDay(v) {
         } else {
           L.job = 'gather'; v.leader = c.id; c.job = 'lead'; dreamCheck(c, 'lead');
           const e = addEvent('coup', `${이가(c.name)} 사람들을 등에 업고 ${을를(L.name)} ${leaderTitle(v)} 자리에서 끌어내렸다.`, { imp: 3, who: [c.id, L.id], v: v.id });
-          life(c, `${을를(L.name)} 몰아내고 지도자가 됨`); life(L, `${이가(c.name)} 일으킨 정변으로 자리를 잃음`); addAff(L, c, -70);
+          life(c, `${을를(L.name)} 몰아내고 ${이가(leaderTitle(v))} 됨`); life(L, `${이가(c.name)} 일으킨 정변으로 자리를 잃음`); addAff(L, c, -70);
           const loyal = m.filter(q => q !== L && q !== c && aff(q, L) > aff(q, c) + 10 && ageOf(q) >= 16);
           if (loyal.length >= 3) splitVillage(v, L, loyal, e);
         }
@@ -4066,6 +4068,13 @@ function govDay() {
     void oldGov;
   }
 }
+// houses nobody lives in grow shabby, and after long enough are taken down
+function shabbyYear() {
+  const lived = new Set(); for (const p of W.people) if (p.alive && p.home >= 0) lived.add(p.home);
+  for (const b of W.blds.slice()) { if (b.type !== 'house' && b.type !== 'hut') continue;
+    if (lived.has(b.id)) { b.empty = 0; continue; } b.empty = (b.empty || 0) + 1;
+    if (b.empty >= 8 && R() < .3) { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); } }
+}
 function emptyingDay() {
   for (const v of W.vils) {
     if (!v.alive) continue;
@@ -4447,7 +4456,7 @@ function yearEnd(y) {
   }
   cycleCheck(y);
   emptyingDay();
-  govDay(); boatsYear(); societyYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
+  govDay(); boatsYear(); societyYear(); shabbyYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });

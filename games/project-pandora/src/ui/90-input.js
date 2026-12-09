@@ -26,8 +26,10 @@ function tap(sx, sy) {
   if (aim && aimTap(wx, wy, best)) return;
   if (best) { sel = best.id; openPanel('person', best.id); return; }
   for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
-  sel = null; cam.follow = false;
   const tx = Math.floor(wx / S), ty = Math.floor(wy / S);
+  // a building: its base tile is at or just below where the roof was tapped
+  for (const dy of [0, 1, 2]) { if (tx < 0 || ty + dy < 0 || tx >= P.MAP_W || ty + dy >= P.MAP_H) break; const bi = P.W.bld[(ty + dy) * P.MAP_W + tx]; if (bi >= 0) { const b = P.W.blds.find(x => x.id === bi) || P.W.blds[bi]; if (b && b.type !== 'farm' && b.type !== 'road') { openPanel('bld', b.id); return; } } }
+  sel = null; cam.follow = false;
   if (tx >= 0 && ty >= 0 && tx < P.MAP_W && ty < P.MAP_H) { const i = ty * P.MAP_W + tx; tapInfo = { text: P.W.farm[i] ? '밭' : P.TERRAIN_NAMES[P.W.tile[i]], x: tx, y: ty, until: performance.now() + 1600 }; }
 }
 let tapInfo = null;

@@ -47,6 +47,19 @@ function drawBase(g, W, P, i) {
     const deep = t === T.DEEP; px(g, ox, oy, deep ? '#2b5aa6' : '#3d7fd2', S, S);
     for (let k = 0; k < 3; k++) { const r = hash(h + k * 51); px(g, ox + (r % 12), oy + ((r >> 4) % 15), deep ? '#3a6cbc' : '#68a2ea', 3, 1); }
     if (s === 3 && !deep && h % 3 === 0) px(g, ox + 2, oy + 3, '#b9d6f2', 6, 3);
+    if (deep) {   // soften the step from shallows to deep water with a dithered band, so lakes are not made of squares
+      const sh = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && W.tile[ny * P.MAP_W + nx] === T.WATER; };
+      const mid = '#3470c0';
+      for (let a = 0; a < S; a++) for (let b = 0; b < 4; b++) {
+        if ((a + b) % 2) continue; const c = b < 2 ? mid : (a + b) % 4 ? null : mid; if (!c) continue;
+        if (sh(0, -1)) px(g, ox + a, oy + b, c); if (sh(0, 1)) px(g, ox + a, oy + S - 1 - b, c);
+        if (sh(-1, 0)) px(g, ox + b, oy + a, c); if (sh(1, 0)) px(g, ox + S - 1 - b, oy + a, c);
+      }
+    } else {
+      const dp = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && W.tile[ny * P.MAP_W + nx] === T.DEEP; };
+      for (let a = 0; a < S; a++) for (let b = 0; b < 3; b++) { if ((a + b) % 2 || b === 2 && a % 4) continue;
+        if (dp(0, -1)) px(g, ox + a, oy + b, '#3470c0'); if (dp(0, 1)) px(g, ox + a, oy + S - 1 - b, '#3470c0'); if (dp(-1, 0)) px(g, ox + b, oy + a, '#3470c0'); if (dp(1, 0)) px(g, ox + S - 1 - b, oy + a, '#3470c0'); }
+    }
     // foam along the shore
     const land = (dx, dy) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= P.MAP_W || ny >= P.MAP_H) return false; const tt = W.tile[ny * P.MAP_W + nx]; return tt !== T.WATER && tt !== T.DEEP; };
     if (!deep) {
@@ -430,6 +443,7 @@ function drawTile(g, W, P, i) {
 }
 // top-down train cars: k=0 engine, 1..2 cars; era decides steam, electric or maglev
 function trainCar(g, x, y, k, horiz, era, t) {
+  if (k === 0 && era <= 3) { for (let j = 0; j < 3; j++) { const q = ((t / 700 + j / 3) % 1); g.fillStyle = `rgba(200,200,210,${.55 * (1 - q)})`; g.fillRect(Math.round(x + 8 + Math.sin(q * 5 + j) * 2 - q * 6), Math.round(y - 2 - q * 14), 3 + Math.round(q * 3), 3 + Math.round(q * 3)); } }
   const body = era >= 5 ? '#f4f8ff' : era >= 4 ? (k ? '#e8eef4' : '#d8e2ee') : (k ? '#8a5a34' : '#2a2a32');
   const trim = era >= 5 ? '#5ae6f0' : era >= 4 ? '#3a6ad0' : (k ? '#5e3a20' : '#b83a2e');
   const w = horiz ? 14 : 10, h = horiz ? 10 : 14, ox = Math.round(x + 8 - w / 2), oy = Math.round(y + 8 - h / 2);
@@ -624,14 +638,14 @@ function instBase(kind, era, id, color) {
     case 'mill': return F('medieval', 'workshop');
     case 'inn': return e <= 3 ? F('medieval', 'tavern') : e === 4 ? F('modern', 'apartment') : F('future', 'dome_pink');
     case 'pub': return e <= 3 ? F('medieval', 'tavern') : e === 4 ? F('modern', 'store') : F('future', 'dome_pink');
-    case 'hall': return e <= 1 ? F('ancient', 'temple') : e === 2 ? F('medieval', 'house_red') : e === 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'hall': return e <= 1 ? F('ancient', 'temple') : e === 2 ? F('medieval', 'house_red') : e === 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'tower');
     case 'guard': return e <= 2 ? F('medieval', 'house_brown') : e === 3 ? F('industrial', 'rowhouse') : e === 4 ? F('modern', 'store') : F('future', 'dome');
     case 'fire': return e <= 3 ? F('medieval', 'house_red') : e === 4 ? F('modern', 'store') : F('future', 'dome_pink');
-    case 'bank': return e <= 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'bank': return e <= 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'tower');
     case 'press': return e <= 3 ? F('industrial', 'rowhouse') : F('modern', 'store');
     case 'library': return e <= 2 ? T('house_medieval') : e <= 4 ? F('ancient', 'temple') : F('future', 'dome');
     case 'theater': return e <= 4 ? F('ancient', 'temple') : F('future', 'dome_pink');
-    case 'lab': return e >= 5 ? F('future', 'dome_pink') : F('modern', 'store');
+    case 'lab': return e >= 5 ? F('future', 'tower') : F('modern', 'apartment');
     case 'port': return e <= 2 ? F('medieval', 'stall_blue') : e === 3 ? F('industrial', 'station') : F('modern', 'store');
     case 'stable': return F('medieval', 'workshop');
     case 'garage': return garageCanvas();
@@ -667,9 +681,12 @@ function instSprite(kind, era, id, color, icon) {
   c = canvas(base.width + 4, base.height); const g = c.getContext('2d'); g.drawImage(base, 2, 0);
   if (icon && SIGN_ICON[icon] && kind !== 'park') {
     // the painted sign: a dark plate with the mark, hung on the upper right of the front
-    const px = c.width - 13, py = Math.max(2, Math.round(c.height * .34));
-    g.fillStyle = '#20182a'; g.fillRect(px - 1, py - 1, 12, 12); g.fillStyle = '#f4ecd8'; g.fillRect(px, py, 10, 10);
-    g.fillStyle = SIGN_COL[icon] || '#333'; SIGN_ICON[icon].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(px + 1 + x, py + 1 + y, 1, 1); }));
+    // big buildings carry a bigger sign, so a town can be read from further out
+    const z = base.width >= 48 ? 2 : 1, sz = 10 * z, px = c.width - sz - 3, py = Math.max(2, Math.round(c.height * .3));
+    g.fillStyle = '#20182a'; g.fillRect(px - 1, py - 1, sz + 2, sz + 2); g.fillStyle = '#f4ecd8'; g.fillRect(px, py, sz, sz);
+    g.fillStyle = SIGN_COL[icon] || '#333'; SIGN_ICON[icon].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(px + z + x * z, py + z + y * z, z, z); }));
+    // and a pennant in the trade's colour on the roof
+    g.fillStyle = '#3a2a1a'; g.fillRect(5, 0, 1, 8); g.fillStyle = SIGN_COL[icon] || '#c33'; g.fillRect(6, 0, 5, 2); g.fillRect(6, 2, 4, 1); g.fillRect(6, 3, 3, 1);
   }
   INST_C.set(key, c); return c;
 }
@@ -738,7 +755,7 @@ function buildingAny(g, b, v, P, x, y, t, lit) {
   g.imageSmoothingEnabled = false;
   const put = (c, dy = 1) => { let cc = lit ? litOf(c) : c; if (snowOn && b.type !== 'fire') cc = snowOf(cc); g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
   if (b.type === 'hut') return put(roofed('hut', color));
-  if (b.type === 'house') return put(houseVariant(era, b.id, color));
+  if (b.type === 'house') { if (b.empty >= 3) { g.save(); g.globalAlpha = .7; g.filter = 'grayscale(.6)'; put(houseVariant(era, b.id, color)); g.restore(); return; } return put(houseVariant(era, b.id, color)); }   // an empty house greys
   if (b.type === 'inst') { const k = b.kind; const icon = { totem: null, lodge: 'bow', market: 'cart', mart: 'cart', school: 'book', clinic: 'cross', smithy: 'hammer', mill: 'wheel', inn: 'bed', pub: 'mug', hall: 'flag', guard: 'shield', fire: 'flame', bank: 'coin', press: 'paper', library: 'book2', theater: 'mask', park: null, lab: 'flask', barracks: 'swords', stable: 'horse', garage: 'car', port: 'anchor' }[k]; return put(instSprite(k, era, b.id, color, icon), 2); }
   if (b.type === 'granary') return put(roofed('store_' + era, color));
   if (b.type === 'fire') {

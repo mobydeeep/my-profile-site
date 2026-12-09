@@ -2403,7 +2403,7 @@ function famineDay(v, m) {
   if (v.famineDays >= 3 && v.leader >= 0 && R() < .18 && members(v).filter(p => ageOf(p) >= 20).length >= 2 && !(v.ousted && day() - v.ousted < DPY)) {
     v.ousted = day();
     const old = byId(v.leader); v.leader = -1;
-    if (old) { old.job = 'gather'; remember(old, '굶주린 사람들이 나를 따르지 않게 되었다', 3); life(old, '기근 속에 지도자 자리를 잃음'); }
+    if (old) { old.job = 'gather'; remember(old, '굶주린 사람들이 나를 따르지 않게 되었다', 3); life(old, `기근 속에 ${leaderTitle(v)} 자리를 잃음`); }
     electLeader(v, old ? old.id : -1);
     const cur = byId(v.leader), e = W.events[W.events.length - 1];
     if (cur && old && cur !== old && e.type === 'leader') { e.text = `굶주림에 지친 ${v.name} 사람들이 ${old.name} 대신 ${을를(cur.name)} 따르기 시작했다.`; e.causes = [v.famine]; e.imp = 3; }
@@ -2838,7 +2838,7 @@ function actHunt(p, v) {
 
 // ---------- dreams ----------
 const DREAMS = {
-  lead: { text: '마을을 이끄는 사람이 되는 것', done: '마을의 지도자가 되었다' },
+  lead: { text: '마을을 이끄는 사람이 되는 것', done: '마을을 이끄는 자리에 올랐다' },
   far: { text: '세상 끝을 보는 것', done: '아무도 가 보지 못한 먼 땅을 밟았다' },
   family: { text: '아이들로 북적이는 집', done: '아이 셋을 키워 냈다' },
   house: { text: '가족을 위한 튼튼한 나무 집', done: '가족의 나무 집을 지었다' },
@@ -3061,10 +3061,12 @@ function lifeStory(p) {
 function makeGrave(p) {
   const v = vilOf(p); if (!v || !v.alive) return null;
   if (!v.cem) { const r = tabooOf(v, 'bury') ? [9, 11] : [5, 7]; const sp = freeSpot(v, r[0], r[1]); if (!sp) return null; v.cem = { x: sp[0], y: sp[1] }; }
-  const sp = nearestTile(v.cem.x, v.cem.y, 3, (x, y, i) => buildable(W.tile[i]) && W.bld[i] < 0 && !W.farm[i] && !W.road[i] && W.wear[i] < 15 && !(x === v.x && y === v.y));
+  const okG = (x, y, i) => buildable(W.tile[i]) && W.bld[i] < 0 && !W.farm[i] && !W.road[i] && W.wear[i] < 15 && !(x === v.x && y === v.y);
+  const sp = nearestTile(v.cem.x, v.cem.y, 2, okG) || nearestTile(v.cem.x, v.cem.y, 3, okG);   // keep the graveyard tight
   if (!sp) return null;
   const old = W.blds.filter(b => b.type === 'grave' && b.vil === v.id);
-  if (old.length >= 30) { const o = old[0]; W.blds = W.blds.filter(b => b !== o); W.bld[idx(o.x, o.y)] = -1; ephemeral.dirty.push(idx(o.x, o.y)); }
+  // the forgotten go first; heroes keep their stones
+  if (old.length >= 16) { const o = old.find(b => !(byId(b.who) || {}).nick && !(W.heroes || []).some(h => h.id === b.who)) || old[0]; W.blds = W.blds.filter(b => b !== o); W.bld[idx(o.x, o.y)] = -1; ephemeral.dirty.push(idx(o.x, o.y)); }
   const b = placeBuilding('grave', sp[0], sp[1], v); b.who = p.id; b.text = epitaph(p); p.grave = b.id;
   return b;
 }
@@ -3185,7 +3187,7 @@ function societyDay(v) {
         } else {
           L.job = 'gather'; v.leader = c.id; c.job = 'lead'; dreamCheck(c, 'lead');
           const e = addEvent('coup', `${이가(c.name)} 사람들을 등에 업고 ${을를(L.name)} ${leaderTitle(v)} 자리에서 끌어내렸다.`, { imp: 3, who: [c.id, L.id], v: v.id });
-          life(c, `${을를(L.name)} 몰아내고 지도자가 됨`); life(L, `${이가(c.name)} 일으킨 정변으로 자리를 잃음`); addAff(L, c, -70);
+          life(c, `${을를(L.name)} 몰아내고 ${이가(leaderTitle(v))} 됨`); life(L, `${이가(c.name)} 일으킨 정변으로 자리를 잃음`); addAff(L, c, -70);
           const loyal = m.filter(q => q !== L && q !== c && aff(q, L) > aff(q, c) + 10 && ageOf(q) >= 16);
           if (loyal.length >= 3) splitVillage(v, L, loyal, e);
         }
@@ -4285,6 +4287,13 @@ function govDay() {
     void oldGov;
   }
 }
+// houses nobody lives in grow shabby, and after long enough are taken down
+function shabbyYear() {
+  const lived = new Set(); for (const p of W.people) if (p.alive && p.home >= 0) lived.add(p.home);
+  for (const b of W.blds.slice()) { if (b.type !== 'house' && b.type !== 'hut') continue;
+    if (lived.has(b.id)) { b.empty = 0; continue; } b.empty = (b.empty || 0) + 1;
+    if (b.empty >= 8 && R() < .3) { W.blds = W.blds.filter(x => x !== b); W.bld[idx(b.x, b.y)] = -1; ephemeral.dirty.push(idx(b.x, b.y)); } }
+}
 function emptyingDay() {
   for (const v of W.vils) {
     if (!v.alive) continue;
@@ -4666,7 +4675,7 @@ function yearEnd(y) {
   }
   cycleCheck(y);
   emptyingDay();
-  govDay(); boatsYear(); societyYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
+  govDay(); boatsYear(); societyYear(); shabbyYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
@@ -5201,6 +5210,19 @@ function drawBase(g, W, P, i) {
     const deep = t === T.DEEP; px(g, ox, oy, deep ? '#2b5aa6' : '#3d7fd2', S, S);
     for (let k = 0; k < 3; k++) { const r = hash(h + k * 51); px(g, ox + (r % 12), oy + ((r >> 4) % 15), deep ? '#3a6cbc' : '#68a2ea', 3, 1); }
     if (s === 3 && !deep && h % 3 === 0) px(g, ox + 2, oy + 3, '#b9d6f2', 6, 3);
+    if (deep) {   // soften the step from shallows to deep water with a dithered band, so lakes are not made of squares
+      const sh = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && W.tile[ny * P.MAP_W + nx] === T.WATER; };
+      const mid = '#3470c0';
+      for (let a = 0; a < S; a++) for (let b = 0; b < 4; b++) {
+        if ((a + b) % 2) continue; const c = b < 2 ? mid : (a + b) % 4 ? null : mid; if (!c) continue;
+        if (sh(0, -1)) px(g, ox + a, oy + b, c); if (sh(0, 1)) px(g, ox + a, oy + S - 1 - b, c);
+        if (sh(-1, 0)) px(g, ox + b, oy + a, c); if (sh(1, 0)) px(g, ox + S - 1 - b, oy + a, c);
+      }
+    } else {
+      const dp = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < P.MAP_W && ny < P.MAP_H && W.tile[ny * P.MAP_W + nx] === T.DEEP; };
+      for (let a = 0; a < S; a++) for (let b = 0; b < 3; b++) { if ((a + b) % 2 || b === 2 && a % 4) continue;
+        if (dp(0, -1)) px(g, ox + a, oy + b, '#3470c0'); if (dp(0, 1)) px(g, ox + a, oy + S - 1 - b, '#3470c0'); if (dp(-1, 0)) px(g, ox + b, oy + a, '#3470c0'); if (dp(1, 0)) px(g, ox + S - 1 - b, oy + a, '#3470c0'); }
+    }
     // foam along the shore
     const land = (dx, dy) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= P.MAP_W || ny >= P.MAP_H) return false; const tt = W.tile[ny * P.MAP_W + nx]; return tt !== T.WATER && tt !== T.DEEP; };
     if (!deep) {
@@ -5584,6 +5606,7 @@ function drawTile(g, W, P, i) {
 }
 // top-down train cars: k=0 engine, 1..2 cars; era decides steam, electric or maglev
 function trainCar(g, x, y, k, horiz, era, t) {
+  if (k === 0 && era <= 3) { for (let j = 0; j < 3; j++) { const q = ((t / 700 + j / 3) % 1); g.fillStyle = `rgba(200,200,210,${.55 * (1 - q)})`; g.fillRect(Math.round(x + 8 + Math.sin(q * 5 + j) * 2 - q * 6), Math.round(y - 2 - q * 14), 3 + Math.round(q * 3), 3 + Math.round(q * 3)); } }
   const body = era >= 5 ? '#f4f8ff' : era >= 4 ? (k ? '#e8eef4' : '#d8e2ee') : (k ? '#8a5a34' : '#2a2a32');
   const trim = era >= 5 ? '#5ae6f0' : era >= 4 ? '#3a6ad0' : (k ? '#5e3a20' : '#b83a2e');
   const w = horiz ? 14 : 10, h = horiz ? 10 : 14, ox = Math.round(x + 8 - w / 2), oy = Math.round(y + 8 - h / 2);
@@ -5778,14 +5801,14 @@ function instBase(kind, era, id, color) {
     case 'mill': return F('medieval', 'workshop');
     case 'inn': return e <= 3 ? F('medieval', 'tavern') : e === 4 ? F('modern', 'apartment') : F('future', 'dome_pink');
     case 'pub': return e <= 3 ? F('medieval', 'tavern') : e === 4 ? F('modern', 'store') : F('future', 'dome_pink');
-    case 'hall': return e <= 1 ? F('ancient', 'temple') : e === 2 ? F('medieval', 'house_red') : e === 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'hall': return e <= 1 ? F('ancient', 'temple') : e === 2 ? F('medieval', 'house_red') : e === 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'tower');
     case 'guard': return e <= 2 ? F('medieval', 'house_brown') : e === 3 ? F('industrial', 'rowhouse') : e === 4 ? F('modern', 'store') : F('future', 'dome');
     case 'fire': return e <= 3 ? F('medieval', 'house_red') : e === 4 ? F('modern', 'store') : F('future', 'dome_pink');
-    case 'bank': return e <= 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'dome');
+    case 'bank': return e <= 3 ? F('ancient', 'temple') : e === 4 ? F('modern', 'apartment') : F('future', 'tower');
     case 'press': return e <= 3 ? F('industrial', 'rowhouse') : F('modern', 'store');
     case 'library': return e <= 2 ? T('house_medieval') : e <= 4 ? F('ancient', 'temple') : F('future', 'dome');
     case 'theater': return e <= 4 ? F('ancient', 'temple') : F('future', 'dome_pink');
-    case 'lab': return e >= 5 ? F('future', 'dome_pink') : F('modern', 'store');
+    case 'lab': return e >= 5 ? F('future', 'tower') : F('modern', 'apartment');
     case 'port': return e <= 2 ? F('medieval', 'stall_blue') : e === 3 ? F('industrial', 'station') : F('modern', 'store');
     case 'stable': return F('medieval', 'workshop');
     case 'garage': return garageCanvas();
@@ -5821,9 +5844,12 @@ function instSprite(kind, era, id, color, icon) {
   c = canvas(base.width + 4, base.height); const g = c.getContext('2d'); g.drawImage(base, 2, 0);
   if (icon && SIGN_ICON[icon] && kind !== 'park') {
     // the painted sign: a dark plate with the mark, hung on the upper right of the front
-    const px = c.width - 13, py = Math.max(2, Math.round(c.height * .34));
-    g.fillStyle = '#20182a'; g.fillRect(px - 1, py - 1, 12, 12); g.fillStyle = '#f4ecd8'; g.fillRect(px, py, 10, 10);
-    g.fillStyle = SIGN_COL[icon] || '#333'; SIGN_ICON[icon].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(px + 1 + x, py + 1 + y, 1, 1); }));
+    // big buildings carry a bigger sign, so a town can be read from further out
+    const z = base.width >= 48 ? 2 : 1, sz = 10 * z, px = c.width - sz - 3, py = Math.max(2, Math.round(c.height * .3));
+    g.fillStyle = '#20182a'; g.fillRect(px - 1, py - 1, sz + 2, sz + 2); g.fillStyle = '#f4ecd8'; g.fillRect(px, py, sz, sz);
+    g.fillStyle = SIGN_COL[icon] || '#333'; SIGN_ICON[icon].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(px + z + x * z, py + z + y * z, z, z); }));
+    // and a pennant in the trade's colour on the roof
+    g.fillStyle = '#3a2a1a'; g.fillRect(5, 0, 1, 8); g.fillStyle = SIGN_COL[icon] || '#c33'; g.fillRect(6, 0, 5, 2); g.fillRect(6, 2, 4, 1); g.fillRect(6, 3, 3, 1);
   }
   INST_C.set(key, c); return c;
 }
@@ -5892,7 +5918,7 @@ function buildingAny(g, b, v, P, x, y, t, lit) {
   g.imageSmoothingEnabled = false;
   const put = (c, dy = 1) => { let cc = lit ? litOf(c) : c; if (snowOn && b.type !== 'fire') cc = snowOf(cc); g.drawImage(cc, Math.round(cx - cc.width / 2), Math.round(by - cc.height + dy)); };
   if (b.type === 'hut') return put(roofed('hut', color));
-  if (b.type === 'house') return put(houseVariant(era, b.id, color));
+  if (b.type === 'house') { if (b.empty >= 3) { g.save(); g.globalAlpha = .7; g.filter = 'grayscale(.6)'; put(houseVariant(era, b.id, color)); g.restore(); return; } return put(houseVariant(era, b.id, color)); }   // an empty house greys
   if (b.type === 'inst') { const k = b.kind; const icon = { totem: null, lodge: 'bow', market: 'cart', mart: 'cart', school: 'book', clinic: 'cross', smithy: 'hammer', mill: 'wheel', inn: 'bed', pub: 'mug', hall: 'flag', guard: 'shield', fire: 'flame', bank: 'coin', press: 'paper', library: 'book2', theater: 'mask', park: null, lab: 'flask', barracks: 'swords', stable: 'horse', garage: 'car', port: 'anchor' }[k]; return put(instSprite(k, era, b.id, color, icon), 2); }
   if (b.type === 'granary') return put(roofed('store_' + era, color));
   if (b.type === 'fire') {
@@ -6075,7 +6101,8 @@ function draw(t) {
   for (const r of W.rails || []) {
     if (!r.done) continue;
     const end = r.path.length - 1, head = Math.max(0, Math.min(end, r.t + (r.wait > 0 || r.idle ? 0 : r.dir * P.TRAIN_SPEED * fr)));
-    for (let k = 0; k < 3; k++) {
+    const cars = 3 + Math.min(2, Math.floor((r.now || 0) / 4));   // a fuller train runs longer
+    for (let k = 0; k < cars; k++) {
       const tt = head - r.dir * k * 1.05; if (tt < 0 || tt > end) continue;
       const i0 = Math.floor(tt), i1 = Math.min(end, i0 + 1), f = tt - i0, a0 = r.path[i0], a1 = r.path[i1];
       const x = (a0 % P.MAP_W) * (1 - f) + (a1 % P.MAP_W) * f, y = ((a0 / P.MAP_W) | 0) * (1 - f) + ((a1 / P.MAP_W) | 0) * f;
@@ -6120,6 +6147,7 @@ function draw(t) {
       const riding = p.ride && moving ? Art.drawRide(ctx, p.ride, Math.round(wx), Math.round(wy), p.dir, Math.floor(t / 120), p.id) : 0;
       const spr = Art.personSpriteAny(p, P, riding ? 0 : dfr, riding ? null : personTool(p), (moving && !riding) || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce - (riding || 0);
       if (riding !== null) ctx.drawImage(spr, Math.round(wx), top);
+      if (season === 3 && riding !== null && P.ageOf(p) >= 3) { ctx.fillStyle = ['#c83a3a', '#3a6ad8', '#e8b030', '#3aa86a', '#a05ad0'][p.id % 5]; ctx.fillRect(Math.round(wx) + 5, top + Math.round(spr.height * .42), 6, 2); }   // scarves in winter
       if (p.act && p.act.type === 'play' && p.act.data && p.act.data.kite) {   // a kite on a string, tugging in the wind
         const kx = Math.round(wx + 14 + Math.sin(t / 500 + p.id) * 4), ky = Math.round(top - 22 + Math.cos(t / 400 + p.id) * 3);
         ctx.strokeStyle = 'rgba(240,240,240,.7)'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(Math.round(wx) + 10, top + 6); ctx.lineTo(kx + 3, ky + 6); ctx.stroke();
@@ -6581,6 +6609,18 @@ function renderPanel(first) {
         html += `<div class="ev imp${e.imp}" id="ev-${e.id}"><time>${P.SEASONS[P.seasonOf(e.d)]} ${P.sdayOf(e.d)}일</time><p>${linkify(e)}</p>${W.ai && W.ai['moment' + e.id] ? `<p class="story">${esc(W.ai['moment' + e.id])}</p>` : e.imp >= 3 ? aiButton('moment', e.id, '이 장면 이야기로 듣기') : ''}${causes.length ? `<div class="cause">${causes.map(c => `<a href="#" data-ev="${c.id}">← ${esc(shortText(c))}</a>`).join('')}</div>` : ''}</div>`;
       }
     }
+  } else if (panel === 'bld') {
+    // inside a building: who lives or works here, and what goes on
+    const b = W.blds.find(x => x.id === panelArg); if (!b) return closePanel();
+    const v = W.vils.find(x => x.id === b.vil), here = P.alive().filter(p => p.home === b.id), staff = P.alive().filter(p => p.work === b.id), inside = P.alive().filter(p => p.act && p.act.data && p.act.data.b === b.id);
+    const BN = { house: '집', hut: '움막', shrine: '사당', temple: '신전', granary: '곳간', fire: '모닥불', well: '우물', factory: '공장', station: '역', tower2: '빌딩', statue: '동상', grave: '무덤', wall: '성벽', museum: '박물관' };
+    title = b.type === 'inst' ? P.instName(b, v) : (here[0] ? `${here[0].name}네 ${BN[b.type] || '집'}` : BN[b.type] || b.type);
+    html += `<p class="dim">${v ? villageLink(v.id) : ''}${b.empty >= 3 ? ' · <span class="bad">오래 비어 있음</span>' : ''}${(W.fires || []).some(f => f.b === b.id) ? ' · <span class="bad">불타는 중!</span>' : ''}</p>`;
+    if (b.type === 'grave' && b.text) html += `<p class="story">“${esc(b.text)}”</p>`;
+    if (b.type === 'inst') { const own = P.ownerOf(b); if (own) html += `<p>주인 ${personLink(own.id)}</p>`; if (staff.length) html += `<h4>일하는 사람 <small>${staff.length}</small></h4><ul class="rels">${staff.map(p => `<li>${personLink(p.id)} <span class="dim">${esc(P.jobName(p))}${p.act && p.act.type === 'work' ? ' · ' + esc(P.actText(p)) : ''}</span></li>`).join('')}</ul>`; }
+    if (here.length) html += `<h4>사는 사람 <small>${here.length}</small></h4><ul class="rels">${here.map(p => `<li>${personLink(p.id)} <span class="dim">${Math.floor(P.ageOf(p))}세 · ${esc(P.actText(p) || P.jobName(p) || '')}</span></li>`).join('')}</ul>`;
+    if (inside.length) html += `<h4>지금 여기 <small>${inside.length}</small></h4><p>${inside.slice(0, 12).map(p => personLink(p.id)).join(', ')}</p>`;
+    if (!here.length && !staff.length && !inside.length && b.type !== 'grave') html += '<p class="dim">지금은 조용합니다.</p>';
   } else if (panel === 'vil') {
     const v = W.vils.find(x => x.id === panelArg); if (!v) return closePanel();
     const st = P.vilStats(v), era = Art.eraOf(v, P);
@@ -7599,8 +7639,10 @@ function tap(sx, sy) {
   if (aim && aimTap(wx, wy, best)) return;
   if (best) { sel = best.id; openPanel('person', best.id); return; }
   for (const v of P.W.vils) if (v.alive && Math.abs(v.x * S + 10 - wx) < 14 && Math.abs(v.y * S - wy) < 18) { openPanel('world'); return; }
-  sel = null; cam.follow = false;
   const tx = Math.floor(wx / S), ty = Math.floor(wy / S);
+  // a building: its base tile is at or just below where the roof was tapped
+  for (const dy of [0, 1, 2]) { if (tx < 0 || ty + dy < 0 || tx >= P.MAP_W || ty + dy >= P.MAP_H) break; const bi = P.W.bld[(ty + dy) * P.MAP_W + tx]; if (bi >= 0) { const b = P.W.blds.find(x => x.id === bi) || P.W.blds[bi]; if (b && b.type !== 'farm' && b.type !== 'road') { openPanel('bld', b.id); return; } } }
+  sel = null; cam.follow = false;
   if (tx >= 0 && ty >= 0 && tx < P.MAP_W && ty < P.MAP_H) { const i = ty * P.MAP_W + tx; tapInfo = { text: P.W.farm[i] ? '밭' : P.TERRAIN_NAMES[P.W.tile[i]], x: tx, y: ty, until: performance.now() + 1600 }; }
 }
 let tapInfo = null;

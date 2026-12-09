@@ -222,6 +222,18 @@ function renderPanel(first) {
         html += `<div class="ev imp${e.imp}" id="ev-${e.id}"><time>${P.SEASONS[P.seasonOf(e.d)]} ${P.sdayOf(e.d)}일</time><p>${linkify(e)}</p>${W.ai && W.ai['moment' + e.id] ? `<p class="story">${esc(W.ai['moment' + e.id])}</p>` : e.imp >= 3 ? aiButton('moment', e.id, '이 장면 이야기로 듣기') : ''}${causes.length ? `<div class="cause">${causes.map(c => `<a href="#" data-ev="${c.id}">← ${esc(shortText(c))}</a>`).join('')}</div>` : ''}</div>`;
       }
     }
+  } else if (panel === 'bld') {
+    // inside a building: who lives or works here, and what goes on
+    const b = W.blds.find(x => x.id === panelArg); if (!b) return closePanel();
+    const v = W.vils.find(x => x.id === b.vil), here = P.alive().filter(p => p.home === b.id), staff = P.alive().filter(p => p.work === b.id), inside = P.alive().filter(p => p.act && p.act.data && p.act.data.b === b.id);
+    const BN = { house: '집', hut: '움막', shrine: '사당', temple: '신전', granary: '곳간', fire: '모닥불', well: '우물', factory: '공장', station: '역', tower2: '빌딩', statue: '동상', grave: '무덤', wall: '성벽', museum: '박물관' };
+    title = b.type === 'inst' ? P.instName(b, v) : (here[0] ? `${here[0].name}네 ${BN[b.type] || '집'}` : BN[b.type] || b.type);
+    html += `<p class="dim">${v ? villageLink(v.id) : ''}${b.empty >= 3 ? ' · <span class="bad">오래 비어 있음</span>' : ''}${(W.fires || []).some(f => f.b === b.id) ? ' · <span class="bad">불타는 중!</span>' : ''}</p>`;
+    if (b.type === 'grave' && b.text) html += `<p class="story">“${esc(b.text)}”</p>`;
+    if (b.type === 'inst') { const own = P.ownerOf(b); if (own) html += `<p>주인 ${personLink(own.id)}</p>`; if (staff.length) html += `<h4>일하는 사람 <small>${staff.length}</small></h4><ul class="rels">${staff.map(p => `<li>${personLink(p.id)} <span class="dim">${esc(P.jobName(p))}${p.act && p.act.type === 'work' ? ' · ' + esc(P.actText(p)) : ''}</span></li>`).join('')}</ul>`; }
+    if (here.length) html += `<h4>사는 사람 <small>${here.length}</small></h4><ul class="rels">${here.map(p => `<li>${personLink(p.id)} <span class="dim">${Math.floor(P.ageOf(p))}세 · ${esc(P.actText(p) || P.jobName(p) || '')}</span></li>`).join('')}</ul>`;
+    if (inside.length) html += `<h4>지금 여기 <small>${inside.length}</small></h4><p>${inside.slice(0, 12).map(p => personLink(p.id)).join(', ')}</p>`;
+    if (!here.length && !staff.length && !inside.length && b.type !== 'grave') html += '<p class="dim">지금은 조용합니다.</p>';
   } else if (panel === 'vil') {
     const v = W.vils.find(x => x.id === panelArg); if (!v) return closePanel();
     const st = P.vilStats(v), era = Art.eraOf(v, P);
