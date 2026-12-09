@@ -109,6 +109,12 @@ function draw(t) {
       const riding = p.ride && moving ? Art.drawRide(ctx, p.ride, Math.round(wx), Math.round(wy), p.dir, Math.floor(t / 120), p.id) : 0;
       const spr = Art.personSpriteAny(p, P, riding ? 0 : dfr, riding ? null : personTool(p), (moving && !riding) || dance, vilMap.get(p.vil)), top = Math.round(wy + 13 - spr.height) - bounce - (riding || 0);
       if (riding !== null) ctx.drawImage(spr, Math.round(wx), top);
+      if (p.act && p.act.type === 'play' && p.act.data && p.act.data.kite) {   // a kite on a string, tugging in the wind
+        const kx = Math.round(wx + 14 + Math.sin(t / 500 + p.id) * 4), ky = Math.round(top - 22 + Math.cos(t / 400 + p.id) * 3);
+        ctx.strokeStyle = 'rgba(240,240,240,.7)'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(Math.round(wx) + 10, top + 6); ctx.lineTo(kx + 3, ky + 6); ctx.stroke();
+        ctx.fillStyle = ['#e23b52', '#3a7ad8', '#ffd23a', '#3aa86a'][p.id % 4]; ctx.beginPath(); ctx.moveTo(kx + 3, ky); ctx.lineTo(kx + 6, ky + 4); ctx.lineTo(kx + 3, ky + 8); ctx.lineTo(kx, ky + 4); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillRect(kx + 3, ky + 8, 1, 3); ctx.fillRect(kx + 2, ky + 11, 1, 2);
+      }
       if (p.say && !(p.say.d > 0) && cam.z >= 2) speech.push([p.say.t, wx + 8, top - 2, p.id === sel]);
       else if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }

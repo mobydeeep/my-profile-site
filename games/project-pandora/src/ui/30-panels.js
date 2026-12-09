@@ -158,6 +158,11 @@ function renderPanel(first) {
         if (wb) out.push(`<dt>일터</dt><dd>${esc(P.instName(wb, v))}${P.ownerOf(wb) === p ? ' <b>(주인)</b>' : P.ownerOf(wb) ? ` · 주인 ${personLink(P.ownerOf(wb).id)}` : ''}</dd>`);
         if (cls || p.noble) out.push(`<dt>살림</dt><dd>${p.noble ? '<b>귀족</b> · ' : ''}${cls ? P.CLASS_NAME[cls] : ''} <span class="dim">(${Math.round(p.coin || 0)}${P.coinName(v)})</span></dd>`);
         if (p.schooled && !p.grad && P.ageOf(p) < 19) out.push(`<dt>학교</dt><dd>${Math.max(1, Math.floor(P.ageOf(p)) - 6)}학년${p.teacher != null && P.byId(p.teacher) ? ` · 선생님 ${personLink(p.teacher)}` : ''}</dd>`);
+        if (p.hobby && P.HOBBIES[p.hobby]) out.push(`<dt>취미</dt><dd>${P.HOBBIES[p.hobby].name}${v && (v.clubs || []).includes(p.hobby) ? ' · 동호회' : ''}</dd>`);
+        { const al = P.alive(), near = (f) => al.filter(q => q !== p && f(q)).sort((a, b) => P.aff(p, b) - P.aff(p, a)).slice(0, 3);
+          const co = p.work != null ? near(q => q.work === p.work) : [], cm = p.schooled ? near(q => q.schooled && Math.abs(q.schooled - p.schooled) < P.DPY && q.vil === p.vil) : [], cl = p.hobby ? near(q => q.hobby === p.hobby && q.vil === p.vil) : [];
+          const parts = [co.length ? `동료 ${co.map(q => personLink(q.id)).join(', ')}` : '', cm.length ? `동창 ${cm.map(q => personLink(q.id)).join(', ')}` : '', cl.length ? `${P.HOBBIES[p.hobby].name} 친구 ${cl.map(q => personLink(q.id)).join(', ')}` : ''].filter(Boolean);
+          if (parts.length) out.push(`<dt>주변</dt><dd>${parts.join('<br>')}</dd>`); }
         if (p.jail > P.day()) out.push(`<dt>처지</dt><dd class="bad">감옥에 갇힘 (${Math.ceil((p.jail - P.day()) / P.DPY * 4)}철 남음)</dd>`);
         return out.join(''); })()}<dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
       if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;

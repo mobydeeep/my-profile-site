@@ -326,7 +326,7 @@ function stock(g, v, x, y) {
 const ICON = {
   '♥': ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], '!': ['..r..', '..r..', '..r..', '.....', '..r..'],
   '…': ['.....', '.....', '.....', '.....', 'k.k.k'], 'z': ['bbbb.', '..b..', '.b...', 'bbbb.', '.....'], '💢': ['r.r.r', '.rrr.', 'rr.rr', '.rrr.', 'r.r.r'],
-  'tear': ['..b..', '.bbb.', 'bbbbb', 'bbbbb', '.bbb.'], '♪': ['..kkk', '..k.k', '..k..', 'kkk..', 'kk...']
+  'tear': ['..b..', '.bbb.', 'bbbbb', 'bbbbb', '.bbb.'], '♪': ['..kkk', '..k.k', '..k..', 'kkk..', 'kk...'], '?': ['.kkk.', 'k...k', '...k.', '..k..', '..k..'], '★': ['..r..', 'rrrrr', '.rrr.', '.r.r.', 'r...r'], '$': ['.kkk.', 'k.k..', '.kkk.', '..k.k', '.kkk.']
 };
 function balloon(g, e, x, y) {
   const icon = ICON[e]; if (!icon) return;
