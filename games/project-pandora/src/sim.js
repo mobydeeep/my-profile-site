@@ -650,7 +650,8 @@ function finishAct(p) {
   if (reserved.get(i) === p.id) reserved.delete(i);
   if (p.dl) p.dl[a.type] = (p.dl[a.type] || 0) + 1;
   switch (a.type) {
-    case 'douse': break;   // the fire itself decides when it is out
+    case 'douse': break;
+    case 'envoy': { const o = W.vils.find(x => x.id === a.data.to); if (o && o.alive) { addEvent('pact', `${v ? v.name + '의 ' : ''}사절 ${이가(p.name)} ${o.name}에 닿아 조약문을 건넸다. ${o.leader >= 0 && byId(o.leader) ? `${leaderTitle(o)} ${이가(byId(o.leader).name)} 직접 맞았다.` : ''}`, { imp: 1, who: [p.id, o.leader].filter(x => x >= 0), v: o.id, x: o.x, y: o.y }); o.base[p.vil] = (o.base[p.vil] || 0) + 5; } break; }   // the fire itself decides when it is out
     case 'chase': { const t = byId(a.data.who); if (t && t.alive && dist(t.x, t.y, p.x, p.y) <= 3) { emote(p, '!', 30); addEvent('theft', `${jobName(p)} ${이가(p.name)} 도둑 ${을를(t.name)} 붙잡아 끌고 갔다.`, { imp: 1, who: [p.id, t.id], v: p.vil, x: p.x, y: p.y }); } break; }
     case 'hospital': {
       if (!p.cared) { const b = bldById(a.data.b); life(p, `${b ? instName(b, v) : '의원'}에서 치료를 받음`); }
@@ -733,7 +734,7 @@ function finishAct(p) {
     case 'work': {
       // wages buy food from far away; factories also turn out building materials
       const ei = eraIdx(v), pay = { factory: 1.2, rail: 1.4, office: 1.8, engineer: 2.4, healer: .6, teacher: .6, smith: .8, shepherd: .9, merchant: 1.1, miller: 1.4, banker: 1.3, host: .9, clerk: .8, guard: .6, firefighter: .6, reporter: .7, librarian: .5, actor: .7, gardener: .5, researcher: 1.5 }[p.job] || 1;
-      p.coin = (p.coin || 0) + pay * (1 + ei * .3) * (p.work != null && ownerOf(bldById(p.work)) === p ? 1.8 : 1);   // the owner keeps more of the takings
+      p.coin = (p.coin || 0) + pay * (1 + ei * .3) * ((v.policy || {}).focus === 'jobs' ? 1.15 : 1) * (p.work != null && ownerOf(bldById(p.work)) === p ? 1.8 : 1);   // the owner keeps more of the takings
       v.stock.food += pay * (1 + ei * .2) * (v.strike > day() && (p.job === 'factory' || p.job === 'rail') ? 0 : 1);   // a strike stops the lines
       if (p.job === 'healer') { const s = members(v).find(q => q.sick > 0); if (s) { s.sick = Math.max(0, s.sick - 25); if (s.sick === 0 && R() < .3) { remember(s, `${이가(p.name)} 약을 달여 주어 나았다`, 2, p.id); addAff(s, p, 6); } } }
       if (p.job === 'teacher') { for (const c of members(v)) if (ageOf(c) < 14 && ageOf(c) >= 6) { const k = pick(['build', 'farm', 'gather']); c.skill[k] = Math.min(1, (c.skill[k] || 0) + .01); if (R() < .01) remember(c, `${p.name} 선생님에게 글자를 배웠다`, 1, p.id); } }
@@ -932,6 +933,7 @@ function actText(p) {
   if (p.train) { const rr = railById(p.train.r), stp = rr && p.train.to != null && railStops(rr).find(x => x.i === p.train.to), end = stp ? W.vils.find(v => v.id === stp.v) : rr && W.vils.find(v => v.id === (p.train.from ? rr.a : rr.b)); return p.train.on ? `${end ? end.name + '행 ' : ''}기차를 타고 가는 중` : '역에서 기차를 기다리는 중'; }
   const a = p.act; if (!a) return '';
   if (a.type === 'douse') return '불을 끄러 달려가는 중';
+  if (a.type === 'envoy') { const o = W.vils.find(x => x.id === a.data.to); return `사절로 ${o ? 로(o.name) + ' ' : ''}가는 중`; }
   if (a.type === 'chase') return '도둑을 쫓는 중';
   if (a.type === 'hospital') return '치료를 받는 중';
   if (a.data && a.data.jail) return '감옥에 갇혀 있는 중';
@@ -1122,7 +1124,7 @@ function instWant(v, kind) {
   if (k.tech && !has(v, k.tech)) return 0;
   if (k.kids && m && members(v).filter(p => ageOf(p) < 14).length < k.kids) return 0;
   if (k.water && !W.blds.some(b => b.vil === v.id && nearWaterR(idx(b.x, b.y), 3)) && (k.strict || R() < .7)) return 0;
-  return 1 + (['school', 'clinic', 'guard', 'market', 'mart', 'pub'].includes(kind) ? Math.floor(m / 120) : 0);
+  return 1 + (['school', 'clinic', 'guard', 'market', 'mart', 'pub'].includes(kind) ? Math.floor(m / 120) : 0) + ((FOCUS_INST[(v.policy || {}).focus] || []).includes(kind) ? 1 : 0);
 }
 // places outlive their age only so long: the market becomes a supermarket, the hunters' lodge and the totem are let go
 const INST_NEXT = { market: 'mart', inn: 'inn', smithy: null, lodge: null, totem: null, mill: null };
@@ -1889,6 +1891,8 @@ function reflect(p) {
   if (W.comet && R() < .5) th.push('꼬리 달린 별… 무슨 일이 일어나려는 걸까.');
   if (p.captive) th.push('고향의 강 냄새가 그립다.');
   if (v && v.lord >= 0 && R() < .4) th.push('언제까지 남의 곳간을 채워야 하나.');
+  if (v && (v.unrest || 0) >= 45 && R() < .5) th.push(pick(['세금이 너무 무겁다.', '이대로는 못 살겠다.', '누군가 나서야 해.', '위에 있는 사람들은 우리 사정을 몰라.']));
+  if (v && v.campaign && R() < .4) { const c = pick(v.campaign.c), cp = byId(c.id); if (cp) th.push(`${cp.name}${josa(cp.name, '이', '가')} ${PLEDGE[c.pledge]}고 했지.`); }
   if (!th.length) th.push(pick(['오늘도 무사히 지나갔다.', '바람 냄새가 바뀌었다.', '내일은 더 많이 거둘 수 있을까.', '저 언덕 너머엔 뭐가 있을까.', '아이들 웃음소리가 좋다.']));
   p.thoughts = th.slice(0, 3);
 }
@@ -1896,7 +1900,7 @@ function reflect(p) {
 function villageDay(v) {
   const m = members(v); v.pop = m.length;
   if (!m.length) { if (v.alive) { addEvent('fall', `${v.name}에는 이제 아무도 남지 않았다.`, { imp: 3, v: v.id, causes: [v.famine].filter(Boolean), x: v.x, y: v.y }); fallVillage(v, '사라짐'); } return; }
-  assignJobs(v); instDay(v); fireDay(v); if (eraIdx(v) >= 3 && W.blds.some(b => b.vil === v.id && b.type === 'factory')) productOf(v);
+  assignJobs(v); instDay(v); fireDay(v); if (v.campaign) electionDay(v); if (eraIdx(v) >= 3 && W.blds.some(b => b.vil === v.id && b.type === 'factory')) productOf(v);
   // leader
   if (m.length >= 4 && (v.leader < 0 || !byId(v.leader)?.alive || byId(v.leader).vil !== v.id)) electLeader(v);
   // build plans
@@ -3117,7 +3121,7 @@ function diploDay() {
   for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) {
     const a = vs[i], b = vs[j], ra = relation(a, b), rb = relation(b, a), pact = pactOf(a, b);
     const pk = 'pact' + Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id);
-    if (!pact && ra >= 45 && rb >= 45 && R() < .02 && cool(pk, 6)) { W.pacts.push({ a: a.id, b: b.id, d: day() }); addEvent('pact', `${과와(a.name)} ${b.name}이 동맹을 맺었다. 한쪽이 굶주리면 다른 쪽이 돕기로 했다.`.replace(`${b.name}이`, 이가(b.name)), { imp: 3, v: a.id, x: a.x, y: a.y }); }
+    if (!pact && ra >= 45 && rb >= 45 && R() < .02 && cool(pk, 6)) { W.pacts.push({ a: a.id, b: b.id, d: day() }); sendEnvoy(a, b, 'pact'); addEvent('pact', `${과와(a.name)} ${b.name}이 동맹을 맺었다. 한쪽이 굶주리면 다른 쪽이 돕기로 했다.`.replace(`${b.name}이`, 이가(b.name)), { imp: 3, v: a.id, x: a.x, y: a.y }); }
     // envoys: a leader who wants a friend sends gifts; a wiser one sends them to an old enemy
     if (!pact && !warOf(a, b) && dist(a.x, a.y, b.x, b.y) < 60 && R() < .004 && cool('envoy' + pk, 4)) {
       const [from, to] = R() < .5 ? [a, b] : [b, a], L = byId(from.leader), r = relation(from, to);
@@ -3754,6 +3758,97 @@ const LEADER_RE = new RegExp('지도자|선거에서 뽑힘|(' + [...new Set(Obj
 const leaderTitle = (v) => { if (!v) return '지도자'; const g = v.gov || 'chief'; return (TITLES[g] || TITLES.chief)[eraIdx(v)] || '지도자'; };
 const leaderTitleOf = (p) => { const v = vilOf(p); return v && v.leader === p.id ? leaderTitle(v) : null; };
 // once a year: the way a town is ruled shifts with its size, its age, its faith and its coups
+// ---------- how a town is run: taxes and what its rulers put first; the mood of the street; elections with candidates and promises ----------
+const FOCUS_NAME = { none: '특별한 방침 없음', school: '배움', safety: '치안', jobs: '일자리', welfare: '복지', war: '군비', faith: '신앙', order: '질서' };
+const PLEDGE = { school: '학교를 늘리겠다', safety: '밤길을 안전하게 하겠다', jobs: '일자리를 만들겠다', welfare: '가난한 이웃을 돌보겠다', tax: '세금을 낮추겠다' };
+const TAX_NAME = ['가벼운 세금', '보통 세금', '무거운 세금'];
+// a form of rule brings its own habits
+const GOV_POLICY = { chief: [0, 'none'], elders: [1, 'welfare'], priest: [1, 'faith'], lord: [2, 'order'], king: [2, 'war'], elect: [1, 'jobs'], junta: [1, 'war'], corp: [1, 'jobs'] };
+function policyOf(v) { if (!v.policy) { const g = GOV_POLICY[v.gov || 'chief'] || GOV_POLICY.chief; v.policy = { tax: g[0], focus: g[1] }; } return v.policy; }
+// what the town's focus adds to what it builds
+const FOCUS_INST = { school: ['school', 'library'], safety: ['guard'], war: ['barracks'], faith: [], jobs: ['mart', 'bank'], welfare: ['clinic', 'park'], order: ['guard', 'hall'] };
+function societyYear() {
+  const d = day();
+  for (const v of W.vils) {
+    if (!v.alive) continue;
+    const m = members(v), adults = m.filter(p => ageOf(p) >= 16); if (adults.length < 4) continue;
+    const pol = policyOf(v), e = eraIdx(v);
+    // taxes: a share of every purse goes to the common store
+    if (pol.tax > 0 && e >= 1) { let got = 0; for (const p of adults) { const t = (p.coin || 0) * pol.tax * .08; p.coin = (p.coin || 0) - t; got += t; } v.stock.food += got * .5; v.taxed = Math.round(got); }
+    if (pol.focus === 'welfare') for (const p of adults) if (classOf(p) === 'poor') { p.coin = (p.coin || 0) + 6; p.hunger = Math.max(p.hunger, 60); }
+    if (pol.focus === 'faith') for (const p of m) p.traits.faithful = Math.min(1, p.traits.faithful + .015);
+    // the mood of the street
+    const poor = adults.filter(p => classOf(p) === 'poor').length / adults.length;
+    const atWar = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id));
+    const target = clamp(pol.tax * 17 + (v.famine ? 30 : 0) + poor * 45 + (v.gov === 'junta' ? 20 : 0) + (atWar ? 15 : 0) + (v.lord >= 0 ? 12 : 0)
+      - (pol.focus === 'welfare' ? 15 : 0) - Math.min(15, (v.festN || 0) * 2) - (v.gov === 'elect' ? 8 : 0) - (perCap(v) > 6 ? 8 : 0), 0, 100);
+    const before = v.unrest || 0; v.unrest = Math.round(before * .6 + target * .4);
+    if (before < 45 && v.unrest >= 45) addEvent('unrest', `${v.name} 거리에서 불만의 목소리가 커졌다. ${pol.tax >= 2 ? '무거운 세금에' : v.famine ? '굶주림에' : poor > .35 ? '가난에' : '다스림에'} 지친 사람들이 모여 수군거렸다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
+    if (v.unrest >= 70 && !(v.coup && d - v.coup < DPY * 4)) revolt(v);
+    // elections fall due every four years
+    if (v.gov === 'elect' && v.elected == null) v.elected = d - RI(0, DPY * 4);   // terms fall in different years
+    if (v.gov === 'elect' && !v.campaign && d - v.elected >= DPY * 4 && adults.length >= 8) startCampaign(v);
+    // nobles: the ruling house of a lord or a king
+    if ((v.gov === 'lord' || v.gov === 'king') && v.leader >= 0) { const L = byId(v.leader); if (L && !L.noble) { for (const p of [L, ...L.kids.map(byId).filter(Boolean), L.partner >= 0 ? byId(L.partner) : null].filter(Boolean)) if (!p.noble) { p.noble = true; if (p.alive) life(p, '귀족 집안이 됨'); } } }
+    // small towns may come under a great one of their own accord
+    if (v.lord < 0 && v.gov !== 'king') { const k = W.vils.find(o => o.alive && o.gov === 'king' && o !== v && dist(o.x, o.y, v.x, v.y) <= 40 && relation(v, o) >= 35 && members(o).length >= members(v).length * 2.5); if (k && R() < .08) { v.lord = k.id; addEvent('realm', `${이가(v.name)} 스스로 ${realmName(k)}의 일부가 되기를 청했다. 해마다 곡식을 바치는 대신 그 보호를 받기로 했다.`, { imp: 3, v: v.id, x: v.x, y: v.y }); } }
+  }
+  // a realm is named the first time a crown holds two or more towns
+  W.realmSeen = W.realmSeen || [];
+  for (const v of W.vils) { if (!v.alive || v.lord >= 0) continue; const vs = W.vils.filter(o => o.alive && realmTop(o) === v && o !== v); if (vs.length >= 2 && !W.realmSeen.includes(v.id)) { W.realmSeen.push(v.id); addEvent('realm', `${v.name}을 중심으로 ${vs.length + 1}개 마을이 하나로 묶였다. 사람들은 그것을 ${realmName(v)}이라 불렀다.`.replace(`${v.name}을`, 을를(v.name)).replace(`${realmName(v)}이라`, realmName(v) + josa(realmName(v), '이라', '라')), { imp: 3, v: v.id, x: v.x, y: v.y }); } }
+}
+function realmTop(v) { let t = v, n = 0; while (t && t.lord >= 0 && n++ < 6) { const u = W.vils.find(o => o.id === t.lord && o.alive); if (!u) break; t = u; } return t; }
+function realmName(top) {
+  const n = W.vils.filter(o => o.alive && o !== top && realmTop(o) === top).length, e = eraIdx(top);
+  const kind = top.gov === 'elect' ? (n >= 3 ? '연방' : '연합') : top.gov === 'priest' ? '신성국' : top.gov === 'junta' ? '군정국' : n >= 4 ? '제국' : e >= 4 ? '공화국' : '왕국';
+  return `${top.name} ${kind}`;
+}
+function revolt(v) {
+  const m = members(v), L = v.leader >= 0 ? byId(v.leader) : null, d = day(); v.coup = d;
+  if (v.gov === 'elect') { v.elected = 0; addEvent('unrest', `${v.name}에서 큰 시위가 일어났다. 사람들은 광장을 메우고 새 선거를 외쳤다.`, { imp: 3, v: v.id, x: v.x, y: v.y }); v.unrest = 40; return; }
+  const c = m.filter(p => p !== L && ageOf(p) >= 22 && ageOf(p) < 60).sort((a, b) => (b.traits.ambitious + b.traits.brave + (classOf(b) === 'poor' ? .3 : 0)) - (a.traits.ambitious + a.traits.brave + (classOf(a) === 'poor' ? .3 : 0)))[0];
+  if (L) { L.job = 'gather'; life(L, '들고일어난 백성에게 쫓겨남'); }
+  if (c) { v.leader = c.id; c.job = 'lead'; life(c, '봉기를 이끌어 마을을 손에 넣음'); }
+  const old = v.gov || 'chief'; v.gov = eraIdx(v) >= 3 ? 'elect' : 'elders'; if (v.gov === 'elect') { v.elect = true; v.elected = d; } v.govSet = true; v.policy = null; policyOf(v); v.unrest = 25;
+  for (const p of m) if (p.noble && p !== c) { p.noble = false; }
+  addEvent('revolt', `${v.name} 백성이 들고일어났다. ${L ? `${이가(L.name)} 쫓겨나고 ` : ''}${GOV_NAME[old]}${josa(GOV_NAME[old], '이', '가')} 무너졌다.${c ? ` 봉기를 이끈 ${이가(c.name)} 새 ${leaderTitle(v)}${josa(leaderTitle(v), '이', '가')} 되었다.` : ''}`, { imp: 3, who: [c, L].filter(Boolean).map(p => p.id), v: v.id, x: v.x, y: v.y });
+}
+function startCampaign(v) {
+  const m = members(v).filter(p => ageOf(p) >= 25 && ageOf(p) < 72), L = v.leader >= 0 ? byId(v.leader) : null;
+  const c = m.filter(p => p !== L).sort((a, b) => (b.traits.ambitious + b.traits.social) - (a.traits.ambitious + a.traits.social)).slice(0, R() < .4 ? 2 : 1);
+  const cands = [...(L && L.alive && L.vil === v.id && ageOf(L) < 75 ? [L] : []), ...c].slice(0, 3); if (cands.length < 2) { v.elected = day(); return; }
+  const pledgeOf = (p) => p.traits.kind > .65 ? 'welfare' : p.traits.ambitious > .7 ? 'jobs' : p.traits.brave > .65 ? 'safety' : p.traits.curious > .6 ? 'school' : 'tax';
+  v.campaign = { d: day(), until: day() + DPS, c: cands.map(p => ({ id: p.id, pledge: pledgeOf(p) })) };
+  addEvent('vote', `${v.name}에 선거철이 왔다. 후보는 ${v.campaign.c.map(x => { const p = byId(x.id); return `${p.name}(“${PLEDGE[x.pledge]}”)`; }).join(', ')}.`, { imp: 2, who: cands.map(p => p.id), v: v.id, x: v.x, y: v.y });
+  for (const p of cands) life(p, `${v.name} 선거에 나섬`);
+}
+function electionDay(v) {
+  const cp = v.campaign; if (!cp || day() < cp.until) return;
+  v.campaign = null; v.elected = day();
+  const cands = cp.c.map(x => ({ ...x, p: byId(x.id) })).filter(x => x.p && x.p.alive && x.p.vil === v.id); if (!cands.length) return;
+  const votes = new Map(cands.map(x => [x.id, 0]));
+  for (const q of members(v)) {
+    if (ageOf(q) < 18) continue; const cls = classOf(q), parent = q.kids.some(k => { const c = byId(k); return c && c.alive && ageOf(c) < 14; });
+    let best = null, bs = -1e9;
+    for (const x of cands) {
+      const appeal = (x.pledge === 'welfare' && cls === 'poor' ? 25 : 0) + (x.pledge === 'tax' && cls !== 'poor' ? 18 : 0) + (x.pledge === 'school' && parent ? 20 : 0) + (x.pledge === 'jobs' && (q.job === 'gather' || q.laid) ? 22 : 0) + (x.pledge === 'safety' && v.unrest > 40 ? 15 : 0);
+      const sc = (q === x.p ? 999 : aff(q, x.p)) + appeal + R() * 20; if (sc > bs) { bs = sc; best = x; }
+    }
+    votes.set(best.id, votes.get(best.id) + 1);
+  }
+  const ranked = cands.slice().sort((a, b) => votes.get(b.id) - votes.get(a.id)), win = ranked[0], old = v.leader >= 0 ? byId(v.leader) : null;
+  if (old && old !== win.p) old.job = 'gather';
+  v.leader = win.p.id; win.p.job = 'lead';
+  const pol = policyOf(v); if (win.pledge === 'tax') pol.tax = Math.max(0, pol.tax - 1); else pol.focus = win.pledge;
+  for (const x of ranked.slice(1)) { addAff(x.p, win.p, -15); remember(x.p, `${v.name} 선거에서 ${win.p.name}에게 졌다`, 2, win.p.id); life(x.p, '선거에서 낙선함'); }
+  life(win.p, old === win.p ? '선거에서 다시 뽑힘' : `${v.name}의 ${이가(leaderTitle(v))} 됨 (선거)`); emote(win.p, '!', 60);
+  addEvent('vote', `${v.name} 선거 결과 — ${ranked.map(x => `${x.p.name} ${votes.get(x.id)}표`).join(', ')}. ${이가(win.p.name)} ${old === win.p ? '다시 ' : ''}${로(leaderTitle(v))} 뽑혔다.`, { imp: 2, who: ranked.map(x => x.id), v: v.id, x: v.x, y: v.y });
+}
+// envoys: a pact is carried by someone on foot, and their arrival is noted
+function sendEnvoy(a, b, why) {
+  const p = members(a).filter(q => ageOf(q) >= 20 && ageOf(q) < 60 && q.id !== a.leader).sort((x, y) => y.traits.social - x.traits.social)[0]; if (!p) return;
+  if (setAct(p, 'envoy', b.x + RI(-1, 1), b.y + 1, 12, { to: b.id, why })) { emote(p, '!', 30); life(p, `${a.name}의 사절로 ${로(b.name)} 떠남`); }
+}
 function govDay() {
   for (const v of W.vils) {
     if (!v.alive) continue;
@@ -3761,7 +3856,7 @@ function govDay() {
     if (now === was) { v.govNext = null; continue; }
     if (v.govSet && v.govNext !== now) { v.govNext = now; continue; }   // a change must hold two years running before it sticks
     v.govNext = null;
-    const t0 = (TITLES[was] || TITLES.chief)[eraIdx(v)], oldGov = was; v.gov = now; const t1 = leaderTitle(v);
+    const t0 = (TITLES[was] || TITLES.chief)[eraIdx(v)], oldGov = was; v.gov = now; v.policy = null; const t1 = leaderTitle(v); if (now === 'elect' && !v.elected) v.elected = day();
     if (t0 === t1 || !v.govSet) { v.govSet = true; continue; }
     const L = v.leader >= 0 ? byId(v.leader) : null, big = now === 'king' || now === 'elect' || now === 'junta';
     const why = { king: `가장 큰 고을이 된 ${v.name}에 왕관이 생겼다.`, elect: `${v.name} 사람들이 이제 표로 ${을를(t1)} 뽑기로 했다.`, junta: `군대가 ${v.name}의 다스림을 쥐었다.`, priest: `${은는(v.name)} 이제 신의 뜻으로 다스려진다.`, lord: `${은는(v.name)} 이제 영주가 다스리는 고을이 되었다.`, elders: `${v.name}의 일은 이제 원로들이 함께 정한다.`, corp: `${v.name}의 살림은 이제 회사처럼 굴러간다.`, chief: `${v.name}의 다스림이 다시 소박해졌다.` }[now];
@@ -4150,7 +4245,7 @@ function yearEnd(y) {
   }
   cycleCheck(y);
   emptyingDay();
-  govDay(); boatsYear();
+  govDay(); boatsYear(); societyYear();
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
@@ -4224,7 +4319,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

@@ -99,7 +99,7 @@ function voiceOf(p) {
 // windows that grew long fold their later sections; the first few stay open, and the viewer's choices are remembered
 // the god's powers, in four kinds
 const HAND_GROUPS = [['은혜', ['rain', 'heal', 'bless', 'calm', 'wanderer', 'golden', 'wisdom', 'revive']], ['계시', ['dream', 'prophecy']], ['벌', ['smite', 'plague', 'storm', 'discord']], ['땅', ['land', 'bridge', 'meteor']]];
-const FOLD = { hand: ['은혜', '계시', '벌', '땅', '아직'], person: ['생애 연표', '지금까지의 이야기', '인연', '신의 손'], vil: ['이웃과의 관계', '주민', '마을에 내리는 뜻'], clan: ['족보', '이름난 사람'], faith: [] };
+const FOLD = { hand: ['은혜', '계시', '벌', '땅', '아직'], person: ['생애 연표', '지금까지의 이야기', '인연', '신의 손'], vil: ['이웃과의 관계', '주민', '마을에 내리는 뜻', '다스림'], clan: ['족보', '이름난 사람'], faith: [] };
 const folded = {};
 function foldSections(html, kind) {
   const parts = html.split('<h4>'); if (parts.length < 4) return html;
@@ -156,7 +156,7 @@ function renderPanel(first) {
       const act = P.actText(p) ? esc(P.actText(p)) : p.act?.type === 'fest' ? P.FEST_TEXT[v?.fest?.k] || P.ACT_TEXT.fest : p.act?.type === 'habit' && p.habit ? P.HABITS[p.habit.k].act : P.ACT_TEXT[p.act?.type] || '쉬는 중';
       html += `<dl><dt>지금</dt><dd>${act}${p.sick ? ' · <span class="bad">앓는 중</span>' : ''}${p.preg ? ' · 아이를 가짐' : ''}${p.grief > 0 ? ' · <span class="dim">상중</span>' : ''}</dd>${(() => { const wb = P.workOf(p), cls = P.classOf(p), out = [];
         if (wb) out.push(`<dt>일터</dt><dd>${esc(P.instName(wb, v))}${P.ownerOf(wb) === p ? ' <b>(주인)</b>' : P.ownerOf(wb) ? ` · 주인 ${personLink(P.ownerOf(wb).id)}` : ''}</dd>`);
-        if (cls) out.push(`<dt>살림</dt><dd>${P.CLASS_NAME[cls]} <span class="dim">(${Math.round(p.coin || 0)}${P.coinName(v)})</span></dd>`);
+        if (cls || p.noble) out.push(`<dt>살림</dt><dd>${p.noble ? '<b>귀족</b> · ' : ''}${cls ? P.CLASS_NAME[cls] : ''} <span class="dim">(${Math.round(p.coin || 0)}${P.coinName(v)})</span></dd>`);
         if (p.schooled && !p.grad && P.ageOf(p) < 19) out.push(`<dt>학교</dt><dd>${Math.max(1, Math.floor(P.ageOf(p)) - 6)}학년${p.teacher != null && P.byId(p.teacher) ? ` · 선생님 ${personLink(p.teacher)}` : ''}</dd>`);
         if (p.jail > P.day()) out.push(`<dt>처지</dt><dd class="bad">감옥에 갇힘 (${Math.ceil((p.jail - P.day()) / P.DPY * 4)}철 남음)</dd>`);
         return out.join(''); })()}<dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
@@ -245,6 +245,11 @@ function renderPanel(first) {
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
     }
+    if (v.alive) { const pol = P.policyOf(v), top = P.realmTop(v), vass = W.vils.filter(o => o.alive && o !== v && P.realmTop(o) === top).length, un = v.unrest || 0;
+      html += `<h4>다스림</h4><p>${P.GOV_NAME[v.gov || 'chief']} · ${P.TAX_NAME[pol.tax]} · 방침: ${P.FOCUS_NAME[pol.focus] || pol.focus}</p>
+        <p>민심 <span class="${un >= 60 ? 'bad' : un >= 40 ? 'warn' : 'good'}">${un >= 60 ? '들끓음' : un >= 40 ? '불만' : un >= 20 ? '그럭저럭' : '평온'}</span> <span class="dim">(${un})</span>${v.taxed ? ` · <span class="dim">지난해 세금 ${v.taxed}${P.coinName(v)}</span>` : ''}</p>
+        ${vass ? `<p>소속: <b>${esc(P.realmName(top))}</b>${top !== v ? ` <span class="dim">· 중심 ${villageLink(top.id)}</span>` : ` <span class="dim">· 거느린 마을 ${vass}곳</span>`}</p>` : ''}
+        ${v.campaign ? `<p>🗳 선거철 — ${v.campaign.c.map(x => `${personLink(x.id)} <span class="dim">“${esc(P.PLEDGE[x.pledge])}”</span>`).join(' · ')}</p>` : v.gov === 'elect' && v.elected != null ? `<p class="dim">다음 선거까지 약 ${Math.max(0, Math.ceil((v.elected + P.DPY * 4 - P.day()) / P.DPY))}년</p>` : ''}`; }
     { const lines = [];
       for (const r of W.rails || []) { if (!r.done) continue; const st = P.railStops(r); if (!st.some(x => x.v === v.id)) continue; const names = st.map(x => (W.vils.find(o => o.id === x.v) || {}).name).filter(Boolean);
         lines.push(`🚂 ${esc(names.join(' – '))} <span class="dim">· ${r.idle ? '기관사가 없어 멈춤' : `기관사 ${r.drv >= 0 && P.byId(r.drv) ? personLink(r.drv) : '?'}`} · 지금 ${r.now || 0}명 탑승 · 지금까지 ${r.pax || 0}명 · 화물 ${Math.round(r.cargo || 0)}</span>`); }
