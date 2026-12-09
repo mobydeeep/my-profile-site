@@ -22,6 +22,7 @@ const START_HINTS = [
 function startHints() { START_HINTS.forEach(([k, t], i) => setTimeout(() => { HINTS[k] = t; hint(k); }, 2500 + i * 9000)); }
 $('#t-new').addEventListener('click', () => start('new'));
 if (store.get('pandora.big') === '1') document.body.classList.add('big');
+if (store.get('pandora.cb') === '1') document.body.classList.add('cb');
 idbReady.then(() => { const ld = $('#t-load'); if (ld) ld.hidden = true; if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
 $('#t-seed').value = Math.floor(Math.random() * 99999);

@@ -283,7 +283,7 @@ function renderPanel(first) {
     if (v.alive) { const war = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id));
       html += `<h4>마을에 내리는 뜻</h4><div class="cmds"><button class="btn" data-vcmd="fest">잔치를 열게 하기</button><button class="btn" data-vcmd="go">🎯 모두 한곳으로 모으기</button><button class="btn" data-vcmd="work">모두 일하러</button><button class="btn" data-vcmd="rest">쉬는 날 주기</button>${war ? '<button class="btn" data-vcmd="peace">싸움 멈추기</button>' : ''}</div>`; }
     { const ins = W.blds.filter(b => b.vil === v.id && b.type === 'inst');
-      if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; const own = P.ownerOf(b); return `<li><b>${esc(P.instName(b, v))}</b>${own ? ` <span class="dim">· 주인 ${personLink(own.id)}</span>` : ''}${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
+      if (ins.length) html += `<h4>시설 <small>${ins.length}곳</small></h4><ul class="rels">${ins.map(b => { const k = P.INST[b.kind], staff = k && k.job ? P.members(v).filter(p => p.job === k.job) : []; const own = P.ownerOf(b); return `<li><a href="#" data-bld="${b.id}"><b>${esc(P.instName(b, v))}</b></a>${own ? ` <span class="dim">· 주인 ${personLink(own.id)}</span>` : ''}${staff.length ? ` <span class="dim">· ${staff.slice(0, 4).map(p => personLink(p.id)).join(', ')}</span>` : k && k.job ? ' <span class="dim">· 일할 사람을 찾는 중</span>' : ''}</li>`; }).join('')}</ul>`; }
     const relics = (W.relics || []).filter(r => r.vil === v.id);
     if (relics.length) html += `<h4>${v.museum ? '박물관' : '옛 물건'} <small>${relics.length}점</small></h4><p>${relics.map(r => `'${esc(r.name)}' <span class="dim">(옛 ${esc(r.fromName)}, ${r.y}년)</span>`).join(' · ')}</p>`;
     if (heroes.length) html += `<h4>이 고장의 영웅</h4><p>${heroes.map(h => `${personLink(h.id) || esc(h.name)} <span class="dim">(${P.yearOf(h.d)}년)</span>`).join(' · ')}</p>`;
@@ -386,6 +386,10 @@ function renderPanel(first) {
     const vs = W.vils.filter(v => v.alive);
     const cl = W.climate ? { cold: '추운 기후', warm: '따뜻한 기후', normal: '고른 기후' }[W.climate.k] : '';
     html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · ${cl}</p><p class="dim">지금까지 ${W.people.length}명이 태어나거나 찾아왔고, ${W.people.filter(p => !p.alive).length}명이 세상을 떠났다.</p>`;
+    { const eras = {}; for (const v of vs) { const e = Art.eraOf(v, P); eras[e] = (eras[e] || 0) + 1; }
+      const EN = { stone: '석기', ancient: '고대', medieval: '중세', industrial: '산업', modern: '현대', future: '미래' }, tops = vs.filter(v => v.lord < 0 && vs.some(o => o !== v && P.realmTop(o) === v));
+      const cells = [['시대', Object.entries(eras).map(([k, n]) => `${EN[k] || k} ${n}`).join(' · ')], ['전쟁', `${(W.wars || []).filter(w => !w.over).length}곳`], ['나라', tops.length ? tops.map(v => esc(P.realmName(v))).join(', ') : '아직 없음'], ['선거하는 마을', `${vs.filter(v => v.gov === 'elect').length}곳`], ['믿음', `✦ ${Math.floor(P.graceOf())}`], ['기도', W.prayer ? esc((W.vils.find(v => v.id === W.prayer.v) || {}).name || '') + '에서' : '없음'], ['큰 이야기', W.saga ? esc(P.SAGAS[W.saga.k].name) : '없음'], ['불안한 마을', `${vs.filter(v => (v.unrest || 0) >= 45).length}곳`]];
+      html += `<div class="board">${cells.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`; }
     html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
     if (wtab === 'rec') html += recordsHtml();
     else if (wtab === 'hist') {
@@ -440,10 +444,18 @@ function renderPanel(first) {
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
       <h4>소리 크기</h4><div class="vols">${[['amb', '주변 소리 (비·바람·바다·도시)'], ['fx', '작은 소리 (발소리·망치·종)'], ['mel', '아침 가락과 미래의 화음']].map(([k, n]) => `<label>${n}<input type="range" min="0" max="1" step="0.05" value="${vols()[k]}" data-vol="${k}"></label>`).join('')}</div>
-      <h4>흐름</h4><p><button class="btn" id="autopause-toggle">${store.get('pandora.autopause') === '1' ? '✔ ' : ''}큰 일이 생기면 멈추기</button> <span class="dim">갈림길·큰 이야기·봉기·기도·전쟁</span></p><h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
+      <h4>흐름</h4><p><button class="btn" id="autopause-toggle">${store.get('pandora.autopause') === '1' ? '✔ ' : ''}큰 일이 생기면 멈추기</button> <span class="dim">갈림길·큰 이야기·봉기·기도·전쟁</span></p><p>아래 소식: ${[['all', '모두'], ['world', '세계의 큰일만'], ['near', '고른 사람·마을만']].map(([k, n]) => `<button class="btn${(store.get('pandora.feedmode') || 'all') === k ? ' on' : ''}" data-feedmode="${k}">${n}</button>`).join(' ')}</p><h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button> <button class="btn" id="cb-toggle">${document.body.classList.contains('cb') ? '✔ ' : ''}색 구별 돕기</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드 / G: 고른 사람을 보낼 곳 고르기 / Esc: 고르기 취소</li>
+        <li>건물을 누르면 그 안에 사는 사람·일하는 사람이 보입니다</li>
+        <li>🎯 표시가 있는 손길과 명령은 누른 뒤 지도에서 곳을 고릅니다</li>
+        <li>손길에는 믿음(✦)이 듭니다. 믿는 사람·사원이 많을수록, 기도를 들어줄수록 차오릅니다</li>
+        <li>사람 창의 '신의 손'에서 한 사람을, 마을 창의 '마을에 내리는 뜻'에서 마을 전체를 움직일 수 있습니다</li>
+        <li>마을 창 '다스림'에서 세금·방침·민심·선거·소속 나라를, '오가는 길'에서 기차·뱃길·탈것을 봅니다</li>
+        <li>손길 창 '도전 과제' 탭에 세계의 갈림길과 지금 펼쳐지는 큰 이야기가 있습니다</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   if (FOLD[panel]) html = foldSections(html, panel);
+  { const heads = [...html.matchAll(/data-fold="([^"]+)"/g)].map(m => m[1]);   // a row of shortcuts at the top of long windows
+    if (heads.length >= 6) html = `<nav class="jump">${heads.map(k => `<button class="chip" data-jump="${esc(k)}">${esc(k.split(':').slice(1).join(':'))}</button>`).join('')}</nav>` + html; }
   $('#panel-title').textContent = title; body.innerHTML = html; document.querySelectorAll('.pmenu [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
   if (panel === 'world' && panelArg !== 'hist' && panelArg !== 'rec') { popChart(); worldMap(MINI.wmap ?? 1); }
   if (!first) body.scrollTop = keepScroll;
