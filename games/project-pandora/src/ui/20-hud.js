@@ -69,6 +69,7 @@ function feed() {
     if (e.imp >= 3 && MOMENTS.has(e.type) && aiAutoQ.length < 4) aiAutoQ.push(e.id);
     const L = P.W.line, mine = L && !L.over && (e.who || []).includes(L.id);
     if (e.type === 'line' && L) { if (!L.over) { sel = L.id; cam.follow = true; } lineChip(); }
+    if (store.get('pandora.autopause') === '1' && speed > 0 && (['mile', 'saga', 'revolt', 'realm', 'prayer'].includes(e.type) || (e.imp >= 3 && ['war', 'fall', 'collapse', 'coup'].includes(e.type)))) { setSpeed(0); toast('큰 일이 생겨 잠시 멈췄습니다. ▶ 를 누르면 다시 흐릅니다.'); }
     const near = e.type !== 'place' && nearYou(e);
     if (worldNews(e) || near) msgQ.push(near && e.imp < 2 ? { ...e, imp: 2 } : e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;

@@ -73,6 +73,8 @@ body.big #panel-body{font-size:16px;line-height:1.7}body.big #panel-body small,b
 .prayer{background:rgba(255,229,138,.1);border-left:3px solid #ffe58a;padding:6px 8px;margin:6px 0}
 .cost{color:#d8c0ff}
 .warn{color:#ffb060}
+.miles li{list-style:none;margin:3px 0}.miles .bar{display:inline-block;width:90px;height:6px;background:#2a2238;border:1px solid #555;vertical-align:middle;margin:0 6px}.miles .bar span{display:block;height:100%;background:#9ae58a}
+.lifecard{border:2px solid #ffe58a;background:rgba(255,229,138,.07);padding:8px 10px;margin:6px 0}.lifecard ul{margin:4px 0 4px 16px}
 .cmds{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.cmds .btn{font-size:12px;padding:3px 6px}
 .now{color:#ffe58a;font-size:13px;margin:2px 0}
 .toast{max-width:min(92vw,520px);padding:10px 14px;background:rgba(14,18,52,.96);color:#ffe58a;border:2px solid #ffe58a;font-size:14px;line-height:1.5;transition:opacity .8s;pointer-events:none}.toast.out{opacity:0}body.panel-open #toasts{left:calc((100% - 430px) / 2)}@media (max-width:720px){#toasts,body.panel-open #toasts{left:50%;bottom:auto;top:12px;width:92vw}}
@@ -208,7 +210,7 @@ body.doc #view{cursor:default}
     <blockquote>우리는 세계를 만들지만,<br>그 세계의 역사를 쓰지는 않는다.<br><span class="dim">단지 최초의 조건을 주고, 펼쳐지는 모든 것을 지켜볼 뿐.</span></blockquote>
     <div class="t-menu"><button class="big" id="t-continue" hidden>▶ 이어서 지켜보기</button><button class="big" id="t-new">▶ 새 세계 만들기</button></div><p id="t-msg" class="t-msg" role="alert" hidden></p><p id="t-load" class="t-msg" style="color:#aab2e0">저장된 세계를 찾는 중…</p>
     <div class="t-opts">이야기꾼 <button data-tel="calm">평온</button><button data-tel="classic" class="on">고전</button><button data-tel="chaos">혼돈</button> · 씨앗 <input id="t-seed" inputmode="numeric" aria-label="세계 씨앗"></div>
-    <div class="t-opts t-world"><label>땅 크기 <select id="t-size"><option value="small">작은 땅</option><option value="normal" selected>보통 땅</option><option value="large">넓은 땅</option></select></label><label>땅 모양 <select id="t-shape"><option value="continent" selected>대륙</option><option value="islands">섬들</option><option value="desert">메마른 땅</option><option value="frozen">얼어붙은 땅</option></select></label><label><input type="checkbox" id="t-fog" checked> 탐험할수록 드러나는 땅</label><label>처음 사람 <select id="t-start"><option value="few">두 쌍</option><option value="normal" selected>세 쌍</option><option value="many">여섯 쌍</option></select></label></div>
+    <div class="t-opts t-world"><label>땅 크기 <select id="t-size"><option value="small">작은 땅</option><option value="normal" selected>보통 땅</option><option value="large">넓은 땅</option></select></label><label>땅 모양 <select id="t-shape"><option value="continent" selected>대륙</option><option value="islands">섬들</option><option value="desert">메마른 땅</option><option value="frozen">얼어붙은 땅</option></select></label><label><input type="checkbox" id="t-fog" checked> 탐험할수록 드러나는 땅</label><label>기후 <select id="t-clim"><option value="normal" selected>온화함</option><option value="cold">추운 편</option><option value="warm">따뜻한 편</option></select></label><label>먹을거리 <select id="t-rich"><option value="poor">모자람</option><option value="normal" selected>보통</option><option value="rich">넉넉함</option></select></label><label>처음 사람 <select id="t-start"><option value="few">두 쌍</option><option value="normal" selected>세 쌍</option><option value="many">여섯 쌍</option></select></label></div>
     <p class="t-foot"><a href="../../w/pandora/">← MOBYDEEEP 작업물로</a></p>
   </div>
 </div>
@@ -585,10 +587,11 @@ function create(seed, teller = 'classic', opts = {}) {
     pid: 0, vid: 0, bid: 0, eid: 0, sid: 0, people: [], vils: [], blds: [], events: [], sites: [], years: [], pop: [],
     weather: '맑음', active: {}, calm: 0, extinct: false,
     animals: [], aid: 0, rumors: [], rid: 0, myths: [], mid: 0, places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [],
-    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal', fog: opts.fog !== false }
+    climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal', fog: opts.fog !== false, clim: opts.clim || 'normal', rich: opts.rich || 'normal' }
   };
-  W.climate.until = DPY * RI(12, 25);
+  W.climate.until = DPY * RI(12, 25); if (W.opts.clim !== 'normal') W.climate.k = W.opts.clim;
   genTerrain();
+  { const rich = W.opts.rich; if (rich !== 'normal') for (let i = 0; i < W.bush.length; i++) { if (rich === 'poor' && W.bush[i] && R() < .5) W.bush[i] = 0; if (rich === 'rich' && !W.bush[i] && grassy(W.tile[i]) && R() < .03) { W.bush[i] = 1; W.berry[i] = RI(2, 4); } } }
   { const n = MAP_W * MAP_H; W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
   // the first humans gather where water, wood and open land meet
   let best = null, bs = -1;
@@ -601,7 +604,7 @@ function create(seed, teller = 'classic', opts = {}) {
     }
     if (s > bs) { bs = s; best = [x, y]; }
   }
-  const v = makeVillage(best[0], best[1], { food: 14 });
+  const v = makeVillage(best[0], best[1], { food: { rich: 30, poor: 6 }[W.opts.rich] || 14 });
   addEvent('genesis', `세계가 깨어났다. ${v.name} 근처의 들판에 최초의 사람들이 모여들었다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
   if (opts.fog !== false) { W.seen = new Array(MAP_W * MAP_H).fill(0); seenDay(); }
   const spawn = () => { for (let i = 0; i < 40; i++) { const x = v.x + RI(-3, 3), y = v.y + RI(-3, 3); if (passable(x, y)) return [x, y]; } return [v.x, v.y]; };
@@ -1949,7 +1952,7 @@ function seenDay() {
   for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
 }
 function newDay() {
-  seenDay();
+  seenDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
   tidyDay(); envDay(); heroDays(); graceDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -2341,6 +2344,7 @@ function techDay(v, m) {
   const s = seasonOf(day()), curious = adults.reduce((a, p) => a + p.traits.curious, 0) / adults.length;
   const try_ = (k, chance, cause) => {
     if (has(v, k)) return;
+    if (eraIdx(v) === 0 && yearOf(day()) < 30) chance *= 1.35;   // the first decades move a little quicker, so the stone age does not drag
     W.techYear = W.techYear || {};
     if (PRE[k] && !W.techYear[k] && W.techYear[PRE[k][0]] != null && yearOf(day()) - W.techYear[PRE[k][0]] < 10) return;
     // later ages: the whole world shares one pace, however many villages there are
@@ -2650,6 +2654,7 @@ function placeNear(x, y, r = 4) { let b = null, bd = r + 1; for (const pl of W.p
 
 // ---------- place names ----------
 const PLACE_T = {
+  far: ['{n}이 본 해안', '먼 바다 끝의 {t}', '{n}의 새 땅'],
   blood: ['피의 {t}', '울음의 {t}', '붉은 {t}', '칼바람 {t}'], love: ['연인의 {t}', '{a}와 {b}의 {t}', '약속의 {t}'],
   wolf: ['늑대 {t}', '{n}의 {t}'], grave: ['{n}의 무덤'], tree: ['{n}의 나무'], find: ['{n}의 {t}', '첫 발자국 {t}'],
   drown: ['{n}이 잠든 {t}'], star: ['별이 떨어진 자리'], quake: ['갈라진 {t}'], prophecy: ['예언의 {t}'], battle: ['싸움터 {t}', '{n} 싸움터']
@@ -3625,8 +3630,116 @@ const ACH = [
   ['untouched', '손대지 않은 세계', '기적 없이 100년', () => yearOf(day()) >= 100 && !W.divine],
   ['century', '백 년의 역사', '세계력 100년', () => yearOf(day()) >= 100],
   ['fall', '무너진 하늘', '문명이 한 번 무너짐', () => (W.cycle || 0) >= 1],
+  ['train1', '첫 손님', '기차가 처음 사람을 태움', () => W.rails.some(r => (r.pax || 0) > 0)],
+  ['boat', '뱃길', '두 항구 사이에 뱃길이 열림', () => (W.boats || []).length > 0],
+  ['vote4', '표로 뽑다', '선거가 네 번 치러짐', () => W.events.filter(e => e.type === 'vote').length >= 8 || (W.arch || []).filter(e => e.type === 'vote').length >= 8],
+  ['realm', '나라를 세우다', '여러 마을이 하나의 나라로 묶임', () => (W.realmSeen || []).length > 0],
+  ['prayer', '응답하는 하늘', '기도에 세 번 답함', () => (W.answered || 0) >= 3],
+  ['club', '같은 취미', '동호회가 생김', () => W.vils.some(v => (v.clubs || []).length)],
+  ['saga', '큰 이야기', '세계를 흔든 긴 이야기가 끝남', () => (W.sagaDone || []).length > 0],
   ['rise', '다시 일어선 세계', '무너진 뒤 다시 중세에 이름', () => (W.cycle || 0) >= 1 && W.vils.some(v => v.alive && eraIdx(v) >= 2 && v.lost)],
 ];
+// ---------- milestones: the great crossroads a world may reach, shown with how close it is ----------
+const MILES = [
+  ['fire', '불을 다루다', () => W.vils.some(v => v.alive && has(v, 'fire')) ? 1 : 0],
+  ['farm', '첫 밭', () => W.vils.some(v => v.alive && has(v, 'farming')) ? 1 : 0],
+  ['town10', '열 개의 마을', () => Math.min(1, W.vils.filter(v => v.alive).length / 10)],
+  ['writing', '글자를 남기다', () => W.vils.some(v => v.alive && has(v, 'writing')) ? 1 : 0],
+  ['city', '첫 도시', () => W.vils.some(v => v.alive && v.city) ? 1 : Math.min(.95, Math.max(0, ...W.vils.filter(v => v.alive).map(v => members(v).length)) / 120)],
+  ['realm', '첫 나라', () => (W.realmSeen || []).length ? 1 : 0],
+  ['sea', '바다를 건너다', () => (W.boats || []).length ? 1 : 0],
+  ['rail', '첫 기차', () => W.rails.some(r => r.done) ? 1 : 0],
+  ['vote', '첫 선거', () => W.vils.some(v => v.alive && v.gov === 'elect') ? 1 : 0],
+  ['pop1000', '천 명의 세계', () => Math.min(1, alive().length / 1000)],
+  ['peace10', '평화의 10년', () => { const last = Math.max(0, ...(W.wars || []).map(w => w.d || 0)); return (W.wars || []).length ? Math.min(1, (day() - last) / (DPY * 10)) : Math.min(1, day() / (DPY * 10)); }],
+  ['space', '하늘 너머로', () => (W.saga && W.saga.k === 'space' && W.saga.stage >= 3) || (W.miles || {}).space ? 1 : 0],
+];
+function milesDay() {
+  if (!W.miles) { W.miles = {}; for (const [k, , prog] of MILES) { let p = 0; try { p = prog(); } catch { } if (p >= 1) W.miles[k] = -1; } return; }   // an older world: what is already true is simply known
+  for (const [k, name, prog] of MILES) {
+    if (W.miles[k] != null) continue;
+    let p = 0; try { p = prog(); } catch { }
+    if (p >= 1) { W.miles[k] = day(); W.grace = Math.min(GRACE_MAX, graceOf() + 20); addEvent('mile', `세계가 새 갈림길을 넘었다 — 「${name}」. 하늘에 믿음이 차올랐다.`, { imp: 3 }); }
+  }
+}
+function milesView() { return MILES.map(([k, name, prog]) => { let p = 0; try { p = prog(); } catch { } return { k, name, done: (W.miles || {})[k], p: Math.max(0, Math.min(1, p)) }; }); }
+
+// ---------- sagas: once in a long while a story bigger than a town, told over years ----------
+const SAGAS = {
+  expedition: { era: 2, name: '먼 바다의 탐험' }, greatwar: { era: 3, name: '큰 전쟁' }, pandemic: { era: 1, name: '역병의 해들' },
+  renaissance: { era: 2, name: '꽃피는 예술' }, space: { era: 5, name: '하늘 너머로' },
+};
+function sagaDay() {
+  const d = day(), sg = W.saga;
+  if (sg) { if (d >= sg.next) sagaStep(sg); return; }
+  if (d - (W.sagaLast || 0) < DPY * 22 || R() > .02) return;
+  const top = Math.max(0, ...W.vils.filter(v => v.alive).map(eraIdx)), done = W.sagaDone || [];
+  const opts = Object.keys(SAGAS).filter(k => top >= SAGAS[k].era && !(done.includes(k) && k !== 'pandemic'));
+  if (!opts.length) return;
+  const k = pick(opts); W.saga = { k, stage: 0, next: d, d0: d, data: {} }; sagaStep(W.saga);
+}
+function sagaEnd(sg, text, v) { addEvent('saga', text, { imp: 3, v: v ? v.id : undefined, x: v ? v.x : undefined, y: v ? v.y : undefined }); W.sagaDone = [...(W.sagaDone || []), sg.k]; W.sagaLast = day(); W.saga = null; }
+function sagaStep(sg) {
+  const d = day(), vs = W.vils.filter(v => v.alive), big = vs.slice().sort((a, b) => members(b).length - members(a).length);
+  const say = (t, v, who) => addEvent('saga', t, { imp: 3, who: who || [], v: v ? v.id : undefined, x: v ? v.x : undefined, y: v ? v.y : undefined });
+  if (sg.k === 'expedition') {
+    if (sg.stage === 0) {
+      const v = big.find(x => eraIdx(x) >= 2) || big[0], p = members(v).filter(q => ageOf(q) >= 20 && ageOf(q) < 50).sort((a, b) => (b.traits.curious + b.traits.brave) - (a.traits.curious + a.traits.brave))[0]; if (!p) { W.saga = null; return; }
+      sg.data = { v: v.id, p: p.id }; p.away = true; say(`${v.name}의 ${이가(p.name)} 배 세 척을 이끌고 아무도 가 본 적 없는 바다 끝으로 떠났다.`, v, [p.id]); life(p, '먼 바다로 탐험을 떠남');
+      sg.stage = 1; sg.next = d + DPY * RI(1, 2);
+    } else if (sg.stage === 1) {
+      const v = W.vils.find(x => x.id === sg.data.v), p = byId(sg.data.p);
+      // somewhere far comes into view
+      const far = randomLand(t => grassy(t), 30); if (far && W.seen) reveal(far[0], far[1], 14);
+      if (far) namePlace(far[0], far[1], 'far', { n: p ? p.name : '' }, null);
+      if (p && p.alive && R() < .8) { p.away = false; giveNick(p, '바다를 건넌 자'); for (const o of vs) o.base[v.id] = (o.base[v.id] || 0) + 3; v && (v.stock.food += 30);
+        sagaEnd(sg, `${이가(p.name)} 돌아왔다. 낯선 해안과 처음 보는 열매, 그리고 지도에 없던 땅의 이야기를 가지고. 세상이 조금 넓어졌다.`, v); }
+      else { if (p && p.alive) die(p, '실종'); sagaEnd(sg, `${p ? p.name + '의 ' : ''}배는 끝내 돌아오지 않았다. 사람들은 해마다 바닷가에 등불을 띄웠다.`, v); }
+    }
+  } else if (sg.k === 'greatwar') {
+    if (sg.stage === 0) {
+      const cand = big.filter(v => members(v).length >= 20).slice(0, 6); if (cand.length < 4) { W.saga = null; W.sagaLast = d; return; }
+      const A = cand.filter((_, i) => i % 2 === 0), B = cand.filter((_, i) => i % 2 === 1);
+      for (const a of A) for (const b of B) { a.base[b.id] = (a.base[b.id] || 0) - 60; b.base[a.id] = (b.base[a.id] || 0) - 60; }
+      sg.data = { A: A.map(v => v.id), B: B.map(v => v.id) };
+      say(`세상이 두 편으로 갈라졌다. ${A.map(v => v.name).join('·')} 쪽과 ${B.map(v => v.name).join('·')} 쪽. 국경마다 군대가 모였다.`, A[0]);
+      for (const v of [...A, ...B]) { const pol = policyOf(v); pol.focus = 'war'; }
+      sg.stage = 1; sg.next = d + DPY;
+    } else if (sg.stage === 1) {
+      const A = sg.data.A.map(id => W.vils.find(v => v.id === id)).filter(v => v && v.alive), B = sg.data.B.map(id => W.vils.find(v => v.id === id)).filter(v => v && v.alive);
+      for (const a of A) { const b = pick(B); if (b && !warOf(a, b)) { W.wars.push({ a: a.id, b: b.id, d, battles: 0, over: false, why: '큰 전쟁' }); } }
+      say('큰 전쟁이 시작되었다. 젊은이들이 징집되어 떠났고, 마을마다 빈자리가 늘었다.', A[0]);
+      for (const v of [...A, ...B]) for (const p of members(v).filter(q => ageOf(q) >= 18 && ageOf(q) < 35 && q.sex === 'm').slice(0, 4)) { p.job = 'soldier'; p.jobLock = d + DPY * 3; life(p, '큰 전쟁에 징집됨'); }
+      sg.stage = 2; sg.next = d + DPY * RI(3, 6);
+    } else {
+      for (const w of W.wars) if (!w.over && w.why === '큰 전쟁') w.over = true;
+      const v = big[0]; if (v) { const sp = freeSpot(v, 2, townR(v) + 2); if (sp) { placeBuilding('statue', sp[0], sp[1], v); } }
+      for (const p of alive()) if (p.job === 'soldier' && p.jobLock > d) p.jobLock = 0;
+      sagaEnd(sg, '큰 전쟁이 끝났다. 양쪽 대표가 한자리에 앉아 다시는 이러지 말자고 서약했다. 광장에 이름 없는 병사들을 위한 비석이 섰다.', v);
+      W.truces = (W.truces || []).filter(t => t.until > d); for (const a of sg.data.A) for (const b of sg.data.B) W.truces.push({ a, b, until: d + DPY * 25 });
+    }
+  } else if (sg.k === 'pandemic') {
+    if (sg.stage === 0) {
+      const v = big[0]; let n = 0; for (const p of members(v)) if (R() < .3) { p.sick = RI(60, 120); n++; }
+      W.active.plague = W.active.plague || { id: W.eid + 1, until: d + DPY * 2 };
+      say(`${v.name}에서 처음 보는 열병이 돌기 시작했다. 사람들은 서로의 얼굴을 피했다.`, v); sg.stage = 1; sg.next = d + DPY;
+    } else if (sg.stage === 1) {
+      for (const v of vs) for (const p of members(v)) if (R() < .12) p.sick = Math.max(p.sick, RI(40, 90));
+      say('열병이 길을 따라 이웃 마을로 번졌다. 장터가 닫히고 잔치가 미뤄졌다.', big[0]); sg.stage = 2; sg.next = d + DPY * 2;
+    } else { W.active.plague = null; for (const v of vs) if (has(v, 'medicine') && instsOf(v, 'clinic').length) for (const p of members(v)) p.traits.faithful = Math.max(0, p.traits.faithful - .03); sagaEnd(sg, '역병이 물러갔다. 살아남은 사람들은 손을 씻는 버릇과 몇 개의 새 무덤을 얻었다.', big[0]); }
+  } else if (sg.k === 'renaissance') {
+    if (sg.stage === 0) {
+      const v = big.find(x => eraIdx(x) >= 2) || big[0]; sg.data = { v: v.id }; v.arts = d + DPY * 10;
+      for (const p of members(v)) if (!p.hobby && ageOf(p) >= 12 && R() < .3) { p.hobby = R() < .5 ? 'paint' : 'music'; }
+      say(`${v.name}에 화가와 음악가, 글 쓰는 이들이 몰려들었다. 거리마다 그림이 걸리고 밤마다 노래가 들렸다.`, v); sg.stage = 1; sg.next = d + DPY * 5;
+    } else { const v = W.vils.find(x => x.id === sg.data.v); if (v && v.alive) { const k = nextTechOf(v); if (k) v.tech.push(k); } sagaEnd(sg, `${v ? v.name + '의 ' : ''}꽃피던 시절이 저물었다. 남은 그림과 노래는 오래도록 사람들 입에 오르내렸다.`, v); }
+  } else if (sg.k === 'space') {
+    const v = big.find(x => eraIdx(x) >= 5) || big[0];
+    if (sg.stage === 0) { sg.data = { v: v.id }; say(`${v.name} 바깥 들판에 거대한 발사대가 세워지기 시작했다.`, v); sg.stage = 1; sg.next = d + DPY * 2; }
+    else if (sg.stage === 1) { say(`${v.name}에서 첫 로켓이 불꽃을 뿜으며 솟아올랐다. 온 세상 사람들이 하늘을 올려다보았다.`, v); sg.stage = 2; sg.next = d + DPY; }
+    else if (sg.stage === 2) { const p = members(v).filter(q => ageOf(q) >= 25 && ageOf(q) < 45).sort((a, b) => b.traits.brave - a.traits.brave)[0]; if (p) { giveNick(p, '하늘을 다녀온 자'); life(p, '처음으로 하늘 너머에 다녀옴'); } sg.stage = 3; W.miles = W.miles || {}; sagaEnd(sg, `${p ? p.name + '이(가) ' : ''}처음으로 하늘 너머에 다녀왔다. 둥근 세계를 내려다본 이야기에 사람들은 밤새 잠들지 못했다.`.replace('이(가)', p ? josa(p.name, '이', '가') : ''), v); }
+  }
+}
 function achDay() {
   W.ach = W.ach || {};
   W.smogMax = Math.max(W.smogMax || 0, W.smog || 0);
@@ -4479,7 +4592,7 @@ function omens() {
 }
 function climateDay() {
   const c = W.climate; if (day() < c.until) return;
-  const r = R(), k = r < .3 ? 'cold' : r < .6 ? 'warm' : 'normal';
+  const r = R(), lean = (W.opts || {}).clim, k = lean && lean !== 'normal' && r < .45 ? lean : r < .3 ? 'cold' : r < .6 ? 'warm' : 'normal';
   if (k === c.k) { c.until = day() + DPY * RI(8, 15); return; }
   c.k = k; c.until = day() + DPY * RI(15, 35); c.since = day();
   addEvent('climate', { cold: '기나긴 추위가 시작되었다. 겨울은 길어지고 여름은 짧아질 것이다.', warm: '따뜻한 기후가 찾아왔다. 봄이 일찍 오고 열매가 잘 여문다.', normal: '추위도 더위도 물러가고, 계절이 제자리를 찾았다.' }[k], { imp: 3 });
@@ -4627,7 +4740,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
@@ -6207,6 +6320,7 @@ function feed() {
     if (e.imp >= 3 && MOMENTS.has(e.type) && aiAutoQ.length < 4) aiAutoQ.push(e.id);
     const L = P.W.line, mine = L && !L.over && (e.who || []).includes(L.id);
     if (e.type === 'line' && L) { if (!L.over) { sel = L.id; cam.follow = true; } lineChip(); }
+    if (store.get('pandora.autopause') === '1' && speed > 0 && (['mile', 'saga', 'revolt', 'realm', 'prayer'].includes(e.type) || (e.imp >= 3 && ['war', 'fall', 'collapse', 'coup'].includes(e.type)))) { setSpeed(0); toast('큰 일이 생겨 잠시 멈췄습니다. ▶ 를 누르면 다시 흐릅니다.'); }
     const near = e.type !== 'place' && nearYou(e);
     if (worldNews(e) || near) msgQ.push(near && e.imp < 2 ? { ...e, imp: 2 } : e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
@@ -6416,6 +6530,11 @@ function renderPanel(first) {
         <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${((W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd) || P.graceOf() < P.GRACE_COST.bless ? 'disabled' : ''}>축복하기 ✦${P.GRACE_COST.bless}</button><button class="btn" data-miracle="smite" data-on="1" ${((W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd) || P.graceOf() < P.GRACE_COST.smite ? 'disabled' : ''}>벼락 내리기 ✦${P.GRACE_COST.smite}</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
         ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.orderJobs(p)].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
     } else {
+      { // one life on a card: the years, the trade, what they did, who they left
+        const born = P.yearOf(p.born != null ? p.born : p.died - Math.floor(P.ageOf(p) * P.DPY)), keys = (p.life || []).filter(l => /됨|세움|발견|급제|뽑힘|이룸|차렸|완성|구함|다녀옴|건넘|이끌|영웅|기사|별명|주인|마침/.test(l.text)).slice(-5);
+        const desc = (q, n = 0) => q.kids.map(P.byId).filter(Boolean).reduce((s, c) => s + 1 + (n < 2 ? desc(c, n + 1) : 0), 0);
+        html += `<div class="lifecard"><b>${esc(p.name)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}</b><br><span class="dim">${born}년 ~ ${P.yearOf(p.died)}년 · ${Math.floor(P.ageOf(p))}세 · ${esc(P.jobName(p) || '')} · ${esc(p.cause || '')}</span>
+          ${keys.length ? `<ul>${keys.map(l => `<li>${esc(l.text)}</li>`).join('')}</ul>` : ''}<span class="dim">남긴 자손 ${desc(p)}명${p.hobby && P.HOBBIES[p.hobby] ? ` · 즐긴 것: ${P.HOBBIES[p.hobby].name}` : ''}</span></div>`; }
       if (P.reviveWho(p.id) === p) html += `<p><button class="btn" data-miracle="revive">이 사람을 되살린다</button></p>`;
       html += `<dl><dt>떠난 날</dt><dd>${P.dateStr(p.died)} · ${esc(p.cause)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}</dl>`;
       html += `<h4>한 사람의 생애</h4><p class="story">${esc(W.ai && W.ai['life' + p.id] || p.story || P.lifeStory(p))}</p>${aiButton('life', p.id, W.ai && W.ai['life' + p.id] ? 'AI로 다시 쓰기' : 'AI로 생애 이야기 쓰기')}`;
@@ -6601,6 +6720,9 @@ function renderPanel(first) {
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
     } else {
+    { const ms = P.milesView(), sg = W.saga;
+      html += `<h4>세계의 갈림길 <small>${ms.filter(m => m.done != null).length}/${ms.length}</small></h4><p class="dim">세계가 넘을 큰 고비들. 넘을 때마다 믿음 ✦20이 차오릅니다.</p><ul class="miles">${ms.map(m => `<li>${m.done != null ? '✔' : '○'} <b>${m.name}</b>${m.done != null ? ` <span class="dim">${m.done >= 0 ? P.yearOf(m.done) + '년' : '이미 이룸'}</span>` : `<span class="bar"><span style="width:${Math.round(m.p * 100)}%"></span></span><span class="dim">${Math.round(m.p * 100)}%</span>`}</li>`).join('')}</ul>`;
+      if (sg) html += `<p>📜 지금 펼쳐지는 큰 이야기: <b>${esc(P.SAGAS[sg.k].name)}</b></p>`; }
     const ach = W.ach || {}, done = P.ACH.filter(a => ach[a[0]] != null).length;
     html += `<h4>도전 과제 <small>${done}/${P.ACH.length}</small></h4><ul class="ach">${P.ACH.map(([k, name, desc]) => `<li class="${ach[k] != null ? 'done' : ''}"><b>${ach[k] != null ? '★' : '☆'} ${name}</b> <span class="dim">${desc}${ach[k] != null ? ` · ${ach[k]}년에 이룸` : ''}</span></li>`).join('')}</ul>`;
     const best = goalsEver(); if (best.size) html += `<p class="dim">모든 세계를 통틀어 이룬 것: ${best.size}/${P.ACH.length}</p>`;
@@ -6665,7 +6787,7 @@ function renderPanel(first) {
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
       <h4>소리 크기</h4><div class="vols">${[['amb', '주변 소리 (비·바람·바다·도시)'], ['fx', '작은 소리 (발소리·망치·종)'], ['mel', '아침 가락과 미래의 화음']].map(([k, n]) => `<label>${n}<input type="range" min="0" max="1" step="0.05" value="${vols()[k]}" data-vol="${k}"></label>`).join('')}</div>
-      <h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
+      <h4>흐름</h4><p><button class="btn" id="autopause-toggle">${store.get('pandora.autopause') === '1' ? '✔ ' : ''}큰 일이 생기면 멈추기</button> <span class="dim">갈림길·큰 이야기·봉기·기도·전쟁</span></p><h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   if (FOLD[panel]) html = foldSections(html, panel);
@@ -6948,7 +7070,7 @@ function afterLoad() {
   const last = P.allEvents().filter(e => worldNews(e)).slice(-1)[0]; if (last) { msgQ.push(last); }   // on opening, the latest thing the whole world heard
   hud();
 }
-function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
+function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), clim: g('t-clim', 'normal'), rich: g('t-rich', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
 function newWorld(seed, teller, opts) {
   P.create(seed, teller || 'classic', opts || worldOpts()); afterLoad();
   const v = P.W.vils[0]; centerOn(v.x, v.y);
@@ -7483,7 +7605,7 @@ function tap(sx, sy) {
 }
 let tapInfo = null;
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-cmd],[data-vcmd],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
+  const a = e.target.closest('[data-gobranch],[data-open],#mini-tog,[data-talk],[data-album],[data-htab],[data-pf],#big-toggle,#autopause-toggle,[data-line],#line-btn,[data-bak],[data-wtab],[data-faith],[data-clan],#ai-auto,[data-goto-vil],[data-miracle],[data-cmd],[data-vcmd],[data-spot],[data-allvil],[data-person],[data-vil],[data-ev],[data-follow],[data-goto],[data-chron],[data-teller],[data-branch],[data-delslot],[data-tree],[data-place],[data-ai],#save-slot,#export-world,#replay-btn,[data-wmap],#card-btn,#gif-btn,#book-btn,#link-btn,#new-world,#panel-close,#msg-win,#doc-btn,#snd-btn,#doc-toggle,#snd-toggle,#ai-save,[data-p],[data-s]');
   if (!a) return;
   if (a.matches('a')) e.preventDefault();
   if (a.dataset.tree) { openPanel('tree', +a.dataset.tree); return; }
@@ -7509,6 +7631,7 @@ document.addEventListener('click', (e) => {
   else if (a.dataset.line) { if (a.dataset.line === 'off') { P.setLine(-1); toast('대를 이어 보기를 그만두었습니다.'); } else { P.setLine(+a.dataset.line); sel = +a.dataset.line; cam.follow = true; cam.z = Math.max(cam.z, 3); toast('이 사람을 따라갑니다. 세상을 떠나면 자식에게, 없으면 손주·짝·형제·같은 가문에게 이야기가 이어집니다.'); } renderPanel(false); lineChip(); }
   else if (a.id === 'line-btn') { const L = P.W.line; if (L && L.over) openPanel('lines'); else if (L && !L.over) { sel = L.id; cam.follow = true; cam.z = Math.max(cam.z, 3); openPanel('person', L.id); } }
   else if (a.dataset.pf) { peopleF = peopleF === a.dataset.pf ? null : a.dataset.pf; renderPanel(true); }
+  else if (a.id === 'autopause-toggle') { store.set('pandora.autopause', store.get('pandora.autopause') === '1' ? '0' : '1'); renderPanel(false); }
   else if (a.id === 'big-toggle') { const on = !document.body.classList.contains('big'); document.body.classList.toggle('big', on); store.set('pandora.big', on ? '1' : '0'); renderPanel(false); }
   else if (a.dataset.follow) { const fp = P.byId(+a.dataset.follow); if (fp && !(cam.follow && sel === fp.id)) { centerOn(fp.x, fp.y); cam.z = Math.max(cam.z, 3); clampCam(); } const id = +a.dataset.follow; cam.follow = !(cam.follow && sel === id); sel = id; if (cam.follow) { cam.z = Math.max(cam.z, 3); } renderPanel(false); if (innerWidth < 720 && cam.follow) closePanel(); }
   else if (a.dataset.goto) { if (doc.on) setDoc(false); const p = P.byId(+a.dataset.goto); if (p) { sel = p.id; centerOn(p.x, p.y); cam.z = Math.max(cam.z, 3); clampCam(); if (innerWidth < 720) closePanel(); } }

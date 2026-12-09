@@ -171,6 +171,11 @@ function renderPanel(first) {
         <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${((W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd) || P.graceOf() < P.GRACE_COST.bless ? 'disabled' : ''}>축복하기 ✦${P.GRACE_COST.bless}</button><button class="btn" data-miracle="smite" data-on="1" ${((W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd) || P.graceOf() < P.GRACE_COST.smite ? 'disabled' : ''}>벼락 내리기 ✦${P.GRACE_COST.smite}</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
         ${P.ageOf(p) >= 14 ? `<label class="dim">직업 바꾸기 <select data-cmdjob>${['', ...P.orderJobs(p)].map(j => `<option value="${j}">${j ? esc(P.jobName({ job: j, vil: p.vil })) : '고르기'}</option>`).join('')}</select></label>` : ''}</div>`;
     } else {
+      { // one life on a card: the years, the trade, what they did, who they left
+        const born = P.yearOf(p.born != null ? p.born : p.died - Math.floor(P.ageOf(p) * P.DPY)), keys = (p.life || []).filter(l => /됨|세움|발견|급제|뽑힘|이룸|차렸|완성|구함|다녀옴|건넘|이끌|영웅|기사|별명|주인|마침/.test(l.text)).slice(-5);
+        const desc = (q, n = 0) => q.kids.map(P.byId).filter(Boolean).reduce((s, c) => s + 1 + (n < 2 ? desc(c, n + 1) : 0), 0);
+        html += `<div class="lifecard"><b>${esc(p.name)}${p.nick ? ` <span class="dim">'${esc(p.nick)}'</span>` : ''}</b><br><span class="dim">${born}년 ~ ${P.yearOf(p.died)}년 · ${Math.floor(P.ageOf(p))}세 · ${esc(P.jobName(p) || '')} · ${esc(p.cause || '')}</span>
+          ${keys.length ? `<ul>${keys.map(l => `<li>${esc(l.text)}</li>`).join('')}</ul>` : ''}<span class="dim">남긴 자손 ${desc(p)}명${p.hobby && P.HOBBIES[p.hobby] ? ` · 즐긴 것: ${P.HOBBIES[p.hobby].name}` : ''}</span></div>`; }
       if (P.reviveWho(p.id) === p) html += `<p><button class="btn" data-miracle="revive">이 사람을 되살린다</button></p>`;
       html += `<dl><dt>떠난 날</dt><dd>${P.dateStr(p.died)} · ${esc(p.cause)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}</dl>`;
       html += `<h4>한 사람의 생애</h4><p class="story">${esc(W.ai && W.ai['life' + p.id] || p.story || P.lifeStory(p))}</p>${aiButton('life', p.id, W.ai && W.ai['life' + p.id] ? 'AI로 다시 쓰기' : 'AI로 생애 이야기 쓰기')}`;
@@ -356,6 +361,9 @@ function renderPanel(first) {
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
     } else {
+    { const ms = P.milesView(), sg = W.saga;
+      html += `<h4>세계의 갈림길 <small>${ms.filter(m => m.done != null).length}/${ms.length}</small></h4><p class="dim">세계가 넘을 큰 고비들. 넘을 때마다 믿음 ✦20이 차오릅니다.</p><ul class="miles">${ms.map(m => `<li>${m.done != null ? '✔' : '○'} <b>${m.name}</b>${m.done != null ? ` <span class="dim">${m.done >= 0 ? P.yearOf(m.done) + '년' : '이미 이룸'}</span>` : `<span class="bar"><span style="width:${Math.round(m.p * 100)}%"></span></span><span class="dim">${Math.round(m.p * 100)}%</span>`}</li>`).join('')}</ul>`;
+      if (sg) html += `<p>📜 지금 펼쳐지는 큰 이야기: <b>${esc(P.SAGAS[sg.k].name)}</b></p>`; }
     const ach = W.ach || {}, done = P.ACH.filter(a => ach[a[0]] != null).length;
     html += `<h4>도전 과제 <small>${done}/${P.ACH.length}</small></h4><ul class="ach">${P.ACH.map(([k, name, desc]) => `<li class="${ach[k] != null ? 'done' : ''}"><b>${ach[k] != null ? '★' : '☆'} ${name}</b> <span class="dim">${desc}${ach[k] != null ? ` · ${ach[k]}년에 이룸` : ''}</span></li>`).join('')}</ul>`;
     const best = goalsEver(); if (best.size) html += `<p class="dim">모든 세계를 통틀어 이룬 것: ${best.size}/${P.ACH.length}</p>`;
@@ -420,7 +428,7 @@ function renderPanel(first) {
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
       <h4>소리 크기</h4><div class="vols">${[['amb', '주변 소리 (비·바람·바다·도시)'], ['fx', '작은 소리 (발소리·망치·종)'], ['mel', '아침 가락과 미래의 화음']].map(([k, n]) => `<label>${n}<input type="range" min="0" max="1" step="0.05" value="${vols()[k]}" data-vol="${k}"></label>`).join('')}</div>
-      <h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
+      <h4>흐름</h4><p><button class="btn" id="autopause-toggle">${store.get('pandora.autopause') === '1' ? '✔ ' : ''}큰 일이 생기면 멈추기</button> <span class="dim">갈림길·큰 이야기·봉기·기도·전쟁</span></p><h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드</li></ul>
       <p class="dim">현재 씨앗: ${W.seed}</p><p><a href="../../w/pandora/">← MOBYDEEEP 작업물로 돌아가기</a></p>`;
   }
   if (FOLD[panel]) html = foldSections(html, panel);

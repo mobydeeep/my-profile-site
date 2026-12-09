@@ -60,7 +60,7 @@ function afterLoad() {
   const last = P.allEvents().filter(e => worldNews(e)).slice(-1)[0]; if (last) { msgQ.push(last); }   // on opening, the latest thing the whole world heard
   hud();
 }
-function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
+function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), clim: g('t-clim', 'normal'), rich: g('t-rich', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
 function newWorld(seed, teller, opts) {
   P.create(seed, teller || 'classic', opts || worldOpts()); afterLoad();
   const v = P.W.vils[0]; centerOn(v.x, v.y);
