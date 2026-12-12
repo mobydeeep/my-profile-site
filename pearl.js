@@ -33,27 +33,35 @@
         padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     }
     .pearl-drop i {
-        position: absolute; left: 50%; top: 50%; width: 9px; height: 11px; transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, 0px));
-        border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-        background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(141,188,240,.85) 45%, rgba(47,111,196,.55) 100%);
-        box-shadow: 0 1px 2px rgba(11,29,58,.25); opacity: .55; transition: opacity .6s, width .8s, height .8s, border-radius .8s, box-shadow .8s, background .8s;
+        position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+        transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(45deg);
+        border-radius: 0 50% 50% 50%;                                   /* a teardrop, point up — flat like the tail mark */
+        background: linear-gradient(135deg, #8dbcf0 0%, #4f8fdc 45%, #1f4f94 80%, #0b1d3a 100%);
+        opacity: .6; transition: opacity .6s, border-radius .8s var(--ease), background .8s, box-shadow .8s, width .8s, height .8s, margin .8s;
+    }
+    .pearl-drop i::after {
+        content: ""; position: absolute; left: 22%; top: 30%; width: 26%; height: 26%; border-radius: 50%; background: rgba(255,255,255,.75);
+        transition: opacity .6s;
     }
     .pearl-drop:hover i, .pearl-spot.on .pearl-drop i { opacity: 1; }
     .pearl-ring {
-        position: absolute; left: clamp(54px, 7vw, 80px); top: -26px; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+        position: absolute; left: clamp(54px, 7vw, 80px); top: -26px; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
         pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .6s, transform .6s var(--ease);
-        background: conic-gradient(rgba(47,111,196,.9) calc(var(--p, 0) * 360deg), transparent 0);
-        -webkit-mask: radial-gradient(circle, transparent 20px, #000 21px); mask: radial-gradient(circle, transparent 20px, #000 21px);
+        background: conic-gradient(from -90deg, #8dbcf0, #2f6fc4 calc(var(--p, 0) * 360deg), transparent 0);
+        -webkit-mask: radial-gradient(circle, transparent 20px, #000 20.5px); mask: radial-gradient(circle, transparent 20px, #000 20.5px);
     }
-    .pearl-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(47,111,196,.35); }
-    .pearl-ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 1px dashed rgba(47,111,196,.45); }
+    .pearl-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(47,111,196,.22); }
+    .pearl-ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(47,111,196,.3); }
+    .is-night .pearl-ring::before { box-shadow: inset 0 0 0 1px rgba(220,236,255,.25); }
+    .is-night .pearl-ring::after { box-shadow: inset 0 0 0 1px rgba(220,236,255,.35); }
     .pearl-spot.on .pearl-ring { opacity: 1; transform: none; }
     .pearl-spot.hard .pearl-drop i {
-        width: 13px; height: 13px; border-radius: 50%; opacity: 1;
+        width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; opacity: 1;
         background: radial-gradient(circle at 34% 30%, #fff 0 22%, #f4f0ff 40%, #d9e4f7 70%, #b8c9e6 100%);
         box-shadow: 0 0 14px 4px rgba(220,236,255,.95), 0 0 34px 10px rgba(141,188,240,.55);
     }
-    .is-night .pearl-drop i { opacity: .8; }
+    .pearl-spot.hard .pearl-drop i::after { opacity: 0; }
+    .is-night .pearl-drop i { opacity: .85; filter: drop-shadow(0 0 1px rgba(220,236,255,.9)) drop-shadow(0 0 8px rgba(141,188,240,.6)); }
 
     dialog.pearl {
         position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
@@ -202,9 +210,9 @@
         { ko: '역류', en: 'UNDERTOW', map: [
             '#########', '#S......#', '#vvvv...#', '#vvvv.J.#', '#vvvv...#', '#.......#', '#...^^^^#',
             '#.J.^^^^#', '#...^^^^#', '#.......#', '#>>>>>..#', '#....O.G#', '#########'] },
-        { ko: '한밤의 회랑', en: 'MIDNIGHT HALL', dark: true, map: [
-            '#########', '#S......#', '#######.#', '#..J....#', '#.#######', '#....J..#', '#######.#',
-            '#.J.....#', '#.#######', '#.....J.#', '#######.#', '#G......#', '#########'] },
+        { ko: '한밤의 회랑', en: 'MIDNIGHT HALL', dark: true, jsp: 1.6, map: [      // wait in the upper lane, slip past when the jellyfish turns
+            '#########', '#S......#', '#######.#', '#.......#', '#...J...#', '#.#######', '#.......#',
+            '#..J....#', '#######.#', '#.......#', '#.....J.#', '#G#######', '#########'] },
         { ko: '심연의 조개', en: 'ABYSSAL SHELL', dark: true, map: [
             '#########', '#S..>>>.#', '#...>>>.#', '#.O.....#', '#.......#', '#..J..O.#', '#.......#',
             '#<<<<...#', '#<<<<.J.#', '#.......#', '#.O...O.#', '#...G...#', '#########'] }
@@ -229,6 +237,11 @@
             }
         }));
         out.curMap = {}; out.cur.forEach(k => { out.curMap[k.r * out.cols + k.c] = k.d; });
+        if (L.jsp) out.jelly.forEach(j => { j.sp *= L.jsp; });
+        // open water cells — the terrain field is carved around them
+        out.open = [];
+        g.forEach((row, r) => row.forEach((ch, c) => { if (ch !== '#') out.open.push({ x: c + .5, y: r + .5 }); }));
+        out.seed = L.map.join('').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
         return out;
     }
 
@@ -272,7 +285,7 @@
         const hudLv = $('.pg-lv b', dlg), hudEn = $('.pg-lv span', dlg), hudTime = $('.pg-time', dlg), toast = $('.pg-toast', dlg);
         let W = 0, H = 0, dpr = 1, cell = 20, offX = 0, offY = 0;
         let lvl = 0, L = null, state = 'start', t = 0, total = 0, falls = 0, neutral = { x: 0, y: 0 };
-        const P = { x: 0, y: 0, vx: 0, vy: 0, r: 0.3, trail: [], flash: 0, win: 0 };
+        const P = { x: 0, y: 0, vx: 0, vy: 0, r: 0.24, trail: [], flash: 0, win: 0 };
         const motes = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random(), s: .01 + Math.random() * .03, r: .5 + Math.random() * 1.6, p: Math.random() * 6.3 }));
         let joy = null, keys = {}, lastTap = 0, raf = 0, last = 0;
 
@@ -284,10 +297,136 @@
             cell = Math.floor(Math.min((W - 24) / cols, (H - top - bottom) / rows));
             offX = (W - cell * cols) / 2; offY = top + (H - top - bottom - cell * rows) / 2;
         }
-        fit(); addEventListener('resize', fit);
+        fit(); addEventListener('resize', () => { fit(); bakeRock(); });
+
+        // ---- terrain ----
+        // A smooth field over the whole screen (in cell units): negative = open water, positive = rock.
+        // It is the open cells as rounded boxes melted together (smooth-min), then roughened with noise,
+        // so the caves look carved by the sea. The same field is used to paint the rock and to bounce the pearl.
+        let F = null, rockLayer = null, weed = [];
+        function hash(i, j) {
+            let h = (i * 374761393 + j * 668265263 + L.seed * 1442695041) | 0;
+            h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+        }
+        function vnoise(x, y) {
+            const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+            const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+            return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+        }
+        // exact squared distance transform (Felzenszwalb) on a grid, used to turn the cell map into smooth caves
+        function edt(src, nx, ny) {
+            const INF = 1e20, out = new Float64Array(nx * ny), n = Math.max(nx, ny);
+            const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+            const pass = (len) => {
+                let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+                for (let q = 1; q < len; q++) {
+                    let s2 = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+                    while (s2 <= z[k]) { k--; s2 = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+                    k++; v[k] = q; z[k] = s2; z[k + 1] = INF;
+                }
+                k = 0;
+                for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+            };
+            for (let x = 0; x < nx; x++) { for (let y = 0; y < ny; y++) f[y] = src[y * nx + x] ? 0 : INF; pass(ny); for (let y = 0; y < ny; y++) out[y * nx + x] = d[y]; }
+            for (let y = 0; y < ny; y++) { for (let x = 0; x < nx; x++) f[x] = out[y * nx + x]; pass(nx); for (let x = 0; x < nx; x++) out[y * nx + x] = d[x]; }
+            return out;
+        }
+        function signedField(open, nx, ny, step) {                      // − inside open water, + inside rock (cell units)
+            const rock = open.map(o => o ? 0 : 1), toRock = edt(rock, nx, ny), toOpen = edt(open, nx, ny);
+            const out = new Float32Array(nx * ny);
+            for (let k = 0; k < out.length; k++) out[k] = open[k] ? -(Math.sqrt(toRock[k]) - 0.5) * step : (Math.sqrt(toOpen[k]) - 0.5) * step;
+            return out;
+        }
+        function buildField() {
+            const step = 1 / 6, M = 3, x0 = -M + step / 2, y0 = -M + step / 2;
+            const nx = Math.round((L.cols + 2 * M) / step), ny = Math.round((L.rows + 2 * M) / step);
+            const open = new Uint8Array(nx * ny), frame = new Uint8Array(nx * ny), inner = new Uint8Array(nx * ny);
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+                const c = Math.floor(x0 + i * step), r = Math.floor(y0 + j * step), k = j * nx + i;
+                const inMap = c >= 0 && r >= 0 && c < L.cols && r < L.rows, wall = !inMap || L.wall[r * L.cols + c];
+                open[k] = wall ? 0 : 1;
+                const border = !inMap || c === 0 || r === 0 || c === L.cols - 1 || r === L.rows - 1;
+                frame[k] = wall && border ? 1 : 0; inner[k] = wall && !border ? 1 : 0;
+            }
+            // how far each point is from the outer frame and from the inner walls (cell units)
+            const toFrame = edt(frame, nx, ny), toInner = edt(inner, nx, ny);
+            // exact distance to the shore, then softened
+            const sd = signedField(open, nx, ny, step);
+            const tmp = new Float32Array(nx * ny), sm = new Float32Array(nx * ny), tmp2 = new Float32Array(sd), R = 2;
+            for (let pass = 0; pass < 2; pass++) {
+                for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let acc = 0, n = 0; for (let d = -R; d <= R; d++) { const x = i + d; if (x >= 0 && x < nx) { acc += tmp2[j * nx + x]; n++; } } tmp[j * nx + i] = acc / n; }
+                for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let acc = 0, n = 0; for (let d = -R; d <= R; d++) { const y = j + d; if (y >= 0 && y < ny) { acc += tmp[y * nx + i]; n++; } } sm[j * nx + i] = acc / n; }
+                if (pass === 0) sm.forEach((v, k) => { tmp2[k] = v; });
+            }
+            // the blur rounds the rock's corners; taking the lower value keeps every passage at least as wide as the map says
+            const s2 = new Float32Array(nx * ny); for (let k = 0; k < s2.length; k++) s2[k] = Math.min(sm[k], sd[k]);
+            const data = new Float32Array(nx * ny);
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+                const x = x0 + i * step, y = y0 + j * step;
+                const bump = 0.05 * vnoise(x * 1.4, y * 1.4) + 0.02 * vnoise(x * 3.3 + 7, y * 3.3 + 3);
+                const scoop = 0.12 * Math.max(0, vnoise(x * 0.75 + 13, y * 0.75 + 5));      // only ever opens the cave up
+                // the outer cave wall gets deep, uneven bays — but never next to an inner wall, so no shortcut opens round its end
+                const k = j * nx + i, nearFrame = clamp(1 - Math.sqrt(toFrame[k]) * step / 0.35, 0, 1);
+                const clearOfInner = clamp((Math.sqrt(toInner[k]) * step - 0.45) / 0.5, 0, 1);
+                const bay = 0.55 * nearFrame * clearOfInner * Math.max(0, vnoise(x * 0.9 + 31, y * 0.9 + 17) + 0.15);
+                data[k] = s2[k] + bump - scoop - bay;
+            }
+            F = { step, x0, y0, nx, ny, data };
+        }
+        function fieldAt(x, y) {
+            const fx = (x - F.x0) / F.step, fy = (y - F.y0) / F.step;
+            const i = clamp(Math.floor(fx), 0, F.nx - 2), j = clamp(Math.floor(fy), 0, F.ny - 2), u = clamp(fx - i, 0, 1), v = clamp(fy - j, 0, 1);
+            const d = F.data, n = F.nx, a = d[j * n + i], b = d[j * n + i + 1], c = d[(j + 1) * n + i], e = d[(j + 1) * n + i + 1];
+            return a + (b - a) * u + (c - a) * v + (a - b - c + e) * u * v;
+        }
+        function bakeRock() {
+            if (!L) return;
+            buildField();
+            const deep = lvl / (LEVELS.length - 1), res = Math.min(dpr, 1.5);
+            const pw = Math.ceil(W * res), ph = Math.ceil(H * res), img = new ImageData(pw, ph), px = img.data;
+            const edge = deep < .5 ? [44, 86, 150] : [28, 54, 98], core = deep < .5 ? [12, 32, 70] : [4, 13, 32];
+            const rim = [205, 228, 255], e = F.step * 0.6, ppc = cell * res;
+            for (let y = 0; y < ph; y++) {
+                const cy = (y / res - offY) / cell;
+                for (let x = 0; x < pw; x++) {
+                    const cx = (x / res - offX) / cell, o = fieldAt(cx, cy);
+                    const a = clamp(0.5 + o * ppc, 0, 1);
+                    const k = (y * pw + x) * 4;
+                    if (a <= 0) { px[k + 3] = 0; continue; }
+                    let gx = fieldAt(cx + e, cy) - fieldAt(cx - e, cy), gy = fieldAt(cx, cy + e) - fieldAt(cx, cy - e);
+                    const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;
+                    const t = clamp(o / 0.45, 0, 1), t2 = t * t * (3 - 2 * t);
+                    const lit = 0.9 + 0.22 * gy * (1 - t) - 0.06 * gx * (1 - t);          // light from above, a touch from the left
+                    const rm = o < 0.1 ? (1 - o / 0.1) * Math.max(0, gy) * 0.75 : 0;          // moonlit lip on the tops
+                    const grain = (hash(x, y) - 0.5) * 10 + vnoise(cx * 6, cy * 6) * 6;
+                    for (let ch = 0; ch < 3; ch++) {
+                        const base = (edge[ch] + (core[ch] - edge[ch]) * t2) * lit + grain;
+                        px[k + ch] = clamp(base + (rim[ch] - base) * rm * (1 - deep * 0.5), 0, 255);
+                    }
+                    px[k + 3] = a * 255;
+                }
+            }
+            const paint = document.createElement('canvas'); paint.width = pw; paint.height = ph; paint.getContext('2d').putImageData(img, 0, 0);
+            const out = document.createElement('canvas'); out.width = W * dpr; out.height = H * dpr;
+            const og = out.getContext('2d'); og.setTransform(dpr, 0, 0, dpr, 0, 0);
+            og.save(); og.shadowColor = 'rgba(2,8,22,.45)'; og.shadowBlur = cell * 0.5; og.shadowOffsetY = cell * 0.12;
+            og.drawImage(paint, 0, 0, W, H); og.restore();
+            og.drawImage(paint, 0, 0, W, H);
+            rockLayer = out;
+            // seaweed where open water sits right on top of rock
+            weed = [];
+            const st = F.step;
+            for (let j = 1; j < F.ny; j++) for (let i = 0; i < F.nx; i++) {
+                const o = F.data[j * F.nx + i], up = F.data[(j - 1) * F.nx + i];
+                if (!(o >= 0 && up < 0)) continue;
+                const x = F.x0 + i * st, y = F.y0 + j * st;
+                if (x < 0.3 || x > L.cols - 0.3 || y < 0.3 || y > L.rows - 0.3 || hash(i * 7, j * 3) > 0.2) continue;
+                weed.push({ x, y: y + 0.04, h: 0.3 + hash(i, j * 5) * 0.45, p: hash(j, i) * 6.3, hue: hash(i * 3, j) });
+            }
+        }
 
         function load(i) {
-            lvl = i; L = parse(LEVELS[i]);
+            lvl = i; L = parse(LEVELS[i]); bakeRock();
             Object.assign(P, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, trail: [], flash: 0, win: 0 });
             hudLv.textContent = `${i + 1} / ${LEVELS.length}`; hudEn.textContent = LEVELS[i].en;
             showToast(LEVELS[i].en, LEVELS[i].ko);
@@ -324,18 +463,17 @@
         }
 
         // ---- physics (cell units) ----
-        const isWall = (c, r) => c < 0 || r < 0 || c >= L.cols || r >= L.rows || L.wall[r * L.cols + c];
         function collide() {
-            const c0 = Math.floor(P.x), r0 = Math.floor(P.y);
-            for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
-                if (!isWall(c, r)) continue;
-                const nx = clamp(P.x, c, c + 1), ny = clamp(P.y, r, r + 1);
-                let ddx = P.x - nx, ddy = P.y - ny; const d = Math.hypot(ddx, ddy);
-                if (d >= P.r) continue;
-                if (d < 1e-6) { ddx = 0; ddy = -1; } else { ddx /= d; ddy /= d; }
-                P.x = nx + ddx * P.r; P.y = ny + ddy * P.r;
-                const vn = P.vx * ddx + P.vy * ddy;
-                if (vn < 0) { P.vx -= 1.35 * vn * ddx; P.vy -= 1.35 * vn * ddy; }
+            const e = F.step * 0.5;
+            for (let it = 0; it < 3; it++) {
+                const o = fieldAt(P.x, P.y);
+                if (o <= -P.r) return;
+                let gx = fieldAt(P.x + e, P.y) - fieldAt(P.x - e, P.y), gy = fieldAt(P.x, P.y + e) - fieldAt(P.x, P.y - e);
+                const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;              // points into the rock
+                const pen = o + P.r;
+                P.x -= gx * pen; P.y -= gy * pen;
+                const vn = P.vx * gx + P.vy * gy;
+                if (vn > 0) { P.vx -= 1.35 * vn * gx; P.vy -= 1.35 * vn * gy; }
             }
         }
         function fall(why) {
@@ -404,42 +542,54 @@
                 }
                 ctx.restore();
             }
+            // caustics: soft patches of light drifting over the sea floor
+            if (!LEVELS[lvl].dark) {
+                ctx.save(); ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 7; i++) {
+                    const x = W * (0.5 + 0.45 * Math.sin(tm * 0.13 + i * 1.7)), y = H * (0.5 + 0.42 * Math.cos(tm * 0.11 + i * 2.3)), r = Math.min(W, H) * (0.18 + 0.06 * Math.sin(tm * 0.5 + i));
+                    const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(200,230,255,${0.09 - lvl * 0.01})`); g.addColorStop(1, 'rgba(200,230,255,0)');
+                    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+                }
+                ctx.restore();
+            }
             for (const m of motes) {
                 m.y -= m.s / 60; if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
                 ctx.fillStyle = `rgba(220,236,255,${0.15 + 0.35 * (0.5 + 0.5 * Math.sin(tm * 1.3 + m.p))})`;
                 ctx.beginPath(); ctx.arc(m.x * W + Math.sin(tm + m.p) * 5, m.y * H, m.r, 0, 6.283); ctx.fill();
             }
-            // rock
-            ctx.fillStyle = 'rgba(4,14,34,.62)'; ctx.beginPath();          // one path, so neighbouring blocks don't double up
-            for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) if (L.wall[r * L.cols + c]) ctx.rect(X(c) - .5, Y(r) - .5, cell + 1, cell + 1);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(141,188,240,.4)'; ctx.lineWidth = 1.2; ctx.beginPath();
-            for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
-                if (!L.wall[r * L.cols + c]) continue;
-                if (!isWall(c, r - 1)) { ctx.moveTo(X(c), Y(r)); ctx.lineTo(X(c + 1), Y(r)); }
-                if (!isWall(c, r + 1)) { ctx.moveTo(X(c), Y(r + 1)); ctx.lineTo(X(c + 1), Y(r + 1)); }
-                if (!isWall(c - 1, r)) { ctx.moveTo(X(c), Y(r)); ctx.lineTo(X(c), Y(r + 1)); }
-                if (!isWall(c + 1, r)) { ctx.moveTo(X(c + 1), Y(r)); ctx.lineTo(X(c + 1), Y(r + 1)); }
-            }
-            ctx.stroke();
-            // currents
-            ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = Math.max(1.5, cell * 0.06); ctx.lineCap = 'round';
+            // currents: streaks of drifting sand
+            ctx.lineCap = 'round';
             for (const k of L.cur) {
                 const [ux, uy] = k.d;
-                for (let n = 0; n < 2; n++) {
-                    const s = ((tm * 0.9 + n * 0.5) % 1) - 0.5, cx = X(k.c + .5 + ux * s * .8), cy = Y(k.r + .5 + uy * s * .8), a = cell * .14;
-                    ctx.beginPath(); ctx.moveTo(cx - ux * a - uy * a, cy - uy * a + ux * a); ctx.lineTo(cx, cy); ctx.lineTo(cx - ux * a + uy * a, cy - uy * a - ux * a); ctx.stroke();
+                for (let n = 0; n < 3; n++) {
+                    const s = ((tm * 0.8 + n / 3 + (k.c * 0.37 + k.r * 0.61)) % 1), a = Math.sin(s * Math.PI);
+                    const lat = (n - 1) * 0.28, cx = k.c + .5 + ux * (s - .5) + uy * lat, cy = k.r + .5 + uy * (s - .5) + ux * lat;
+                    ctx.strokeStyle = `rgba(225,240,255,${0.35 * a})`; ctx.lineWidth = Math.max(1.2, cell * 0.045);
+                    ctx.beginPath(); ctx.moveTo(X(cx - ux * .18), Y(cy - uy * .18)); ctx.lineTo(X(cx + ux * .12), Y(cy + uy * .12)); ctx.stroke();
                 }
             }
-            // whirlpools
+            // whirlpools: a soft spiral sinking into the dark
             for (const w of L.whirl) {
-                ctx.save(); ctx.translate(X(w.x), Y(w.y)); ctx.rotate(tm * 2.2);
-                for (let i = 0; i < 3; i++) {
-                    ctx.strokeStyle = `rgba(200,225,255,${0.45 - i * 0.12})`; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.arc(0, 0, cell * (0.25 + i * 0.32), i * 2.1, i * 2.1 + 3.6); ctx.stroke();
+                const x = X(w.x), y = Y(w.y), R = cell * 1.05;
+                const hole = ctx.createRadialGradient(x, y, 0, x, y, R); hole.addColorStop(0, 'rgba(2,8,22,.6)'); hole.addColorStop(.35, 'rgba(2,8,22,.22)'); hole.addColorStop(1, 'rgba(2,8,22,0)');
+                ctx.fillStyle = hole; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.fill();
+                ctx.save(); ctx.translate(x, y); ctx.rotate(tm * 1.8); ctx.lineWidth = 1.6;
+                for (let a = 0; a < 3; a++) {
+                    ctx.beginPath();
+                    for (let i = 0; i <= 26; i++) { const k = i / 26, th = a * 2.094 + k * 4.2, rr = R * (0.95 - k * 0.8); i ? ctx.lineTo(Math.cos(th) * rr, Math.sin(th) * rr) : ctx.moveTo(Math.cos(th) * rr, Math.sin(th) * rr); }
+                    ctx.strokeStyle = 'rgba(210,232,255,.32)'; ctx.stroke();
                 }
-                ctx.fillStyle = 'rgba(2,6,15,.55)'; ctx.beginPath(); ctx.arc(0, 0, cell * .16, 0, 6.283); ctx.fill();
                 ctx.restore();
+            }
+            // rock + seaweed
+            if (rockLayer) ctx.drawImage(rockLayer, 0, 0, W, H);
+            for (const w of weed) {
+                const bx = X(w.x), by = Y(w.y), h = w.h * cell, sw = Math.sin(tm * 1.3 + w.p) * h * 0.25;
+                const wd = Math.max(1.4, cell * 0.06);
+                ctx.fillStyle = w.hue < .5 ? 'rgba(98,214,198,.6)' : 'rgba(141,188,240,.55)';
+                ctx.beginPath(); ctx.moveTo(bx - wd, by);
+                ctx.quadraticCurveTo(bx + sw * 0.4 - wd * 1.4, by - h * 0.55, bx + sw, by - h);
+                ctx.quadraticCurveTo(bx + sw * 0.4 + wd * 1.4, by - h * 0.55, bx + wd, by); ctx.fill();
             }
             drawShell(tm);
             drawPearl(tm);
@@ -524,7 +674,7 @@
         $('.pg-quit', dlg).addEventListener('click', close);
         $('.pg-x', dlg).addEventListener('click', close);
 
-        L = parse(LEVELS[0]); Object.assign(P, { x: L.start.x, y: L.start.y });
+        L = parse(LEVELS[startAt]); lvl = startAt; Object.assign(P, { x: L.start.x, y: L.start.y }); bakeRock();
         // the sea opens from the pearl
         dlg.style.setProperty('clip-path', `circle(0px at ${ox}px ${oy}px)`);
         requestAnimationFrame(() => {

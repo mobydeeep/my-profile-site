@@ -29,13 +29,14 @@
     .song-conch {
         position: absolute; left: 47%; bottom: clamp(34px, 6vh, 64px); z-index: 2; width: 38px; height: 38px; padding: 4px;
         border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-        opacity: .5; transition: opacity .8s, filter .8s, transform .8s var(--ease);
+        opacity: .7; filter: drop-shadow(0 0 .8px rgba(255,255,255,.9)); transition: opacity .8s, filter .8s, transform .8s var(--ease);
     }
+    .is-night .song-conch { opacity: .75; filter: drop-shadow(0 0 1px rgba(220,236,255,.9)) drop-shadow(0 0 10px rgba(141,188,240,.5)); }
     .song-conch svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .song-conch:hover { opacity: .85; }
-    .song-conch.awake { opacity: 1; filter: drop-shadow(0 0 8px rgba(255,240,250,.95)) drop-shadow(0 0 22px rgba(141,188,240,.8)); animation: conchBreath 2.4s ease-in-out infinite; }
+    .song-conch.awake { opacity: 1; filter: drop-shadow(0 0 6px rgba(220,236,255,.95)) drop-shadow(0 0 22px rgba(141,188,240,.8)); animation: conchBreath 2.4s ease-in-out infinite; }
     .song-conch.listening { transform: scale(1.18) rotate(-12deg); }
-    @keyframes conchBreath { 50% { filter: drop-shadow(0 0 3px rgba(255,240,250,.7)) drop-shadow(0 0 10px rgba(141,188,240,.5)); } }
+    @keyframes conchBreath { 50% { filter: drop-shadow(0 0 3px rgba(220,236,255,.7)) drop-shadow(0 0 10px rgba(141,188,240,.5)); } }
     .song-hint {
         position: absolute; left: calc(47% + 19px); bottom: calc(clamp(34px, 6vh, 64px) + 46px); z-index: 2; transform: translate(-50%, 6px);
         padding: 6px 12px; border-radius: 12px; white-space: nowrap; pointer-events: none;
@@ -175,11 +176,23 @@
     conch.type = 'button';
     conch.className = 'song-conch';
     conch.setAttribute('aria-label', '소라껍데기');
+    // a spiral shell drawn from a log spiral, in the same navy→sky gradient as the tail mark
+    const spiral = (() => {
+        const cx = 20.5, cy = 20, T = Math.PI * 4.4, P = (t) => { const r = 1.55 * Math.exp(0.165 * t); return [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; };
+        const pts = (a, b, n = 70) => Array.from({ length: n + 1 }, (_, i) => P(a + (b - a) * i / n));
+        const f = (p) => p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L');
+        const body = `M${f(pts(T - Math.PI * 2, T))} Z`;                 // the last whorl, closed by the lip
+        const coil = `M${f(pts(0.2, T - Math.PI * 2 + 0.15, 90))}`;        // the inner turns
+        return { body, coil };
+    })();
     conch.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">
-        <defs><linearGradient id="conchG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6fa"/><stop offset=".6" stop-color="#f3d9e4"/><stop offset="1" stop-color="#d7b3c6"/></linearGradient></defs>
-        <path d="M6 31 C4 22 11 9 24 7 C32 6 37 12 35 19 C33 26 25 28 20 25 C16 23 17 17 21 16.5 C24 16 25.5 19 23.5 20.5" fill="url(#conchG)" stroke="#a87b93" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M6 31 C11 33 19 33.5 27 29 C30 27.5 33 24 35 19" fill="url(#conchG)" stroke="#a87b93" stroke-width="1.3" stroke-linejoin="round"/>
-        <path d="M11 27 C14 20 18 14 25 11 M15 30 C17 24 22 21 29 21" stroke="#c99ab2" stroke-width=".9" fill="none" stroke-linecap="round"/>
+        <defs>
+            <linearGradient id="conchG" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8dbcf0"/><stop offset=".45" stop-color="#4f8fdc"/><stop offset=".8" stop-color="#1f4f94"/><stop offset="1" stop-color="#0b1d3a"/></linearGradient>
+        </defs>
+        <g transform="rotate(-30 20 20)">
+            <path d="${spiral.body}" fill="url(#conchG)"/>
+            <path d="${spiral.coil}" fill="none" stroke="#e6efff" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>
+        </g>
     </svg>`;
     hero.appendChild(conch);
     const hint = document.createElement('p');
