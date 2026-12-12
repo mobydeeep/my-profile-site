@@ -140,7 +140,7 @@ function goalsEver() { try { return new Set(JSON.parse(store.get('pandora.goals'
 function goalToast() {
   const ks = P.takeAch ? P.takeAch() : []; if (!ks.length) return;
   const ever = goalsEver(); for (const k of ks) ever.add(k); store.set('pandora.goals', JSON.stringify([...ever]));
-  for (const k of ks) { const a = P.ACH.find(x => x[0] === k); if (a) toast(`★ 도전 과제 달성 — ${a[1]}`); }
+  for (const k of ks) { const a = P.ACH.find(x => x[0] === k); if (a) toast(`★ 업적 — ${a[1]}`); }
 }
 function toast(text) {
   let box = document.getElementById('toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
@@ -152,7 +152,7 @@ function toast(text) {
 const HINTS = {
   clan: '가문 창: 족보 나무의 점을 누르면 그 사람에게 갑니다. 같은 가문끼리 혼인이 두 번이면 사돈, 피를 흘리면 원수가 됩니다.',
   faith: '신앙 창: 같은 신을 믿는 마을끼리는 가까워지고, 상인이 신앙을 다른 마을로 실어 나릅니다.',
-  hand: '손길: 기적에는 대가가 따를 수 있습니다. 아래에서 도전 과제도 확인해 보세요.',
+  hand: '손길: 기적에는 대가가 따를 수 있습니다. 걸음과 업적 탭도 확인해 보세요.',
   replay: '역사 다시 보기: 아래 막대를 끌면 그해로 건너뛰고, ◀ ▶로 한 해씩 넘깁니다.',
   vil: '마을 창: 아래쪽 \'이웃과의 관계\'에서 동맹·교역·전쟁을 볼 수 있습니다.',
   person: '상태창: 생애 연표의 표시에 손을 올리면 그날 무슨 일이 있었는지 나옵니다.',

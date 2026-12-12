@@ -121,7 +121,7 @@ function draw(t) {
       if (cam.z >= 1.6 && !p.emote && !p.say) { const mk = p.rival != null ? ['⚔', '#ff7a6a'] : (p.thefts >= 2 || p.jail > P.day()) ? ['☠', '#c8c8d0'] : p.nick ? ['★', '#ffd76a'] : null;
         if (mk) { ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(mk[0], Math.round(wx + 8) + .5, top - 1.5); ctx.fillStyle = mk[1]; ctx.fillText(mk[0], Math.round(wx + 8), top - 2); } }
       if (p.say && !(p.say.d > 0) && cam.z >= 2) speech.push([p.say.t, wx + 8, top - 2, p.id === sel]);
-      else if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
+      else if (p.emote && cam.z >= 1.5 && (p.emote !== 'z' || p.id === sel || (cam.z >= 4 && p.id % 3 === 0))) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);   // sleepers mostly keep their Zs to themselves
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }
     }
   }

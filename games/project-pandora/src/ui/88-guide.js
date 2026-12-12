@@ -3,7 +3,7 @@
 // each step: what to say, which element to make pulse, and when it counts as done
 const GUIDE = [
   { t: '이 사람들이 당신의 세계에 처음 나타난 사람들이에요. <b>사람 하나를 눌러</b> 보세요.', el: null, done: () => panel === 'person', focus: true },
-  { t: '이름, 나이, 지금 하는 일과 속마음이 보이죠. 사람마다 성격도 기억도 달라요. 이제 위의 <b>손길</b>을 눌러 보세요.', el: '#hud-hand, [data-p="hand"]', done: () => panel === 'hand' },
+  { t: '이름, 나이, 지금 하는 일과 속마음이 보이죠. 사람마다 성격도 기억도 달라요. 이제 메뉴의 <b>손길</b>을 눌러 보세요.', el: '#hud-hand, [data-p="hand"]', done: () => panel === 'hand' },
   { t: '신의 손길이에요. 손길에는 <b>믿음 ✦</b>이 들어요. 아까 고른 사람에게 <b>축복을 내린다</b>를 써 보세요.', el: '[data-miracle="bless"]', done: () => Object.keys(P.W.miracle || {}).length > 0, skipAfter: 120 },
   { t: '잘하셨어요! 이번엔 마을이 <b>기도</b>를 올렸어요. 손길 창 맨 위의 기도를 읽고, 알맞은 손길(<b>단비</b>)로 들어줘 보세요.', el: '.prayer, [data-miracle="rain"]', done: () => (P.W.answered || 0) > 0, start: () => { if (!P.W.prayer) P.forcePrayer(P.W.vils.find(v => v.alive), 'food'); renderPanel(false); }, skipAfter: 120 },
   { t: '기도가 이루어졌어요. 믿음이 돌아오고, 사람들은 당신을 더 믿게 됩니다.<br>오른쪽 위 <b>▶▶</b>로 시간을 빠르게 하면 시대가 바뀌어요. 이제 이 세계는 당신 것입니다.', el: '#speed-win', done: () => speed >= 2, skipAfter: 40 },
@@ -41,7 +41,7 @@ function crisisSync() {
     crisisShown = key; if (store.get('pandora.autopause') === '1' && speed > 0) setSpeed(0);
     if (!box) { box = document.createElement('div'); box.id = 'crisis'; box.setAttribute('role', 'alertdialog'); document.body.appendChild(box); }
     const C = P.CRISES[c.k];
-    box.innerHTML = `<div class="cs">⚠ 갈림길</div><b>${esc(C.title(c))}</b><p>${esc(C.text(c))}</p><div class="co">${C.opts.map(([k, label, cost]) => `<button class="btn" data-crisis="${k}" ${cost && P.graceOf() < cost ? 'disabled' : ''}>${esc(label)}${cost ? ` <small class="cost">✦${cost}</small>` : ''}</button>`).join('')}<button class="btn ghost" data-crisis-look>그곳 보기</button></div><small class="dim" id="crisis-left"></small>`;
+    box.innerHTML = `<div class="cs">⚖ 하늘의 선택</div><b>${esc(C.title(c))}</b><p>${esc(C.text(c))}</p><div class="co">${C.opts.map(([k, label, cost]) => `<button class="btn" data-crisis="${k}" ${cost && P.graceOf() < cost ? 'disabled' : ''}>${esc(label)}${cost ? ` <small class="cost">✦${cost}</small>` : ''}</button>`).join('')}<button class="btn ghost" data-crisis-look>그곳 보기</button></div><small class="dim" id="crisis-left"></small>`;
     if (snd.on && snd.ac) try { tone(660, 520, .5, .25, 'triangle', 0, snd.fx); tone(880, 700, .6, .2, 'triangle', .18, snd.fx); } catch { }
   }
   const left = c.until - P.day(), el = document.getElementById('crisis-left'); if (el) el.textContent = `답하지 않으면 ${Math.max(1, left)}일 뒤 세계가 스스로 정합니다`;
@@ -58,7 +58,7 @@ document.addEventListener('click', (e) => {
 const STORY_BONUS = { crisis: 4, saga: 5, succession: 5, rival: 4, feud: 4, echo: 5, hero: 4, revolt: 4, realm: 4, persona: 3, ending: 9, mile: 2, prayer: 2, vote: 1, fire: 1 };
 let storyDay = -1, storyLast = -99, storySeen = 0;
 function storyTick() {
-  if (!running || !P.W || document.getElementById('guide') || document.getElementById('ending')) return;
+  if (!running || !P.W || document.getElementById('guide') || document.getElementById('ending') || store.get('pandora.noise') === 'quiet') return;
   const d = P.day(); if (d === storyDay) return; storyDay = d;
   const all = P.allEvents(); if (!storySeen) { storySeen = all.length ? all[all.length - 1].id : 1; return; }   // only what happens from now on
   const evs = all.filter(e => e.id > storySeen); if (!evs.length) return; storySeen = evs[evs.length - 1].id;
@@ -143,9 +143,9 @@ const FEAT = [
   ['rail', (e) => e.type === 'rail' || /기찻길|철도/.test(e.text), '기찻길이 놓였어요. 철도원이 있어야 기차가 달리고, 지나는 마을마다 서서 사람과 곡식을 실어 나릅니다.'],
   ['boat', (e) => /뱃길/.test(e.text), '뱃길이 열렸어요. 뱃사공이 있으면 배가 항구 사이를 오가며 곡식과 소식을 나릅니다.'],
   ['fire', (e) => e.type === 'fire', '불이 났어요! 소방서가 있으면 소방관이, 없으면 이웃이 달려가 끕니다. 못 끄면 집이 무너져요.'],
-  ['crisis', (e) => e.type === 'crisis', '갈림길이에요. 화면 위 카드에서 고르세요. 한 철 안에 답하지 않으면 세계가 스스로 정합니다.'],
+  ['crisis', (e) => e.type === 'crisis', '하늘의 선택이에요. 카드에서 고르세요. 한 철 안에 답하지 않으면 세계가 스스로 정합니다.'],
   ['realm', (e) => e.type === 'realm', '나라가 생겼어요. 마을 창 \'다스림\'에서 어느 나라에 속했는지 볼 수 있어요.'],
-  ['saga', (e) => e.type === 'saga', '큰 이야기가 시작됐어요. 몇 해에 걸쳐 이어지는 이야기예요. 손길 창 \'도전 과제\'에서 무엇이 진행 중인지 볼 수 있어요.'],
+  ['saga', (e) => e.type === 'saga', '큰 이야기가 시작됐어요. 몇 해에 걸쳐 이어지는 이야기예요. 손길 창 \'걸음과 업적\'에서 무엇이 진행 중인지 볼 수 있어요.'],
   ['rival', (e) => e.type === 'rival', '숙적이 생겼어요. 지도에서 ⚔ 표시가 붙은 사람들이 서로의 숙적이에요.'],
   ['prayer', (e) => e.type === 'prayer', '기도가 올라왔어요. 지도에 빛기둥이 선 마을이에요. 손길 창 맨 위에서 어떤 손길로 들어줄 수 있는지 보세요.'],
 ];
@@ -170,3 +170,13 @@ setInterval(() => {
   const cancel = (e) => { if (!hold) return; const t0 = e.touches && e.touches[0]; if (!t0 || Math.hypot(t0.clientX - hold.x, t0.clientY - hold.y) > 10) { clearTimeout(hold.timer); hold = null; } };
   view.addEventListener('touchmove', cancel, { passive: true }); view.addEventListener('touchend', () => { if (hold) { clearTimeout(hold.timer); hold = null; } }, { passive: true });
 }
+// ---------- one thing at a time: the walk-through outranks a choice, a choice outranks a story ----------
+setInterval(() => {
+  const order = ['guide', 'crisis', 'story'].map(id => document.getElementById(id)).filter(e => e && !e.classList.contains('out'));
+  order.forEach((e, i) => e.classList.toggle('qwait', i > 0));
+  const st = document.getElementById('story'); if (st && st.classList.contains('out')) st.classList.remove('qwait');
+  document.body.classList.toggle('aiming', !!aim);
+  // a panel open on a phone pushes the cards up above it
+  const pn = document.getElementById('panel'), mob = innerWidth < 720;
+  for (const e of order) e.style.setProperty('bottom', mob && pn && !pn.hidden ? `calc(${pn.classList.contains('tall') ? 89 : 57}vh + 6px)` : '', 'important');
+}, 250);

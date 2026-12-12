@@ -39,13 +39,16 @@ async def walk(p, world, size, mobile, problems):
         if not ok: problems.append(f'{tag}: {name}')
     await click('#speed-win button[data-s="2"]'); await pg.wait_for_timeout(1500); await click('#speed-win button[data-s="0"]')
     # every window and tab
-    for win in ['people', 'chron', 'world', 'hand', 'opts']:
+    for win in ['people', 'chron', 'hand', 'opts']:
         await click(f'.cmd [data-p="{win}"]' if not mobile else f'[data-p="{win}"]'); await pg.wait_for_timeout(250)
         await check(f'{win} window opens', "()=>!document.querySelector('#panel').hidden && document.querySelector('#panel-body').textContent.length>20")
     await click('[data-p="chron"]');
+    await click('#panel-body [data-p="world"]'); await pg.wait_for_timeout(250)
+    await check('world window opens', "()=>!document.querySelector('#panel').hidden && document.querySelector('#panel-body').textContent.length>20")
+    await click('#panel-body [data-p="chron"]'); await pg.wait_for_timeout(200)
     for t in ['all', 'legend', 'main']:
         await click(f'[data-chron="{t}"]'); await pg.wait_for_timeout(150)
-    await click('[data-p="world"]')
+    await click('#panel-body [data-p="world"]')
     for t in ['rec', 'hist', 'world']:
         await click(f'[data-wtab="{t}"]'); await pg.wait_for_timeout(200)
     await click('[data-wmap="2"]'); await pg.wait_for_timeout(100)
@@ -58,7 +61,7 @@ async def walk(p, world, size, mobile, problems):
     await pg.evaluate("()=>{const c=document.querySelector('#panel-body [data-clan]'); if(c) c.click()}"); await pg.wait_for_timeout(250)
     await pg.evaluate("()=>{const v=document.querySelector('#panel-body [data-vil]'); if(v) v.click()}"); await pg.wait_for_timeout(250)
     # history: replay, scene card, book
-    await click('[data-p="world"]'); await click('[data-wtab="hist"]'); await pg.wait_for_timeout(200)
+    await click('[data-p="chron"]'); await click('#panel-body [data-p="world"]'); await click('[data-wtab="hist"]'); await pg.wait_for_timeout(200)
     async with pg.expect_download() as d: await click('#book-btn')
     book = await (await d.value).path()
     if os.path.getsize(book) < 2000: problems.append(f'{tag}: history book is nearly empty')

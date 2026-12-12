@@ -62,6 +62,7 @@ function nearYou(e) {
   if (panel === 'vil' && e.v === panelArg && e.imp >= 2) return true;
   return false;
 }
+const GROUP_NEWS = { marry: (n) => `이날 ${n}쌍이 혼인했다.`, birth: (n) => `이날 아기 ${n}명이 태어났다.`, death: (n) => `이날 ${n}명이 세상을 떠났다.`, heart: (n) => `이날 ${n}쌍이 서로에게 마음을 열었다.`, fest: (n) => `이날 ${n}곳에서 잔치가 열렸다.`, build: (n) => `이날 ${n}곳에 새 건물이 섰다.`, migrate: (n) => `이날 ${n}가족이 새 터전을 찾아 떠났다.` };
 function feed() {
   aiAutoStep();
   const f = P.ephemeral.feed; if (!f.length) return;
@@ -71,8 +72,14 @@ function feed() {
     if (e.type === 'line' && L) { if (!L.over) { sel = L.id; cam.follow = true; } lineChip(); }
     if (store.get('pandora.autopause') === '1' && speed > 0 && (['mile', 'saga', 'revolt', 'realm', 'prayer'].includes(e.type) || (e.imp >= 3 && ['war', 'fall', 'collapse', 'coup'].includes(e.type)))) { setSpeed(0); toast('큰 일이 생겨 잠시 멈췄습니다. ▶ 를 누르면 다시 흐릅니다.'); }
     const near = e.type !== 'place' && nearYou(e);
-    const fm = store.get('pandora.feedmode') || 'all';
-    if (fm === 'all' ? (worldNews(e) || near) : fm === 'world' ? worldNews(e) : near) msgQ.push(near && e.imp < 2 ? { ...e, imp: 2 } : e); if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
+    const nz = store.get('pandora.noise') || 'normal';
+    const show = nz === 'quiet' ? (worldNews(e) && e.imp >= 3) || (near && e.imp >= 2) : nz === 'all' ? e.imp >= 2 || near || worldNews(e) : worldNews(e) || near;
+    if (show) {
+      // small news of one kind on one day travels together: "this day, three weddings"
+      const last = msgQ[msgQ.length - 1], G = GROUP_NEWS[e.type];
+      if (G && last && last.type === e.type && last.d === e.d && !near) { last.n = (last.n || 1) + 1; last.text = G(last.n); }
+      else msgQ.push(near && e.imp < 2 ? { ...e, imp: 2 } : e);
+    } if (doc.on && e.imp >= 2 && e.who.length && e.type !== 'place') { doc.q.push(e); if (doc.q.length > 5) doc.q.shift(); } }
   f.length = 0;
   while (msgQ.length > 6) { const i = msgQ.findIndex(e => e.imp < 3); msgQ.splice(i >= 0 ? i : 0, 1); }
 }

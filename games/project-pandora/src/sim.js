@@ -3458,7 +3458,7 @@ function milesDay() {
   for (const [k, name, prog] of MILES) {
     if (W.miles[k] != null) continue;
     let p = 0; try { p = prog(); } catch { }
-    if (p >= 1) { W.miles[k] = day(); W.grace = Math.min(GRACE_MAX, graceOf() + 20); addEvent('mile', `세계가 새 갈림길을 넘었다 — 「${name}」. 하늘에 믿음이 차올랐다.`, { imp: 3 }); }
+    if (p >= 1) { W.miles[k] = day(); W.grace = Math.min(GRACE_MAX, graceOf() + 20); addEvent('mile', `세계가 한 걸음 나아갔다 — 「${name}」. 하늘에 믿음이 차올랐다.`, { imp: 3 }); }
   }
 }
 function milesView() { return MILES.map(([k, name, prog]) => { let p = 0; try { p = prog(); } catch { } return { k, name, done: (W.miles || {})[k], p: Math.max(0, Math.min(1, p)) }; }); }
@@ -3542,7 +3542,7 @@ function sagaStep(sg) {
 function achDay() {
   W.ach = W.ach || {};
   W.smogMax = Math.max(W.smogMax || 0, W.smog || 0);
-  for (const [k, name, desc, test] of ACH) if (!W.ach[k] && test()) { W.ach[k] = yearOf(day()); addEvent('ach', `도전 과제 달성 — 「${name}」 ${desc}.`, { imp: 2 }); ephemeral.ach = (ephemeral.ach || []).concat(k); }
+  for (const [k, name, desc, test] of ACH) if (!W.ach[k] && test()) { W.ach[k] = yearOf(day()); addEvent('ach', `업적 — 「${name}」 ${desc}.`, { imp: 2 }); ephemeral.ach = (ephemeral.ach || []).concat(k); }
 }
 function miracleReady(k) { const last = (W.miracle || {})[k]; return last == null || day() - last >= MIRACLES[k].cd; }
 // the narrowest water between two nearby villages that cannot reach each other on foot
