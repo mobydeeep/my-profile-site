@@ -274,6 +274,50 @@ h1 strong{color:var(--red);font-weight:inherit}
 .seg button.on{background:#fff;color:var(--red);box-shadow:0 1px 4px #0000001a}
 .pause-next{font-size:11px;color:#a52c35;background:#fff5f5;border:1px solid #ffebeb;border-radius:9px;padding:8px 10px;margin-top:10px;font-weight:700;line-height:1.5}
 @media (max-width:580px) and (orientation:portrait){.pause-grid{grid-template-columns:1fr}}
+/* 별 평가 · 단계 선택 · 타이틀 */
+.star-row{display:flex;justify-content:center;gap:8px;margin:0 0 4px;font-size:38px;line-height:1}
+.star-row span{color:#e6e6e6;transform:scale(0);animation:starPop .5s cubic-bezier(.3,1.7,.5,1) forwards}
+.star-row span.got{color:var(--red);text-shadow:0 3px 10px #e52e3c40}
+@keyframes starPop{to{transform:scale(1)}}
+.star-why{font-size:10px;color:#9a9a9a;font-weight:800;margin-bottom:10px;letter-spacing:.2px}
+.star-why b{color:var(--red)}
+.level-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:14px 0 12px}
+.level-grid button{border-radius:10px;border:1px solid #e6e6e6;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 0 7px;transition:transform .12s,border-color .15s}
+.level-grid button:nth-child(10n+6),.level-grid button:nth-child(10n+7),.level-grid button:nth-child(10n+8),.level-grid button:nth-child(10n+9),.level-grid button:nth-child(10n){background:#fbfbfb}
+.level-grid b{font-size:15px;font-weight:950;line-height:1}
+.level-grid i{font-style:normal;font-size:9px;letter-spacing:-1px;color:#dedede;line-height:1}
+.level-grid i .on{color:var(--red)}
+.level-grid button.cleared{background:#fff6f6;border-color:#f3c6ca}
+.level-grid button.next{border-color:var(--red);box-shadow:0 0 0 2px #e52e3c26}
+.level-grid button:disabled{background:#f3f3f3;opacity:.55}
+.level-grid button:disabled b{font-size:11px}
+.level-grid button:not(:disabled):active{transform:scale(.92)}
+@media (max-width:580px) and (orientation:portrait){.level-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.title-card{padding:28px 24px 22px}
+.title-mark{width:60px;height:60px;border-radius:17px;background:var(--deep);color:#fff;display:grid;place-items:center;font-size:32px;margin:0 auto 14px;box-shadow:4px 4px 0 var(--red);animation:titleBob 3.2s ease-in-out infinite}
+@keyframes titleBob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-5px) rotate(4deg)}}
+.title-word{font-size:42px;font-weight:950;letter-spacing:-2px;line-height:1}
+.title-word b{color:var(--red)}
+.title-sub{font-size:12px;color:#888;font-weight:700;margin:9px 0 16px;word-break:keep-all}
+.title-stats{display:flex;justify-content:center;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.title-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btn.big{font-size:15px;padding:14px 26px}
+.title-foot{margin-top:16px;display:flex;justify-content:center;gap:10px;align-items:center;font-size:11px;font-weight:850;color:#999}
+@media (orientation:landscape) and (max-height:520px){
+ .title-card{padding:16px 18px}
+ .title-mark{width:42px;height:42px;font-size:23px;border-radius:12px;margin-bottom:8px}
+ .title-word{font-size:30px}
+ .title-sub{margin:5px 0 10px}
+ .title-stats{margin-bottom:10px}
+ .title-foot{margin-top:10px}
+ .btn.big{padding:12px 22px}
+ .level-card{padding:12px 14px}
+ .level-card h2{display:none}
+ .level-card .modal-desc{font-size:11px}
+ .level-grid{margin:8px 0 8px;gap:5px}
+ .level-grid button{padding:6px 0 5px}
+ .star-row{font-size:30px}
+}
 @media (orientation:portrait){html.mg:not(.portrait-ok) .rotate-screen{display:flex}}
 .rotate-screen{position:fixed;inset:0;z-index:100;background:#111215;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px}
 .rotate-screen .rs-brand{font-size:13px;font-weight:950;letter-spacing:2px;margin-bottom:22px}
@@ -343,7 +387,7 @@ html.mg.overlay-open .mg-hud,html.mg.overlay-open .mg-caption,html.mg.overlay-op
  <section class="panel" aria-label="TIME ECHO 게임">
   <div class="stage-top"><div><div class="stage-overline" id="chapterLabel">CHAPTER 01 · 기억의 시작</div><h2 class="stage-name" id="levelName">첫 번째 메아리</h2><p class="stage-description" id="levelDesc">과거의 나와 첫 번째 문을 여세요.</p></div>
    <div class="stage-actions"><button class="icon-button" id="pauseButton" type="button">Ⅱ 일시정지</button>
-   <details class="menu-shell" id="gameMenu"><summary class="menu-trigger" aria-label="게임 설정 열기">☰ 메뉴</summary><div class="menu-pop"><button id="helpButton" type="button">? 튜토리얼 보기</button><button id="soundButton" type="button">♪ 소리 OFF</button><button id="routeHintButton" type="button">⌁ 8초 길찾기 힌트</button><button id="checkpointButton" type="button">⚑ 체크포인트 선택</button><button id="restartButton" class="danger" type="button">↻ 처음부터 새 게임</button></div></details></div>
+   <details class="menu-shell" id="gameMenu"><summary class="menu-trigger" aria-label="게임 설정 열기">☰ 메뉴</summary><div class="menu-pop"><button id="helpButton" type="button">? 튜토리얼 보기</button><button id="soundButton" type="button">♪ 소리 OFF</button><button id="routeHintButton" type="button">⌁ 8초 길찾기 힌트</button><button id="checkpointButton" type="button">⚑ 단계 선택</button><button id="restartButton" class="danger" type="button">↻ 처음부터 새 게임</button></div></details></div>
   </div>
   <div class="hud" role="group" aria-label="게임 진행 정보">
    <div class="hud-item"><span class="hud-label">LEVEL</span><b class="hud-value" id="levelNumber">01 / 30</b></div>
@@ -529,7 +573,7 @@ const ROOT=document.documentElement,LAND=matchMedia('(orientation:landscape)');
 const MG=TOUCH&&Math.min(screen.width||innerWidth,screen.height||innerHeight)<=600;
 if(MG)ROOT.classList.add('mg');
 const mgOn=()=>MG&&LAND.matches;
-const settings={vibe:true,gain:1.35,cursor:TOUCH?1.45:1};
+const settings={vibe:true,gain:1.35,cursor:TOUCH?1.45:1,sound:false,music:true};
 try{const st=JSON.parse(localStorage.getItem('time_echo_settings')||'{}');for(const k of Object.keys(settings))if(typeof st[k]===typeof settings[k])settings[k]=st[k]}catch(e){}
 function saveSettings(){try{localStorage.setItem('time_echo_settings',JSON.stringify(settings))}catch(e){}}
 const CAN_VIBE=TOUCH&&typeof navigator.vibrate==='function';
@@ -554,17 +598,58 @@ let phase='tutorial',previousPhase='ready',tutorialStep=0,score=0,lives=MAX_LIVE
 let elapsed=0,runTime=0,stageTime=0,gateTimer=0,charge=0,gateArmed=true;
 let player={x:125,y:310,inside:false},ghost={x:0,y:0,inside:false},pointerTarget={x:125,y:310,inside:false},history=[],particles=[],popups=[];
 let pickupFlags=[],lastFrame=0,invulnerable=0,chargePulse=0,boardFlash=0,gateOpenPrev=false;
-let fadeToastTimer=0,startGuidanceShown=false,soundOn=false,audioCtx=null,echoReadyShown=false,hintUntil=0,wallBump=0,lastWallNotice=-100,hintCache=null;
+let fadeToastTimer=0,startGuidanceShown=false,soundOn=settings.sound,audioCtx=null,echoReadyShown=false,hintUntil=0,wallBump=0,lastWallNotice=-100,hintCache=null;
 let highScore=0,uiTick=0,lastStageProgress=-1,lastDraw=0,gridCache=null,checkpointIndex=0,advanceTimer=0;
 try{highScore=Number(localStorage.getItem('time_echo_highscore')||0)||0;const saved=Number(localStorage.getItem('time_echo_checkpoint')||0);checkpointIndex=Number.isFinite(saved)?Math.min(25,Math.max(0,Math.floor(saved/5)*5)):0}catch(e){}
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));const lerp=(a,b,t)=>a+(b-a)*t;
 function level(){return stages[levelIndex]}
+// ── 별 평가 · 단계 잠금 (★ 클리어 / ★ 무피격 / ★ 제한시간 절반 이상 남김) ──
+let stars=new Array(30).fill(0),stageHits=0;
+try{const sv=JSON.parse(localStorage.getItem('time_echo_stars')||'[]');if(Array.isArray(sv))sv.slice(0,30).forEach((v,i)=>{stars[i]=clamp(Math.floor(Number(v)||0),0,3)})}catch(e){}
+function saveStars(){try{localStorage.setItem('time_echo_stars',JSON.stringify(stars))}catch(e){}}
+function isUnlocked(i){return i===0||stars[i-1]>0||i<=checkpointIndex}
+function totalStars(){return stars.reduce((a,b)=>a+b,0)}
+function hasProgress(){return totalStars()>0||checkpointIndex>0}
+function nextLevelToPlay(){let last=0;for(let i=0;i<stages.length;i++){if(!isUnlocked(i))break;last=i;if(!stars[i])return i}return last}
+function starRow(n){return `<div class="star-row">${[0,1,2].map(i=>`<span class="${i<n?'got':''}" style="animation-delay:${(.2+i*.22).toFixed(2)}s">★</span>`).join('')}</div>`}
+// 설정 버튼 묶음(끔/켬 같은 토글)을 그리고 연결하는 공용 함수
+function segHtml(key,opts,cur){return `<div class="seg" data-key="${key}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" class="${String(cur)===String(v)?'on':''}">${l}</button>`).join('')}</div>`}
+function bindSegs(root){root.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+ const key=g.dataset.key,v=b.dataset.v;
+ if(key==='sound'){if((v==='true')!==soundOn)soundToggle()}
+ else if(key==='fs'){if(v==='true')enterFullscreen();else exitFullscreen()}
+ else{settings[key]=(key==='vibe'||key==='music')?v==='true':parseFloat(v);saveSettings();if(key==='vibe'&&settings.vibe)buzz(30);if(key==='music')syncBgm()}
+ g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+}))}
+// ── 배경음악: 파일 없이 WebAudio로 즉석 연주 (메뉴=느린 아르페지오, 플레이=초침 펄스) ──
+function ac(){audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
+const BGM={timer:null,step:0,next:0,mode:null,out:null};
+const NOTE=n=>440*Math.pow(2,(n-69)/12);
+const CHORDS=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]]; // Am – F – C – G
+const BGM_STEP={menu:60/72/2,play:60/112/4};
+function tone(f,t,dur,type,vol){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.04,dur*.3));g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(BGM.out);o.start(t);o.stop(t+dur+.03)}
+function bgmStep(i,t){
+ if(BGM.mode==='menu'){const ch=CHORDS[Math.floor(i/8)%4],k=i%8;if(k===0)tone(NOTE(ch[0]-12),t,3.2,'sine',.09);tone(NOTE(ch[[0,1,2,1,2,0,1,2][k]]+12),t,.95,'sine',.04)}
+ else{const ch=CHORDS[Math.floor(i/16)%4],k=i%16;if(k%4===0)tone(NOTE(ch[0]-12),t,.32,'triangle',.1);if(k%2===0)tone(NOTE(ch[(k/2)%3]+12),t,.13,'square',.01);if(k%4===2)tone(2400,t,.03,'sine',.018);if(k===0)tone(NOTE(ch[2]),t,1.9,'sine',.028)}
+}
+function bgmTick(){if(!audioCtx||!BGM.mode)return;const now=audioCtx.currentTime;if(BGM.next<now)BGM.next=now+.03;while(BGM.next<now+.3){bgmStep(BGM.step,BGM.next);BGM.next+=BGM_STEP[BGM.mode];BGM.step++}}
+function bgmSet(mode){
+ if(!soundOn||!settings.music||document.hidden)mode=null;
+ if(mode===BGM.mode)return;
+ if(!mode){BGM.mode=null;clearInterval(BGM.timer);BGM.timer=null;if(BGM.out){const t=audioCtx.currentTime;BGM.out.gain.cancelScheduledValues(t);BGM.out.gain.setTargetAtTime(0,t,.12)}return}
+ try{ac()}catch(e){return}
+ if(!BGM.out){BGM.out=audioCtx.createGain();BGM.out.gain.value=0;BGM.out.connect(audioCtx.destination)}
+ const t=audioCtx.currentTime;BGM.out.gain.cancelScheduledValues(t);BGM.out.gain.setTargetAtTime(1,t,.3);
+ BGM.mode=mode;BGM.step=0;BGM.next=t+.08;if(!BGM.timer)BGM.timer=setInterval(bgmTick,80);
+}
+function syncBgm(){bgmSet(phase==='playing'?'play':'menu')}
 function paddingScore(n){return Math.round(n).toString().padStart(5,'0')}
 function setBest(){if(score>highScore){highScore=score;try{localStorage.setItem('time_echo_highscore',String(highScore))}catch(e){}}}
 function beep(type){if(!soundOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;const notes=type==='win'?[460,690,920]:type==='fail'?[220,170]:type==='gate'?[420,620]:type==='hit'?[180,120]:[720];notes.forEach((f,i)=>{let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type==='fail'||type==='hit'?'sawtooth':'sine';o.frequency.setValueAtTime(f,now+i*.09);g.gain.setValueAtTime(.001,now+i*.09);g.gain.exponentialRampToValueAtTime(.075,now+i*.09+.017);g.gain.exponentialRampToValueAtTime(.001,now+i*.09+.17);o.connect(g).connect(audioCtx.destination);o.start(now+i*.09);o.stop(now+i*.09+.18)})}catch(e){}}
-function soundToggle(){soundOn=!soundOn;$('soundButton').textContent=soundOn?'♫ 소리 ON':'♪ 소리 OFF';$('soundButton').setAttribute('aria-label',soundOn?'사운드 끄기':'사운드 켜기');if(soundOn)beep('coin')}
+function soundToggle(){soundOn=!soundOn;settings.sound=soundOn;saveSettings();syncBgm();$('soundButton').textContent=soundOn?'♫ 소리 ON':'♪ 소리 OFF';$('soundButton').setAttribute('aria-label',soundOn?'사운드 끄기':'사운드 켜기');if(soundOn)beep('coin')}
 function notice(text,color='dark'){toast.textContent=text;toast.classList.remove('show','red');if(color==='red')toast.classList.add('red');void toast.offsetWidth;toast.classList.add('show');ROOT.classList.add('toasting');clearTimeout(fadeToastTimer);fadeToastTimer=setTimeout(()=>{toast.classList.remove('show');ROOT.classList.remove('toasting')},1900)}
 function updatePanel(){
+ syncBgm();
  const s=level(),ready=clamp(elapsed/DELAY,0,1),collected=pickupFlags.filter(Boolean).length,keysLeft=Math.max(0,s.keys-collected);
  $('levelNumber').textContent=`${String(levelIndex+1).padStart(2,'0')} / ${stages.length}`;
  $('chapterLabel').textContent=`CHAPTER ${String(s.chapter+1).padStart(2,'0')} · ${CHAPTERS[s.chapter].name}`;
@@ -622,7 +707,7 @@ function restartStage(){
  const s=level();elapsed=0;stageTime=s.limit;gateTimer=0;charge=0;gateArmed=true;
  player={x:s.spawn[0],y:s.spawn[1],inside:false};ghost={x:0,y:0,inside:false};pointerTarget={x:player.x,y:player.y,inside:false};hintUntil=0;hintCache=null;wallBump=0;
  history=[];particles=[];popups=[];pickupFlags=s.shards.map(()=>false);
- invulnerable=0;chargePulse=0;boardFlash=0;echoReadyShown=false;startGuidanceShown=false;gateOpenPrev=false;
+ invulnerable=0;chargePulse=0;boardFlash=0;echoReadyShown=false;stageHits=0;startGuidanceShown=false;gateOpenPrev=false;
  phase='playing';arena.classList.add('playing');overlay.hidden=true;
  lastFrame=performance.now();updatePanel();notice(s.keys?`시간 조각 ${s.keys}개를 모으고 미로를 탈출하세요.`:'검정 벽을 피해 열린 통로로 이동하세요.','red');
  if(MG){const bn=$('stageBanner');bn.querySelector('b').textContent=`STAGE ${String(levelIndex+1).padStart(2,'0')}`;bn.querySelector('span').textContent=s.name;bn.classList.remove('show');void bn.offsetWidth;bn.classList.add('show');canvas.classList.remove('enter','shake');void canvas.offsetWidth;canvas.classList.add('enter')}
@@ -639,24 +724,37 @@ function artwork(kind){
 function tutorialOpen(resume='ready'){
  clearTimeout(advanceTimer);$('gameMenu').removeAttribute('open');previousPhase=resume;tutorialStep=0;phase='tutorial';arena.classList.remove('playing');overlay.hidden=false;renderTutorial();updatePanel();
 }
+// ── 타이틀 화면 (폰 게임 모드) ──
+function titleOpen(){
+ clearTimeout(advanceTimer);$('gameMenu').removeAttribute('open');phase='title';previousPhase='title';arena.classList.remove('playing');overlay.hidden=false;
+ const prog=hasProgress(),nx=nextLevelToPlay();
+ modal.innerHTML=`<div class="modal-center title-card"><div class="title-mark" aria-hidden="true">⌛</div><div class="title-word">TIME <b>ECHO</b></div><p class="title-sub">5초 전의 나와 함께 30개의 시간문을 탈출하라</p>
+ ${prog?`<div class="title-stats"><div class="result-stat"><b>★ ${totalStars()}</b><span>모은 별 / 90</span></div><div class="result-stat"><b>${String(nx+1).padStart(2,'0')}</b><span>다음 단계</span></div><div class="result-stat"><b>${paddingScore(highScore)}</b><span>최고 점수</span></div></div>`:''}
+ <div class="title-actions"><button class="btn primary big" id="titleStart" type="button">▶ ${prog?`${nx+1}단계 이어하기`:'게임 시작'}</button>${prog?'<button class="btn" id="titleLevels" type="button">⚑ 단계 선택</button>':''}<button class="btn" id="titleHelp" type="button">? 조작법</button></div>
+ <div class="title-foot"><span>소리</span>${segHtml('sound',[[false,'끔'],[true,'켬']],soundOn)}</div></div>`;
+ $('titleStart').onclick=()=>{if(!prog){tutorialOpen('title');return}enterImmersive();startFrom(nx)};
+ if($('titleLevels'))$('titleLevels').onclick=showCheckpoints;
+ $('titleHelp').onclick=()=>tutorialOpen('title');
+ bindSegs(modal);updatePanel();
+}
 function renderTutorial(){
  const s=tutorial[tutorialStep],last=tutorialStep===tutorial.length-1;
- const returning=previousPhase==='playing'||previousPhase==='paused';
- const checkpointButton=last&&!returning&&checkpointIndex>0?`<button id="resumeCheckpoint" class="btn dark" type="button">⚑ ${checkpointIndex+1}단계에서 이어하기</button>`:'';
+ const returning=previousPhase==='playing'||previousPhase==='paused',fromTitle=previousPhase==='title'&&hasProgress();
+ const checkpointButton=last&&!returning&&!fromTitle&&checkpointIndex>0?`<button id="resumeCheckpoint" class="btn dark" type="button">⚑ ${checkpointIndex+1}단계에서 이어하기</button>`:'';
  overlay.hidden=false;
  modal.innerHTML=`<div class="modal-head"><span class="modal-kicker">${s.kicker} · TIME ECHO</span><span class="modal-counter">0${tutorialStep+1} / 0${tutorial.length}</span></div>
  <div class="modal-body"><div class="modal-columns"><div class="tutorial-graphic">${artwork(s.art)}</div><div><h2>${s.title}</h2><p class="modal-desc">${s.desc}</p><div class="modal-tip"><span>✦</span><span>${s.tip}</span></div></div></div></div>
- <div class="modal-actions"><div class="progress-dots">${tutorial.map((_,i)=>`<span class="${i===tutorialStep?'active':''}"></span>`).join('')}</div><div class="action-group"><button id="backTutorial" class="btn" type="button" ${tutorialStep===0?'disabled':''}>← 이전</button>${checkpointButton}<button id="nextTutorial" class="btn primary" type="button">${last?(returning?'▶ 게임으로 돌아가기':'▶ 처음부터 시작'):'다음 →'}</button></div></div>`;
+ <div class="modal-actions"><div class="progress-dots">${tutorial.map((_,i)=>`<span class="${i===tutorialStep?'active':''}"></span>`).join('')}</div><div class="action-group"><button id="backTutorial" class="btn" type="button" ${tutorialStep===0?'disabled':''}>← 이전</button>${checkpointButton}<button id="nextTutorial" class="btn primary" type="button">${last?(returning?'▶ 게임으로 돌아가기':fromTitle?`▶ ${nextLevelToPlay()+1}단계 이어하기`:'▶ 처음부터 시작'):'다음 →'}</button></div></div>`;
  $('backTutorial').onclick=()=>{tutorialStep=clamp(tutorialStep-1,0,tutorial.length-1);renderTutorial()};
  $('nextTutorial').onclick=()=>{
    if(!last){tutorialStep++;renderTutorial();return}
-   if(returning){resumeGame()}else{enterImmersive();newRun()}
+   if(returning){resumeGame()}else if(fromTitle){enterImmersive();startFrom(nextLevelToPlay())}else{enterImmersive();newRun()}
  };
  if($('resumeCheckpoint'))$('resumeCheckpoint').onclick=()=>{enterImmersive();startFrom(checkpointIndex)};
 }
-function resultLayout(kicker,title,detail,primary,secondary,emoji){
+function resultLayout(kicker,title,detail,primary,secondary,emoji,extra=''){
  overlay.hidden=false;arena.classList.remove('playing');$('gameMenu').removeAttribute('open');
- modal.innerHTML=`<div class="modal-center"><div class="result-icon">${emoji}</div><div class="modal-kicker" style="margin-bottom:9px">${kicker}</div><h2>${title}</h2><p class="modal-desc">${detail}</p>
+ modal.innerHTML=`<div class="modal-center">${extra||`<div class="result-icon">${emoji}</div>`}<div class="modal-kicker" style="margin-bottom:9px">${kicker}</div><h2>${title}</h2><p class="modal-desc">${detail}</p>
  <div class="result-stats"><div class="result-stat"><b>${paddingScore(score)}</b><span>총 점수</span></div><div class="result-stat"><b>${levelIndex+1} / 30</b><span>도전 단계</span></div><div class="result-stat"><b>${'♥'.repeat(lives)||'—'}</b><span>남은 생명</span></div></div>
  <div class="result-actions"><button class="btn primary" id="resultPrimary" type="button">${primary.label}</button>${secondary?`<button class="btn" id="resultSecondary" type="button">${secondary.label}</button>`:''}</div>
  <p class="result-micro">${kicker.startsWith('STAGE')&&((levelIndex+1)%5!==0)?'잠시 후 다음 단계로 자동 진행합니다.':'5개 단위 챕터를 클리어하면 체크포인트가 저장됩니다.'}</p></div>`;
@@ -673,17 +771,20 @@ function showResult(mode){
  clearTimeout(advanceTimer);
  if(mode==='clear'){
    phase='clear';const bonus=Math.ceil(stageTime)*5+lives*60;score+=bonus;setBest();
+   const noHit=stageHits===0,fast=stageTime>=level().limit*.5,earned=1+(noHit?1:0)+(fast?1:0),record=earned>stars[levelIndex];
+   stars[levelIndex]=Math.max(stars[levelIndex],earned);saveStars();
+   const starBlock=starRow(earned)+`<div class="star-why">★ 클리어 · ${noHit?'★':'☆'} 무피격 · ${fast?'★':'☆'} 시간 절반 남김${record?' · <b>NEW</b>':''}</div>`;
    const unlocked=saveCheckpoint(),milestone=(levelIndex+1)%5===0;
    beep('win');buzz([25,40,25,40,70]);burst(923,307,24,RED);
    const line=levelIndex+1===stages.length?'마지막 시간문을 열었습니다. 최종 기록을 확인하세요.':milestone?`챕터 ${Math.floor((levelIndex+1)/5)} 완료! ${unlocked?'새 체크포인트 저장 완료.':'체크포인트를 통과했습니다.'} 남은 시간 보너스 +${bonus}점.`:`${level().name} 완료! 시간·생명 보너스 +${bonus}점.`;
    resultLayout(`STAGE ${String(levelIndex+1).padStart(2,'0')} CLEAR`,milestone?'챕터 <em>클리어!</em>':'시간문 <em>돌파!</em>',line,
      {label:levelIndex===stages.length-1?'★ 최종 기록 보기':'다음 단계 →',fn:goToNextLevel},
-     milestone?{label:'체크포인트 선택',fn:showCheckpoints}:null,milestone?'★':'✦');
+     milestone?{label:'⚑ 단계 선택',fn:showCheckpoints}:null,milestone?'★':'✦',starBlock);
    if(!milestone && levelIndex<stages.length-1)advanceTimer=setTimeout(()=>{if(phase==='clear')goToNextLevel()},2100);
  }else if(mode==='victory'){
    phase='victory';setBest();beep('win');resultLayout('ALL 30 LEVELS COMPLETE','<em>시간의 지배자!</em>',
    '30개의 시간 퍼즐, 6개의 챕터를 모두 돌파했습니다. 과거의 나와 완벽한 팀이 되었어요!',
-   {label:'↻ 처음부터 새 도전',fn:newRun},{label:'체크포인트 선택',fn:showCheckpoints},'★');
+   {label:'↻ 처음부터 새 도전',fn:newRun},{label:'⚑ 단계 선택',fn:showCheckpoints},'★');
  }else if(mode==='timeout'){
    phase='timeout';beep('fail');buzz(220);setBest();const canRetry=lives>0;
    resultLayout('TIME OUT / TRY AGAIN','시간이 <em>끝났습니다.</em>',
@@ -710,7 +811,6 @@ function togglePause(){
 // 터치 기기 일시정지 화면 = 메뉴 + 설정을 한 곳에 (상단 메뉴 대신)
 function renderTouchPause(){
  const s=level();
- const seg=(key,opts,cur)=>`<div class="seg" data-key="${key}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" class="${String(cur)===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
  modal.innerHTML=`<div class="modal-center pause-touch"><div class="modal-kicker">PAUSE · STAGE ${String(levelIndex+1).padStart(2,'0')} ${s.name}</div><h2>잠시 <em>시간 정지.</em></h2>
  <div class="pause-grid"><div class="pause-actions">
   <button class="btn primary" id="resumeGame" type="button">▶ 이어하기</button>
@@ -718,13 +818,15 @@ function renderTouchPause(){
   <button class="btn" id="restartFromPause" type="button">↻ 이번 단계 재도전</button>
   <button class="btn" id="cpFromPause" type="button">⚑ 단계 선택</button>
   <button class="btn" id="tutFromPause" type="button">? 조작법 다시 보기</button>
+  ${MG?'<button class="btn" id="titleFromPause" type="button">⌂ 타이틀 화면</button>':''}
   <button class="btn warn" id="newFromPause" type="button">처음부터 새 게임</button>
  </div><div>
-  <div class="set-row"><span>소리</span>${seg('sound',[[false,'끔'],[true,'켬']],soundOn)}</div>
-  ${CAN_VIBE?`<div class="set-row"><span>진동</span>${seg('vibe',[[false,'끔'],[true,'켬']],settings.vibe)}</div>`:''}
-  <div class="set-row"><span>조작 감도</span>${seg('gain',[[1,'느리게'],[1.35,'보통'],[1.8,'빠르게']],settings.gain)}</div>
-  <div class="set-row"><span>커서 크기</span>${seg('cursor',[[1,'보통'],[1.45,'크게'],[1.9,'최대']],settings.cursor)}</div>
-  ${FS_OK?`<div class="set-row"><span>전체화면</span>${seg('fs',[[false,'끔'],[true,'켬']],isFullscreen())}</div>`:''}
+  <div class="set-row"><span>소리</span>${segHtml('sound',[[false,'끔'],[true,'켬']],soundOn)}</div>
+  <div class="set-row"><span>배경음악</span>${segHtml('music',[[false,'끔'],[true,'켬']],settings.music)}</div>
+  ${CAN_VIBE?`<div class="set-row"><span>진동</span>${segHtml('vibe',[[false,'끔'],[true,'켬']],settings.vibe)}</div>`:''}
+  <div class="set-row"><span>조작 감도</span>${segHtml('gain',[[1,'느리게'],[1.35,'보통'],[1.8,'빠르게']],settings.gain)}</div>
+  <div class="set-row"><span>커서 크기</span>${segHtml('cursor',[[1,'보통'],[1.45,'크게'],[1.9,'최대']],settings.cursor)}</div>
+  ${FS_OK?`<div class="set-row"><span>전체화면</span>${segHtml('fs',[[false,'끔'],[true,'켬']],isFullscreen())}</div>`:''}
   <div class="pause-next">✦ 다음 행동 · ${$('hintText').textContent}</div>
  </div></div></div>`;
  $('resumeGame').onclick=resumeGame;$('restartFromPause').onclick=restartStage;
@@ -732,13 +834,8 @@ function renderTouchPause(){
  $('cpFromPause').onclick=showCheckpoints;
  $('tutFromPause').onclick=()=>tutorialOpen('paused');
  let armed=false;$('newFromPause').onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent='한 번 더 누르면 1단계부터 시작';return}newRun()};
- modal.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  const key=g.dataset.key,v=b.dataset.v;
-  if(key==='sound'){if((v==='true')!==soundOn)soundToggle()}
-  else if(key==='fs'){if(v==='true')enterFullscreen();else exitFullscreen()}
-  else{settings[key]=key==='vibe'?v==='true':parseFloat(v);saveSettings();if(key==='vibe'&&settings.vibe)buzz(30)}
-  g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
- }));
+ if($('titleFromPause'))$('titleFromPause').onclick=titleOpen;
+ bindSegs(modal);
 }
 function resumeGame(){phase='playing';arena.classList.add('playing');overlay.hidden=true;lastFrame=performance.now();updatePanel();notice('시간이 다시 흐릅니다.','red');keepAwake()}
 function handleRestart(){newRun()}
@@ -747,18 +844,17 @@ function showCheckpoints(){
  const before=phase;
  clearTimeout(advanceTimer);$('gameMenu').removeAttribute('open');phase='checkpoint';
  arena.classList.remove('playing');overlay.hidden=false;
- const checkpointCards=CHAPTERS.map((c,i)=>{
- const start=i*5,enabled=start<=checkpointIndex;
- return `<button type="button" data-checkpoint="${start}" class="${enabled?'active':''}" ${enabled?'':'disabled'}><b>${String(start+1).padStart(2,'0')} — ${String(start+5).padStart(2,'0')}</b><span>${enabled?c.name:'🔒 잠김'}</span></button>`;
- }).join('');
- modal.innerHTML=`<div class="modal-center"><div class="modal-kicker" style="margin-bottom:10px">SAVED CHECKPOINTS</div><h2>어디서 <em>다시 시작할까요?</em></h2><p class="modal-desc">5단계마다 챕터가 해제됩니다. 다른 단계에서 시작하면 점수와 생명은 새로 시작합니다.</p>
- <div class="checkpoint-grid">${checkpointCards}</div><div class="result-actions"><button id="closeCheckpoints" type="button" class="btn">← 돌아가기</button></div></div>`;
- modal.querySelectorAll('button[data-checkpoint]').forEach(btn=>{btn.onclick=()=>startFrom(Number(btn.dataset.checkpoint))});
+ const nx=nextLevelToPlay();
+ const tiles=stages.map((st,i)=>{const ok=isUnlocked(i),n=stars[i];return `<button type="button" data-level="${i}" class="${n?'cleared':''}${ok&&i===nx?' next':''}" ${ok?'':'disabled'} aria-label="${i+1}단계 ${st.name}${ok?` 별 ${n}개`:' 잠김'}"><b>${ok?i+1:'🔒'}</b><i>${[0,1,2].map(k=>`<span class="${k<n?'on':''}">★</span>`).join('')}</i></button>`}).join('');
+ modal.innerHTML=`<div class="modal-center level-card"><div class="modal-kicker" style="margin-bottom:6px">STAGE SELECT · ★ ${totalStars()} / 90</div><h2>어디서 <em>시작할까요?</em></h2><p class="modal-desc">단계를 클리어하면 다음 단계가 열려요. 별은 클리어 · 무피격 · 시간 절반 남기기로 하나씩 받아요.</p>
+ <div class="level-grid">${tiles}</div><div class="result-actions"><button id="closeCheckpoints" type="button" class="btn">← 돌아가기</button></div></div>`;
+ modal.querySelectorAll('button[data-level]').forEach(btn=>{btn.onclick=()=>{enterImmersive();startFrom(Number(btn.dataset.level))}});
  $('closeCheckpoints').onclick=()=>{
    if(before==='playing'){resumeGame()}
    else if(before==='paused'){phase='playing';togglePause()}
    else if(before==='clear'){phase='clear';resultLayout('CHECKPOINT SAVED','<em>챕터 클리어!</em>','체크포인트가 저장되었습니다. 다음 단계로 진행하세요.',{label:'다음 단계 →',fn:goToNextLevel},null,'★')}
    else if(before==='victory'){showResult('victory')}
+   else if(before==='title'){titleOpen()}
    else tutorialOpen('ready');
  };
  updatePanel();
@@ -895,7 +991,7 @@ function collision(){
    if(hit)break;
  }
  if(!hit)return;
- invulnerable=2.1;boardFlash=.66;charge=0;lives--;score=Math.max(0,score-65);
+ invulnerable=2.1;boardFlash=.66;charge=0;lives--;stageHits++;score=Math.max(0,score-65);
  burst(player.x,player.y,24,'#171717');beep('hit');buzz([45,35,65]);shake();
  if(lives<=0){showResult('gameover');return}
  notice(`충돌! 생명 −1 · 남은 생명 ${lives}`,'red');updatePanel();
@@ -1030,7 +1126,9 @@ function drawIdleMessage(t){if(phase!=='playing'||startGuidanceShown)return;rect
 function draw(t){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.clearRect(0,0,W,H);drawGrid(t);const s=level();drawConnection(s,t);drawHazards(elapsed);drawMaze(s,t);drawGate(s,t);for(let i=0;i<s.shards.length;i++)if(!pickupFlags[i])drawShard(...s.shards[i],t);drawPad(s.a,'A',padInside(s.a,player)||padInside(s.a,ghost),true,t);drawPad(s.b,'B',padInside(s.b,player)||padInside(s.b,ghost),false,t);drawPathAssist(t);drawHistory();drawActors(t);drawMouseTarget();drawSync();drawParticles();drawIdleMessage(t);if(boardFlash>0){ctx.fillStyle=`rgba(232,50,65,${.2*boardFlash})`;ctx.fillRect(0,0,W,H)}}
 function frame(now){let dt=lastFrame?clamp((now-lastFrame)/1000,0,.05):0;lastFrame=now;update(dt);if(now-lastDraw>=24){draw(now/1000);lastDraw=now}requestAnimationFrame(frame)}
 function init(){
- createTape();stageTime=level().limit;pickupFlags=level().shards.map(()=>false);updatePanel();tutorialOpen('ready');resize();
+ createTape();stageTime=level().limit;pickupFlags=level().shards.map(()=>false);updatePanel();if(MG)titleOpen();else tutorialOpen('ready');resize();
+ if(soundOn)$('soundButton').textContent='♫ 소리 ON';
+ document.addEventListener('pointerdown',()=>{if(soundOn&&audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})},{passive:true});
  const observer=new ResizeObserver(resize);observer.observe(arena);window.addEventListener('resize',resize);
  arena.addEventListener('pointermove',pointerMove);arena.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')pointerLeave()});
  arena.addEventListener('pointerdown',e=>{if(phase==='playing'){try{arena.setPointerCapture(e.pointerId)}catch(err){}if(!touchStart(e))pointerMove(e)}});
@@ -1049,7 +1147,7 @@ function init(){
    if((e.key==='h'||e.key==='H')&&phase==='playing'){e.preventDefault();requestRouteHint()}
    if(phase==='tutorial'&&e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('nextTutorial').click()}
  });
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='playing')togglePause();if(!document.hidden&&(phase==='playing'||phase==='paused'))keepAwake()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='playing')togglePause();if(!document.hidden&&(phase==='playing'||phase==='paused'))keepAwake();syncBgm()});
  if(MG){
   // 가로 게임 화면: 미로 밖(여백)까지 화면 어디를 끌어도 조작된다.
   const outer=document.querySelector('.arena-outer'),dot=$('touchDot');
