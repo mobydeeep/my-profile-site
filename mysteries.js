@@ -6,7 +6,7 @@
  *  · Abyss   — the page stops at the footer. Keep pushing and the dark below is dragged up, until it gives way:
  *              total darkness, your finger or cursor is the only light.
  *  · 52Hz    — press and hold the logo in the menu bar: the whale sings.
- *  · Mirror  — at the very top of the page, keep pulling down (or scrolling up): the world flips under the water.
+ *  · Mirror  — at the very top of the page, pull down (or scroll up) hard three times in a row: the world flips under the water.
  *  (Today's moon + the full-moon jump live in secrets.js with the night sea.)
  */
 (() => {
@@ -426,7 +426,24 @@
                 <animate attributeName="baseFrequency" dur="7s" values="0.004 0.03;0.006 0.045;0.004 0.03" repeatCount="indefinite"/></feTurbulence>
             <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
         let pull = 0, startY = null, relax = 0, mirrored = false;
-        const THRESH = 170;
+        const THRESH = 220;
+        // it takes three pulls in a row (each within 4 s of the last) — one stray pull-to-refresh is not enough
+        const NEED = 3;
+        let charges = 0, chargeT = 0, coolUntil = 0;
+        function charge() {
+            if (performance.now() < coolUntil) return;
+            coolUntil = performance.now() + 700;
+            release();
+            charges++; clearTimeout(chargeT);
+            if (charges >= NEED) { charges = 0; flip(); return; }
+            chargeT = setTimeout(() => { charges = 0; }, 4000);
+            // a small shiver under the surface, a little stronger each time
+            if (!reduce && inner.animate) {
+                const a = 4 + charges * 4;
+                inner.animate([{ transform: 'translateY(0)', filter: 'none' }, { transform: `translateY(${a}px)`, filter: 'url(#mdp-ripple)' }, { transform: `translateY(${-a / 2}px)` }, { transform: 'translateY(0)', filter: 'none' }],
+                    { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
+            }
+        }
         const show = () => {
             const k = Math.min(1, pull / THRESH);
             inner.style.transition = 'none';
@@ -440,20 +457,20 @@
             hero.style.setProperty('--pull', '0');
             pull = 0;
         };
-        const atTop = () => window.scrollY <= 0 && !mirrored && !busy();
+        const atTop = () => window.scrollY <= 0 && !mirrored && !busy() && performance.now() >= coolUntil;
         hero.addEventListener('touchstart', (e) => { startY = atTop() ? e.touches[0].clientY : null; }, { passive: true });
         hero.addEventListener('touchmove', (e) => {
             if (startY == null || !atTop()) return;
             const d = e.touches[0].clientY - startY;
             pull = Math.max(0, d); show();
-            if (pull > THRESH) { startY = null; flip(); }
+            if (pull > THRESH) { startY = null; charge(); }
         }, { passive: true });
         hero.addEventListener('touchend', () => { if (startY != null) { startY = null; release(); } }, { passive: true });
         addEventListener('wheel', (e) => {
             if (!atTop() || e.deltaY >= 0) return;
             pull += Math.min(60, -e.deltaY) * 0.35; show();
             clearTimeout(relax); relax = setTimeout(release, 260);
-            if (pull > THRESH) { clearTimeout(relax); flip(); }
+            if (pull > THRESH) { clearTimeout(relax); charge(); }
         }, { passive: true });
 
         async function flip() {
