@@ -33,27 +33,35 @@
         padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     }
     .pearl-drop i {
-        position: absolute; left: 50%; top: 50%; width: 9px; height: 11px; transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, 0px));
-        border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-        background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(141,188,240,.85) 45%, rgba(47,111,196,.55) 100%);
-        box-shadow: 0 1px 2px rgba(11,29,58,.25); opacity: .55; transition: opacity .6s, width .8s, height .8s, border-radius .8s, box-shadow .8s, background .8s;
+        position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+        transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(45deg);
+        border-radius: 0 50% 50% 50%;                                   /* a teardrop, point up — flat like the tail mark */
+        background: linear-gradient(135deg, #8dbcf0 0%, #4f8fdc 45%, #1f4f94 80%, #0b1d3a 100%);
+        opacity: .6; transition: opacity .6s, border-radius .8s var(--ease), background .8s, box-shadow .8s, width .8s, height .8s, margin .8s;
+    }
+    .pearl-drop i::after {
+        content: ""; position: absolute; left: 22%; top: 30%; width: 26%; height: 26%; border-radius: 50%; background: rgba(255,255,255,.75);
+        transition: opacity .6s;
     }
     .pearl-drop:hover i, .pearl-spot.on .pearl-drop i { opacity: 1; }
     .pearl-ring {
-        position: absolute; left: clamp(54px, 7vw, 80px); top: -26px; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+        position: absolute; left: clamp(54px, 7vw, 80px); top: -26px; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
         pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .6s, transform .6s var(--ease);
-        background: conic-gradient(rgba(47,111,196,.9) calc(var(--p, 0) * 360deg), transparent 0);
-        -webkit-mask: radial-gradient(circle, transparent 20px, #000 21px); mask: radial-gradient(circle, transparent 20px, #000 21px);
+        background: conic-gradient(from -90deg, #8dbcf0, #2f6fc4 calc(var(--p, 0) * 360deg), transparent 0);
+        -webkit-mask: radial-gradient(circle, transparent 20px, #000 20.5px); mask: radial-gradient(circle, transparent 20px, #000 20.5px);
     }
-    .pearl-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(47,111,196,.35); }
-    .pearl-ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 1px dashed rgba(47,111,196,.45); }
+    .pearl-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(47,111,196,.22); }
+    .pearl-ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(47,111,196,.3); }
+    .is-night .pearl-ring::before { box-shadow: inset 0 0 0 1px rgba(220,236,255,.25); }
+    .is-night .pearl-ring::after { box-shadow: inset 0 0 0 1px rgba(220,236,255,.35); }
     .pearl-spot.on .pearl-ring { opacity: 1; transform: none; }
     .pearl-spot.hard .pearl-drop i {
-        width: 13px; height: 13px; border-radius: 50%; opacity: 1;
+        width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; opacity: 1;
         background: radial-gradient(circle at 34% 30%, #fff 0 22%, #f4f0ff 40%, #d9e4f7 70%, #b8c9e6 100%);
         box-shadow: 0 0 14px 4px rgba(220,236,255,.95), 0 0 34px 10px rgba(141,188,240,.55);
     }
-    .is-night .pearl-drop i { opacity: .8; }
+    .pearl-spot.hard .pearl-drop i::after { opacity: 0; }
+    .is-night .pearl-drop i { opacity: .85; filter: drop-shadow(0 0 1px rgba(220,236,255,.9)) drop-shadow(0 0 8px rgba(141,188,240,.6)); }
 
     dialog.pearl {
         position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
@@ -202,9 +210,9 @@
         { ko: '역류', en: 'UNDERTOW', map: [
             '#########', '#S......#', '#vvvv...#', '#vvvv.J.#', '#vvvv...#', '#.......#', '#...^^^^#',
             '#.J.^^^^#', '#...^^^^#', '#.......#', '#>>>>>..#', '#....O.G#', '#########'] },
-        { ko: '한밤의 회랑', en: 'MIDNIGHT HALL', dark: true, map: [
-            '#########', '#S......#', '#######.#', '#..J....#', '#.#######', '#....J..#', '#######.#',
-            '#.J.....#', '#.#######', '#.....J.#', '#######.#', '#G......#', '#########'] },
+        { ko: '한밤의 회랑', en: 'MIDNIGHT HALL', dark: true, jsp: 1.6, map: [      // wait in the upper lane, slip past when the jellyfish turns
+            '#########', '#S......#', '#######.#', '#.......#', '#...J...#', '#.#######', '#.......#',
+            '#..J....#', '#######.#', '#.......#', '#.....J.#', '#G#######', '#########'] },
         { ko: '심연의 조개', en: 'ABYSSAL SHELL', dark: true, map: [
             '#########', '#S..>>>.#', '#...>>>.#', '#.O.....#', '#.......#', '#..J..O.#', '#.......#',
             '#<<<<...#', '#<<<<.J.#', '#.......#', '#.O...O.#', '#...G...#', '#########'] }
@@ -229,6 +237,25 @@
             }
         }));
         out.curMap = {}; out.cur.forEach(k => { out.curMap[k.r * out.cols + k.c] = k.d; });
+        if (L.jsp) out.jelly.forEach(j => { j.sp *= L.jsp; });
+        // rock = a round boulder on every wall cell, bridged to its wall neighbours → soft outer corners
+        const wl = (c, r) => g[r] && g[r][c] === '#';
+        out.rocks = [];
+        g.forEach((row, r) => row.forEach((ch, c) => {
+            if (ch !== '#') return;
+            out.rocks.push({ k: 'c', x: c + .5, y: r + .5 });
+            if (wl(c + 1, r)) out.rocks.push({ k: 'r', x0: c + .5, x1: c + 1.5, y0: r, y1: r + 1 });
+            if (wl(c, r + 1)) out.rocks.push({ k: 'r', x0: c, x1: c + 1, y0: r + .5, y1: r + 1.5 });
+        }));
+        // seaweed on rock tops that face open water
+        let seed = (L.map.join('').length * 9301 + out.rows * 49297) % 233280;
+        const rand = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+        out.weed = [];
+        g.forEach((row, r) => row.forEach((ch, c) => {
+            if (ch !== '#' || r === 0 || wl(c, r - 1) || rand() > 0.42) return;
+            const n = 2 + Math.floor(rand() * 2);
+            for (let i = 0; i < n; i++) out.weed.push({ x: c + 0.25 + rand() * 0.5, y: r + 0.12, h: 0.35 + rand() * 0.4, p: rand() * 6.3, hue: rand() });
+        }));
         return out;
     }
 
@@ -284,10 +311,44 @@
             cell = Math.floor(Math.min((W - 24) / cols, (H - top - bottom) / rows));
             offX = (W - cell * cols) / 2; offY = top + (H - top - bottom - cell * rows) / 2;
         }
-        fit(); addEventListener('resize', fit);
+        fit(); addEventListener('resize', () => { fit(); bakeRock(); });
+
+        // rocks are painted once per level into a layer: soft shadow, deep-blue body, a moonlit rim on top
+        let rockLayer = null;
+        const mk = () => { const c = document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, g]; };
+        function rockPath(g, dx = 0, dy = 0) {
+            g.beginPath();
+            for (const k of L.rocks) {
+                if (k.k === 'c') { const x = X(k.x) + dx, y = Y(k.y) + dy, r = cell * 0.5; g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.2832); }
+                else g.rect(X(k.x0) + dx - .3, Y(k.y0) + dy - .3, (k.x1 - k.x0) * cell + .6, (k.y1 - k.y0) * cell + .6);
+            }
+        }
+        function bakeRock() {
+            if (!L) return;
+            const deep = lvl / (LEVELS.length - 1);
+            const [body, bg] = mk();
+            rockPath(bg); bg.fillStyle = '#000'; bg.fill();
+            bg.globalCompositeOperation = 'source-in';
+            const gr = bg.createLinearGradient(0, 0, 0, H);
+            gr.addColorStop(0, deep < .5 ? '#2a5597' : '#16335f'); gr.addColorStop(1, deep < .5 ? '#0f2a55' : '#061430');
+            bg.fillStyle = gr; bg.fillRect(0, 0, W, H);
+            bg.globalCompositeOperation = 'source-atop';                       // a little grain
+            for (let i = 0; i < 900; i++) { bg.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,8,24'},${0.04 + Math.random() * 0.05})`; bg.beginPath(); bg.arc(Math.random() * W, Math.random() * H, 0.6 + Math.random() * 1.8, 0, 6.283); bg.fill(); }
+            const sh = bg.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, 'rgba(141,188,240,.10)'); sh.addColorStop(.5, 'rgba(141,188,240,0)'); sh.addColorStop(1, 'rgba(6,18,42,.15)');
+            bg.fillStyle = sh; bg.fillRect(0, 0, W, H);
+            const [rim, rg] = mk();
+            rockPath(rg); rg.fillStyle = '#000'; rg.fill();
+            rg.globalCompositeOperation = 'destination-out'; rockPath(rg, 0, Math.max(2, cell * 0.07)); rg.fill();
+            rg.globalCompositeOperation = 'source-in'; rg.fillStyle = `rgba(190,222,255,${0.55 - deep * 0.25})`; rg.fillRect(0, 0, W, H);
+            const [out, og] = mk();
+            og.save(); og.shadowColor = 'rgba(2,8,22,.5)'; og.shadowBlur = cell * 0.6; og.shadowOffsetY = cell * 0.14;
+            og.drawImage(body, 0, 0, W, H); og.restore();
+            og.drawImage(body, 0, 0, W, H); og.drawImage(rim, 0, 0, W, H);
+            rockLayer = out;
+        }
 
         function load(i) {
-            lvl = i; L = parse(LEVELS[i]);
+            lvl = i; L = parse(LEVELS[i]); bakeRock();
             Object.assign(P, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, trail: [], flash: 0, win: 0 });
             hudLv.textContent = `${i + 1} / ${LEVELS.length}`; hudEn.textContent = LEVELS[i].en;
             showToast(LEVELS[i].en, LEVELS[i].ko);
@@ -326,14 +387,14 @@
         // ---- physics (cell units) ----
         const isWall = (c, r) => c < 0 || r < 0 || c >= L.cols || r >= L.rows || L.wall[r * L.cols + c];
         function collide() {
-            const c0 = Math.floor(P.x), r0 = Math.floor(P.y);
-            for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
-                if (!isWall(c, r)) continue;
-                const nx = clamp(P.x, c, c + 1), ny = clamp(P.y, r, r + 1);
+            for (const k of L.rocks) {
+                let nx, ny, rad;
+                if (k.k === 'c') { if (Math.abs(P.x - k.x) > 1.2 || Math.abs(P.y - k.y) > 1.2) continue; nx = k.x; ny = k.y; rad = 0.5; }
+                else { if (P.x < k.x0 - 1 || P.x > k.x1 + 1 || P.y < k.y0 - 1 || P.y > k.y1 + 1) continue; nx = clamp(P.x, k.x0, k.x1); ny = clamp(P.y, k.y0, k.y1); rad = 0; }
                 let ddx = P.x - nx, ddy = P.y - ny; const d = Math.hypot(ddx, ddy);
-                if (d >= P.r) continue;
+                if (d >= P.r + rad) continue;
                 if (d < 1e-6) { ddx = 0; ddy = -1; } else { ddx /= d; ddy /= d; }
-                P.x = nx + ddx * P.r; P.y = ny + ddy * P.r;
+                P.x = nx + ddx * (P.r + rad); P.y = ny + ddy * (P.r + rad);
                 const vn = P.vx * ddx + P.vy * ddy;
                 if (vn < 0) { P.vx -= 1.35 * vn * ddx; P.vy -= 1.35 * vn * ddy; }
             }
@@ -404,42 +465,54 @@
                 }
                 ctx.restore();
             }
+            // caustics: soft patches of light drifting over the sea floor
+            if (!LEVELS[lvl].dark) {
+                ctx.save(); ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 7; i++) {
+                    const x = W * (0.5 + 0.45 * Math.sin(tm * 0.13 + i * 1.7)), y = H * (0.5 + 0.42 * Math.cos(tm * 0.11 + i * 2.3)), r = Math.min(W, H) * (0.18 + 0.06 * Math.sin(tm * 0.5 + i));
+                    const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(200,230,255,${0.09 - lvl * 0.01})`); g.addColorStop(1, 'rgba(200,230,255,0)');
+                    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+                }
+                ctx.restore();
+            }
             for (const m of motes) {
                 m.y -= m.s / 60; if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
                 ctx.fillStyle = `rgba(220,236,255,${0.15 + 0.35 * (0.5 + 0.5 * Math.sin(tm * 1.3 + m.p))})`;
                 ctx.beginPath(); ctx.arc(m.x * W + Math.sin(tm + m.p) * 5, m.y * H, m.r, 0, 6.283); ctx.fill();
             }
-            // rock
-            ctx.fillStyle = 'rgba(4,14,34,.62)'; ctx.beginPath();          // one path, so neighbouring blocks don't double up
-            for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) if (L.wall[r * L.cols + c]) ctx.rect(X(c) - .5, Y(r) - .5, cell + 1, cell + 1);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(141,188,240,.4)'; ctx.lineWidth = 1.2; ctx.beginPath();
-            for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
-                if (!L.wall[r * L.cols + c]) continue;
-                if (!isWall(c, r - 1)) { ctx.moveTo(X(c), Y(r)); ctx.lineTo(X(c + 1), Y(r)); }
-                if (!isWall(c, r + 1)) { ctx.moveTo(X(c), Y(r + 1)); ctx.lineTo(X(c + 1), Y(r + 1)); }
-                if (!isWall(c - 1, r)) { ctx.moveTo(X(c), Y(r)); ctx.lineTo(X(c), Y(r + 1)); }
-                if (!isWall(c + 1, r)) { ctx.moveTo(X(c + 1), Y(r)); ctx.lineTo(X(c + 1), Y(r + 1)); }
-            }
-            ctx.stroke();
-            // currents
-            ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = Math.max(1.5, cell * 0.06); ctx.lineCap = 'round';
+            // currents: streaks of drifting sand
+            ctx.lineCap = 'round';
             for (const k of L.cur) {
                 const [ux, uy] = k.d;
-                for (let n = 0; n < 2; n++) {
-                    const s = ((tm * 0.9 + n * 0.5) % 1) - 0.5, cx = X(k.c + .5 + ux * s * .8), cy = Y(k.r + .5 + uy * s * .8), a = cell * .14;
-                    ctx.beginPath(); ctx.moveTo(cx - ux * a - uy * a, cy - uy * a + ux * a); ctx.lineTo(cx, cy); ctx.lineTo(cx - ux * a + uy * a, cy - uy * a - ux * a); ctx.stroke();
+                for (let n = 0; n < 3; n++) {
+                    const s = ((tm * 0.8 + n / 3 + (k.c * 0.37 + k.r * 0.61)) % 1), a = Math.sin(s * Math.PI);
+                    const lat = (n - 1) * 0.28, cx = k.c + .5 + ux * (s - .5) + uy * lat, cy = k.r + .5 + uy * (s - .5) + ux * lat;
+                    ctx.strokeStyle = `rgba(225,240,255,${0.35 * a})`; ctx.lineWidth = Math.max(1.2, cell * 0.045);
+                    ctx.beginPath(); ctx.moveTo(X(cx - ux * .18), Y(cy - uy * .18)); ctx.lineTo(X(cx + ux * .12), Y(cy + uy * .12)); ctx.stroke();
                 }
             }
-            // whirlpools
+            // whirlpools: a soft spiral sinking into the dark
             for (const w of L.whirl) {
-                ctx.save(); ctx.translate(X(w.x), Y(w.y)); ctx.rotate(tm * 2.2);
-                for (let i = 0; i < 3; i++) {
-                    ctx.strokeStyle = `rgba(200,225,255,${0.45 - i * 0.12})`; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.arc(0, 0, cell * (0.25 + i * 0.32), i * 2.1, i * 2.1 + 3.6); ctx.stroke();
+                const x = X(w.x), y = Y(w.y), R = cell * 1.05;
+                const hole = ctx.createRadialGradient(x, y, 0, x, y, R); hole.addColorStop(0, 'rgba(2,8,22,.6)'); hole.addColorStop(.35, 'rgba(2,8,22,.22)'); hole.addColorStop(1, 'rgba(2,8,22,0)');
+                ctx.fillStyle = hole; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.283); ctx.fill();
+                ctx.save(); ctx.translate(x, y); ctx.rotate(tm * 1.8); ctx.lineWidth = 1.6;
+                for (let a = 0; a < 3; a++) {
+                    ctx.beginPath();
+                    for (let i = 0; i <= 26; i++) { const k = i / 26, th = a * 2.094 + k * 4.2, rr = R * (0.95 - k * 0.8); i ? ctx.lineTo(Math.cos(th) * rr, Math.sin(th) * rr) : ctx.moveTo(Math.cos(th) * rr, Math.sin(th) * rr); }
+                    ctx.strokeStyle = 'rgba(210,232,255,.32)'; ctx.stroke();
                 }
-                ctx.fillStyle = 'rgba(2,6,15,.55)'; ctx.beginPath(); ctx.arc(0, 0, cell * .16, 0, 6.283); ctx.fill();
                 ctx.restore();
+            }
+            // rock + seaweed
+            if (rockLayer) ctx.drawImage(rockLayer, 0, 0, W, H);
+            for (const w of L.weed) {
+                const bx = X(w.x), by = Y(w.y), h = w.h * cell, sw = Math.sin(tm * 1.3 + w.p) * h * 0.25;
+                const wd = Math.max(1.4, cell * 0.06);
+                ctx.fillStyle = w.hue < .5 ? 'rgba(98,214,198,.6)' : 'rgba(141,188,240,.55)';
+                ctx.beginPath(); ctx.moveTo(bx - wd, by);
+                ctx.quadraticCurveTo(bx + sw * 0.4 - wd * 1.4, by - h * 0.55, bx + sw, by - h);
+                ctx.quadraticCurveTo(bx + sw * 0.4 + wd * 1.4, by - h * 0.55, bx + wd, by); ctx.fill();
             }
             drawShell(tm);
             drawPearl(tm);
@@ -524,7 +597,7 @@
         $('.pg-quit', dlg).addEventListener('click', close);
         $('.pg-x', dlg).addEventListener('click', close);
 
-        L = parse(LEVELS[0]); Object.assign(P, { x: L.start.x, y: L.start.y });
+        L = parse(LEVELS[startAt]); lvl = startAt; Object.assign(P, { x: L.start.x, y: L.start.y }); bakeRock();
         // the sea opens from the pearl
         dlg.style.setProperty('clip-path', `circle(0px at ${ox}px ${oy}px)`);
         requestAnimationFrame(() => {
