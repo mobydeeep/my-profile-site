@@ -84,6 +84,13 @@ ok(P.RIDES.car[0] > 1 && P.RIDES.horse[0] > 1, 'vehicles are faster than walking
 // ---- the line stops at towns it passes
 { const r = (W.rails || []).find(x => x.id === 999); if (r) ok(P.railStops(r).length >= 2, 'a line has its stops'); }
 
+// ---- crises: one can be raised and answered, and answering costs grace and shapes the god's name
+{ const v0 = big(); W.crisis = { k: 'storm', v: v0.id, d: P.day(), until: P.day() + 6 }; W.grace = 50;
+  ok(P.resolveCrisis('turn') === true && !W.crisis && P.graceOf() === 40, 'a crisis is answered for its price');
+  W.crisis = { k: 'famine', v: v0.id, d: P.day(), until: P.day() + 1 }; for (let i = 0; i < P.TPD * 3; i++) P.tick(); ok(!W.crisis || W.crisis.k !== 'famine', 'an unanswered crisis resolves itself');
+  ok(!!P.PERSONA[P.personaOf()], 'the sky has a name'); }
+let seenCrisis = false; for (let i = 0; i < P.TPD * P.DPY * 6 && !seenCrisis; i++) { P.tick(); if (W.crisis) seenCrisis = true; }
+ok(seenCrisis, 'crises come up on their own');
 // ---- the save still round-trips with all of this in it
 { const s = P.serialize(); P.load(JSON.parse(s)); ok(P.alive().length > 0, 'save round-trips'); }
 

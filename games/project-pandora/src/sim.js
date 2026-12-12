@@ -1743,7 +1743,7 @@ function seenDay() {
   for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
 }
 function newDay() {
-  seenDay(); openingDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
+  seenDay(); openingDay(); crisisDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
   tidyDay(); envDay(); heroDays(); graceDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -1793,7 +1793,7 @@ function newDay() {
   for (const p of W.people) {
     if (!p.alive) continue;
     const age = ageOf(p);
-    if (age >= 55 && R() < Math.pow((age - 55) / 28, 3) * .25 + .0015) { die(p, '노환'); continue; }
+    if (p.youth > 0) p.youth--; else if (age >= 55 && R() < Math.pow((age - 55) / 28, 3) * .25 + .0015) { die(p, '노환'); continue; }
     if (p.preg > 0 && --p.preg === 0) birth(p);
     if ((p.id + d) % 6 === 0) reflect(p);
     if (age < 14) childhood(p, age);
@@ -3681,6 +3681,135 @@ function openingDay() {
   if (beat.k === 'tale' && adults.length) { const p = adults.sort((a, b) => ageOf(b) - ageOf(a))[0]; addEvent('myth', `가장 나이 든 ${이가(p.name)} 밤하늘을 가리키며 말했다. "저 위에 우리를 지켜보는 이가 있다." 사람들은 처음으로 하늘을 올려다보았다.`, { imp: 2, who: [p.id], v: v.id, x: p.x, y: p.y }); for (const q of m) q.traits.faithful = Math.min(1, q.traits.faithful + .1); }
   if (beat.k === 'pray') forcePrayer(v);
 }
+// ---------- crises: moments where the god is asked to choose; left alone, the world chooses for itself ----------
+// W.crisis = { k, d, until, ...data }; resolveCrisis(choice) applies it; 'watch' is what happens when nobody answers
+const CRISES = {
+  war: { title: (c) => `${vn(c.a)}${josa(vn(c.a), '과', '와')} ${vn(c.b)}, 전쟁 직전`, text: (c) => `${vn(c.a)} 젊은이들이 창을 갈고 있습니다. 한 철 안에 ${vn(c.b)}${josa(vn(c.b), '으로', '로')} 쳐들어갈 듯합니다.`,
+    opts: [['stop', '싸움을 막는다', 12, 'mercy'], ['watch', '지켜본다', 0, null], ['spur', '불을 붙인다', 6, 'wrath']] },
+  famine: { title: (c) => `${vn(c.v)}의 굶주림`, text: (c) => `${vn(c.v)} 곳간이 바닥났습니다. 아이들이 나무껍질을 씹고 있습니다.`,
+    opts: [['feed', '곳간을 채운다', 12, 'mercy'], ['watch', '지켜본다', 0, null], ['test', '시험으로 둔다', 0, 'wrath']] },
+  elder: { title: (c) => `${pn(c.p)}의 마지막 겨울`, text: (c) => `${vn(c.v)}의 큰 어른 ${이가(pn(c.p))} 자리에 누웠습니다. 이번 겨울을 넘기지 못할 것 같습니다.`,
+    opts: [['extend', '몇 해 더 살게 한다', 20, 'mercy'], ['watch', '편히 보내 준다', 0, null]] },
+  love: { title: (c) => `${pn(c.p)}${josa(pn(c.p), '과', '와')} ${pn(c.q)}, 금지된 사랑`, text: (c) => `서로 원수인 ${vn(c.v)}${josa(vn(c.v), '과', '와')} ${vn(c.w)}의 두 젊은이가 몰래 만나고 있습니다. 들키면 피를 볼 겁니다.`,
+    opts: [['join', '두 사람을 이어 준다', 10, 'mercy'], ['watch', '지켜본다', 0, null], ['part', '떼어 놓는다', 4, 'wrath']] },
+  revolt: { title: (c) => `${vn(c.v)}의 들끓는 민심`, text: (c) => `${vn(c.v)} 광장에 사람들이 모여 웅성거립니다. 곧 봉기가 일어날 듯합니다.`,
+    opts: [['soothe', '민심을 달랜다', 10, 'mercy'], ['watch', '지켜본다', 0, null], ['crush', '다스리는 쪽 편을 든다', 8, 'wrath']] },
+  strike: { title: (c) => `${vn(c.v)} 공장의 큰 파업`, text: (c) => `${vn(c.v)} 공장 노동자들이 일손을 놓고 거리로 나왔습니다. 임금을 올려 달라는 외침이 거셉니다.`,
+    opts: [['mediate', '양쪽을 중재한다', 10, 'mercy'], ['watch', '지켜본다', 0, null], ['owners', '공장주 편을 든다', 6, 'wrath']] },
+  blaze: { title: (c) => `${vn(c.v)}의 큰불`, text: (c) => `${vn(c.v)} 골목에서 시작된 불이 바람을 타고 번지려 합니다.`,
+    opts: [['rain', '비를 내려 끈다', 10, 'mercy'], ['watch', '사람들에게 맡긴다', 0, null]] },
+  storm: { title: (c) => `${vn(c.v)}로 다가오는 큰 폭풍`.replace(`${vn(c.v)}로`, 로(vn(c.v))), text: (c) => `먹구름이 ${vn(c.v)} 쪽으로 몰려옵니다. 이대로라면 지붕이 날아가고 밭이 쓸려 갈 겁니다.`,
+    opts: [['turn', '폭풍을 돌려보낸다', 10, 'mercy'], ['watch', '지켜본다', 0, null], ['grow', '더 키운다', 6, 'wrath']] },
+  plague: { title: (c) => `${vn(c.v)}에 번지는 병`, text: (c) => `${vn(c.v)}에서 열병이 번지고 있습니다. 벌써 여럿이 앓아누웠습니다.`,
+    opts: [['cure', '병을 거둔다', 14, 'mercy'], ['watch', '지켜본다', 0, null], ['spread', '더 퍼지게 둔다', 0, 'wrath']] },
+};
+const vn = (id) => (W.vils.find(v => v.id === id) || {}).name || '어느 마을';
+const pn = (id) => (byId(id) || {}).name || '누군가';
+function crisisDay() {
+  const d = day(), c = W.crisis;
+  if (c) { if (d >= c.until) resolveCrisis('watch', true); return; }
+  if (d < DPY * 2 || d - (W.crisisLast || -1e9) < DPY * 1.2 || R() > .05) return;
+  const vs = W.vils.filter(v => v.alive && members(v).length >= 6), found = [];
+  for (const a of vs) for (const b of vs) { if (a.id < b.id && !warOf(a, b) && !truceOf(a, b) && relation(a, b) < -30 && dist(a.x, a.y, b.x, b.y) < 50) found.push({ k: 'war', a: a.id, b: b.id }); }
+  for (const v of vs) {
+    if (v.famine || perCap(v) < .6) found.push({ k: 'famine', v: v.id });
+    if ((v.unrest || 0) >= 58) found.push({ k: 'revolt', v: v.id });
+    const sick = members(v).filter(p => p.sick > 0).length; if (sick >= Math.max(3, members(v).length * .2)) found.push({ k: 'plague', v: v.id });
+    const el = members(v).find(p => ageOf(p) >= 72 && !p.extended && (p.id === v.leader || p.nick || p.kids.length >= 4 || (W.heroes || []).some(h => h.id === p.id))); if (el) found.push({ k: 'elder', v: v.id, p: el.id });
+    if (R() < .15) found.push({ k: 'storm', v: v.id });
+    if (eraIdx(v) >= 3 && W.blds.some(b => b.vil === v.id && b.type === 'factory') && R() < .3) found.push({ k: 'strike', v: v.id });
+    if (eraIdx(v) >= 2 && members(v).length >= 40 && R() < .2) found.push({ k: 'blaze', v: v.id });
+  }
+  for (const p of alive()) { if (ageOf(p) < 16 || ageOf(p) > 30 || p.partner >= 0) continue; for (const id in p.rel) { const q = byId(+id); if (!q || !q.alive || q.partner >= 0 || q.sex === p.sex || p.rel[id] < 40 || q.vil === p.vil) continue; const a = vilOf(p), b = vilOf(q); if (a && b && relation(a, b) < -15) { found.push({ k: 'love', p: p.id, q: q.id, v: a.id, w: b.id }); break; } } if (found.length > 30) break; }
+  if (!found.length) return;
+  const kinds = [...new Set(found.map(f => f.k))], kk = pick(kinds), c2 = pick(found.filter(f => f.k === kk));   // every kind of trouble gets its turn
+  c2.d = d; c2.until = d + DPS; W.crisis = c2; W.crisisLast = d;
+  addEvent('crisis', `${CRISES[c2.k].title(c2)} — ${CRISES[c2.k].text(c2)}`, { imp: 3, v: c2.v ?? c2.a, who: [c2.p, c2.q].filter(x => x != null) });
+}
+// the deeds a god leaves behind, so later years can point back to them
+function deed(k, ids, text) { W.deeds = W.deeds || []; W.deeds.push({ k, d: day(), ids: ids.filter(x => x != null), text, seen: [] }); if (W.deeds.length > 80) W.deeds.shift(); }
+function styleAdd(kind, n = 1) { if (!kind) return; W.style = W.style || { mercy: 0, wrath: 0, trick: 0 }; W.style[kind] += n; personaCheck(); }
+function resolveCrisis(choice, timeout) {
+  const c = W.crisis; if (!c) return false; const C = CRISES[c.k], o = C.opts.find(x => x[0] === choice); if (!o) return false;
+  if (o[2] && graceOf() < o[2]) return false;
+  W.grace = graceOf() - o[2]; W.crisis = null; styleAdd(o[3], 2);
+  const A = W.vils.find(v => v.id === (c.v ?? c.a)), B = W.vils.find(v => v.id === (c.w ?? c.b)), p = c.p != null ? byId(c.p) : null, q = c.q != null ? byId(c.q) : null, d = day();
+  const say = (t, imp = 3) => addEvent('crisis', t, { imp, v: A ? A.id : undefined, who: [c.p, c.q].filter(x => x != null), x: A ? A.x : undefined, y: A ? A.y : undefined });
+  if (c.k === 'war') {
+    if (choice === 'stop' && A && B) { W.truces = (W.truces || []).filter(t => t.until > d); W.truces.push({ a: A.id, b: B.id, until: d + DPY * 10 }); A.base[B.id] = (A.base[B.id] || 0) + 30; B.base[A.id] = (B.base[A.id] || 0) + 30; say(`창을 갈던 ${A.name} 젊은이들이 같은 꿈을 꾸었다. 피 흘리는 형제의 꿈. 아무도 먼저 나서지 않았고, ${과와(A.name)} ${B.name}에 평화가 왔다.`); deed('peace', [], `${과와(A.name)} ${B.name}의 전쟁을 막았다`); }
+    else if (A && B) { if (!warOf(A, B)) { W.wars.push({ a: A.id, b: B.id, d, battles: 0, over: false }); say(choice === 'spur' ? `하늘이 ${A.name}의 분노에 불을 붙였다. ${이가(A.name)} ${B.name}에 싸움을 걸었다.` : `아무도 막지 않았다. ${이가(A.name)} ${B.name}에 싸움을 걸었다.`); } }
+  } else if (c.k === 'famine') {
+    if (choice === 'feed' && A) { A.stock.food += 25 + members(A).length * 2; A.famine = 0; say(`${A.name} 곳간 문을 열자 어디서 왔는지 모를 곡식이 가득했다. 사람들은 무릎을 꿇었다.`); deed('feed', [], `${A.name}의 굶주림을 거두었다`); for (const x of members(A)) x.traits.faithful = Math.min(1, x.traits.faithful + .05); }
+    else if (choice === 'test' && A) { for (const x of members(A)) { x.traits.brave = Math.min(1, x.traits.brave + .04); x.traits.faithful = Math.max(0, x.traits.faithful - .05); } say(`하늘은 ${A.name}을 시험하기로 했다. 살아남는 이들은 더 단단해질 것이다.`.replace(`${A.name}을`, 을를(A.name)), 2); }
+    else say(`${A ? A.name + '의 ' : ''}굶주림은 스스로 끝나기를 기다려야 했다.`, 2);
+  } else if (c.k === 'elder') {
+    if (choice === 'extend' && p && p.alive) { p.extended = d; p.health = 100; p.youth = DPY * 6; life(p, '하늘이 몇 해를 더 허락함'); remember(p, '죽음 문턱에서 누군가 나를 돌려보냈다', 3); say(`자리에 누웠던 ${이가(p.name)} 아침에 일어나 밭으로 나갔다. 사람들은 하늘이 그를 붙잡아 두었다고 수군거렸다.`); deed('extend', [p.id], `${p.name}에게 몇 해를 더 주었다`); }
+    else if (p) { p.extended = d; say(`${이가(p.name)} 가족들 곁에서 조용히 눈을 감을 준비를 했다.`, 2); }
+  } else if (c.k === 'love') {
+    if (choice === 'join' && p && q && p.alive && q.alive && p.partner < 0 && q.partner < 0) {
+      p.partner = q.id; q.partner = p.id; q.vil = p.vil; q.home = p.home; bump(); addAff(p, q, 30); addAff(q, p, 30);
+      if (A && B) { A.base[B.id] = (A.base[B.id] || 0) + 20; B.base[A.id] = (B.base[A.id] || 0) + 20; }
+      life(p, `${과와(q.name)} 원수 마을을 넘어 혼인함`); life(q, `${과와(p.name)} 원수 마을을 넘어 혼인함`);
+      say(`${과와(p.name)} ${q.name}의 혼례 날, 두 원수 마을 사람들이 처음으로 한 상에 앉았다. 하늘이 맺어 준 인연이라고들 했다.`); deed('join', [p.id, q.id], `${과와(p.name)} ${q.name}을 이어 주었다`);
+    } else if (choice === 'part' && p && q) { addAff(p, q, -60); addAff(q, p, -60); remember(p, `${과와(q.name)} 헤어졌다`, 3, q.id); remember(q, `${과와(p.name)} 헤어졌다`, 3, p.id); say(`${과와(p.name)} ${q.name} 사이에 이상한 오해가 생겼다. 두 사람은 다시 만나지 않았다.`, 2); }
+    else say(`${과와(p ? p.name : '')} ${q ? q.name : ''}의 사랑은 하늘의 도움 없이 제 길을 가야 했다.`, 2);
+  } else if (c.k === 'revolt') {
+    if (choice === 'soothe' && A) { A.unrest = Math.max(0, (A.unrest || 0) - 35); policyOf(A).tax = Math.max(0, policyOf(A).tax - 1); say(`${A.name}의 다스리는 이가 꿈에서 깨어 세금을 줄였다. 광장의 웅성거림이 잦아들었다.`); deed('soothe', [], `${A.name}의 봉기를 달랬다`); }
+    else if (choice === 'crush' && A) { A.coup = d; A.unrest = Math.min(100, (A.unrest || 0) + 5); for (const x of members(A)) x.traits.faithful = Math.max(0, x.traits.faithful - .06); say(`하늘이 ${A.name}의 다스리는 쪽 손을 들었다. 광장은 조용해졌지만, 사람들의 눈빛은 어두워졌다.`); }
+    else if (A && (A.unrest || 0) >= 60) revolt(A);
+  } else if (c.k === 'strike') {
+    if (!A) return true;
+    if (choice === 'mediate') { for (const x of members(A)) if (x.job === 'factory') x.coin = (x.coin || 0) + 15; A.unrest = Math.max(0, (A.unrest || 0) - 20); say(`${A.name}의 공장주와 노동자들이 한자리에 앉았다. 임금이 조금 오르고, 공장은 다시 돌아갔다.`); deed('mediate', [], `${A.name}의 파업을 중재했다`); }
+    else if (choice === 'owners') { A.unrest = Math.min(100, (A.unrest || 0) + 20); say(`${A.name}의 파업은 꺾였다. 노동자들은 고개를 숙이고 공장으로 돌아갔지만, 눈빛은 달랐다.`); }
+    else { A.strike = d + DPS; A.unrest = Math.min(100, (A.unrest || 0) + 8); say(`${A.name}의 공장이 한 철 동안 멈췄다.`, 2); }
+  } else if (c.k === 'blaze') {
+    if (!A) return true;
+    if (choice === 'rain') say(`${A.name} 하늘에서 갑자기 소나기가 쏟아졌다. 번지던 불길이 쉭 소리를 내며 꺼졌다.`);
+    else { const hs = W.blds.filter(b => b.vil === A.id && (b.type === 'house' || b.type === 'hut')).sort(() => R() - .5).slice(0, 3); for (const b of hs) startFire(b, '골목에서 번진 불'); }
+  } else if (c.k === 'storm') {
+    if (choice === 'turn' && A) { say(`${A.name} 하늘까지 왔던 먹구름이 갑자기 방향을 틀었다. 사람들은 고개를 갸웃하며 하늘에 절했다.`); for (const x of members(A)) x.traits.faithful = Math.min(1, x.traits.faithful + .04); }
+    else if (A) { const k = choice === 'grow' ? 2 : 1; A.stock.food *= 1 - .12 * k; let lost = 0; for (const b of W.blds.filter(b => b.vil === A.id && (b.type === 'house' || b.type === 'hut'))) if (R() < .06 * k) { b.empty = Math.max(b.empty || 0, 3); lost++; } W.weather = '폭풍'; W.stormUntil = d + 2;
+      say(`폭풍이 ${A.name}을 할퀴고 지나갔다. 곡식이 쓸려 갔다${lost ? `. 지붕 ${lost}채가 날아갔다` : ''}.${choice === 'grow' ? ' 사람들은 하늘이 노했다고 믿었다.' : ''}`.replace(`${A.name}을`, 을를(A.name)), 2); }
+  } else if (c.k === 'plague') {
+    if (choice === 'cure' && A) { for (const x of members(A)) x.sick = 0; say(`${A.name}에 맑은 바람이 불었다. 앓던 이들이 하나둘 자리에서 일어났다.`); deed('cure', [], `${A.name}의 병을 거두었다`); }
+    else if (choice === 'spread' && A) { for (const o of W.vils.filter(v => v.alive && v !== A && dist(v.x, v.y, A.x, A.y) < 30)) for (const x of members(o)) if (R() < .15) x.sick = Math.max(x.sick, RI(40, 90)); say(`열병이 ${A.name} 밖으로 번져 나갔다.`); }
+    else say(`${A ? A.name + '의 ' : ''}병은 제 갈 길을 갔다.`, 2);
+  }
+  return true;
+}
+// echoes: years later, what came of the god's deeds
+function echoYear() {
+  for (const dd of W.deeds || []) {
+    for (const id of dd.ids) {
+      const p = byId(id); if (!p || dd.seen.includes(id + 'L') && dd.seen.includes(id + 'K')) continue;
+      const yrs = Math.round((day() - dd.d) / DPY); if (yrs < 3) continue;
+      const rose = (p.life || []).some(l => l.d > dd.d && LEADER_RE.test(l.text));
+      if (rose && !dd.seen.includes(id + 'L')) { dd.seen.push(id + 'L'); addEvent('echo', `${yrs}년 전, 당신이 ${dd.text}. 그때의 ${이가(p.name)} 이제 ${vilOf(p) ? vilOf(p).name + '의 ' + leaderTitle(vilOf(p)) : '사람들의 우두머리'}${josa(vilOf(p) ? leaderTitle(vilOf(p)) : '우두머리', '이', '가')} 되었다.`, { imp: 3, who: [p.id] }); }
+      const kin = (q, n = 0) => q.kids.map(byId).filter(Boolean).reduce((s, c) => s + 1 + (n < 2 ? kin(c, n + 1) : 0), 0), k = kin(p);
+      if (k >= 8 && !dd.seen.includes(id + 'K')) { dd.seen.push(id + 'K'); addEvent('echo', `${yrs}년 전, 당신이 ${dd.text}. 그 덕에 ${p.name}의 자손이 벌써 ${k}명이다.`, { imp: 2, who: [p.id] }); }
+    }
+  }
+}
+// the god's reputation: what people come to call the sky, from what it has done
+const STYLE_OF = { rain: 'mercy', heal: 'mercy', bless: 'mercy', calm: 'mercy', golden: 'mercy', revive: 'mercy', wisdom: 'mercy', bridge: 'mercy', smite: 'wrath', plague: 'wrath', storm: 'wrath', discord: 'wrath', meteor: 'wrath', dream: 'trick', prophecy: 'trick', wanderer: 'trick', land: 'trick' };
+const PERSONA = { mercy: '자비로운 하늘', wrath: '두려운 하늘', trick: '알 수 없는 장난꾸러기 하늘', none: '말 없는 하늘' };
+function personaOf() {
+  const s = W.style || { mercy: 0, wrath: 0, trick: 0 }, tot = s.mercy + s.wrath + s.trick; if (tot < 4) return 'none';
+  const top = Object.keys(s).sort((a, b) => s[b] - s[a])[0]; return s[top] / tot >= .5 ? top : 'none';
+}
+function personaCheck() {
+  const now = personaOf(); if (now === (W.persona || 'none')) return; W.persona = now;
+  if (now === 'none') return;
+  addEvent('persona', { mercy: '사람들은 이제 하늘을 자비롭다고 믿는다. 아이들 이름에 하늘의 은혜를 담는 집이 늘었다.', wrath: '사람들은 이제 하늘을 두려워한다. 마을마다 제단에 바치는 제물이 늘고, 하늘을 원망하는 목소리도 함께 늘었다.', trick: '사람들은 하늘의 뜻을 알 수 없다고 수군거린다. 점쟁이와 예언자들이 바빠졌다.' }[now], { imp: 3 });
+}
+// what the reputation does: the merciful sky is prayed to more; the feared sky gets offerings and grumbling; the trickster breeds prophets
+function personaYear() {
+  const k = personaOf();
+  for (const v of W.vils) { if (!v.alive) continue;
+    if (k === 'mercy') for (const p of members(v)) p.traits.faithful = Math.min(1, p.traits.faithful + .01);
+    if (k === 'wrath') { v.stock.food *= .97; v.unrest = Math.min(100, (v.unrest || 0) + 3); for (const p of members(v)) p.traits.faithful = Math.min(1, p.traits.faithful + .015); }
+    if (k === 'trick' && R() < .2) { const p = members(v).sort((a, b) => b.traits.curious - a.traits.curious)[0]; if (p) TR(p, 'faithful', .1); } }
+}
 function forcePrayer(v, kind) {
   if (W.prayer || !v) return false;
   const pp = members(v).sort((a, b) => b.traits.faithful - a.traits.faithful)[0], k = kind || (W.active.drought ? 'rain' : 'food'), d = day();
@@ -3706,7 +3835,7 @@ function prayerDay() {
     if (v && v.alive) { for (const p of members(v)) p.traits.faithful = Math.max(0, p.traits.faithful - .06); addEvent('prayer', `${v.name}의 기도에 하늘은 끝내 답하지 않았다. 사람들의 믿음이 흔들렸다.`, { imp: 2, v: v.id, x: v.x, y: v.y }); }
     W.prayer = null; return;
   }
-  if (pr || R() > .12) return;
+  if (pr || R() > (personaOf() === 'mercy' ? .18 : personaOf() === 'wrath' ? .07 : .12)) return;
   const vs = W.vils.filter(v => v.alive && members(v).length >= 6 && v.faith >= 0);
   const need = [];
   for (const v of vs) {
@@ -3735,7 +3864,7 @@ function answerPrayer(k, target, at) {
 function miracle(k, target, at) {
   const c = GRACE_COST[k] || 0; if (graceOf() < c) return false;
   const ok = miracleRaw(k, target, at);
-  if (ok !== false) { W.grace = graceOf() - c; answerPrayer(k, target, at); }
+  if (ok !== false) { W.grace = graceOf() - c; answerPrayer(k, target, at); styleAdd(STYLE_OF[k]); if ((k === 'revive' || k === 'bless' || k === 'heal') && target != null && byId(target)) deed(k, [target], { revive: `죽은 ${을를(byId(target).name)} 되살렸다`, bless: `${을를(byId(target).name)} 축복했다`, heal: `${을를(byId(target).name)} 낫게 했다` }[k]); }
   return ok;
 }
 function miracleRaw(k, target, at) {
@@ -4502,7 +4631,7 @@ function yearEnd(y) {
   }
   cycleCheck(y);
   emptyingDay();
-  govDay(); boatsYear(); societyYear(); shabbyYear(); bridgeYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
+  govDay(); boatsYear(); societyYear(); shabbyYear(); bridgeYear(); echoYear(); personaYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
@@ -4576,7 +4705,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

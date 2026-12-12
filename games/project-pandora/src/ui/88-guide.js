@@ -31,3 +31,26 @@ function guideEnd(finished) {
   store.set('pandora.tut', '1'); if (finished) toast('준비 끝! 무슨 일이 생기면 아래쪽에 소식이 뜹니다.');
 }
 document.addEventListener('click', (e) => { if (e.target.id === 'g-skip') guideEnd(false); if (e.target.id === 'g-ok') guideNext(); });
+// ---------- a crisis card: the world asks, the god answers (or the season answers for them) ----------
+let crisisShown = null;
+function crisisSync() {
+  const c = running && P.W && P.W.crisis; let box = document.getElementById('crisis');
+  if (!c) { if (box) box.remove(); crisisShown = null; return; }
+  const key = c.k + c.d;
+  if (crisisShown !== key) {
+    crisisShown = key; if (store.get('pandora.autopause') === '1' && speed > 0) setSpeed(0);
+    if (!box) { box = document.createElement('div'); box.id = 'crisis'; box.setAttribute('role', 'alertdialog'); document.body.appendChild(box); }
+    const C = P.CRISES[c.k];
+    box.innerHTML = `<div class="cs">⚠ 갈림길</div><b>${esc(C.title(c))}</b><p>${esc(C.text(c))}</p><div class="co">${C.opts.map(([k, label, cost]) => `<button class="btn" data-crisis="${k}" ${cost && P.graceOf() < cost ? 'disabled' : ''}>${esc(label)}${cost ? ` <small class="cost">✦${cost}</small>` : ''}</button>`).join('')}<button class="btn ghost" data-crisis-look>그곳 보기</button></div><small class="dim" id="crisis-left"></small>`;
+    if (snd.on && snd.ac) try { tone(660, 520, .5, .25, 'triangle', 0, snd.fx); tone(880, 700, .6, .2, 'triangle', .18, snd.fx); } catch { }
+  }
+  const left = c.until - P.day(), el = document.getElementById('crisis-left'); if (el) el.textContent = `답하지 않으면 ${Math.max(1, left)}일 뒤 세계가 스스로 정합니다`;
+}
+setInterval(crisisSync, 500);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-crisis],[data-crisis-look]'); if (!b) return;
+  const c = P.W.crisis; if (!c) return;
+  if (b.hasAttribute('data-crisis-look')) { const v = P.W.vils.find(x => x.id === (c.v ?? c.a)), p = c.p != null && P.byId(c.p); if (p) { sel = p.id; centerOn(p.x, p.y); } else if (v) centerOn(v.x, v.y); cam.z = Math.max(cam.z, 3); clampCam(); return; }
+  if (P.resolveCrisis(b.dataset.crisis)) { const v = P.W.vils.find(x => x.id === (c.v ?? c.a)); if (v) fx('ring', v.x, v.y); feed(); if (panel) renderPanel(false); crisisSync(); if (speed === 0) setSpeed(1); }
+  else toast('믿음이 모자랍니다.');
+});
