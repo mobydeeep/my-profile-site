@@ -238,24 +238,10 @@
         }));
         out.curMap = {}; out.cur.forEach(k => { out.curMap[k.r * out.cols + k.c] = k.d; });
         if (L.jsp) out.jelly.forEach(j => { j.sp *= L.jsp; });
-        // rock = a round boulder on every wall cell, bridged to its wall neighbours → soft outer corners
-        const wl = (c, r) => g[r] && g[r][c] === '#';
-        out.rocks = [];
-        g.forEach((row, r) => row.forEach((ch, c) => {
-            if (ch !== '#') return;
-            out.rocks.push({ k: 'c', x: c + .5, y: r + .5 });
-            if (wl(c + 1, r)) out.rocks.push({ k: 'r', x0: c + .5, x1: c + 1.5, y0: r, y1: r + 1 });
-            if (wl(c, r + 1)) out.rocks.push({ k: 'r', x0: c, x1: c + 1, y0: r + .5, y1: r + 1.5 });
-        }));
-        // seaweed on rock tops that face open water
-        let seed = (L.map.join('').length * 9301 + out.rows * 49297) % 233280;
-        const rand = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-        out.weed = [];
-        g.forEach((row, r) => row.forEach((ch, c) => {
-            if (ch !== '#' || r === 0 || wl(c, r - 1) || rand() > 0.42) return;
-            const n = 2 + Math.floor(rand() * 2);
-            for (let i = 0; i < n; i++) out.weed.push({ x: c + 0.25 + rand() * 0.5, y: r + 0.12, h: 0.35 + rand() * 0.4, p: rand() * 6.3, hue: rand() });
-        }));
+        // open water cells — the terrain field is carved around them
+        out.open = [];
+        g.forEach((row, r) => row.forEach((ch, c) => { if (ch !== '#') out.open.push({ x: c + .5, y: r + .5 }); }));
+        out.seed = L.map.join('').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
         return out;
     }
 
@@ -299,7 +285,7 @@
         const hudLv = $('.pg-lv b', dlg), hudEn = $('.pg-lv span', dlg), hudTime = $('.pg-time', dlg), toast = $('.pg-toast', dlg);
         let W = 0, H = 0, dpr = 1, cell = 20, offX = 0, offY = 0;
         let lvl = 0, L = null, state = 'start', t = 0, total = 0, falls = 0, neutral = { x: 0, y: 0 };
-        const P = { x: 0, y: 0, vx: 0, vy: 0, r: 0.3, trail: [], flash: 0, win: 0 };
+        const P = { x: 0, y: 0, vx: 0, vy: 0, r: 0.24, trail: [], flash: 0, win: 0 };
         const motes = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random(), s: .01 + Math.random() * .03, r: .5 + Math.random() * 1.6, p: Math.random() * 6.3 }));
         let joy = null, keys = {}, lastTap = 0, raf = 0, last = 0;
 
@@ -313,38 +299,130 @@
         }
         fit(); addEventListener('resize', () => { fit(); bakeRock(); });
 
-        // rocks are painted once per level into a layer: soft shadow, deep-blue body, a moonlit rim on top
-        let rockLayer = null;
-        const mk = () => { const c = document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, g]; };
-        function rockPath(g, dx = 0, dy = 0) {
-            g.beginPath();
-            for (const k of L.rocks) {
-                if (k.k === 'c') { const x = X(k.x) + dx, y = Y(k.y) + dy, r = cell * 0.5; g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.2832); }
-                else g.rect(X(k.x0) + dx - .3, Y(k.y0) + dy - .3, (k.x1 - k.x0) * cell + .6, (k.y1 - k.y0) * cell + .6);
+        // ---- terrain ----
+        // A smooth field over the whole screen (in cell units): negative = open water, positive = rock.
+        // It is the open cells as rounded boxes melted together (smooth-min), then roughened with noise,
+        // so the caves look carved by the sea. The same field is used to paint the rock and to bounce the pearl.
+        let F = null, rockLayer = null, weed = [];
+        function hash(i, j) {
+            let h = (i * 374761393 + j * 668265263 + L.seed * 1442695041) | 0;
+            h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+        }
+        function vnoise(x, y) {
+            const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+            const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+            return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+        }
+        // exact squared distance transform (Felzenszwalb) on a grid, used to turn the cell map into smooth caves
+        function edt(src, nx, ny) {
+            const INF = 1e20, out = new Float64Array(nx * ny), n = Math.max(nx, ny);
+            const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+            const pass = (len) => {
+                let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+                for (let q = 1; q < len; q++) {
+                    let s2 = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+                    while (s2 <= z[k]) { k--; s2 = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+                    k++; v[k] = q; z[k] = s2; z[k + 1] = INF;
+                }
+                k = 0;
+                for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+            };
+            for (let x = 0; x < nx; x++) { for (let y = 0; y < ny; y++) f[y] = src[y * nx + x] ? 0 : INF; pass(ny); for (let y = 0; y < ny; y++) out[y * nx + x] = d[y]; }
+            for (let y = 0; y < ny; y++) { for (let x = 0; x < nx; x++) f[x] = out[y * nx + x]; pass(nx); for (let x = 0; x < nx; x++) out[y * nx + x] = d[x]; }
+            return out;
+        }
+        function signedField(open, nx, ny, step) {                      // − inside open water, + inside rock (cell units)
+            const rock = open.map(o => o ? 0 : 1), toRock = edt(rock, nx, ny), toOpen = edt(open, nx, ny);
+            const out = new Float32Array(nx * ny);
+            for (let k = 0; k < out.length; k++) out[k] = open[k] ? -(Math.sqrt(toRock[k]) - 0.5) * step : (Math.sqrt(toOpen[k]) - 0.5) * step;
+            return out;
+        }
+        function buildField() {
+            const step = 1 / 6, M = 3, x0 = -M + step / 2, y0 = -M + step / 2;
+            const nx = Math.round((L.cols + 2 * M) / step), ny = Math.round((L.rows + 2 * M) / step);
+            const open = new Uint8Array(nx * ny), frame = new Uint8Array(nx * ny), inner = new Uint8Array(nx * ny);
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+                const c = Math.floor(x0 + i * step), r = Math.floor(y0 + j * step), k = j * nx + i;
+                const inMap = c >= 0 && r >= 0 && c < L.cols && r < L.rows, wall = !inMap || L.wall[r * L.cols + c];
+                open[k] = wall ? 0 : 1;
+                const border = !inMap || c === 0 || r === 0 || c === L.cols - 1 || r === L.rows - 1;
+                frame[k] = wall && border ? 1 : 0; inner[k] = wall && !border ? 1 : 0;
             }
+            // how far each point is from the outer frame and from the inner walls (cell units)
+            const toFrame = edt(frame, nx, ny), toInner = edt(inner, nx, ny);
+            // exact distance to the shore, then softened
+            const sd = signedField(open, nx, ny, step);
+            const tmp = new Float32Array(nx * ny), sm = new Float32Array(nx * ny), tmp2 = new Float32Array(sd), R = 2;
+            for (let pass = 0; pass < 2; pass++) {
+                for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let acc = 0, n = 0; for (let d = -R; d <= R; d++) { const x = i + d; if (x >= 0 && x < nx) { acc += tmp2[j * nx + x]; n++; } } tmp[j * nx + i] = acc / n; }
+                for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let acc = 0, n = 0; for (let d = -R; d <= R; d++) { const y = j + d; if (y >= 0 && y < ny) { acc += tmp[y * nx + i]; n++; } } sm[j * nx + i] = acc / n; }
+                if (pass === 0) sm.forEach((v, k) => { tmp2[k] = v; });
+            }
+            // the blur rounds the rock's corners; taking the lower value keeps every passage at least as wide as the map says
+            const s2 = new Float32Array(nx * ny); for (let k = 0; k < s2.length; k++) s2[k] = Math.min(sm[k], sd[k]);
+            const data = new Float32Array(nx * ny);
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+                const x = x0 + i * step, y = y0 + j * step;
+                const bump = 0.05 * vnoise(x * 1.4, y * 1.4) + 0.02 * vnoise(x * 3.3 + 7, y * 3.3 + 3);
+                const scoop = 0.12 * Math.max(0, vnoise(x * 0.75 + 13, y * 0.75 + 5));      // only ever opens the cave up
+                // the outer cave wall gets deep, uneven bays — but never next to an inner wall, so no shortcut opens round its end
+                const k = j * nx + i, nearFrame = clamp(1 - Math.sqrt(toFrame[k]) * step / 0.35, 0, 1);
+                const clearOfInner = clamp((Math.sqrt(toInner[k]) * step - 0.45) / 0.5, 0, 1);
+                const bay = 0.55 * nearFrame * clearOfInner * Math.max(0, vnoise(x * 0.9 + 31, y * 0.9 + 17) + 0.15);
+                data[k] = s2[k] + bump - scoop - bay;
+            }
+            F = { step, x0, y0, nx, ny, data };
+        }
+        function fieldAt(x, y) {
+            const fx = (x - F.x0) / F.step, fy = (y - F.y0) / F.step;
+            const i = clamp(Math.floor(fx), 0, F.nx - 2), j = clamp(Math.floor(fy), 0, F.ny - 2), u = clamp(fx - i, 0, 1), v = clamp(fy - j, 0, 1);
+            const d = F.data, n = F.nx, a = d[j * n + i], b = d[j * n + i + 1], c = d[(j + 1) * n + i], e = d[(j + 1) * n + i + 1];
+            return a + (b - a) * u + (c - a) * v + (a - b - c + e) * u * v;
         }
         function bakeRock() {
             if (!L) return;
-            const deep = lvl / (LEVELS.length - 1);
-            const [body, bg] = mk();
-            rockPath(bg); bg.fillStyle = '#000'; bg.fill();
-            bg.globalCompositeOperation = 'source-in';
-            const gr = bg.createLinearGradient(0, 0, 0, H);
-            gr.addColorStop(0, deep < .5 ? '#2a5597' : '#16335f'); gr.addColorStop(1, deep < .5 ? '#0f2a55' : '#061430');
-            bg.fillStyle = gr; bg.fillRect(0, 0, W, H);
-            bg.globalCompositeOperation = 'source-atop';                       // a little grain
-            for (let i = 0; i < 900; i++) { bg.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,8,24'},${0.04 + Math.random() * 0.05})`; bg.beginPath(); bg.arc(Math.random() * W, Math.random() * H, 0.6 + Math.random() * 1.8, 0, 6.283); bg.fill(); }
-            const sh = bg.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, 'rgba(141,188,240,.10)'); sh.addColorStop(.5, 'rgba(141,188,240,0)'); sh.addColorStop(1, 'rgba(6,18,42,.15)');
-            bg.fillStyle = sh; bg.fillRect(0, 0, W, H);
-            const [rim, rg] = mk();
-            rockPath(rg); rg.fillStyle = '#000'; rg.fill();
-            rg.globalCompositeOperation = 'destination-out'; rockPath(rg, 0, Math.max(2, cell * 0.07)); rg.fill();
-            rg.globalCompositeOperation = 'source-in'; rg.fillStyle = `rgba(190,222,255,${0.55 - deep * 0.25})`; rg.fillRect(0, 0, W, H);
-            const [out, og] = mk();
-            og.save(); og.shadowColor = 'rgba(2,8,22,.5)'; og.shadowBlur = cell * 0.6; og.shadowOffsetY = cell * 0.14;
-            og.drawImage(body, 0, 0, W, H); og.restore();
-            og.drawImage(body, 0, 0, W, H); og.drawImage(rim, 0, 0, W, H);
+            buildField();
+            const deep = lvl / (LEVELS.length - 1), res = Math.min(dpr, 1.5);
+            const pw = Math.ceil(W * res), ph = Math.ceil(H * res), img = new ImageData(pw, ph), px = img.data;
+            const edge = deep < .5 ? [44, 86, 150] : [28, 54, 98], core = deep < .5 ? [12, 32, 70] : [4, 13, 32];
+            const rim = [205, 228, 255], e = F.step * 0.6, ppc = cell * res;
+            for (let y = 0; y < ph; y++) {
+                const cy = (y / res - offY) / cell;
+                for (let x = 0; x < pw; x++) {
+                    const cx = (x / res - offX) / cell, o = fieldAt(cx, cy);
+                    const a = clamp(0.5 + o * ppc, 0, 1);
+                    const k = (y * pw + x) * 4;
+                    if (a <= 0) { px[k + 3] = 0; continue; }
+                    let gx = fieldAt(cx + e, cy) - fieldAt(cx - e, cy), gy = fieldAt(cx, cy + e) - fieldAt(cx, cy - e);
+                    const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;
+                    const t = clamp(o / 0.45, 0, 1), t2 = t * t * (3 - 2 * t);
+                    const lit = 0.9 + 0.22 * gy * (1 - t) - 0.06 * gx * (1 - t);          // light from above, a touch from the left
+                    const rm = o < 0.1 ? (1 - o / 0.1) * Math.max(0, gy) * 0.75 : 0;          // moonlit lip on the tops
+                    const grain = (hash(x, y) - 0.5) * 10 + vnoise(cx * 6, cy * 6) * 6;
+                    for (let ch = 0; ch < 3; ch++) {
+                        const base = (edge[ch] + (core[ch] - edge[ch]) * t2) * lit + grain;
+                        px[k + ch] = clamp(base + (rim[ch] - base) * rm * (1 - deep * 0.5), 0, 255);
+                    }
+                    px[k + 3] = a * 255;
+                }
+            }
+            const paint = document.createElement('canvas'); paint.width = pw; paint.height = ph; paint.getContext('2d').putImageData(img, 0, 0);
+            const out = document.createElement('canvas'); out.width = W * dpr; out.height = H * dpr;
+            const og = out.getContext('2d'); og.setTransform(dpr, 0, 0, dpr, 0, 0);
+            og.save(); og.shadowColor = 'rgba(2,8,22,.45)'; og.shadowBlur = cell * 0.5; og.shadowOffsetY = cell * 0.12;
+            og.drawImage(paint, 0, 0, W, H); og.restore();
+            og.drawImage(paint, 0, 0, W, H);
             rockLayer = out;
+            // seaweed where open water sits right on top of rock
+            weed = [];
+            const st = F.step;
+            for (let j = 1; j < F.ny; j++) for (let i = 0; i < F.nx; i++) {
+                const o = F.data[j * F.nx + i], up = F.data[(j - 1) * F.nx + i];
+                if (!(o >= 0 && up < 0)) continue;
+                const x = F.x0 + i * st, y = F.y0 + j * st;
+                if (x < 0.3 || x > L.cols - 0.3 || y < 0.3 || y > L.rows - 0.3 || hash(i * 7, j * 3) > 0.2) continue;
+                weed.push({ x, y: y + 0.04, h: 0.3 + hash(i, j * 5) * 0.45, p: hash(j, i) * 6.3, hue: hash(i * 3, j) });
+            }
         }
 
         function load(i) {
@@ -385,18 +463,17 @@
         }
 
         // ---- physics (cell units) ----
-        const isWall = (c, r) => c < 0 || r < 0 || c >= L.cols || r >= L.rows || L.wall[r * L.cols + c];
         function collide() {
-            for (const k of L.rocks) {
-                let nx, ny, rad;
-                if (k.k === 'c') { if (Math.abs(P.x - k.x) > 1.2 || Math.abs(P.y - k.y) > 1.2) continue; nx = k.x; ny = k.y; rad = 0.5; }
-                else { if (P.x < k.x0 - 1 || P.x > k.x1 + 1 || P.y < k.y0 - 1 || P.y > k.y1 + 1) continue; nx = clamp(P.x, k.x0, k.x1); ny = clamp(P.y, k.y0, k.y1); rad = 0; }
-                let ddx = P.x - nx, ddy = P.y - ny; const d = Math.hypot(ddx, ddy);
-                if (d >= P.r + rad) continue;
-                if (d < 1e-6) { ddx = 0; ddy = -1; } else { ddx /= d; ddy /= d; }
-                P.x = nx + ddx * (P.r + rad); P.y = ny + ddy * (P.r + rad);
-                const vn = P.vx * ddx + P.vy * ddy;
-                if (vn < 0) { P.vx -= 1.35 * vn * ddx; P.vy -= 1.35 * vn * ddy; }
+            const e = F.step * 0.5;
+            for (let it = 0; it < 3; it++) {
+                const o = fieldAt(P.x, P.y);
+                if (o <= -P.r) return;
+                let gx = fieldAt(P.x + e, P.y) - fieldAt(P.x - e, P.y), gy = fieldAt(P.x, P.y + e) - fieldAt(P.x, P.y - e);
+                const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;              // points into the rock
+                const pen = o + P.r;
+                P.x -= gx * pen; P.y -= gy * pen;
+                const vn = P.vx * gx + P.vy * gy;
+                if (vn > 0) { P.vx -= 1.35 * vn * gx; P.vy -= 1.35 * vn * gy; }
             }
         }
         function fall(why) {
@@ -506,7 +583,7 @@
             }
             // rock + seaweed
             if (rockLayer) ctx.drawImage(rockLayer, 0, 0, W, H);
-            for (const w of L.weed) {
+            for (const w of weed) {
                 const bx = X(w.x), by = Y(w.y), h = w.h * cell, sw = Math.sin(tm * 1.3 + w.p) * h * 0.25;
                 const wd = Math.max(1.4, cell * 0.06);
                 ctx.fillStyle = w.hue < .5 ? 'rgba(98,214,198,.6)' : 'rgba(141,188,240,.55)';
