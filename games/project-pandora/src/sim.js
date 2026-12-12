@@ -380,6 +380,7 @@ function create(seed, teller = 'classic', opts = {}) {
     climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal', fog: opts.fog !== false, clim: opts.clim || 'normal', rich: opts.rich || 'normal' }
   };
   W.climate.until = DPY * RI(12, 25); if (W.opts.clim !== 'normal') W.climate.k = W.opts.clim;
+  W.openBeats = [{ d: 1, k: 'hunt' }, { d: 2, k: 'spark' }, { d: 3, k: 'child' }, { d: 4, k: 'tale' }, { d: 6, k: 'baby' }, { d: 8, k: 'pray' }];
   genTerrain();
   { const rich = W.opts.rich; if (rich !== 'normal') for (let i = 0; i < W.bush.length; i++) { if (rich === 'poor' && W.bush[i] && R() < .5) W.bush[i] = 0; if (rich === 'rich' && !W.bush[i] && grassy(W.tile[i]) && R() < .03) { W.bush[i] = 1; W.berry[i] = RI(2, 4); } } }
   { const n = MAP_W * MAP_H; W.wear = new Array(n).fill(0); W.road = new Array(n).fill(0); W.railT = new Array(n).fill(0); W.rails = []; W.railId = 0; }
@@ -1742,7 +1743,7 @@ function seenDay() {
   for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
 }
 function newDay() {
-  seenDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
+  seenDay(); openingDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
   tidyDay(); envDay(); heroDays(); graceDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -3665,6 +3666,28 @@ const GRACE_COST = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wandere
   smite: 8, plague: 20, storm: 15, discord: 15, wisdom: 30, revive: 40, golden: 60, meteor: 25 };
 const GRACE_MAX = 100;
 const graceOf = () => W.grace == null ? (W.grace = 50) : W.grace;
+
+// ---------- the opening: the first days of a new world are full of small firsts, so there is something to watch at once ----------
+function openingDay() {
+  const d = day(); if (d > 14 || !W.openBeats) return;
+  const v = W.vils.find(x => x.alive); if (!v) return;
+  const m = members(v), adults = m.filter(p => ageOf(p) >= 16), kids = m.filter(p => ageOf(p) < 12);
+  const beat = W.openBeats.find(b => b.d <= d && !b.done); if (!beat) return; beat.done = true;
+  const pk = (xs) => xs[RI(0, xs.length - 1)];
+  if (beat.k === 'hunt' && adults.length) { const p = adults.sort((a, b) => b.traits.brave - a.traits.brave)[0]; v.stock.food += 12; emote(p, '!', 60); life(p, '처음으로 큰 사슴을 잡아 옴'); addEvent('hunt', `${이가(p.name)} 큰 사슴을 메고 돌아왔다. 그날 밤 모두가 배불리 먹었다.`, { imp: 2, who: [p.id], v: v.id, x: p.x, y: p.y }); }
+  if (beat.k === 'spark') { const ms = adults.filter(p => p.partner < 0); const a = ms.find(p => p.sex === 'm'), b = ms.find(p => p.sex === 'f'); if (a && b) { addAff(a, b, 30); addAff(b, a, 30); emote(a, '♥', 60); emote(b, '♥', 60); addEvent('heart', `${과와(a.name)} ${이가(b.name)} 모닥불 너머로 자꾸 눈이 마주쳤다.`, { imp: 2, who: [a.id, b.id], v: v.id, x: a.x, y: a.y }); } }
+  if (beat.k === 'child' && kids.length) { const c = pk(kids); emote(c, '♪', 60); addEvent('life', `아이 ${이가(c.name)} 처음으로 혼자 강가까지 걸어갔다 왔다. 어른들이 웃으며 머리를 쓰다듬었다.`, { imp: 2, who: [c.id], v: v.id, x: c.x, y: c.y }); }
+  if (beat.k === 'baby') { const f = adults.find(p => p.sex === 'f' && p.partner >= 0 && !p.preg && ageOf(p) < 40); if (f) { f.preg = 2; addEvent('life', `${이가(f.name)} 아이를 가졌다는 소식에 마을이 들떴다.`, { imp: 2, who: [f.id, f.partner], v: v.id, x: f.x, y: f.y }); } }
+  if (beat.k === 'tale' && adults.length) { const p = adults.sort((a, b) => ageOf(b) - ageOf(a))[0]; addEvent('myth', `가장 나이 든 ${이가(p.name)} 밤하늘을 가리키며 말했다. "저 위에 우리를 지켜보는 이가 있다." 사람들은 처음으로 하늘을 올려다보았다.`, { imp: 2, who: [p.id], v: v.id, x: p.x, y: p.y }); for (const q of m) q.traits.faithful = Math.min(1, q.traits.faithful + .1); }
+  if (beat.k === 'pray') forcePrayer(v);
+}
+function forcePrayer(v, kind) {
+  if (W.prayer || !v) return false;
+  const pp = members(v).sort((a, b) => b.traits.faithful - a.traits.faithful)[0], k = kind || (W.active.drought ? 'rain' : 'food'), d = day();
+  W.prayer = { v: v.id, k, who: pp ? pp.id : -1, d, until: d + DPS * 2 };
+  addEvent('prayer', `${v.name} 사람들이 처음으로 하늘을 향해 손을 모았다. "${PRAYERS[k][0]}." ${pp ? `맨 앞에 ${이가(pp.name)} 무릎을 꿇었다.` : ''}`, { imp: 2, who: pp ? [pp.id] : [], v: v.id, x: v.x, y: v.y });
+  return true;
+}
 function graceDay() {
   const faithful = alive().reduce((n, p) => n + (p.traits.faithful > .6 ? 1 : 0), 0);
   const holy = W.blds.reduce((n, b) => n + (b.type === 'shrine' || b.type === 'temple' ? 1 : 0), 0);
@@ -4553,7 +4576,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

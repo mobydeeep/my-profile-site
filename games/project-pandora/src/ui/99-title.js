@@ -11,7 +11,7 @@ function start(mode) {
   $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 900);
   running = true; setSpeed(1);
   if (store.get('pandora.sound') === '1') setSound(true);
-  startHints();
+  if (mode !== 'continue' && store.get('pandora.tut') !== '1') setTimeout(() => guideStart(), 1500); else startHints();
 }
 // first start: three short words through the same hint toasts the windows use, never repeated
 const START_HINTS = [
@@ -20,7 +20,9 @@ const START_HINTS = [
   ['start3', '가끔은 \'손길\'로 세계에 끼어들 수 있어요. 다만 하늘의 선물에는 대가가 따릅니다.'],
 ];
 function startHints() { START_HINTS.forEach(([k, t], i) => setTimeout(() => { HINTS[k] = t; hint(k); }, 2500 + i * 9000)); }
-$('#t-new').addEventListener('click', () => start('new'));
+$('#t-new').addEventListener('click', () => { const m = $('#t-more'); if (m && !m.open) { m.open = true; $('#t-new').textContent = '▶ 이 설정으로 만들기'; return; } start('new'); });
+// quick start: a good first world, and the walk-through for someone who has never played
+$('#t-quick').addEventListener('click', () => { for (const [id, v] of [['t-size', 'normal'], ['t-shape', 'continent'], ['t-start', 'normal'], ['t-clim', 'normal'], ['t-rich', 'normal']]) { const el = document.getElementById(id); if (el) el.value = v; } const f = $('#t-fog'); if (f) f.checked = true; start('new'); });
 if (store.get('pandora.big') === '1') document.body.classList.add('big');
 if (store.get('pandora.cb') === '1') document.body.classList.add('cb');
 idbReady.then(() => { const ld = $('#t-load'); if (ld) ld.hidden = true; if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });

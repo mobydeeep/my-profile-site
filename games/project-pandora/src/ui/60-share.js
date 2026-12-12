@@ -160,5 +160,6 @@ const HINTS = {
 function hint(k) {
   let seen; try { seen = JSON.parse(store.get('pandora.hints') || '{}'); } catch { seen = {}; }
   if (seen[k] || !HINTS[k]) return;
+  if (document.getElementById('guide')) return;   // the walk-through is talking; the little hints wait their turn
   seen[k] = 1; store.set('pandora.hints', JSON.stringify(seen)); toast(HINTS[k]);
 }
