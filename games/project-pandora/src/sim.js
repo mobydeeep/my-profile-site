@@ -380,6 +380,7 @@ function create(seed, teller = 'classic', opts = {}) {
     climate: { k: 'normal', until: 0, since: 0 }, cool: {}, ai: {}, opts: { size: opts.size || 'normal', shape: opts.shape || 'continent', start: opts.start || 'normal', fog: opts.fog !== false, clim: opts.clim || 'normal', rich: opts.rich || 'normal' }
   };
   W.climate.until = DPY * RI(12, 25); if (W.opts.clim !== 'normal') W.climate.k = W.opts.clim;
+  if (opts.scen && opts.scen !== 'none') W.scenario = { k: opts.scen, d0: 0, wars0: 0 };
   W.openBeats = [{ d: 1, k: 'hunt' }, { d: 2, k: 'spark' }, { d: 3, k: 'child' }, { d: 4, k: 'tale' }, { d: 6, k: 'baby' }, { d: 8, k: 'pray' }];
   genTerrain();
   { const rich = W.opts.rich; if (rich !== 'normal') for (let i = 0; i < W.bush.length; i++) { if (rich === 'poor' && W.bush[i] && R() < .5) W.bush[i] = 0; if (rich === 'rich' && !W.bush[i] && grassy(W.tile[i]) && R() < .03) { W.bush[i] = 1; W.berry[i] = RI(2, 4); } } }
@@ -396,6 +397,7 @@ function create(seed, teller = 'classic', opts = {}) {
     if (s > bs) { bs = s; best = [x, y]; }
   }
   const v = makeVillage(best[0], best[1], { food: { rich: 30, poor: 6 }[W.opts.rich] || 14 });
+  W.opts.scen = opts.scen || 'none'; if (W.opts.scen === 'brink') { W.active.drought = { id: 0, until: DPY * 5 }; W.active.plague = { id: 0, until: DPY * 4 }; v.stock.food = 0; }
   addEvent('genesis', `세계가 깨어났다. ${v.name} 근처의 들판에 최초의 사람들이 모여들었다.`, { imp: 3, v: v.id, x: v.x, y: v.y });
   if (opts.fog !== false) { W.seen = new Array(MAP_W * MAP_H).fill(0); seenDay(); }
   const spawn = () => { for (let i = 0; i < 40; i++) { const x = v.x + RI(-3, 3), y = v.y + RI(-3, 3); if (passable(x, y)) return [x, y]; } return [v.x, v.y]; };
@@ -1743,7 +1745,7 @@ function seenDay() {
   for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
 }
 function newDay() {
-  seenDay(); openingDay(); crisisDay(); endingDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
+  seenDay(); openingDay(); crisisDay(); endingDay(); scenarioDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
   tidyDay(); envDay(); heroDays(); graceDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -3665,7 +3667,7 @@ function miracle2(k, target, at) {
 const GRACE_COST = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wanderer: 8, dream: 4, prophecy: 12, land: 6, grove: 6, fill: 6, bridge: 10,
   smite: 8, plague: 20, storm: 15, discord: 15, wisdom: 30, revive: 40, golden: 60, meteor: 25 };
 const GRACE_MAX = 100;
-const graceOf = () => W.grace == null ? (W.grace = 50) : W.grace;
+const graceOf = () => W.scenario && W.scenario.k === 'faithless' ? 0 : W.grace == null ? (W.grace = 50) : W.grace;
 
 // ---------- the opening: the first days of a new world are full of small firsts, so there is something to watch at once ----------
 function openingDay() {
@@ -3858,7 +3860,7 @@ function splitLater(l) {
 }
 // ---------- endings: a world can arrive somewhere, and is told so; it may go on after ----------
 function endingDay() {
-  if (W.ending || day() % 4) return;
+  if (W.ending || day() % 4 || (W.scenario && !W.scenario.done)) return;
   const vs = W.vils.filter(v => v.alive);
   const tops = new Set(vs.map(v => realmTop(v).id));
   if (vs.length >= 6 && tops.size === 1) return setEnding('unity', `${realmName(realmTop(vs[0]))}${josa(realmName(realmTop(vs[0])), '이', '가')} 온 세상을 하나로 묶었다. 더는 국경이 없다.`);
@@ -3869,6 +3871,24 @@ function endingDay() {
 function setEnding(k, text) {
   W.ending = { k, d: day(), text, pop: alive().length, vils: W.vils.filter(v => v.alive).length };
   addEvent('ending', text, { imp: 3 });
+}
+
+// ---------- scenarios: a world started with a goal, judged when it is met or lost ----------
+const SCENARIOS = {
+  peace100: { name: '평화의 100년', goal: '100년 동안 전쟁이 한 번도 일어나지 않게 하세요.' },
+  faithless: { name: '믿음 없는 하늘', goal: '손길 없이, 150년 안에 산업 시대에 이르게 지켜보세요.' },
+  brink: { name: '벼랑 끝의 세계', goal: '긴 가뭄과 역병 속에서, 빈 곳간으로 시작합니다. 30년 뒤에도 60명 넘게 살아 있게 하세요.' },
+  growth: { name: '천 명의 세계', goal: '120년 안에 사람이 1,000명을 넘게 하세요.' },
+};
+function scenarioDay() {
+  const S0 = W.scenario; if (!S0 || S0.done || day() % 2) return;
+  const d = day() - S0.d0, y = d / DPY, pop = alive().length, top = Math.max(0, ...W.vils.filter(v => v.alive).map(eraIdx));
+  const win = (t) => { S0.done = 'win'; setEnding('scen-win', `도전 「${SCENARIOS[S0.k].name}」 성공 — ${t}`); }, lose = (t) => { S0.done = 'lose'; setEnding('scen-lose', `도전 「${SCENARIOS[S0.k].name}」 실패 — ${t}`); };
+  if (!pop) return lose('마지막 사람이 숨을 거두었다.');
+  if (S0.k === 'peace100') { if ((W.wars || []).length > S0.wars0) return lose(`${Math.floor(y)}년째에 전쟁이 일어났다.`); if (y >= 100) return win('백 년 동안 아무도 칼을 들지 않았다.'); }
+  if (S0.k === 'faithless') { if (top >= 3) return win(`${Math.floor(y)}년 만에 하늘의 도움 없이 산업 시대에 이르렀다.`); if (y >= 150) return lose('150년이 지나도록 산업 시대에 이르지 못했다.'); }
+  if (S0.k === 'brink') { if (y >= 30) return pop >= 60 ? win(`30년을 버텨 ${pop}명이 살아남았다.`) : lose(`30년 뒤 남은 사람은 ${pop}명뿐이었다.`); }
+  if (S0.k === 'growth') { if (pop >= 1000) return win(`${Math.floor(y)}년 만에 천 명을 넘었다.`); if (y >= 120) return lose(`120년이 지났지만 ${pop}명에 그쳤다.`); }
 }
 function forcePrayer(v, kind) {
   if (W.prayer || !v) return false;
@@ -4766,7 +4786,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, SCENARIOS,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

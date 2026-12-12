@@ -360,6 +360,7 @@ function renderPanel(first) {
     html += `<div class="tabs"><button class="${htab === 'hand' ? 'on' : ''}" data-htab="hand">손길</button><button class="${htab === 'goals' ? 'on' : ''}" data-htab="goals">도전 과제 <small>${P.ACH.filter(a => (W.ach || {})[a[0]] != null).length}/${P.ACH.length}</small></button></div>`;
     if (htab === 'hand') {
     { const g = Math.floor(P.graceOf()), pr = W.prayer, pv = pr && W.vils.find(x => x.id === pr.v);
+      if (W.scenario && W.scenario.k === 'faithless') html += `<div class="prayer"><b>믿음 없는 하늘</b> — 이번 도전에서는 손길을 쓸 수 없습니다. 그저 지켜보세요.</div>`;
       html += `<p>사람들은 당신을 <b>${P.PERSONA[P.personaOf()]}</b>이라 부릅니다. <span class="dim">(쓰는 손길에 따라 바뀝니다)</span></p>`;
       html += `<div class="grace"><b>믿음 ✦ ${g}</b> / ${P.GRACE_MAX}<div class="bar"><span style="width:${g}%"></span></div><small class="dim">믿는 사람이 많을수록, 사원이 많을수록 빨리 차오릅니다. 기도를 들어주면 15 더.</small></div>`;
       if (pr && pv) html += `<div class="prayer"><b>🙏 ${esc(pv.name)}의 기도</b> — "${esc(P.PRAYERS[pr.k][0])}" <small class="dim">${Math.max(1, Math.ceil((pr.until - P.day()) / P.DPY * 4))}철 안에 답하지 않으면 믿음이 흔들립니다 · 들어줄 손길: ${P.PRAYERS[pr.k][1].map(k => k === 'vpeace' ? '마을 창의 \'싸움 멈추기\'' : P.MIRACLES[k] ? P.MIRACLES[k].name : '').filter(Boolean).join(', ')}</small> <button class="btn" data-vil="${pv.id}">그 마을 보기</button></div>`; }
@@ -374,6 +375,7 @@ function renderPanel(first) {
     const debts = (W.events || []).filter(e => e.type === 'price').slice(-4).reverse();
     if (debts.length) html += `<h4>치른 대가</h4>${debts.map(e => `<p class="dim">${P.dateStr(e.d)} — ${esc(e.text)}</p>`).join('')}`;
     } else {
+    if (W.scenario) { const S0 = P.SCENARIOS[W.scenario.k]; html += `<div class="prayer"><b>🎯 도전: ${esc(S0.name)}</b> — ${esc(S0.goal)} <small class="dim">${W.scenario.done ? (W.scenario.done === 'win' ? '성공!' : '실패') : `${P.yearOf(P.day())}년째 진행 중`}</small></div>`; }
     { const ms = P.milesView(), sg = W.saga;
       html += `<h4>세계의 갈림길 <small>${ms.filter(m => m.done != null).length}/${ms.length}</small></h4><p class="dim">세계가 넘을 큰 고비들. 넘을 때마다 믿음 ✦20이 차오릅니다.</p><ul class="miles">${ms.map(m => `<li>${m.done != null ? '✔' : '○'} <b>${m.name}</b>${m.done != null ? ` <span class="dim">${m.done >= 0 ? P.yearOf(m.done) + '년' : '이미 이룸'}</span>` : `<span class="bar"><span style="width:${Math.round(m.p * 100)}%"></span></span><span class="dim">${Math.round(m.p * 100)}%</span>`}</li>`).join('')}</ul>`;
       if (sg) html += `<p>📜 지금 펼쳐지는 큰 이야기: <b>${esc(P.SAGAS[sg.k].name)}</b></p>`; }
@@ -389,7 +391,7 @@ function renderPanel(first) {
     html += `<p>${P.dateStr(P.day())} · 인구 ${P.alive().length}명 · 마을 ${vs.length}곳 · ${cl}</p><p class="dim">지금까지 ${W.people.length}명이 태어나거나 찾아왔고, ${W.people.filter(p => !p.alive).length}명이 세상을 떠났다.</p>`;
     { const eras = {}; for (const v of vs) { const e = Art.eraOf(v, P); eras[e] = (eras[e] || 0) + 1; }
       const EN = { stone: '석기', ancient: '고대', medieval: '중세', industrial: '산업', modern: '현대', future: '미래' }, tops = vs.filter(v => v.lord < 0 && vs.some(o => o !== v && P.realmTop(o) === v));
-      const cells = [['시대', Object.entries(eras).map(([k, n]) => `${EN[k] || k} ${n}`).join(' · ')], ['전쟁', `${(W.wars || []).filter(w => !w.over).length}곳`], ['나라', tops.length ? tops.map(v => esc(P.realmName(v))).join(', ') : '아직 없음'], ['선거하는 마을', `${vs.filter(v => v.gov === 'elect').length}곳`], ['믿음', `✦ ${Math.floor(P.graceOf())}`], ['기도', W.prayer ? esc((W.vils.find(v => v.id === W.prayer.v) || {}).name || '') + '에서' : '없음'], ['큰 이야기', W.saga ? esc(P.SAGAS[W.saga.k].name) : '없음'], ['하늘의 이름', P.PERSONA[P.personaOf()]], ['불안한 마을', `${vs.filter(v => (v.unrest || 0) >= 45).length}곳`]];
+      const cells = [['시대', Object.entries(eras).map(([k, n]) => `${EN[k] || k} ${n}`).join(' · ')], ['전쟁', `${(W.wars || []).filter(w => !w.over).length}곳`], ['나라', tops.length ? tops.map(v => esc(P.realmName(v))).join(', ') : '아직 없음'], ['선거하는 마을', `${vs.filter(v => v.gov === 'elect').length}곳`], ['믿음', `✦ ${Math.floor(P.graceOf())}`], ['기도', W.prayer ? esc((W.vils.find(v => v.id === W.prayer.v) || {}).name || '') + '에서' : '없음'], ['큰 이야기', W.saga ? esc(P.SAGAS[W.saga.k].name) : '없음'], ['하늘의 이름', P.PERSONA[P.personaOf()]], ...(W.scenario ? [['도전', `${P.SCENARIOS[W.scenario.k].name}${W.scenario.done ? (W.scenario.done === 'win' ? ' · 성공' : ' · 실패') : ''}`]] : []), ['불안한 마을', `${vs.filter(v => (v.unrest || 0) >= 45).length}곳`]];
       html += `<div class="board">${cells.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`; }
     html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
     if (wtab === 'rec') html += recordsHtml();

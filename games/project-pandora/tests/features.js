@@ -91,6 +91,9 @@ ok(P.RIDES.car[0] > 1 && P.RIDES.horse[0] > 1, 'vehicles are faster than walking
   ok(!!P.PERSONA[P.personaOf()], 'the sky has a name'); }
 let seenCrisis = false; for (let i = 0; i < P.TPD * P.DPY * 6 && !seenCrisis; i++) { P.tick(); if (W.crisis) seenCrisis = true; }
 ok(seenCrisis, 'crises come up on their own');
+// ---- scenarios: a goal is judged
+{ const P2 = P; P2.create(9, 'classic', { scen: 'faithless' }); ok(P2.graceOf() === 0 && P2.miracle('rain', null, null) === false, 'no powers in the faithless sky');
+  P2.create(9, 'classic', { scen: 'growth' }); ok(P2.W.scenario && P2.W.scenario.k === 'growth', 'a scenario is set up'); }
 // ---- the save still round-trips with all of this in it
 { const s = P.serialize(); P.load(JSON.parse(s)); ok(P.alive().length > 0, 'save round-trips'); }
 

@@ -25,7 +25,12 @@ $('#t-new').addEventListener('click', () => { const m = $('#t-more'); if (m && !
 $('#t-quick').addEventListener('click', () => { for (const [id, v] of [['t-size', 'normal'], ['t-shape', 'continent'], ['t-start', 'normal'], ['t-clim', 'normal'], ['t-rich', 'normal']]) { const el = document.getElementById(id); if (el) el.value = v; } const f = $('#t-fog'); if (f) f.checked = true; start('new'); });
 if (store.get('pandora.big') === '1') document.body.classList.add('big');
 if (store.get('pandora.cb') === '1') document.body.classList.add('cb');
-idbReady.then(() => { const ld = $('#t-load'); if (ld) ld.hidden = true; if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
+idbReady.then(() => { const ld = $('#t-load'); if (ld) ld.hidden = true;
+  { let mus = []; try { mus = JSON.parse(store.get('pandora.museum') || '[]'); } catch { }
+    if (mus.length) { const EN = { stone: '석기', ancient: '고대', medieval: '중세', industrial: '산업', modern: '현대', future: '미래' }, best = (f) => mus.slice().sort((a, b) => f(b) - f(a))[0];
+      const bp = best(m => m.pop), by = best(m => m.y);
+      $('#t-museum').hidden = false;
+      $('#t-museum-list').innerHTML = `<p class="dim">가장 많았던 사람: <b>${bp.pop}명</b> (${esc(bp.name || '')} 세계) · 가장 오래 산 세계: <b>${by.y}년</b></p><ul class="mus">${mus.slice(0, 8).map(m => `<li>${esc(m.name || '이름 없는 세계')} <span class="dim">· ${m.y}년 · ${m.pop}명 · ${EN[m.era] || ''} 시대${m.ending ? ' · 결말: ' + ({ unity: '통일', stars: '별로', peace: '큰 평화', 'scen-win': '도전 성공', 'scen-lose': '도전 실패' }[m.ending] || m.ending) : ''}${m.heroes && m.heroes.length ? ' · 영웅 ' + esc(m.heroes.join(', ')) : ''}</span></li>`).join('')}</ul>`; } } if (store.get('pandora.auto')) { $('#t-continue').hidden = false; $('#t-continue').addEventListener('click', () => start('continue')); } });
 document.querySelectorAll('#title [data-tel]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#title [data-tel]').forEach(x => x.classList.toggle('on', x === b)); }));
 $('#t-seed').value = Math.floor(Math.random() * 99999);
 { const m = location.hash.match(/seed=(\d+)/), t = location.hash.match(/tel=(\w+)/);

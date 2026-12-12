@@ -54,15 +54,26 @@ function branchSlot(i) {
 
 // ---------- world lifecycle ----------
 function afterLoad() {
+  if (P.W) P.W.started = true;
   setTimeout(lineChip, 0);
   rebuildTerrain(); msgQ.length = 0; msgCur = null; sel = null; cam.follow = false;
   const v = P.W.vils.find(x => x.alive) || P.W.vils[0]; if (v) centerOn(v.x, v.y);
   const last = P.allEvents().filter(e => worldNews(e)).slice(-1)[0]; if (last) { msgQ.push(last); }   // on opening, the latest thing the whole world heard
   hud();
 }
-function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), clim: g('t-clim', 'normal'), rich: g('t-rich', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
+function worldOpts() { const g = (id, d) => (document.getElementById(id) || {}).value || d; return { size: g('t-size', 'normal'), shape: g('t-shape', 'continent'), start: g('t-start', 'normal'), clim: g('t-clim', 'normal'), scen: g('t-scen', 'none'), rich: g('t-rich', 'normal'), fog: !(document.getElementById('t-fog') && !document.getElementById('t-fog').checked) }; }
+// the museum: a line for every world that has been lived in, kept across worlds
+function museumRecord() {
+  if (!P.W || !P.W.started) return;
+  const W = P.W, al = P.alive(), heroes = (W.heroes || []).map(h => h.name).slice(0, 3);
+  let mus = []; try { mus = JSON.parse(store.get('pandora.museum') || '[]'); } catch { }
+  mus = mus.filter(m => m.seed !== W.seed || m.y > P.yearOf(P.day()));
+  mus.unshift({ seed: W.seed, y: P.yearOf(P.day()), pop: Math.max(al.length, W.maxPop || 0), vils: W.vils.filter(v => v.alive).length, era: P.ERAS[Math.max(0, ...W.vils.filter(v => v.alive).map(v => P.ERAS.indexOf(Art.eraOf(v, P))))] || 'stone', heroes, ending: W.ending ? W.ending.k : null, name: (W.vils[0] || {}).name, scen: W.scenario ? W.scenario.k + ':' + (W.scenario.done || '') : null, at: Date.now() });
+  store.set('pandora.museum', JSON.stringify(mus.slice(0, 20)));
+}
 function newWorld(seed, teller, opts) {
-  P.create(seed, teller || 'classic', opts || worldOpts()); afterLoad();
+  museumRecord();
+  P.create(seed, teller || 'classic', opts || worldOpts()); P.W.started = true; afterLoad();
   const v = P.W.vils[0]; centerOn(v.x, v.y);
   autosave();
 }
@@ -81,6 +92,7 @@ function autosave() {
   const packed = pack(P.serialize());
   store.set('pandora.auto', packed); store.set('pandora.bakmeta', JSON.stringify(meta)); branchNote(packed);
   lastSaveDay = P.day(); lastSaveAt = performance.now();
+  museumRecord();
 }
 // each branch of the same world leaves a short summary, so two histories can be laid side by side
 function branchNote(packed) {

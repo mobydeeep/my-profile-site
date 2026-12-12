@@ -92,7 +92,8 @@ function endingTick() {
   const W = P.W, heroes = (W.heroes || []).length, wars = (W.wars || []).length, years = P.yearOf(P.day());
   const pool = P.allEvents().filter(e => e.imp >= 3 && ['saga', 'realm', 'revolt', 'succession', 'war', 'hero', 'era', 'city', 'genesis', 'echo', 'persona', 'found'].includes(e.type));
   const big = pool.length <= 7 ? pool : Array.from({ length: 7 }, (_, i) => pool[Math.round(i * (pool.length - 1) / 6)]);   // spread across the whole history
-  const T = { unity: '하나가 된 세계', stars: '별로 떠난 세계', peace: '큰 평화의 세계' }[E.k] || '한 세계의 끝';
+  const T = { unity: '하나가 된 세계', stars: '별로 떠난 세계', peace: '큰 평화의 세계', 'scen-win': '도전 성공!', 'scen-lose': '도전 실패' }[E.k] || '한 세계의 끝';
+  museumRecord();
   const box = document.createElement('div'); box.id = 'ending'; box.setAttribute('role', 'dialog');
   box.innerHTML = `<div class="ecard"><div class="es">— 결말 —</div><h2>${T}</h2><p>${esc(E.text)}</p>
     <div class="board"><div><small>흐른 세월</small><b>${years}년</b></div><div><small>사람</small><b>${E.pop}명</b></div><div><small>마을</small><b>${E.vils}곳</b></div><div><small>영웅</small><b>${heroes}명</b></div><div><small>전쟁</small><b>${wars}번</b></div><div><small>하늘의 이름</small><b>${P.PERSONA[P.personaOf()]}</b></div></div>
@@ -135,3 +136,37 @@ setInterval(() => {
     if ((W.fires || []).some(f => { const b = W.blds.find(x => x.id === f.b); return b && near(b.x, b.y); })) for (let i = 0; i < 3; i++) tone(200 + Math.random() * 400, 80, .05, .05, 'sawtooth', i * .07, snd.fx);
   } catch { }
 }, 1300);
+// ---------- the first time something new turns up, one line on what it is ----------
+const FEAT = [
+  ['inst', (e) => e.type === 'build' && /문을 열었다/.test(e.text), '마을에 시설이 생겼어요. 건물을 누르면 누가 일하는지, 마을 창 아래 \'시설\'에서 목록을 볼 수 있어요.'],
+  ['vote', (e) => e.type === 'vote', '선거가 열렸어요. 마을 창 \'다스림\'에서 후보와 공약, 다음 선거까지 남은 해를 볼 수 있어요.'],
+  ['rail', (e) => e.type === 'rail' || /기찻길|철도/.test(e.text), '기찻길이 놓였어요. 철도원이 있어야 기차가 달리고, 지나는 마을마다 서서 사람과 곡식을 실어 나릅니다.'],
+  ['boat', (e) => /뱃길/.test(e.text), '뱃길이 열렸어요. 뱃사공이 있으면 배가 항구 사이를 오가며 곡식과 소식을 나릅니다.'],
+  ['fire', (e) => e.type === 'fire', '불이 났어요! 소방서가 있으면 소방관이, 없으면 이웃이 달려가 끕니다. 못 끄면 집이 무너져요.'],
+  ['crisis', (e) => e.type === 'crisis', '갈림길이에요. 화면 위 카드에서 고르세요. 한 철 안에 답하지 않으면 세계가 스스로 정합니다.'],
+  ['realm', (e) => e.type === 'realm', '나라가 생겼어요. 마을 창 \'다스림\'에서 어느 나라에 속했는지 볼 수 있어요.'],
+  ['saga', (e) => e.type === 'saga', '큰 이야기가 시작됐어요. 몇 해에 걸쳐 이어지는 이야기예요. 손길 창 \'도전 과제\'에서 무엇이 진행 중인지 볼 수 있어요.'],
+  ['rival', (e) => e.type === 'rival', '숙적이 생겼어요. 지도에서 ⚔ 표시가 붙은 사람들이 서로의 숙적이에요.'],
+  ['prayer', (e) => e.type === 'prayer', '기도가 올라왔어요. 지도에 빛기둥이 선 마을이에요. 손길 창 맨 위에서 어떤 손길로 들어줄 수 있는지 보세요.'],
+];
+let featSeen = null, featLast = 0;
+setInterval(() => {
+  if (!running || !P.W || document.getElementById('guide')) return;
+  if (!featSeen) { try { featSeen = JSON.parse(store.get('pandora.feat') || '{}'); } catch { featSeen = {}; } const all = P.allEvents(); featLast = all.length ? all[all.length - 1].id : 0; return; }
+  const evs = P.allEvents().filter(e => e.id > featLast); if (!evs.length) return; featLast = evs[evs.length - 1].id;
+  for (const e of evs) for (const [k, f, text] of FEAT) if (!featSeen[k] && f(e)) { featSeen[k] = 1; store.set('pandora.feat', JSON.stringify(featSeen)); toast('💡 ' + text); return; }
+}, 900);
+// ---------- phones: hold a finger on the map for a quick word about what is there ----------
+{ let hold = null;
+  view.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) { hold = null; return; } const t0 = e.touches[0]; hold = { x: t0.clientX, y: t0.clientY, at: performance.now(), timer: setTimeout(() => {
+    if (!hold) return; const r = view.getBoundingClientRect(), [wx, wy] = toWorld(hold.x - r.left, hold.y - r.top), tx = Math.floor(wx / S), ty = Math.floor(wy / S);
+    let text = '';
+    const p = P.alive().find(q => Math.abs(q.x - tx) <= 1 && Math.abs(q.y - ty) <= 1);
+    if (p) text = `${p.name} · ${P.actText(p) || P.jobName(p) || ''}`;
+    else { const bi = P.W.bld[ty * P.MAP_W + tx], b = bi >= 0 && P.W.blds.find(x => x.id === bi); if (b) text = b.type === 'inst' ? P.instName(b, P.W.vils.find(v => v.id === b.vil)) : ({ house: '집', farm: '밭', granary: '곳간', shrine: '사당', temple: '신전' }[b.type] || b.type); }
+    if (!text) text = '빈 땅';
+    tapInfo = { text, x: tx, y: ty, until: performance.now() + 2500 }; if (navigator.vibrate) try { navigator.vibrate(15); } catch { }
+  }, 520) }; }, { passive: true });
+  const cancel = (e) => { if (!hold) return; const t0 = e.touches && e.touches[0]; if (!t0 || Math.hypot(t0.clientX - hold.x, t0.clientY - hold.y) > 10) { clearTimeout(hold.timer); hold = null; } };
+  view.addEventListener('touchmove', cancel, { passive: true }); view.addEventListener('touchend', () => { if (hold) { clearTimeout(hold.timer); hold = null; } }, { passive: true });
+}
