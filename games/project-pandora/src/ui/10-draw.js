@@ -117,6 +117,9 @@ function draw(t) {
         ctx.fillStyle = ['#e23b52', '#3a7ad8', '#ffd23a', '#3aa86a'][p.id % 4]; ctx.beginPath(); ctx.moveTo(kx + 3, ky); ctx.lineTo(kx + 6, ky + 4); ctx.lineTo(kx + 3, ky + 8); ctx.lineTo(kx, ky + 4); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.fillRect(kx + 3, ky + 8, 1, 3); ctx.fillRect(kx + 2, ky + 11, 1, 2);
       }
+      // who they are in the story, at a glance: a star for the famous, crossed blades for those with a sworn rival, a skull for the wicked
+      if (cam.z >= 1.6 && !p.emote && !p.say) { const mk = p.rival != null ? ['⚔', '#ff7a6a'] : (p.thefts >= 2 || p.jail > P.day()) ? ['☠', '#c8c8d0'] : p.nick ? ['★', '#ffd76a'] : null;
+        if (mk) { ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(mk[0], Math.round(wx + 8) + .5, top - 1.5); ctx.fillStyle = mk[1]; ctx.fillText(mk[0], Math.round(wx + 8), top - 2); } }
       if (p.say && !(p.say.d > 0) && cam.z >= 2) speech.push([p.say.t, wx + 8, top - 2, p.id === sel]);
       else if (p.emote && cam.z >= 1.5) Art.balloonAny(ctx, p.emote, Math.round(wx + 7), top - 14);
       else if (p.sick > 0 && Math.floor(t / 600) % 2) { ctx.fillStyle = '#7ac24a'; ctx.fillRect(Math.round(wx + 12), top - 2, 2, 2); }

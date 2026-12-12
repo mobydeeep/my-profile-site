@@ -1544,7 +1544,7 @@ function passLine(p) {
 function die(p, cause, o = {}) {
   if (!p.alive) return;
   p.alive = false; p.died = day(); p.cause = cause; p.act = null; p.path = null; bump(); clanDeath(p); heroCheck(p);
-  recordDeath(p, cause);
+  recordDeath(p, cause); feudOnDeath(p); successionOnDeath(p);
   passLine(p);
   const v = vilOf(p), age = Math.floor(ageOf(p));
   const causes = [];
@@ -1743,7 +1743,7 @@ function seenDay() {
   for (const p of alive()) reveal(p.x, p.y, p.job === 'explore' || p.job === 'trade' ? 7 : 4);
 }
 function newDay() {
-  seenDay(); openingDay(); crisisDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
+  seenDay(); openingDay(); crisisDay(); endingDay(); if (day() % 4 === 0) { milesDay(); } sagaDay();
   tidyDay(); envDay(); heroDays(); graceDay();
   if (day() % DPY === 0) { pruneDead(); reshape(); }
   roadsDay(); railsDay();
@@ -3810,6 +3810,66 @@ function personaYear() {
     if (k === 'wrath') { v.stock.food *= .97; v.unrest = Math.min(100, (v.unrest || 0) + 3); for (const p of members(v)) p.traits.faithful = Math.min(1, p.traits.faithful + .015); }
     if (k === 'trick' && R() < .2) { const p = members(v).sort((a, b) => b.traits.curious - a.traits.curious)[0]; if (p) TR(p, 'faithful', .1); } }
 }
+// ---------- rivals: two people who cannot stand each other become each other's story ----------
+function rivalYear() {
+  for (const p of alive()) {
+    if (ageOf(p) < 18) continue;
+    if (p.rival != null) { const q = byId(p.rival); if (!q || !q.alive) { if (q && !q.alive && !p.rivalMourned) { p.rivalMourned = true; remember(p, `숙적 ${이가(q.name)} 죽었다. 이상하게 허전했다`, 3, q.id); life(p, `숙적 ${q.name}의 죽음을 지켜봄`); } p.rival = null; } continue; }
+    let worst = null, wv = -30;
+    for (const id in p.rel) { const r = p.rel[id]; if (r < wv) { const q = byId(+id); if (q && q.alive && q.rival == null && ageOf(q) >= 18 && (q.rel[p.id] || 0) < -20) { worst = q; wv = r; } } }
+    if (worst && (p.nick || worst.nick || p.id === (vilOf(p) || {}).leader || worst.id === (vilOf(worst) || {}).leader || R() < .25)) {
+      p.rival = worst.id; worst.rival = p.id;
+      addEvent('rival', `${과와(p.name)} ${worst.name}, 이제 서로를 숙적이라 부른다. ${p.vil === worst.vil ? '같은 마을에서 눈만 마주쳐도 불꽃이 튀었다.' : '두 마을 사이 길목마다 그들의 소문이 돌았다.'}`, { imp: 2, who: [p.id, worst.id], v: p.vil, x: p.x, y: p.y });
+      life(p, `${과와(worst.name)} 숙적이 됨`); life(worst, `${과와(p.name)} 숙적이 됨`);
+    }
+  }
+}
+// a feud outlives the feuders: when a rival dies, the children carry it on
+function feudOnDeath(p) {
+  if (p.rival == null) return; const q = byId(p.rival); if (!q) return;
+  const pk = p.kids.map(byId).filter(x => x && x.alive && ageOf(x) >= 10), qk = q.kids.map(byId).filter(x => x && x.alive && ageOf(x) >= 10);
+  if (!pk.length || !qk.length || R() > .6) return;
+  for (const a of pk) for (const b of qk) { addAff(a, b, -30); addAff(b, a, -30); }
+  const a = pk[0], b = qk[0]; W.feuds = W.feuds || []; W.feuds.push({ a: p.id, b: q.id, d: day(), gen: 2 });
+  addEvent('feud', `${p.name}의 장례식에서 ${이가(a.name)} ${q.name}의 자식 ${을를(b.name)} 노려보았다. 아버지 대의 원한이 자식 대로 넘어갔다.`, { imp: 2, who: [a.id, b.id], v: a.vil, x: a.x, y: a.y });
+  for (const x of pk) remember(x, `${q.name} 집안은 우리 집안의 원수다`, 3, q.id);
+}
+// a crown with two heirs: when a king or a lord dies, the children may quarrel, and the loser may leave with followers
+function successionOnDeath(p) {
+  const v = vilOf(p); if (!v || v.leader !== p.id || !['king', 'lord'].includes(v.gov)) return;
+  const heirs = p.kids.map(byId).filter(x => x && x.alive && x.vil === v.id && ageOf(x) >= 18).sort((a, b) => ageOf(b) - ageOf(a));
+  if (heirs.length < 2) return;
+  const [a, b] = heirs, pa = a.traits.ambitious + R() * .5, pb = b.traits.ambitious + R() * .5 + .1;
+  addAff(a, b, -35); addAff(b, a, -35);
+  const win = pa >= pb ? a : b, lose = win === a ? b : a; v.leader = win.id; win.job = 'lead';
+  addEvent('succession', `${p.name}의 뒤를 두고 ${과와(a.name)} ${b.name} 형제가 다투었다. 신하들의 손은 ${에게(win.name)} 갔다.`, { imp: 3, who: [a.id, b.id], v: v.id, x: v.x, y: v.y });
+  life(win, `형제 ${과와(lose.name)} 다툰 끝에 자리를 이음`); life(lose, `형제 ${에게(win.name)} 왕위를 빼앗김`);
+  if (lose.traits.ambitious > .55 && members(v).length >= 20) later({ d: day() + DPY * RI(1, 3), k: 'split', p: lose.id, v: v.id });
+}
+function splitLater(l) {
+  const p = byId(l.p), v = W.vils.find(x => x.id === l.v); if (!p || !p.alive || !v || !v.alive || p.vil !== v.id) return;
+  const fol = members(v).filter(q => q !== p && ageOf(q) >= 16 && aff(q, p) > 20).slice(0, 8); if (fol.length < 3) return;
+  const sp = nearestTile(v.x + RI(-22, 22), v.y + RI(-22, 22), 8, (x, y) => passable(x, y) && grassy(W.tile[idx(x, y)]) && !W.vils.some(o => o.alive && dist(o.x, o.y, x, y) < 12)); if (!sp) return;
+  const nv = makeVillage(sp[0], sp[1], { tech: v.tech.slice(), parent: v.id, food: 20, faith: v.faith });
+  for (const q of [p, ...fol]) { q.vil = nv.id; q.home = -1; q.act = null; q.path = null; }
+  bump(); nv.leader = p.id; p.job = 'lead'; nv.gov = v.gov; v.base[nv.id] = -40; nv.base[v.id] = -40;
+  addEvent('succession', `왕위를 잃은 ${이가(p.name)} 따르는 ${fol.length}명을 데리고 ${을를(v.name)} 떠나 ${을를(nv.name)} 세웠다. 형제의 나라가 둘로 갈라졌다.`, { imp: 3, who: [p.id], v: nv.id, x: sp[0], y: sp[1] });
+  assignJobs(nv);
+}
+// ---------- endings: a world can arrive somewhere, and is told so; it may go on after ----------
+function endingDay() {
+  if (W.ending || day() % 4) return;
+  const vs = W.vils.filter(v => v.alive);
+  const tops = new Set(vs.map(v => realmTop(v).id));
+  if (vs.length >= 6 && tops.size === 1) return setEnding('unity', `${realmName(realmTop(vs[0]))}${josa(realmName(realmTop(vs[0])), '이', '가')} 온 세상을 하나로 묶었다. 더는 국경이 없다.`);
+  if ((W.sagaDone || []).includes('space') && vs.some(v => eraIdx(v) >= 5) && alive().length >= 900) return setEnding('stars', '하늘 너머를 다녀온 사람들이 별로 가는 배를 띄웠다. 이 세계의 이야기는 이제 별들 사이에서 이어진다.');
+  const lastWar = Math.max(0, ...(W.wars || []).map(w => w.d || 0));
+  if (day() > DPY * 120 && day() - lastWar > DPY * 50 && alive().length >= 300) return setEnding('peace', '오십 년 동안 아무도 칼을 들지 않았다. 사람들은 이 시대를 큰 평화라 불렀다.');
+}
+function setEnding(k, text) {
+  W.ending = { k, d: day(), text, pop: alive().length, vils: W.vils.filter(v => v.alive).length };
+  addEvent('ending', text, { imp: 3 });
+}
 function forcePrayer(v, kind) {
   if (W.prayer || !v) return false;
   const pp = members(v).sort((a, b) => b.traits.faithful - a.traits.faithful)[0], k = kind || (W.active.drought ? 'rain' : 'food'), d = day();
@@ -4386,6 +4446,7 @@ function runLater() {
   for (const l of due) {
     const v = l.v !== undefined ? W.vils.find(x => x.id === l.v) : null;
     if (l.k === 'absence') addEvent('absence', l.text, { imp: 2, who: l.who, v: l.vil, x: l.x, y: l.y });
+    else if (l.k === 'split') splitLater(l);
     else if (l.k === 'debt') { const p = byId(l.p); if (p && p.alive && p.debt) { const L = byId(p.debt.to); if ((p.coin || 0) >= p.debt.amt) { p.coin -= p.debt.amt; if (L) { L.coin = (L.coin || 0) + p.debt.amt; addAff(L, p, 8); } life(p, '빚을 다 갚음'); } else { if (L) { addAff(L, p, -20); remember(L, `${이가(p.name)} 빚을 갚지 않았다`, 2, p.id); } life(p, '빚을 갚지 못해 쫓기듯 지냄'); TR(p, 'jealous', .05); } p.debt = null; } }
     else if (l.k === 'emigre') { const p = byId(l.p), v0 = W.vils.find(x => x.id === l.v); if (p && p.alive && v0 && R() < .6) { addEvent('migrate', `${이가(p.name)} 이민선을 타고 바다 건너로 떠났다. 몇 해 뒤 낯선 도시의 소인이 찍힌 편지가 왔다.`, { imp: 2, who: [p.id], v: v0.id }); for (const q of members(v0).filter(q => aff(q, p) > 20)) remember(q, `${이가(p.name)} 바다 건너로 떠났다`, 2, p.id); die(p, '이민'); } }
     else if (l.k === 'trial') { const p = byId(l.p); if (p && v && v.alive) trial(p, v, l.ev); }
@@ -4631,7 +4692,7 @@ function yearEnd(y) {
   }
   cycleCheck(y);
   emptyingDay();
-  govDay(); boatsYear(); societyYear(); shabbyYear(); bridgeYear(); echoYear(); personaYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
+  govDay(); boatsYear(); societyYear(); shabbyYear(); bridgeYear(); echoYear(); personaYear(); rivalYear(); for (const v of W.vils) if (v.alive) clubsYear(v);
   statsYear();
   achDay();
   W.years.push({ y, name, base, run, pop: alive().length, vils: W.vils.filter(v => v.alive).length, key });
@@ -4705,7 +4766,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

@@ -54,3 +54,54 @@ document.addEventListener('click', (e) => {
   if (P.resolveCrisis(b.dataset.crisis)) { const v = P.W.vils.find(x => x.id === (c.v ?? c.a)); if (v) fx('ring', v.x, v.y); feed(); if (panel) renderPanel(false); crisisSync(); if (speed === 0) setSpeed(1); }
   else toast('믿음이 모자랍니다.');
 });
+// ---------- today's story: out of all that happened, one thing worth stopping for ----------
+const STORY_BONUS = { crisis: 4, saga: 5, succession: 5, rival: 4, feud: 4, echo: 5, hero: 4, revolt: 4, realm: 4, persona: 3, ending: 9, mile: 2, prayer: 2, vote: 1, fire: 1 };
+let storyDay = -1, storyLast = -99, storySeen = 0;
+function storyTick() {
+  if (!running || !P.W || document.getElementById('guide') || document.getElementById('ending')) return;
+  const d = P.day(); if (d === storyDay) return; storyDay = d;
+  const evs = P.allEvents().filter(e => e.id > storySeen); if (!evs.length) return; storySeen = evs[evs.length - 1].id;
+  if (d - storyLast < 2) return;
+  let best = null, bs = 0;
+  for (const e of evs) {
+    if (e.type === 'place' || e.type === 'chapter') continue;
+    const who = (e.who || []).map(P.byId).filter(Boolean);
+    const sc = e.imp * 3 + (STORY_BONUS[e.type] || 0) + who.filter(p => p.nick || p.rival != null).length * 2 + (who.some(p => p.id === sel) ? 4 : 0);
+    if (sc > bs) { bs = sc; best = e; }
+  }
+  if (!best || bs < 12) return;
+  storyLast = d;
+  let box = document.getElementById('story'); if (!box) { box = document.createElement('div'); box.id = 'story'; document.body.appendChild(box); }
+  box.innerHTML = `<div class="ss">📖 오늘의 이야기 · ${P.dateStr(best.d)}</div><div>${esc(best.text)}</div><div class="sb"><button class="btn" data-story-go="${best.id}">보러 가기</button><button class="btn ghost" data-story-x>닫기</button></div>`;
+  box.classList.remove('out'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.add('out'), 11000);
+}
+setInterval(storyTick, 700);
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-story-x]')) { const b = document.getElementById('story'); if (b) b.classList.add('out'); }
+  const g = e.target.closest('[data-story-go]'); if (!g) return;
+  const ev = P.allEvents().find(x => x.id === +g.dataset.storyGo); if (!ev) return;
+  const p = (ev.who || []).map(P.byId).find(q => q && q.alive);
+  if (p) { sel = p.id; openPanel('person', p.id); centerOn(p.x, p.y); } else if (ev.x != null) centerOn(ev.x, ev.y); else if (ev.v != null) { const v = P.W.vils.find(x => x.id === ev.v); if (v) centerOn(v.x, v.y); }
+  cam.z = Math.max(cam.z, 3); clampCam(); document.getElementById('story')?.classList.add('out');
+});
+// ---------- an ending: the world arrived somewhere; say so, then let it go on ----------
+function endingTick() {
+  const E = running && P.W && P.W.ending; if (!E || E.shown) return;
+  E.shown = true; if (speed > 0) setSpeed(0);
+  const W = P.W, heroes = (W.heroes || []).length, wars = (W.wars || []).length, years = P.yearOf(P.day());
+  const pool = P.allEvents().filter(e => e.imp >= 3 && ['saga', 'realm', 'revolt', 'succession', 'war', 'hero', 'era', 'city', 'genesis', 'echo', 'persona', 'found'].includes(e.type));
+  const big = pool.length <= 7 ? pool : Array.from({ length: 7 }, (_, i) => pool[Math.round(i * (pool.length - 1) / 6)]);   // spread across the whole history
+  const T = { unity: '하나가 된 세계', stars: '별로 떠난 세계', peace: '큰 평화의 세계' }[E.k] || '한 세계의 끝';
+  const box = document.createElement('div'); box.id = 'ending'; box.setAttribute('role', 'dialog');
+  box.innerHTML = `<div class="ecard"><div class="es">— 결말 —</div><h2>${T}</h2><p>${esc(E.text)}</p>
+    <div class="board"><div><small>흐른 세월</small><b>${years}년</b></div><div><small>사람</small><b>${E.pop}명</b></div><div><small>마을</small><b>${E.vils}곳</b></div><div><small>영웅</small><b>${heroes}명</b></div><div><small>전쟁</small><b>${wars}번</b></div><div><small>하늘의 이름</small><b>${P.PERSONA[P.personaOf()]}</b></div></div>
+    <h4>이 세계가 걸어온 길</h4><ul>${big.map(e => `<li><span class="dim">${P.yearOf(e.d)}년</span> ${esc(e.text)}</li>`).join('')}</ul>
+    <div class="sb"><button class="btn" id="end-go">계속 지켜보기</button><button class="btn" id="end-card">이 세계를 카드로</button><button class="btn" id="end-new">새 세계 만들기</button></div></div>`;
+  document.body.appendChild(box);
+}
+setInterval(endingTick, 1000);
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'end-go') { document.getElementById('ending')?.remove(); setSpeed(1); }
+  if (e.target.id === 'end-card') { document.getElementById('ending')?.remove(); openPanel('world'); setTimeout(() => document.getElementById('card-btn')?.click(), 150); }
+  if (e.target.id === 'end-new') { autosave(); store.del('pandora.auto'); location.hash = ''; location.reload(); }
+});

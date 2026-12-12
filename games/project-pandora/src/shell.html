@@ -83,6 +83,11 @@ body.big #panel-body{font-size:16px;line-height:1.7}body.big #panel-body small,b
 #crisis{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:65;width:min(440px,94vw);background:rgba(40,16,24,.97);border:2px solid #ff8a6a;color:#f4ecd8;padding:10px 12px;box-shadow:0 3px 0 #000;font-size:14px;line-height:1.5}
 #crisis .cs{color:#ff8a6a;font-size:12px}#crisis p{margin:4px 0 6px}#crisis .co{display:flex;flex-wrap:wrap;gap:6px}#crisis .ghost{opacity:.8}
 @media (max-width:720px){#crisis{top:auto;bottom:74px}}
+#story{position:fixed;left:12px;top:150px;z-index:55;max-width:340px;background:rgba(24,20,40,.95);border:2px solid #9ae58a;color:#f4ecd8;padding:8px 10px;box-shadow:0 3px 0 #000;font-size:14px;line-height:1.5;transition:opacity .6s,transform .6s}
+#story.out{opacity:0;transform:translateX(-30px);pointer-events:none}#story .ss{color:#9ae58a;font-size:12px}#story .sb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}#story .btn{font-size:12px}
+@media (max-width:720px){#story{left:6px;right:6px;top:118px;max-width:none;font-size:13px}}
+#ending{position:fixed;inset:0;z-index:90;background:rgba(10,8,20,.82);display:flex;align-items:center;justify-content:center;padding:10px}
+#ending .ecard{max-width:560px;width:100%;max-height:92vh;overflow:auto;background:#1e1a34;border:3px solid #ffe58a;padding:16px 18px;color:#f4ecd8}#ending h2{color:#ffe58a;margin:4px 0}#ending .es{color:#9aa6e8;letter-spacing:3px}#ending ul{margin:4px 0 8px 18px;font-size:13px}#ending .sb{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .lifecard{border:2px solid #ffe58a;background:rgba(255,229,138,.07);padding:8px 10px;margin:6px 0}.lifecard ul{margin:4px 0 4px 16px}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;margin:6px 0}.board div{background:rgba(255,255,255,.05);border:1px solid #3a3a6a;padding:4px 6px}.board small{display:block;color:#9aa6e8;font-size:11px}.board b{font-weight:400;font-size:13px}
 .jump{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.jump .chip{font-size:11px;padding:2px 6px;border:1px solid #5a5a9a;border-radius:10px;background:rgba(255,255,255,.04);color:#cfd6ff}
