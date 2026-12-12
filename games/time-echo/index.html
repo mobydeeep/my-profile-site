@@ -141,6 +141,113 @@ h1 strong{color:var(--red);font-weight:inherit}
 @media(max-width:780px){.content,.header-inner{width:min(100% - 28px,1170px)}.intro-tag{display:none}.stage-top{padding:16px 16px 12px}.hud{margin:0 14px}.stage-progress{margin:13px 14px 14px}.arena-outer{padding:0 7px}.underbar{padding:13px 16px}.tip-line{padding:10px 16px}.hud-item{padding:11px 9px}.legend{gap:9px}.modal-columns{grid-template-columns:150px 1fr;gap:14px}.tutorial-graphic{height:143px}}
 @media(max-width:580px){.header-inner{height:59px}.brand-name{font-size:16px}.brand-mark{width:31px;height:31px;font-size:22px}.header-right{font-size:9px;letter-spacing:0}.content{padding:16px 0 34px}.intro{margin-bottom:14px}.intro h1{font-size:27px}.intro-sub{font-size:11px}.panel{border-radius:15px}.stage-top{align-items:flex-start}.stage-name{font-size:20px}.stage-overline{font-size:9px}.stage-description{font-size:11px}.stage-actions{gap:6px;padding-top:2px}.icon-button,.menu-trigger{padding:9px 9px;font-size:11px}.hud{grid-template-columns:repeat(5,minmax(0,1fr));margin:0 9px;border-radius:10px}.hud-item{padding:9px 5px;text-align:center}.hud-label{font-size:8px;letter-spacing:.3px}.hud-value{font-size:15px}.hud-value.sm{font-size:13px}.hud-sub{display:none}.hearts{font-size:14px;letter-spacing:-1px}.stage-progress{margin:10px 9px 12px;gap:2px}.stage-progress span{height:4px}.stage-progress span:nth-child(5n):not(:last-child){margin-right:2px}.arena-outer{padding:0 5px}.arena-topline{border-radius:9px 9px 0 0}.arena-topline .small,.arena-topline .status{font-size:8px}.arena{height:auto;min-height:0;aspect-ratio:1000/600}.underbar{display:flex;flex-direction:column;align-items:flex-start;gap:11px;padding:13px 12px}.legend{justify-content:flex-start}.tip-line{padding:10px 12px}.tip-line span:last-child{display:none}.modal{width:100%;max-height:100%;overflow-y:auto;border-radius:13px}.modal-head{padding:12px 13px 0}.modal-body{padding:10px 13px}.modal-columns{grid-template-columns:1fr;gap:7px}.tutorial-graphic{height:80px}.modal h2{font-size:20px;margin:0 0 6px}.modal-desc{font-size:11px;line-height:1.5}.modal-tip{font-size:10px;padding:7px 9px;margin-top:7px}.modal-actions{padding:9px 13px 12px;gap:10px}.btn{font-size:11px;padding:9px 11px}.modal-center{padding:15px 12px}.result-icon{width:42px;height:42px;font-size:21px;margin-bottom:10px}.result-stats{margin:11px 0}.result-stat{min-width:74px;padding:8px}.result-stat b{font-size:17px}.result-stat span{font-size:9px}.result-micro{margin:8px 0 0}.checkpoint-grid{gap:6px}.checkpoint-grid button{min-height:64px}.checkpoint-grid b{font-size:12px}.checkpoint-grid span{font-size:9px}.footer{font-size:9px}}
 @media(max-height:650px) and (min-width:581px){.modal-body{padding-top:9px;padding-bottom:12px}.tutorial-graphic{height:110px}.modal h2{font-size:24px}.modal-tip{margin-top:7px}.modal-head{padding-top:13px}.modal-actions{padding-top:10px;padding-bottom:12px}}
+/* ── 화면별 게임 레이아웃 ───────────────────────────────
+   웹: 미로를 한 화면에 크게, 정보는 오른쪽 사이드바.
+   폰 세로: 앱처럼 위에 정보, 가운데 미로, 아래 드래그 패드.
+   폰 가로: 헤더를 걷어 내고 미로를 화면 높이에 꽉 채운다. */
+.touchpad{display:none}
+.ctl-touch{display:none}
+@media (pointer:coarse){.ctl-mouse{display:none}.ctl-touch{display:inline}}
+
+@media (min-width:1000px) and (min-height:600px){
+ .header-inner{height:56px;width:min(1560px,calc(100% - 48px))}
+ .content{width:min(1560px,calc(100% - 48px));padding:16px 0 18px}
+ .intro{margin:0 0 14px}
+ .intro h1{font-size:30px;letter-spacing:-1.2px}
+ .intro-sub{margin-top:4px}
+ .panel{display:grid;grid-template-columns:min(calc(100% - 326px),calc((100svh - 250px)*5/3)) 286px;grid-template-rows:auto auto auto auto 1fr;grid-template-areas:"arena top" "arena hud" "arena progress" "arena under" "arena tip";column-gap:24px;justify-content:center;padding:16px}
+ .arena-outer{grid-area:arena;padding:0;align-self:start}
+ .stage-top{grid-area:top;padding:4px 0 14px;flex-direction:column;align-items:stretch;gap:12px}
+ .stage-actions{align-self:stretch;padding:0}
+ .stage-actions>*{flex:1}
+ .icon-button,.menu-trigger{width:100%;text-align:center}
+ .menu-pop{left:auto;right:0}
+ .hud{grid-area:hud;margin:0;grid-template-columns:1fr 1fr}
+ .hud-item{padding:12px 14px}
+ .hud-item:first-child{grid-column:1/-1;border-bottom:1px solid #ebebeb}
+ .hud-item:nth-child(2),.hud-item:nth-child(3){border-bottom:1px solid #ebebeb}
+ .hud-item:nth-child(3):after,.hud-item:nth-child(5):after,.hud-item:first-child:after{display:none}
+ .stage-progress{grid-area:progress;margin:14px 0 4px;gap:2px}
+ .stage-progress span:nth-child(5n):not(:last-child){margin-right:3px}
+ .underbar{grid-area:under;display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:14px 0 0}
+ .legend{justify-content:flex-start;gap:12px}
+ .tip-line{grid-area:tip;flex-direction:column;align-items:flex-start;gap:6px;padding:14px 0 0;margin-top:14px;align-self:start;line-height:1.6}
+ .footer{padding-top:12px}
+}
+
+/* 노트북처럼 낮은 화면: 소개 문구를 걷어 내고 그만큼 미로를 키운다 */
+@media (min-width:1000px) and (min-height:600px) and (max-height:860px){
+ .intro,.tip-line,.hud-sub{display:none}
+ .content{padding-top:12px}
+ .panel{grid-template-columns:min(calc(100% - 326px),calc((100svh - 150px)*5/3)) 286px;padding:14px}
+ .hud-item{padding:9px 13px}
+ .hud-label{margin-bottom:3px}
+ .stage-top{padding-bottom:10px;gap:9px}
+ .underbar{gap:10px;padding-top:10px}
+}
+
+/* 폰 세로 */
+@media (max-width:580px) and (orientation:portrait){
+ .header-inner{height:50px;width:calc(100% - 24px)}
+ .header-right,.intro,.footer,.tip-line,.underbar .legend{display:none}
+ .content{width:100%;padding:0 0 env(safe-area-inset-bottom)}
+ .panel{border-radius:0;border-left:0;border-right:0;border-top:0;box-shadow:none;min-height:calc(100svh - 51px);display:flex;flex-direction:column}
+ .stage-top{padding:12px 14px 9px;align-items:center}
+ .stage-name{font-size:19px;margin:3px 0 1px}
+ .stage-description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+ .stage-actions{padding:0}
+ .icon-button,.menu-trigger{min-height:40px;min-width:40px;padding:10px}
+ .hud{margin:0 10px}
+ .stage-progress{margin:9px 10px 10px}
+ .arena-outer{padding:0}
+ .arena-topline{border-radius:0}
+ .arena{border-left:0;border-right:0;border-radius:0}
+ .rotate-note{padding:6px 4px 0}
+ .touchpad{display:flex;flex:1 1 auto;min-height:104px;margin:10px 12px 6px;border-radius:18px;border:1.5px dashed #e2e2e2;background:radial-gradient(circle,#e6e6e6 1.2px,transparent 1.6px) 0 0/18px 18px,#fafafa;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#9a9a9a;font-size:12px;font-weight:850;touch-action:none;user-select:none;-webkit-user-select:none;transition:border-color .15s,background-color .15s}
+ .touchpad small{font-size:10px;font-weight:700;color:#b5b5b5}
+ .touchpad.active{border-color:var(--red);color:var(--red);background-color:#fff6f6}
+ .underbar{padding:6px 14px 12px}
+ .hint-main{font-size:12px}
+ /* 미로가 작으니 안내창은 화면 전체에 띄운다 */
+ .arena-overlay{position:fixed;inset:0;z-index:60;padding:14px}
+ .modal{max-height:calc(100svh - 28px)}
+}
+@media (max-width:580px) and (orientation:portrait) and (max-height:700px){.rotate-note{display:none}.stage-description{display:none}.touchpad small{display:none}}
+
+/* 폰 가로 */
+@media (orientation:landscape) and (max-height:520px){
+ .site-header,.intro,.footer,.rotate-note,.tip-line,.underbar .legend,.hud-sub,.stage-description{display:none}
+ .content{width:100%;padding:0}
+ .panel{border:0;border-radius:0;box-shadow:none;height:100svh;overflow:hidden;display:grid;grid-template-columns:min(calc((100svh - 36px)*5/3),calc(100% - 190px)) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"arena top" "arena hud" "arena progress" "arena under";column-gap:10px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
+ .arena-outer{grid-area:arena;padding:0;align-self:center}
+ .arena-topline{padding:5px 9px;border-radius:9px 9px 0 0}
+ .arena-topline .small,.arena-topline .status{font-size:9px}
+ .arena{border-radius:0 0 9px 9px}
+ .stage-top{grid-area:top;padding:2px 0 6px;flex-direction:column;align-items:stretch;gap:6px}
+ .stage-overline{font-size:8px}
+ .stage-name{font-size:15px;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .stage-actions{padding:0;gap:5px;align-self:stretch}
+ .stage-actions>*{flex:1}
+ .icon-button,.menu-trigger{width:100%;text-align:center;padding:8px 6px;font-size:11px;min-height:34px}
+ .menu-pop{right:0;width:200px;max-height:calc(100svh - 80px);overflow-y:auto}
+ .hud{grid-area:hud;margin:0;grid-template-columns:1fr 1fr;border-radius:10px}
+ .hud-item{padding:6px 8px;text-align:left}
+ .hud-item:first-child{grid-column:1/-1}
+ .hud-item:after{display:none}
+ .hud-label{font-size:8px;margin-bottom:2px}
+ .hud-value{font-size:14px}
+ .hud-value.sm{font-size:12px}
+ .hearts{font-size:13px;letter-spacing:0}
+ .stage-progress{grid-area:progress;margin:7px 0 4px;gap:1px}
+ .stage-progress span{height:3px}
+ .stage-progress span:nth-child(5n):not(:last-child){margin-right:2px}
+ .underbar{grid-area:under;display:block;padding:4px 0 0;overflow:hidden}
+ .hint-icon{display:none}
+ .hint-kicker{font-size:8px}
+ .hint-main{font-size:10px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+ .arena-overlay{position:fixed;inset:0;z-index:60;padding:10px}
+ .modal{max-height:calc(100svh - 20px);overflow-y:auto}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 
 </style>
@@ -168,9 +275,10 @@ h1 strong{color:var(--red);font-weight:inherit}
   <div class="arena-outer"><div class="arena-topline"><span class="small" id="toolbarLabel">CHRONO LAB / LEVEL 01</span><span class="status"><i class="live-dot"></i><span id="echoTag">잔상 대기 중</span></span></div>
    <div id="arena" class="arena" tabindex="0" aria-label="벽을 피하며 미로를 탐색하고 5초 전 커서와 두 스위치를 동시에 누르는 퍼즐 게임. 마우스나 터치로 이동합니다."><canvas id="gameCanvas" aria-hidden="true"></canvas><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="arena-overlay" id="overlay" aria-live="polite"><div class="modal" id="modalContent"></div></div></div>
   </div>
+  <div class="touchpad" id="touchpad" aria-hidden="true"><span>여기를 드래그하면 커서가 움직여요</span><small>트랙패드처럼 · 미로 위를 끌어도 돼요</small></div>
   <div class="rotate-note">↻ 가로 화면에서 더 넓은 미로를 탐색할 수 있어요.</div>
   <div class="underbar"><div class="hint-wrap"><span class="hint-icon">✦</span><div><div class="hint-kicker">NEXT MOVE / 다음 행동</div><p class="hint-main" id="hintText">A에서 6초 머무른 뒤 미로를 지나 B로 이동하세요.</p></div></div><div class="legend" aria-label="커서 설명"><span><i></i>현재</span><span><i class="ghost"></i>과거</span><span><i class="goal"></i>출구</span><span><i class="wall"></i>미로 벽</span></div></div>
-  <div class="tip-line"><span id="gateSub">A + B 동시 활성화 시 문이 열립니다.</span><span>조작: 마우스로 통로 이동 · 벽은 통과 불가 · 메뉴에서 경로 힌트</span></div>
+  <div class="tip-line"><span id="gateSub">A + B 동시 활성화 시 문이 열립니다.</span><span class="ctl-mouse">조작: 마우스로 통로 이동 · 벽은 통과 불가 · Esc 일시정지</span><span class="ctl-touch">조작: 화면을 끌면 커서가 따라 움직여요 · 손을 떼도 그 자리에 있어요</span></div>
   <div class="engine-data" aria-hidden="true"><div id="echoRing"><span id="echoSecs">0.0s</span><span id="echoRingLabel">저장 중</span></div><span id="echoTitle"></span><span id="echoDesc"></span><div id="tapeTrack"></div></div>
  </section>
  <footer class="footer"><span>TIME ECHO © CHRONO LAB · MAZE EDITION</span><span>OFFLINE · NO ACCOUNT · LOCAL SAVE</span></footer>
@@ -325,8 +433,9 @@ const stages=LEVEL_NAMES.map((name,i)=>{
  limit:Math.max(87,119-5*chapter-levelInChapter*1.5),door:Math.max(10.4,14.3-0.13*i),sync:Math.min(1.8,.78+0.035*i),keys:[0,1,1,2,2,3][chapter],
  shards:makeSafeShards(rawShards,maze,a,b),hazards:DANGERS[i]};
 });
+const TOUCH=matchMedia('(pointer:coarse)').matches;
 const tutorial=[
- {kicker:'GUIDE / 01',title:'작은 커서로 <em>미로 탐험</em>',desc:'마우스 커서를 움직이면 작은 빨간 커서가 따라옵니다. 검정 벽은 통과할 수 없으니 열린 틈으로 이동하며 방을 탐색하세요.',tip:'벽에 닿아도 생명은 줄지 않습니다. 이동이 막히면 마우스를 통로 쪽으로 돌려보세요.',art:1},
+ {kicker:'GUIDE / 01',title:'작은 커서로 <em>미로 탐험</em>',desc:(TOUCH?'화면을 손가락으로 끌면 작은 빨간 커서가 트랙패드처럼 따라 움직입니다.':'마우스 커서를 움직이면 작은 빨간 커서가 따라옵니다.')+' 검정 벽은 통과할 수 없으니 열린 틈으로 이동하며 방을 탐색하세요.',tip:'벽에 닿아도 생명은 줄지 않습니다. 이동이 막히면 '+(TOUCH?'손가락을':'마우스를')+' 통로 쪽으로 돌려보세요.',art:1},
  {kicker:'GUIDE / 02',title:'<em>5초 전의 나</em>가 돌아온다',desc:'실제로 지나간 미로 경로가 기록됩니다. 5초 뒤 검은 잔상이 같은 움직임을 반복하며 스위치를 대신 눌러줍니다.',tip:'미로가 길어질수록 A에서 6~9초 정도 기다리면 잔상이 스위치를 더 오래 누릅니다.',art:2},
  {kicker:'GUIDE / 03',title:'두 스위치로 문을 열고 <em>탈출</em>',desc:'시간 조각을 모은 뒤 A와 B를 현재·과거 커서가 동시에 눌러 문을 여세요. 마지막 방을 통과해 EXIT에 도착하면 클리어!',tip:'총 30단계 · 5단계마다 자동 저장. 길을 모르겠다면 H 키 또는 ☰ 메뉴의 ‘8초 길찾기 힌트’를 활용하세요.',art:3}
 ];
@@ -365,7 +474,7 @@ function updatePanel(){
  else if(keysLeft>0) $('hintText').textContent=`먼저 붉은 시간 조각을 수집하세요 (${collected}/${s.keys}개). 수집 후 A·B 동기화가 가능합니다.`;
  else if(phase==='playing'&&elapsed<DELAY) $('hintText').textContent=`붉은 A에 6초 이상 머무르세요. 과거 커서가 나오기까지 ${Math.max(0,DELAY-elapsed).toFixed(1)}초.`;
  else if(phase==='playing'&&ghost.inside&&padInside(s.a,ghost)) $('hintText').textContent='과거의 나가 A를 누르는 중! 현재 커서를 B에 올려 두세요.';
- else if(phase==='playing'&&wallBump>0) $('hintText').textContent='벽에 막혔어요! 마우스를 통로 방향으로 움직이세요. 메뉴의 길찾기 힌트도 쓸 수 있습니다.';
+ else if(phase==='playing'&&wallBump>0) $('hintText').textContent='벽에 막혔어요! '+(TOUCH?'손가락을':'마우스를')+' 통로 방향으로 움직이세요. 메뉴의 길찾기 힌트도 쓸 수 있습니다.';
  else $('hintText').textContent=s.tip;
  if(lastStageProgress!==levelIndex){
    const progress=$('stageProgress');progress.innerHTML='';
@@ -503,13 +612,34 @@ function blocked(x,y,r=PLAYER_RADIUS,ignoreGate=false){
 }
 // The virtual cursor moves through ALL intermediate points; large mouse jumps
 // cannot teleport through walls, lasers or the locked time gate.
+// Touch works like a trackpad: drag anywhere (arena or the pad under it) and the
+// cursor moves by the finger's motion, so the finger never hides the cursor.
+const TOUCH_GAIN=1.35;let drag=null;
 function pointerMove(ev){
  if(phase!=='playing')return;
+ if(ev.pointerType!=='mouse'){touchDrag(ev);return}
  const b=arena.getBoundingClientRect();
  const x=(ev.clientX-b.left)*W/b.width,y=(ev.clientY-b.top)*H/b.height;
  if(x<0||y<0||x>W||y>H)return;
+ moveTo(x,y);
+}
+function touchStart(ev){
+ if(phase!=='playing'||ev.pointerType==='mouse')return false;
+ drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY};player.inside=true;pointerTarget={x:player.x,y:player.y,inside:false};
+ if(!startGuidanceShown){startGuidanceShown=true;notice('먼저 붉은 A 스위치에 충분히 머물러 보세요!','red')}
+ return true;
+}
+function touchDrag(ev){
+ if(!drag||drag.id!==ev.pointerId)return;
+ const b=arena.getBoundingClientRect(),k=TOUCH_GAIN*W/b.width;
+ const dx=(ev.clientX-drag.x)*k,dy=(ev.clientY-drag.y)*k;
+ drag.x=ev.clientX;drag.y=ev.clientY;
+ if(dx||dy)moveTo(player.x+dx,player.y+dy,true);
+}
+function touchEnd(ev){if(drag&&drag.id===ev.pointerId)drag=null}
+function moveTo(x,y,relative=false){
  const tx=Math.max(68,Math.min(932,x)),ty=Math.max(90,Math.min(511,y));
- pointerTarget={x:tx,y:ty,inside:true};player.inside=true;
+ pointerTarget={x:tx,y:ty,inside:!relative};player.inside=true;
  const ox=player.x,oy=player.y,dx=tx-ox,dy=ty-oy;
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/5));
  let bumped=false;
@@ -741,8 +871,13 @@ function init(){
  createTape();stageTime=level().limit;pickupFlags=level().shards.map(()=>false);updatePanel();tutorialOpen('ready');resize();
  const observer=new ResizeObserver(resize);observer.observe(arena);window.addEventListener('resize',resize);
  arena.addEventListener('pointermove',pointerMove);arena.addEventListener('pointerleave',pointerLeave);
- arena.addEventListener('pointerdown',e=>{if(phase==='playing'){try{arena.setPointerCapture(e.pointerId)}catch(err){}pointerMove(e)}});
- arena.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'&&phase==='playing')pointerLeave();try{arena.releasePointerCapture(e.pointerId)}catch(err){}});
+ arena.addEventListener('pointerdown',e=>{if(phase==='playing'){try{arena.setPointerCapture(e.pointerId)}catch(err){}if(!touchStart(e))pointerMove(e)}});
+ const pad=$('touchpad');
+ pad.addEventListener('pointerdown',e=>{if(touchStart(e)){try{pad.setPointerCapture(e.pointerId)}catch(err){}pad.classList.add('active')}});
+ pad.addEventListener('pointermove',touchDrag);
+ for(const type of['pointerup','pointercancel'])pad.addEventListener(type,e=>{touchEnd(e);pad.classList.remove('active');try{pad.releasePointerCapture(e.pointerId)}catch(err){}});
+ arena.addEventListener('pointercancel',touchEnd);
+ arena.addEventListener('pointerup',e=>{touchEnd(e);try{arena.releasePointerCapture(e.pointerId)}catch(err){}});
  $('helpButton').onclick=()=>{const before=phase;$('gameMenu').removeAttribute('open');tutorialOpen(before==='playing'||before==='paused'?before:'ready')};
  $('soundButton').onclick=()=>{soundToggle();$('gameMenu').removeAttribute('open')};
  $('pauseButton').onclick=togglePause;$('restartButton').onclick=handleRestart;$('checkpointButton').onclick=showCheckpoints;$('routeHintButton').onclick=requestRouteHint;
