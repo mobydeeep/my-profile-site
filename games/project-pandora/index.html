@@ -88,6 +88,9 @@ body.big #panel-body{font-size:16px;line-height:1.7}body.big #panel-body small,b
 @media (max-width:720px){#story{left:6px;right:6px;top:118px;max-width:none;font-size:13px}}
 #ending{position:fixed;inset:0;z-index:90;background:rgba(10,8,20,.82);display:flex;align-items:center;justify-content:center;padding:10px}
 #ending .ecard{max-width:560px;width:100%;max-height:92vh;overflow:auto;background:#1e1a34;border:3px solid #ffe58a;padding:16px 18px;color:#f4ecd8}#ending h2{color:#ffe58a;margin:4px 0}#ending .es{color:#9aa6e8;letter-spacing:3px}#ending ul{margin:4px 0 8px 18px;font-size:13px}#ending .sb{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#era-show{position:fixed;inset:0;z-index:85;display:flex;align-items:center;justify-content:center;background:radial-gradient(rgba(10,8,20,.55),rgba(10,8,20,.85));pointer-events:none;animation:eraIn .8s ease-out;transition:opacity 1s}
+#era-show.out{opacity:0}#era-show div{text-align:center}#era-show small{display:block;color:#9aa6e8;letter-spacing:6px;font-size:14px}#era-show b{display:block;font-size:48px;margin:6px 0;text-shadow:0 3px 0 #000}#era-show p{color:#f4ecd8;font-size:16px}
+@keyframes eraIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
 .lifecard{border:2px solid #ffe58a;background:rgba(255,229,138,.07);padding:8px 10px;margin:6px 0}.lifecard ul{margin:4px 0 4px 16px}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;margin:6px 0}.board div{background:rgba(255,255,255,.05);border:1px solid #3a3a6a;padding:4px 6px}.board small{display:block;color:#9aa6e8;font-size:11px}.board b{font-weight:400;font-size:13px}
 .jump{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.jump .chip{font-size:11px;padding:2px 6px;border:1px solid #5a5a9a;border-radius:10px;background:rgba(255,255,255,.04);color:#cfd6ff}
@@ -7149,7 +7152,7 @@ function popChart() {
 // ui/40-doc-sound-ai.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- documentary mode ----------
 const doc = { on: false, t: 0, id: 0, q: [], shown: new Set() };
-const INTEREST = { fest: 3, mourn: 6, habit: 4, story: 4, listen: 2, hunt: 3, trade: 3, explore: 3, care: 4, gaze: 2, sitwater: 3, hum: 2, pray: 3, mad: 4, steal: 6, play: 1, build: 1 };
+const INTEREST = { douse: 7, chase: 6, envoy: 3, hobby: 2, hospital: 3, school: 1, fest: 3, mourn: 6, habit: 4, story: 4, listen: 2, hunt: 3, trade: 3, explore: 3, care: 4, gaze: 2, sitwater: 3, hum: 2, pray: 3, mad: 4, steal: 6, play: 1, build: 1 };
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 const HABIT_NOW = { dawn: '오늘도 새벽 강가를 거닌다.', dusk: '오늘도 해 지는 언덕에 앉아 있다.', stars: '오늘 밤도 풀밭에 누워 별을 센다.', shade: '오늘도 늘 찾는 나무 그늘에서 쉰다.', fire: '오늘도 모닥불가에서 옛이야기를 들려준다.' };
 const ACT_SENT = { sleep: '곤히 잠들어 있다.', eat: '밥을 먹고 있다.', forage: '열매를 따고 있다.', fish: '물가에서 물고기를 기다린다.', deliver: '모은 것을 마을로 나른다.', chop: '도끼질 소리가 숲에 울린다.', quarry: '돌을 캐고 있다.', build: '집을 짓고 있다.', farm: '밭을 일구고 있다.', social: '누군가를 찾아 걸어간다.', idle: '잠시 쉬고 있다.', play: '정신없이 뛰어논다.', explore: '아무도 가 보지 않은 땅으로 걸어간다.', care: '아픈 이의 곁을 지킨다.', hunt: '숨을 죽이고 사냥감을 쫓는다.', trade: '짐을 지고 이웃 마을로 향한다.', steal: '아무도 없는 곳간 쪽을 기웃거린다.', gaze: '하늘을 멍하니 올려다본다.', sitwater: '물가에 가만히 앉아 있다.', wander: '괜히 마을을 서성인다.', hum: '흥얼거리며 걷는다.', story: '아이들에게 옛이야기를 들려준다.', listen: '노인의 옛이야기에 귀를 기울인다.', pray: '하늘에 무언가를 빌고 있다.', mad: '혼잣말을 하며 서성인다.' };
@@ -7185,11 +7188,13 @@ function docStep(dt) {
     if (p && !doc.shown.has(e.id)) { doc.shown.add(e.id); docShow(p, e.text); return; }
   }
   if (doc.t > 0 && cur && cur.alive) return;
+  // a crisis on the table comes first: show the place it is about
+  { const c = P.W.crisis; if (c && !doc.shown.has('c' + c.k + c.d)) { doc.shown.add('c' + c.k + c.d); const vv = P.W.vils.find(x => x.id === (c.v ?? c.a)), who = c.p != null ? P.byId(c.p) : vv && P.members(vv).find(q => q.id === vv.leader) || (vv && P.members(vv)[0]); if (who && who.alive) { docShow(who, P.CRISES[c.k].title(c) + ' — ' + P.CRISES[c.k].text(c)); return; } } }
   const cand = [];
   for (const p of P.alive()) {
     let w = INTEREST[p.act?.type] || 0;
     if (p.act?.type === 'fest' && P.vilOf(p)?.fest?.k === 'funeral') w += 3;
-    if (p.grief > 0) w += 2; if (P.ageOf(p) < .2) w += 4; if (p.sick) w += 1; if (p.emote) w += 1; if (p.rare) w += 1;
+    if (p.grief > 0) w += 2; if (P.ageOf(p) < .2) w += 4; if (p.rival != null || p.nick) w += 2; if (p.sick) w += 1; if (p.emote) w += 1; if (p.rare) w += 1;
     if (w > 0 && p.id !== doc.id) cand.push([w * (0.5 + Math.random()), p]);
   }
   cand.sort((a, b) => b[0] - a[0]);
@@ -7864,6 +7869,30 @@ function fx(kind, x, y) {
   if (kind === 'meteor') { shake = 16; if (snd.on && snd.ac) try { tone(900, 60, 1.1, .35, 'sine', 0, snd.fx); tone(70, 25, 1, .6, 'sawtooth', .5, snd.fx); } catch { } }
 }
 function drawFx(t, ox, oy, k) {
+  // seen from afar: what is happening in each town, big enough to notice when zoomed out
+  if (cam.z < 2.4) for (const v of P.W.vils) {
+    if (!v.alive) continue; const sx = ox + (v.x * S + 8) * k, sy = oy + (v.y * S) * k;
+    if (sx < -80 || sy < -120 || sx > view.width + 80 || sy > view.height + 80) continue;
+    const z = Math.max(1.8, k) * dpr / Math.max(1, dpr);
+    if (v.fest) {   // a feast: lanterns in old times, fireworks later
+      const era = P.ERAS.indexOf(Art.eraOf(v, P));
+      for (let j = 0; j < 4; j++) { const ph = ((t / 1500 + j / 4 + v.id * .13) % 1), bx = sx + Math.sin(j * 2.1 + v.id) * 18 * z, by = sy - 20 * z - ph * 30 * z;
+        if (era >= 3) { const r = ph * 14 * z; ctx.strokeStyle = `hsla(${(j * 90 + v.id * 40) % 360},90%,65%,${1 - ph})`; ctx.lineWidth = 1.5 * dpr; for (let a = 0; a < 8; a++) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a * .785) * r, by + Math.sin(a * .785) * r); ctx.stroke(); } }
+        else { ctx.fillStyle = `rgba(255,190,90,${.9 - ph * .6})`; ctx.fillRect(bx - 2 * z, by - 3 * z, 4 * z, 5 * z); } }
+    }
+    if ((P.W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id))) {   // war: smoke and crossed blades
+      for (let j = 0; j < 4; j++) { const q = ((t / 1800 + j / 4) % 1); ctx.fillStyle = `rgba(60,50,50,${.6 * (1 - q)})`; ctx.beginPath(); ctx.arc(sx + (j - 1.5) * 8 * z, sy - 10 * z - q * 34 * z, (5 + q * 9) * z, 0, Math.PI * 2); ctx.fill(); }
+      ctx.font = `bold ${Math.round(16 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('⚔', sx, sy - 40 * z); ctx.fillStyle = `rgba(255,90,80,${.7 + Math.sin(t / 250) * .3})`; ctx.fillText('⚔', sx, sy - 40 * z);
+    }
+    if (P.W.prayer && P.W.prayer.v === v.id) {   // a prayer: a column of light rising
+      const g = ctx.createLinearGradient(0, sy - 120 * z, 0, sy); g.addColorStop(0, 'rgba(255,240,170,0)'); g.addColorStop(1, `rgba(255,240,170,${.35 + Math.sin(t / 400) * .1})`);
+      ctx.fillStyle = g; ctx.fillRect(sx - 9 * z, sy - 140 * z, 18 * z, 140 * z); ctx.font = `${Math.round(14 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🙏', sx, sy - 36 * z);
+    }
+    if (P.W.crisis && (P.W.crisis.v === v.id || P.W.crisis.a === v.id)) { const r = (22 + ((t / 30) % 30)) * z; ctx.strokeStyle = `rgba(255,120,90,${1 - ((t / 30) % 30) / 30})`; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx, sy - 6 * z, r, 0, Math.PI * 2); ctx.stroke(); }
+    if (v.campaign) { ctx.font = `${Math.round(14 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🗳', sx + 16 * z, sy - 30 * z); }
+    if ((v.unrest || 0) >= 60) { ctx.font = `bold ${Math.round(12 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8a6a'; ctx.fillText('!!', sx - 16 * z, sy - 30 * z); }
+  }
+  for (const f of P.W.fires || []) { if (cam.z >= 2.4) break; const b = P.W.blds.find(x => x.id === f.b); if (!b) continue; const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S) * k, g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 30 * k); g.addColorStop(0, `rgba(255,140,40,${.7 + Math.sin(t / 120) * .2})`); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 30 * k, 0, Math.PI * 2); ctx.fill(); }
   // houses on fire: flickering tongues and a column of smoke, so a fire can be found by eye
   for (const f of P.W.fires || []) {
     const b = P.W.blds.find(x => x.id === f.b); if (!b) continue;
@@ -7953,7 +7982,8 @@ let storyDay = -1, storyLast = -99, storySeen = 0;
 function storyTick() {
   if (!running || !P.W || document.getElementById('guide') || document.getElementById('ending')) return;
   const d = P.day(); if (d === storyDay) return; storyDay = d;
-  const evs = P.allEvents().filter(e => e.id > storySeen); if (!evs.length) return; storySeen = evs[evs.length - 1].id;
+  const all = P.allEvents(); if (!storySeen) { storySeen = all.length ? all[all.length - 1].id : 1; return; }   // only what happens from now on
+  const evs = all.filter(e => e.id > storySeen); if (!evs.length) return; storySeen = evs[evs.length - 1].id;
   if (d - storyLast < 2) return;
   let best = null, bs = 0;
   for (const e of evs) {
@@ -7998,6 +8028,35 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'end-card') { document.getElementById('ending')?.remove(); openPanel('world'); setTimeout(() => document.getElementById('card-btn')?.click(), 150); }
   if (e.target.id === 'end-new') { autosave(); store.del('pandora.auto'); location.hash = ''; location.reload(); }
 });
+// ---------- a new age: the screen stops for a breath when the world first reaches it ----------
+const ERA_SHOW = {
+  ancient: ['고대', '글자와 바퀴의 시대가 열렸다.', '#e8c070'], medieval: ['중세', '성벽과 종소리의 시대가 왔다.', '#c0a0ff'],
+  industrial: ['산업 시대', '쇠와 증기의 시대가 왔다. 굴뚝이 하늘을 그을린다.', '#ff9a6a'], modern: ['현대', '전기와 바퀴의 시대. 밤에도 도시가 잠들지 않는다.', '#6ab0ff'],
+  future: ['미래', '별을 향한 시대가 시작되었다.', '#7af0ff'],
+};
+let eraTop = -1;
+function eraTick() {
+  if (!running || !P.W) return;
+  const top = Math.max(0, ...P.W.vils.filter(v => v.alive).map(v => P.ERAS.indexOf(Art.eraOf(v, P))));
+  if (eraTop < 0) { eraTop = top; return; }
+  if (top <= eraTop) return; eraTop = top;
+  const k = P.ERAS[top], E = ERA_SHOW[k]; if (!E) return;
+  const el = document.createElement('div'); el.id = 'era-show'; el.innerHTML = `<div><small>새로운 시대</small><b style="color:${E[2]}">${E[0]}</b><p>${E[1]}</p></div>`;
+  document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 3400); setTimeout(() => el.remove(), 4400);
+  if (snd.on && snd.ac) try { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.6, .18, 'triangle', i * .12, snd.fx)); } catch { }
+}
+setInterval(eraTick, 1000);
+// ---------- sounds of what is on screen: war drums near a battle, pops over a feast, a crackle near a fire ----------
+setInterval(() => {
+  if (!running || !snd.on || !snd.ac || !P.W || speed === 0) return;
+  const cx = cam.x / S, cy = cam.y / S, R0 = 40 / Math.max(1, cam.z), near = (x, y) => Math.abs(x - cx) < R0 && Math.abs(y - cy) < R0;
+  try {
+    const W = P.W;
+    if (W.vils.some(v => v.alive && near(v.x, v.y) && (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id)))) { tone(78, 60, .22, .35, 'sine', 0, snd.fx); tone(78, 60, .22, .28, 'sine', .28, snd.fx); }
+    if (W.vils.some(v => v.alive && v.fest && near(v.x, v.y)) && Math.random() < .5) tone(900 + Math.random() * 500, 200, .12, .08, 'square', 0, snd.fx);
+    if ((W.fires || []).some(f => { const b = W.blds.find(x => x.id === f.b); return b && near(b.x, b.y); })) for (let i = 0; i < 3; i++) tone(200 + Math.random() * 400, 80, .05, .05, 'sawtooth', i * .07, snd.fx);
+  } catch { }
+}, 1300);
 // ui/90-input.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- input ----------
 const pointers = new Map(); let drag = null, pinch = null;

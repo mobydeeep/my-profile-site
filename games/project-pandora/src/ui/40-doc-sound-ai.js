@@ -1,7 +1,7 @@
 // ui/40-doc-sound-ai.js — part of one shared scope: build.py joins ui/*.js in name order inside the IIFE opened in 00-core.js
 // ---------- documentary mode ----------
 const doc = { on: false, t: 0, id: 0, q: [], shown: new Set() };
-const INTEREST = { fest: 3, mourn: 6, habit: 4, story: 4, listen: 2, hunt: 3, trade: 3, explore: 3, care: 4, gaze: 2, sitwater: 3, hum: 2, pray: 3, mad: 4, steal: 6, play: 1, build: 1 };
+const INTEREST = { douse: 7, chase: 6, envoy: 3, hobby: 2, hospital: 3, school: 1, fest: 3, mourn: 6, habit: 4, story: 4, listen: 2, hunt: 3, trade: 3, explore: 3, care: 4, gaze: 2, sitwater: 3, hum: 2, pray: 3, mad: 4, steal: 6, play: 1, build: 1 };
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
 const HABIT_NOW = { dawn: '오늘도 새벽 강가를 거닌다.', dusk: '오늘도 해 지는 언덕에 앉아 있다.', stars: '오늘 밤도 풀밭에 누워 별을 센다.', shade: '오늘도 늘 찾는 나무 그늘에서 쉰다.', fire: '오늘도 모닥불가에서 옛이야기를 들려준다.' };
 const ACT_SENT = { sleep: '곤히 잠들어 있다.', eat: '밥을 먹고 있다.', forage: '열매를 따고 있다.', fish: '물가에서 물고기를 기다린다.', deliver: '모은 것을 마을로 나른다.', chop: '도끼질 소리가 숲에 울린다.', quarry: '돌을 캐고 있다.', build: '집을 짓고 있다.', farm: '밭을 일구고 있다.', social: '누군가를 찾아 걸어간다.', idle: '잠시 쉬고 있다.', play: '정신없이 뛰어논다.', explore: '아무도 가 보지 않은 땅으로 걸어간다.', care: '아픈 이의 곁을 지킨다.', hunt: '숨을 죽이고 사냥감을 쫓는다.', trade: '짐을 지고 이웃 마을로 향한다.', steal: '아무도 없는 곳간 쪽을 기웃거린다.', gaze: '하늘을 멍하니 올려다본다.', sitwater: '물가에 가만히 앉아 있다.', wander: '괜히 마을을 서성인다.', hum: '흥얼거리며 걷는다.', story: '아이들에게 옛이야기를 들려준다.', listen: '노인의 옛이야기에 귀를 기울인다.', pray: '하늘에 무언가를 빌고 있다.', mad: '혼잣말을 하며 서성인다.' };
@@ -37,11 +37,13 @@ function docStep(dt) {
     if (p && !doc.shown.has(e.id)) { doc.shown.add(e.id); docShow(p, e.text); return; }
   }
   if (doc.t > 0 && cur && cur.alive) return;
+  // a crisis on the table comes first: show the place it is about
+  { const c = P.W.crisis; if (c && !doc.shown.has('c' + c.k + c.d)) { doc.shown.add('c' + c.k + c.d); const vv = P.W.vils.find(x => x.id === (c.v ?? c.a)), who = c.p != null ? P.byId(c.p) : vv && P.members(vv).find(q => q.id === vv.leader) || (vv && P.members(vv)[0]); if (who && who.alive) { docShow(who, P.CRISES[c.k].title(c) + ' — ' + P.CRISES[c.k].text(c)); return; } } }
   const cand = [];
   for (const p of P.alive()) {
     let w = INTEREST[p.act?.type] || 0;
     if (p.act?.type === 'fest' && P.vilOf(p)?.fest?.k === 'funeral') w += 3;
-    if (p.grief > 0) w += 2; if (P.ageOf(p) < .2) w += 4; if (p.sick) w += 1; if (p.emote) w += 1; if (p.rare) w += 1;
+    if (p.grief > 0) w += 2; if (P.ageOf(p) < .2) w += 4; if (p.rival != null || p.nick) w += 2; if (p.sick) w += 1; if (p.emote) w += 1; if (p.rare) w += 1;
     if (w > 0 && p.id !== doc.id) cand.push([w * (0.5 + Math.random()), p]);
   }
   cand.sort((a, b) => b[0] - a[0]);

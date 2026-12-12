@@ -60,7 +60,8 @@ let storyDay = -1, storyLast = -99, storySeen = 0;
 function storyTick() {
   if (!running || !P.W || document.getElementById('guide') || document.getElementById('ending')) return;
   const d = P.day(); if (d === storyDay) return; storyDay = d;
-  const evs = P.allEvents().filter(e => e.id > storySeen); if (!evs.length) return; storySeen = evs[evs.length - 1].id;
+  const all = P.allEvents(); if (!storySeen) { storySeen = all.length ? all[all.length - 1].id : 1; return; }   // only what happens from now on
+  const evs = all.filter(e => e.id > storySeen); if (!evs.length) return; storySeen = evs[evs.length - 1].id;
   if (d - storyLast < 2) return;
   let best = null, bs = 0;
   for (const e of evs) {
@@ -105,3 +106,32 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'end-card') { document.getElementById('ending')?.remove(); openPanel('world'); setTimeout(() => document.getElementById('card-btn')?.click(), 150); }
   if (e.target.id === 'end-new') { autosave(); store.del('pandora.auto'); location.hash = ''; location.reload(); }
 });
+// ---------- a new age: the screen stops for a breath when the world first reaches it ----------
+const ERA_SHOW = {
+  ancient: ['고대', '글자와 바퀴의 시대가 열렸다.', '#e8c070'], medieval: ['중세', '성벽과 종소리의 시대가 왔다.', '#c0a0ff'],
+  industrial: ['산업 시대', '쇠와 증기의 시대가 왔다. 굴뚝이 하늘을 그을린다.', '#ff9a6a'], modern: ['현대', '전기와 바퀴의 시대. 밤에도 도시가 잠들지 않는다.', '#6ab0ff'],
+  future: ['미래', '별을 향한 시대가 시작되었다.', '#7af0ff'],
+};
+let eraTop = -1;
+function eraTick() {
+  if (!running || !P.W) return;
+  const top = Math.max(0, ...P.W.vils.filter(v => v.alive).map(v => P.ERAS.indexOf(Art.eraOf(v, P))));
+  if (eraTop < 0) { eraTop = top; return; }
+  if (top <= eraTop) return; eraTop = top;
+  const k = P.ERAS[top], E = ERA_SHOW[k]; if (!E) return;
+  const el = document.createElement('div'); el.id = 'era-show'; el.innerHTML = `<div><small>새로운 시대</small><b style="color:${E[2]}">${E[0]}</b><p>${E[1]}</p></div>`;
+  document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 3400); setTimeout(() => el.remove(), 4400);
+  if (snd.on && snd.ac) try { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.6, .18, 'triangle', i * .12, snd.fx)); } catch { }
+}
+setInterval(eraTick, 1000);
+// ---------- sounds of what is on screen: war drums near a battle, pops over a feast, a crackle near a fire ----------
+setInterval(() => {
+  if (!running || !snd.on || !snd.ac || !P.W || speed === 0) return;
+  const cx = cam.x / S, cy = cam.y / S, R0 = 40 / Math.max(1, cam.z), near = (x, y) => Math.abs(x - cx) < R0 && Math.abs(y - cy) < R0;
+  try {
+    const W = P.W;
+    if (W.vils.some(v => v.alive && near(v.x, v.y) && (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id)))) { tone(78, 60, .22, .35, 'sine', 0, snd.fx); tone(78, 60, .22, .28, 'sine', .28, snd.fx); }
+    if (W.vils.some(v => v.alive && v.fest && near(v.x, v.y)) && Math.random() < .5) tone(900 + Math.random() * 500, 200, .12, .08, 'square', 0, snd.fx);
+    if ((W.fires || []).some(f => { const b = W.blds.find(x => x.id === f.b); return b && near(b.x, b.y); })) for (let i = 0; i < 3; i++) tone(200 + Math.random() * 400, 80, .05, .05, 'sawtooth', i * .07, snd.fx);
+  } catch { }
+}, 1300);

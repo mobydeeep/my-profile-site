@@ -61,6 +61,30 @@ function fx(kind, x, y) {
   if (kind === 'meteor') { shake = 16; if (snd.on && snd.ac) try { tone(900, 60, 1.1, .35, 'sine', 0, snd.fx); tone(70, 25, 1, .6, 'sawtooth', .5, snd.fx); } catch { } }
 }
 function drawFx(t, ox, oy, k) {
+  // seen from afar: what is happening in each town, big enough to notice when zoomed out
+  if (cam.z < 2.4) for (const v of P.W.vils) {
+    if (!v.alive) continue; const sx = ox + (v.x * S + 8) * k, sy = oy + (v.y * S) * k;
+    if (sx < -80 || sy < -120 || sx > view.width + 80 || sy > view.height + 80) continue;
+    const z = Math.max(1.8, k) * dpr / Math.max(1, dpr);
+    if (v.fest) {   // a feast: lanterns in old times, fireworks later
+      const era = P.ERAS.indexOf(Art.eraOf(v, P));
+      for (let j = 0; j < 4; j++) { const ph = ((t / 1500 + j / 4 + v.id * .13) % 1), bx = sx + Math.sin(j * 2.1 + v.id) * 18 * z, by = sy - 20 * z - ph * 30 * z;
+        if (era >= 3) { const r = ph * 14 * z; ctx.strokeStyle = `hsla(${(j * 90 + v.id * 40) % 360},90%,65%,${1 - ph})`; ctx.lineWidth = 1.5 * dpr; for (let a = 0; a < 8; a++) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a * .785) * r, by + Math.sin(a * .785) * r); ctx.stroke(); } }
+        else { ctx.fillStyle = `rgba(255,190,90,${.9 - ph * .6})`; ctx.fillRect(bx - 2 * z, by - 3 * z, 4 * z, 5 * z); } }
+    }
+    if ((P.W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id))) {   // war: smoke and crossed blades
+      for (let j = 0; j < 4; j++) { const q = ((t / 1800 + j / 4) % 1); ctx.fillStyle = `rgba(60,50,50,${.6 * (1 - q)})`; ctx.beginPath(); ctx.arc(sx + (j - 1.5) * 8 * z, sy - 10 * z - q * 34 * z, (5 + q * 9) * z, 0, Math.PI * 2); ctx.fill(); }
+      ctx.font = `bold ${Math.round(16 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('⚔', sx, sy - 40 * z); ctx.fillStyle = `rgba(255,90,80,${.7 + Math.sin(t / 250) * .3})`; ctx.fillText('⚔', sx, sy - 40 * z);
+    }
+    if (P.W.prayer && P.W.prayer.v === v.id) {   // a prayer: a column of light rising
+      const g = ctx.createLinearGradient(0, sy - 120 * z, 0, sy); g.addColorStop(0, 'rgba(255,240,170,0)'); g.addColorStop(1, `rgba(255,240,170,${.35 + Math.sin(t / 400) * .1})`);
+      ctx.fillStyle = g; ctx.fillRect(sx - 9 * z, sy - 140 * z, 18 * z, 140 * z); ctx.font = `${Math.round(14 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🙏', sx, sy - 36 * z);
+    }
+    if (P.W.crisis && (P.W.crisis.v === v.id || P.W.crisis.a === v.id)) { const r = (22 + ((t / 30) % 30)) * z; ctx.strokeStyle = `rgba(255,120,90,${1 - ((t / 30) % 30) / 30})`; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx, sy - 6 * z, r, 0, Math.PI * 2); ctx.stroke(); }
+    if (v.campaign) { ctx.font = `${Math.round(14 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🗳', sx + 16 * z, sy - 30 * z); }
+    if ((v.unrest || 0) >= 60) { ctx.font = `bold ${Math.round(12 * z)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8a6a'; ctx.fillText('!!', sx - 16 * z, sy - 30 * z); }
+  }
+  for (const f of P.W.fires || []) { if (cam.z >= 2.4) break; const b = P.W.blds.find(x => x.id === f.b); if (!b) continue; const sx = ox + (b.x * S + 8) * k, sy = oy + (b.y * S) * k, g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 30 * k); g.addColorStop(0, `rgba(255,140,40,${.7 + Math.sin(t / 120) * .2})`); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 30 * k, 0, Math.PI * 2); ctx.fill(); }
   // houses on fire: flickering tongues and a column of smoke, so a fire can be found by eye
   for (const f of P.W.fires || []) {
     const b = P.W.blds.find(x => x.id === f.b); if (!b) continue;
