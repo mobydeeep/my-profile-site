@@ -103,7 +103,8 @@ const FOLD = { hand: ['추천', '세계의 걸음'], person: ['생애 연표', '
 const folded = {};
 // long windows are split into a few tabs; a section goes to the tab whose words its heading starts with, else the first
 const TABS = {
-  person: [['이야기', ['삶', '생각', '일기', '생애 연표', '지금까지의 이야기', '생애 기록', '한 사람의 생애']], ['사람들', ['가족', '인연']], ['신의 손', ['신의 손']]],
+  person: [['이야기', ['삶', '생각', '일기', '생애 연표', '지금까지의 이야기', '생애 기록', '한 사람의 생애']], ['사람들', ['가족', '인연', '가까운 사람들']], ['신의 손', ['신의 손']]],
+  opts: [['기본', ['보는 방법', '흐름', '읽기 편하게']], ['세계', ['이야기꾼', '새 세계']], ['더 보기', ['AI 이야기꾼', '소리 크기']], ['도움말', ['조작법']]],
   vil: [['사람과 시설', ['주민', '시설', '오가는 길', '이 고장의 영웅']], ['다스림과 이웃', ['다스림', '이웃과의 관계', '최근의 큰 일', '최근의 해들', '전해 내려오는 이야기', '이 신앙']], ['신의 뜻', ['마을에 내리는 뜻']]],
 };
 const ptab = {};
@@ -166,6 +167,7 @@ function renderPanel(first) {
       <p>${Math.floor(P.ageOf(p))}세 · ${p.sex === 'm' ? '남' : '여'} · ${P.jobName(p) || ''}${p.alive ? '' : ' · <span class="bad">고인</span>'}</p>
       <p>${v ? villageLink(v.id) : ''}${P.clanName(p) ? ` · <a href="#" class="clan" data-clan="${p.clan}">${esc(P.clanName(p))} 가문</a>` : ''}${p.foreign ? ' · <span class="dim">바다 건너 온 사람</span>' : ''}${p.captive ? ' · <span class="bad">포로</span>' : ''}</p><p class="dim">성격: ${traitText(p)}${p.rare ? ` · <span class="rare">${RARE[p.rare]}</span>` : ''}${p.scars ? ` · 흉터 ${p.scars}` : ''}</p></div></div>`;
     if (!p.alive && p.epitaph) html += `<div class="epitaph">${esc(p.epitaph)}</div>`;
+    let nearHtml = "";
     if (p.alive) {
       { const sc = (p.health + p.hunger + p.energy + p.social) / 4 - (p.sick ? 15 : 0) - (p.grief > 0 ? 15 : 0), m = sc >= 65 ? ['😊', '좋음'] : sc >= 45 ? ['🙂', '괜찮음'] : sc >= 25 ? ['😟', '지침'] : ['😣', '힘듦'];
         html += `<details class="mood"><summary>기분 <b>${m[0]} ${m[1]}</b> <span class="dim">· 몸 상태 보기</span></summary>${bar('건강', p.health, '#e05a5a') + bar('포만', p.hunger, '#e0a83a') + bar('기력', p.energy, '#4ab0e0') + bar('교류', p.social, '#8ad04a')}</details>`; }
@@ -180,9 +182,10 @@ function renderPanel(first) {
         { const al = P.alive(), near = (f) => al.filter(q => q !== p && f(q)).sort((a, b) => P.aff(p, b) - P.aff(p, a)).slice(0, 3);
           const co = p.work != null ? near(q => q.work === p.work) : [], cm = p.schooled ? near(q => q.schooled && Math.abs(q.schooled - p.schooled) < P.DPY && q.vil === p.vil) : [], cl = p.hobby ? near(q => q.hobby === p.hobby && q.vil === p.vil) : [];
           const parts = [co.length ? `동료 ${co.map(q => personLink(q.id)).join(', ')}` : '', cm.length ? `동창 ${cm.map(q => personLink(q.id)).join(', ')}` : '', cl.length ? `${P.HOBBIES[p.hobby].name} 친구 ${cl.map(q => personLink(q.id)).join(', ')}` : ''].filter(Boolean);
-          if (parts.length) out.push(`<dt>주변</dt><dd>${parts.join('<br>')}</dd>`); }
+          if (parts.length) nearHtml = `<h4>가까운 사람들</h4><p>${parts.join('<br>')}</p>`; }
         if (p.jail > P.day()) out.push(`<dt>처지</dt><dd class="bad">감옥에 갇힘 (${Math.ceil((p.jail - P.day()) / P.DPY * 4)}철 남음)</dd>`);
         return out.join(''); })()}<dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
+      if (nearHtml) html += nearHtml;
       if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
       html += `<h4>신의 손 <small>이 사람을 움직입니다</small></h4><div class="cmds">
         <button class="btn" data-cmd="go">🎯 보낼 곳 고르기 (G)</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
@@ -417,7 +420,7 @@ function renderPanel(first) {
     { const eras = {}; for (const v of vs) { const e = Art.eraOf(v, P); eras[e] = (eras[e] || 0) + 1; }
       const EN = { stone: '석기', ancient: '고대', medieval: '중세', industrial: '산업', modern: '현대', future: '미래' }, tops = vs.filter(v => v.lord < 0 && vs.some(o => o !== v && P.realmTop(o) === v));
       const cells = [['시대', Object.entries(eras).map(([k, n]) => `${EN[k] || k} ${n}`).join(' · ')], ['전쟁', `${(W.wars || []).filter(w => !w.over).length}곳`], ['나라', tops.length ? tops.map(v => esc(P.realmName(v))).join(', ') : '아직 없음'], ['선거하는 마을', `${vs.filter(v => v.gov === 'elect').length}곳`], ['믿음', `✦ ${Math.floor(P.graceOf())}`], ['기도', W.prayer ? esc((W.vils.find(v => v.id === W.prayer.v) || {}).name || '') + '에서' : '없음'], ['큰 이야기', W.saga ? esc(P.SAGAS[W.saga.k].name) : '없음'], ['하늘의 이름', P.PERSONA[P.personaOf()]], ...(W.scenario ? [['도전', `${P.SCENARIOS[W.scenario.k].name}${W.scenario.done ? (W.scenario.done === 'win' ? ' · 성공' : ' · 실패') : ''}`]] : []), ['불안한 마을', `${vs.filter(v => (v.unrest || 0) >= 45).length}곳`]];
-      html += `<div class="board">${cells.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`; }
+      html += `<div class="board">${cells.filter(([, v]) => !/^(0곳|없음|아직 없음|말 없는 하늘)$/.test(String(v))).map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`; }   // only what has something to say
     html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
     if (wtab === 'rec') html += recordsHtml();
     else if (wtab === 'hist') {
@@ -472,7 +475,7 @@ function renderPanel(first) {
       <h4>새 세계</h4><p class="dim">지금 세계는 자동 저장됩니다. 씨앗 숫자가 같으면 같은 땅에서 시작합니다.</p>
       <div class="row2"><input id="seed-in" inputmode="numeric" value="${Math.floor(Math.random() * 99999)}"><button class="btn" id="new-world">새 세계 만들기</button></div>
       <h4>소리 크기</h4><div class="vols">${[['amb', '주변 소리 (비·바람·바다·도시)'], ['fx', '작은 소리 (발소리·망치·종)'], ['mel', '아침 가락과 미래의 화음']].map(([k, n]) => `<label>${n}<input type="range" min="0" max="1" step="0.05" value="${vols()[k]}" data-vol="${k}"></label>`).join('')}</div>
-      <h4>보기와 소리</h4><p><button class="btn" data-tool="doc-btn">${doc.on ? '✔ ' : ''}다큐 모드 (D)</button> <button class="btn" data-tool="snd-btn">${snd.on ? '✔ ' : ''}소리</button> <button class="btn" data-tool="mini-tog">${document.body.classList.contains('mini-on') ? '✔ ' : ''}작은 지도</button></p><h4>흐름</h4><p><button class="btn" id="autopause-toggle">${store.get('pandora.autopause') === '1' ? '✔ ' : ''}큰 일이 생기면 멈추기</button> <span class="dim">갈림길·큰 이야기·봉기·기도·전쟁</span></p><p>알림: ${[['quiet', '조용히'], ['normal', '보통'], ['all', '다 보기']].map(([k, n]) => `<button class="btn${(store.get('pandora.noise') || 'normal') === k ? ' on' : ''}" data-noise="${k}">${n}</button>`).join(' ')} <span class="dim">조용히: 큰일과 고른 사람 소식만, 오늘의 이야기 카드 없음</span></p><h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button> <button class="btn" id="cb-toggle">${document.body.classList.contains('cb') ? '✔ ' : ''}색 구별 돕기</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드 / G: 고른 사람을 보낼 곳 고르기 / Esc: 고르기 취소</li>
+      <h4>흐름</h4><p><button class="btn" data-tool="mini-tog">${document.body.classList.contains('mini-on') ? '✔ ' : ''}작은 지도</button></p><p><button class="btn" id="autopause-toggle">${store.get('pandora.autopause') === '1' ? '✔ ' : ''}큰 일이 생기면 멈추기</button> <span class="dim">갈림길·큰 이야기·봉기·기도·전쟁</span></p><p>알림: ${[['quiet', '조용히'], ['normal', '보통'], ['all', '다 보기']].map(([k, n]) => `<button class="btn${(store.get('pandora.noise') || 'normal') === k ? ' on' : ''}" data-noise="${k}">${n}</button>`).join(' ')} <span class="dim">조용히: 큰일과 고른 사람 소식만, 오늘의 이야기 카드 없음</span></p><h4>읽기 편하게</h4><p><button class="btn" id="big-toggle">${document.body.classList.contains('big') ? '글자 보통으로' : '글자 크게'}</button> <button class="btn" id="cb-toggle">${document.body.classList.contains('cb') ? '✔ ' : ''}색 구별 돕기</button></p><h4>조작법</h4><ul class="dim help"><li>드래그로 지도 이동, 휠·두 손가락으로 확대</li><li>키보드: P 주민 · C 연대기 · W 세계 · H 손길 · O 설정 · M 세계 지도 · F 따라가기 · L 대 잇는 사람 · , . 이전/다음 사람 · 화살표 지도 이동</li><li>사람을 누르면 상태창, 깃발을 누르면 마을 정보</li><li>스페이스: 멈춤 / 1~4: 속도 / D: 다큐 모드 / G: 고른 사람을 보낼 곳 고르기 / Esc: 고르기 취소</li>
         <li>건물을 누르면 그 안에 사는 사람·일하는 사람이 보입니다</li>
         <li>🎯 표시가 있는 손길과 명령은 누른 뒤 지도에서 곳을 고릅니다</li>
         <li>손길에는 믿음(✦)이 듭니다. 믿는 사람·사원이 많을수록, 기도를 들어줄수록 차오릅니다</li>

@@ -133,7 +133,7 @@ function setSound(on) {
 
 // ---------- the 1%: AI writes only when asked ----------
 const aiReady = () => !!store.get('pandora.aikey');
-function aiButton(kind, id, label) { return `<button class="btn sm ai" data-ai="${kind}:${id}">✦ ${label}</button>`; }
+function aiButton(kind, id, label) { return aiReady() ? `<button class="btn sm ai" data-ai="${kind}:${id}">✦ ${label}</button>` : ''; }   // without a key, no AI buttons cluttering every line
 function aiFacts(kind, id) {
   const W = P.W;
   if (kind === 'life' || kind === 'voice') {
