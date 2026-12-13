@@ -194,7 +194,9 @@ h1 strong{color:var(--red);font-weight:inherit}
  .panel{border-radius:0;border-left:0;border-right:0;border-top:0;box-shadow:none;min-height:calc(100svh - 51px);display:flex;flex-direction:column}
  .stage-top{padding:12px 14px 9px;align-items:center}
  .stage-name{font-size:19px;margin:3px 0 1px}
- .stage-description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+ .stage-description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .stage-top>:first-child{min-width:0;flex:1 1 auto}
+ .stage-actions{flex:none}
  .stage-actions{padding:0}
  .icon-button,.menu-trigger{min-height:40px;min-width:40px;padding:10px}
  .hud{margin:0 10px}
@@ -318,7 +320,7 @@ h1 strong{color:var(--red);font-weight:inherit}
  .level-grid button{padding:6px 0 5px}
  .star-row{font-size:30px}
 }
-@media (orientation:portrait){html.mg:not(.portrait-ok) .rotate-screen{display:flex}}
+@media (orientation:portrait){html.mg-phone:not(.portrait-ok) .rotate-screen{display:flex}}
 .rotate-screen{position:fixed;inset:0;z-index:100;background:#111215;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px}
 .rotate-screen .rs-brand{font-size:13px;font-weight:950;letter-spacing:2px;margin-bottom:22px}
 .rotate-screen .rs-brand b{color:var(--red)}
@@ -328,17 +330,17 @@ h1 strong{color:var(--red);font-weight:inherit}
 .rotate-screen h2{margin:18px 0 0;font-size:22px;font-weight:950;letter-spacing:-.6px}
 .rotate-screen p{margin:0;color:#9a9a9a;font-size:13px;line-height:1.65;font-weight:600}
 .rotate-screen button{margin-top:22px;background:none;border:1px solid #3d3d3d;color:#bbb;border-radius:99px;padding:11px 18px;font-size:12px;font-weight:800}
-@media (orientation:landscape){
- html.mg,html.mg body{height:100%;overflow:hidden;overscroll-behavior:none;background:#ebe8e3}
- html.mg .site-header,html.mg .intro,html.mg .stage-top,html.mg .hud,html.mg .stage-progress,html.mg .arena-topline,html.mg .touchpad,html.mg .rotate-note,html.mg .underbar,html.mg .tip-line,html.mg .footer{display:none}
- html.mg .content{width:100%;padding:0}
- html.mg .panel{display:block;height:auto;border:0;border-radius:0;box-shadow:none;background:none;padding:0}
- html.mg .arena-outer{position:fixed;inset:0;z-index:1;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;background:#ebe8e3}
- html.mg .arena{width:min(100%,calc(100svh*5/3));border:0;border-radius:12px;box-shadow:0 8px 34px #00000012}
- html.mg .arena-overlay{position:fixed;inset:0;z-index:60;padding:10px}
- html.mg .modal{max-height:calc(100svh - 20px);overflow-y:auto}
- html.mg .toast{position:fixed;top:auto;bottom:max(8px,env(safe-area-inset-bottom));font-size:12px;padding:7px 15px}
- html.mg .mg-hud{display:flex;position:fixed;z-index:50;top:max(7px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+/* 게임 모드 화면: JS가 화면 크기를 재서 html.mg-on (+hud-rail) 을 붙인다 */
+ html.mg-on,html.mg-on body{height:100%;overflow:hidden;overscroll-behavior:none;background:#ebe8e3}
+ html.mg-on .site-header,html.mg-on .intro,html.mg-on .stage-top,html.mg-on .hud,html.mg-on .stage-progress,html.mg-on .arena-topline,html.mg-on .touchpad,html.mg-on .rotate-note,html.mg-on .underbar,html.mg-on .tip-line,html.mg-on .footer{display:none}
+ html.mg-on .content{width:100%;padding:0}
+ html.mg-on .panel{display:block;height:auto;border:0;border-radius:0;box-shadow:none;background:none;padding:0}
+ html.mg-on .arena-outer{position:fixed;inset:0;z-index:1;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;background:#ebe8e3}
+ html.mg-on .arena{width:min(100%,calc(100svh*5/3));border:0;border-radius:12px;box-shadow:0 8px 34px #00000012}
+ html.mg-on .arena-overlay{position:fixed;inset:0;z-index:60;padding:10px}
+ html.mg-on .modal{max-height:calc(100svh - 20px);overflow-y:auto}
+ html.mg-on .toast{position:fixed;top:auto;bottom:max(8px,env(safe-area-inset-bottom));font-size:12px;padding:7px 15px}
+ html.mg-on .mg-hud{display:flex;position:fixed;z-index:50;top:max(7px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
  .mg-group{display:flex;gap:6px;align-items:center}
  .mg-chip{height:32px;padding:0 11px;border-radius:99px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,.07);box-shadow:0 4px 14px #0000000f;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:900;letter-spacing:-.2px;white-space:nowrap;color:var(--ink);font-variant-numeric:tabular-nums}
  .mg-chip .lv{color:var(--red)}
@@ -352,16 +354,15 @@ h1 strong{color:var(--red);font-weight:inherit}
  .mg-btn:active{transform:scale(.88)}
  .mg-btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
  .mg-btn.on{background:var(--red);color:#fff;border-color:var(--red)}
- html.mg .mg-caption{display:block;position:fixed;z-index:49;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(78vw,560px);font-size:11px;font-weight:800;color:#666;background:rgba(255,255,255,.84);padding:6px 13px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .2s}
- html.mg.toasting .mg-caption{opacity:0}
- html.mg .touch-dot.on{display:block;position:fixed;z-index:48;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:2px solid rgba(232,50,65,.42);background:rgba(232,50,65,.06);pointer-events:none}
- html.mg .stage-banner{display:block;position:fixed;left:50%;top:50%;z-index:52;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
- html.mg .stage-banner.show{animation:bannerIn 1.6s ease forwards}
+ html.mg-on .mg-caption{display:block;position:fixed;z-index:49;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(78vw,560px);font-size:11px;font-weight:800;color:#666;background:rgba(255,255,255,.84);padding:6px 13px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .2s}
+ html.mg-on.toasting .mg-caption{opacity:0}
+ html.mg-on .touch-dot.on{display:block;position:fixed;z-index:48;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:2px solid rgba(232,50,65,.42);background:rgba(232,50,65,.06);pointer-events:none}
+ html.mg-on .stage-banner{display:block;position:fixed;left:50%;top:50%;z-index:52;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
+ html.mg-on .stage-banner.show{animation:bannerIn 1.6s ease forwards}
  .stage-banner b{display:block;font-size:12px;letter-spacing:3px;color:var(--red);font-weight:950}
  .stage-banner span{display:block;font-size:30px;font-weight:950;letter-spacing:-1px;color:var(--ink);text-shadow:0 2px 0 #fff,0 0 18px #fff,0 0 30px #fff}
  @keyframes bannerIn{0%{opacity:0;transform:translate(-50%,-35%)}18%,70%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-62%)}}
-}
-html.mg.overlay-open .mg-hud,html.mg.overlay-open .mg-caption,html.mg.overlay-open .stage-banner{display:none}
+html.mg-on.overlay-open .mg-hud,html.mg-on.overlay-open .mg-caption,html.mg-on.overlay-open .stage-banner{display:none}
 @media (orientation:landscape) and (max-height:520px){
  .pause-touch{padding:12px 14px}
  .pause-touch h2{display:none}
@@ -372,7 +373,21 @@ html.mg.overlay-open .mg-hud,html.mg.overlay-open .mg-caption,html.mg.overlay-op
  .seg button{padding:6px 8px}
  .pause-next{margin-top:6px;padding:6px 9px;font-size:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
-@media (orientation:landscape) and (max-width:720px){html.mg .mg-chip small{display:none}html.mg .mg-status{width:112px}}
+@media (max-width:720px){html.mg-on .mg-chip small{display:none}html.mg-on .mg-status{width:112px}}
+/* 크기 맞춤: --ui(글자·칩 배율), 미로 위치·크기는 JS fitGame()이 계산 */
+html.mg-on .arena-outer{display:block}
+html.mg-on .arena{margin:0 auto}
+html.mg-on .mg-hud{top:var(--hudTop,7px)}
+html.mg-on .mg-group,html.mg-on .mg-status,html.mg-on .mg-caption,html.mg-on .stage-banner>*{zoom:var(--ui,1)}
+html.mg-on .mg-caption,html.mg-on .toast{bottom:var(--capBottom,8px)}
+html.mg-on.hud-rail .mg-hud{top:0;bottom:0;left:0;right:0;display:block}
+html.mg-on.hud-rail .mg-group{position:absolute;top:calc(10px/var(--ui,1));flex-direction:column;align-items:stretch;width:calc((var(--rail) - 16px)/var(--ui,1))}
+html.mg-on.hud-rail .mg-group:first-child{left:calc((var(--padL,0px) + 8px)/var(--ui,1))}
+html.mg-on.hud-rail .mg-group:last-child{right:calc((var(--padR,0px) + 8px)/var(--ui,1))}
+html.mg-on.hud-rail .mg-status{position:absolute;left:calc((var(--padL,0px) + 8px)/var(--ui,1));bottom:calc(12px/var(--ui,1));width:calc((var(--rail) - 16px)/var(--ui,1));padding:0 6px}
+html.mg-on.hud-rail .mg-chip{justify-content:center;padding:0 6px}
+html.mg-on.hud-rail .mg-chip small{display:none}
+html.mg-on.hud-rail .mg-btn{width:100%;border-radius:14px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 
 </style>
@@ -568,11 +583,14 @@ const stages=LEVEL_NAMES.map((name,i)=>{
  shards:makeSafeShards(rawShards,maze,a,b),hazards:DANGERS[i]};
 });
 const TOUCH=matchMedia('(pointer:coarse)').matches;
-// 폰(짧은 변 600px 이하 + 터치)이면 모바일 게임 화면 모드. 태블릿·PC는 기존 화면.
+// 화면 크기 구분 (터치 기기만, PC는 기존 화면)
+//  · 폰(짧은 변 ≤600px): 가로=게임 모드, 세로="가로로 돌려주세요" (원하면 기존 세로 화면)
+//  · 태블릿·폴드 펼침(≤1100px): 가로·세로 모두 게임 모드
 const ROOT=document.documentElement,LAND=matchMedia('(orientation:landscape)');
-const MG=TOUCH&&Math.min(screen.width||innerWidth,screen.height||innerHeight)<=600;
-if(MG)ROOT.classList.add('mg');
-const mgOn=()=>MG&&LAND.matches;
+const SHORT_SIDE=Math.min(screen.width||innerWidth,screen.height||innerHeight);
+const MG=TOUCH&&SHORT_SIDE<=1100,PHONE=MG&&SHORT_SIDE<=600;
+if(MG)ROOT.classList.add('mg');if(PHONE)ROOT.classList.add('mg-phone');
+const mgOn=()=>MG&&(LAND.matches||!PHONE);
 const settings={vibe:true,gain:1.35,cursor:TOUCH?1.45:1,sound:false,music:true};
 try{const st=JSON.parse(localStorage.getItem('time_echo_settings')||'{}');for(const k of Object.keys(settings))if(typeof st[k]===typeof settings[k])settings[k]=st[k]}catch(e){}
 function saveSettings(){try{localStorage.setItem('time_echo_settings',JSON.stringify(settings))}catch(e){}}
@@ -582,7 +600,7 @@ function buzz(pattern,minGap=0){if(!CAN_VIBE||!settings.vibe)return;const now=pe
 function shake(){if(!TOUCH)return;canvas.classList.remove('shake');void canvas.offsetWidth;canvas.classList.add('shake')}
 let wakeLock=null;
 async function keepAwake(){if(!TOUCH||wakeLock||!('wakeLock' in navigator)||document.hidden)return;try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}catch(e){}}
-function lockLandscape(){try{const p=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function lockLandscape(){if(!PHONE)return;try{const p=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function isFullscreen(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
 function enterFullscreen(){try{const req=ROOT.requestFullscreen||ROOT.webkitRequestFullscreen;if(!req||isFullscreen()){lockLandscape();return}const p=req.call(ROOT,{navigationUI:'hide'});if(p&&p.then)p.then(lockLandscape).catch(()=>{})}catch(e){}}
 function exitFullscreen(){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
@@ -711,7 +729,7 @@ function restartStage(){
  phase='playing';arena.classList.add('playing');overlay.hidden=true;
  lastFrame=performance.now();updatePanel();notice(s.keys?`시간 조각 ${s.keys}개를 모으고 미로를 탈출하세요.`:'검정 벽을 피해 열린 통로로 이동하세요.','red');
  if(MG){const bn=$('stageBanner');bn.querySelector('b').textContent=`STAGE ${String(levelIndex+1).padStart(2,'0')}`;bn.querySelector('span').textContent=s.name;bn.classList.remove('show');void bn.offsetWidth;bn.classList.add('show');canvas.classList.remove('enter','shake');void canvas.offsetWidth;canvas.classList.add('enter')}
- keepAwake();
+ keepAwake();if(MG)fitGame();
 }
 function startFrom(startIndex=0){score=0;lives=MAX_LIVES;levelIndex=clamp(Math.floor(startIndex),0,stages.length-1);runTime=0;restartStage();setBest();}
 function newRun(){startFrom(0)}
@@ -1125,8 +1143,59 @@ function drawParticles(dt){for(const p of particles){ctx.save();ctx.globalAlpha=
 function drawIdleMessage(t){if(phase!=='playing'||startGuidanceShown)return;rect(266,423,469,48,14,INK);label(TOUCH?(mgOn()?'✦  화면 아무 곳이나 드래그해 시작하세요':'✦  미로나 아래 패드를 드래그해 시작하세요'):'✦  게임 영역 안으로 커서를 움직여 시작하세요',500,447,15,'white',900,'center')}
 function draw(t){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.clearRect(0,0,W,H);drawGrid(t);const s=level();drawConnection(s,t);drawHazards(elapsed);drawMaze(s,t);drawGate(s,t);for(let i=0;i<s.shards.length;i++)if(!pickupFlags[i])drawShard(...s.shards[i],t);drawPad(s.a,'A',padInside(s.a,player)||padInside(s.a,ghost),true,t);drawPad(s.b,'B',padInside(s.b,player)||padInside(s.b,ghost),false,t);drawPathAssist(t);drawHistory();drawActors(t);drawMouseTarget();drawSync();drawParticles();drawIdleMessage(t);if(boardFlash>0){ctx.fillStyle=`rgba(232,50,65,${.2*boardFlash})`;ctx.fillRect(0,0,W,H)}}
 function frame(now){let dt=lastFrame?clamp((now-lastFrame)/1000,0,.05):0;lastFrame=now;update(dt);if(now-lastDraw>=24){draw(now/1000);lastDraw=now}requestAnimationFrame(frame)}
+// ── 크기 맞춤: 화면을 재서 미로 크기·위치, 정보 칩 배치(위 한 줄 / 좌우 세로줄), 창 배율을 정한다 ──
+const MAZE_TOP=76/600,MAZE_BOTTOM=74/600; // 캔버스 위·아래 빈 띠 (칩·안내문이 올라가도 미로를 안 가리는 곳)
+function fitGame(){
+ const on=mgOn();ROOT.classList.toggle('mg-on',on);
+ if(!on){ROOT.classList.remove('hud-rail');arena.style.width='';arena.style.marginTop='';fitModal();return}
+ const outer=arena.parentElement,cs=getComputedStyle(outer);
+ const padL=parseFloat(cs.paddingLeft)||0,padR=parseFloat(cs.paddingRight)||0;
+ const vw=outer.clientWidth-padL-padR,vh=innerHeight;
+ const ui=clamp(Math.min(innerWidth,vh)/390,.74,1.3);
+ const chipH=42*ui,band=7+chipH+5;
+ const side=(vw-vh*5/3)/2;
+ let H,top,rail=false;
+ if(vw>vh&&side>=88*ui){rail=true;H=vh;top=0}           // 19.5:9 같은 긴 폰: 양옆 여백에 세로줄
+ else{
+  H=Math.min(vh,vw*3/5,(vh-band)/(1-MAZE_TOP));            // 칩 줄이 미로 위 빈 띠 안에 들어가도록
+  top=clamp(Math.max(band-MAZE_TOP*H,(vh-H)/2),0,vh-H);
+ }
+ const W=H*5/3;
+ arena.style.width=W.toFixed(1)+'px';arena.style.marginTop=top.toFixed(1)+'px';
+ ROOT.classList.toggle('hud-rail',rail);
+ const st=ROOT.style;
+ st.setProperty('--ui',ui.toFixed(3));
+ st.setProperty('--rail',Math.max(0,(outer.clientWidth-W)/2-Math.max(padL,padR)).toFixed(1)+'px');
+ st.setProperty('--padL',padL+'px');st.setProperty('--padR',padR+'px');
+ st.setProperty('--hudTop',(rail?0:Math.max(7,top+MAZE_TOP*H-chipH-5)).toFixed(1)+'px');
+ // 위 한 줄 배치에서 칩이 화면 너비를 넘으면 배율을 줄인다
+ if(!rail){ // 숨겨져 있어도 잴 수 있게 잠깐 보이지 않는 상태로 펼쳐서 측정 (조각 칩까지 넣은 최대 폭 기준)
+  const hud=$('mgHud'),keys=$('mgKeys'),kh=keys.hidden;keys.hidden=false;hud.style.cssText='display:flex;visibility:hidden';
+  let u=ui;for(let i=0;i<4;i++){const need=hud.scrollWidth,have=hud.clientWidth;if(need<=have)break;u=clamp(u*(have-2)/need,.6,ui);st.setProperty('--ui',u.toFixed(3))}
+  hud.style.cssText='';keys.hidden=kh;
+ }
+ st.setProperty('--capBottom',Math.max(8,vh-top-H+Math.max(4,(MAZE_BOTTOM*H-30*ui)/2)).toFixed(1)+'px');
+ fitModal();
+}
+// 창(타이틀·일시정지·결과·단계 선택)이 화면보다 크면 통째로 축소해서 한눈에 들어오게
+function fitModal(){
+ if(!TOUCH)return;
+ modal.style.zoom='';modal.style.maxHeight='';
+ if(overlay.hidden||!modal.firstElementChild)return;
+ modal.style.maxHeight='none';
+ const avail=innerHeight-24,h=modal.scrollHeight;
+ modal.style.maxHeight='';
+ if(h>avail){const z=Math.max(.55,avail/h);modal.style.zoom=z.toFixed(3);modal.style.maxHeight=(avail/z).toFixed(0)+'px'}
+}
 function init(){
- createTape();stageTime=level().limit;pickupFlags=level().shards.map(()=>false);updatePanel();if(MG)titleOpen();else tutorialOpen('ready');resize();
+ createTape();stageTime=level().limit;pickupFlags=level().shards.map(()=>false);fitGame();updatePanel();if(MG)titleOpen();else tutorialOpen('ready');resize();
+ if(TOUCH){
+  let fitRaf=0;const refit=()=>{cancelAnimationFrame(fitRaf);fitRaf=requestAnimationFrame(fitGame)};
+  addEventListener('resize',refit);if(window.visualViewport)visualViewport.addEventListener('resize',refit);
+  new MutationObserver(()=>requestAnimationFrame(fitModal)).observe(modal,{childList:true});
+  new MutationObserver(()=>requestAnimationFrame(fitModal)).observe(overlay,{attributes:true,attributeFilter:['hidden']});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitGame);
+ }
  if(soundOn)$('soundButton').textContent='♫ 소리 ON';
  document.addEventListener('pointerdown',()=>{if(soundOn&&audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})},{passive:true});
  const observer=new ResizeObserver(resize);observer.observe(arena);window.addEventListener('resize',resize);
@@ -1156,9 +1225,9 @@ function init(){
   outer.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')return;if(!arena.contains(e.target))touchDrag(e);showDot(e)});
   for(const type of['pointerup','pointercancel'])outer.addEventListener(type,e=>{if(!arena.contains(e.target))touchEnd(e);dot.classList.remove('on');try{outer.releasePointerCapture(e.pointerId)}catch(err){}});
   $('mgPause').onclick=togglePause;$('mgHint').onclick=requestRouteHint;
-  $('portraitOk').onclick=()=>{ROOT.classList.add('portrait-ok');resize()};
+  $('portraitOk').onclick=()=>{ROOT.classList.add('portrait-ok');fitGame();resize()};
   // 게임 중에 세로로 돌리면 자동 일시정지 (안내 화면이 덮기 때문)
-  const onTurn=()=>{if(!LAND.matches&&!ROOT.classList.contains('portrait-ok')&&phase==='playing')togglePause();gridCache=null;resize();updatePanel()};
+  const onTurn=()=>{if(PHONE&&!LAND.matches&&!ROOT.classList.contains('portrait-ok')&&phase==='playing')togglePause();gridCache=null;fitGame();resize();updatePanel()};
   if(LAND.addEventListener)LAND.addEventListener('change',onTurn);else if(LAND.addListener)LAND.addListener(onTurn);
  }
  lastFrame=performance.now();requestAnimationFrame(frame);
