@@ -102,6 +102,24 @@
       "cta": "탑승하기"
     },
     {
+      "id": "dig-deeep",
+      "cat": "game",
+      "status": "dev",
+      "feature": true,
+      "icon": "⛏️",
+      "name": "DIG DEEEP",
+      "desc": "내가 선 곳의 땅을 파는 위치 기반 3D 굴착 게임. 실제 지도 위 부지에서 계단식 구덩이를 파 내려가며 표토·매립층·퇴적층·풍화토·암반을 고증대로 드러내고, 지층마다 나오는 물건을 팔거나 의뢰에 납품하고 다른 플레이어와 거래합니다.",
+      "tags": [
+        "Three.js",
+        "GPS",
+        "OpenStreetMap",
+        "Geology",
+        "PWA"
+      ],
+      "url": "https://mobydeeep.github.io/my-profile-site/games/dig-deeep/",
+      "cta": "땅 파러 가기"
+    },
+    {
       "id": "pandora",
       "cat": "game",
       "status": "dev",

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DIG DEEEP</title>
+<meta name="claude:search" content="DIG DEEEP is a location-based 3D digging game. The player stands at their map location in a city block and digs a round, terraced pit whose walls reveal realistic soil and rock layers, while spoil piles up around the rim. Found items can be sold, used for requests, or traded with other players on a shared exchange. It resembles an idle mining game combined with a geology simulator.">
+<meta name="theme-color" content="#0E3A40">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:rgba(14,58,64,.82);--bg2:rgba(255,255,255,.08);--line:rgba(255,255,255,.2);--ink:#F5F8F8;--mute:#BCD2D9;--acc:#F2C14E;--blue:#9ED8EE;--red:#F08F78;--solid:#164A52;--spring:cubic-bezier(.2,1.25,.35,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#7DC3E6;color:var(--ink);font:15px/1.45 'Gowun Dodum',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg2);border-radius:14px;min-height:44px;padding:0 12px;transition:transform .12s var(--spring),filter .12s}
+button:active:not(:disabled){transform:scale(.95)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px;width:100%}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#view,#cut{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cut{display:none;pointer-events:none}
+.pill{display:inline-flex;align-items:center;gap:8px;background:rgba(18,64,74,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 14px 6px 10px;min-height:44px;box-shadow:0 4px 14px rgba(10,40,60,.25);color:#fff}
+#top{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));pointer-events:none}
+#top>*{pointer-events:auto}
+#locPill b{font-weight:400;font-size:15px}
+#locPill span{font:600 12px 'Nunito',sans-serif;color:#CFE6EA}
+#coinPill{font:800 17px 'Nunito',sans-serif}
+#tools{position:fixed;right:12px;top:72px;display:flex;flex-direction:column;gap:10px}
+#tools button{width:60px;min-height:60px;padding:0;background:rgba(18,64,74,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);border-radius:16px;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(10,40,60,.25)}
+#tools button[aria-pressed=true]{border:2px solid var(--acc);color:#FBE7A9;background:rgba(80,70,30,.6)}
+#tools button small{font:800 12px 'Nunito',sans-serif}
+#toasts{position:fixed;left:12px;top:72px;display:flex;flex-direction:column;gap:6px;width:min(240px,58vw);pointer-events:none}
+.toast{background:rgba(18,64,74,.82);backdrop-filter:blur(8px);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:12px;padding:7px 10px;font-size:13px;animation:tin .35s var(--spring);transition:opacity .3s,transform .3s}
+.toast.out{opacity:0;transform:translateX(-14px)}
+.toast small{display:block;color:var(--mute);font-size:11.5px}
+.toast.warn{border-left-color:var(--red)}.toast.info{border-left-color:var(--blue)}
+@keyframes tin{from{opacity:0;transform:translateX(-16px) scale(.96)}}
+#findPill{position:fixed;left:50%;transform:translate(-50%,16px) scale(.9);opacity:0;transition:opacity .3s,transform .45s var(--spring);pointer-events:none;background:rgba(40,34,26,.8);border:1.5px solid #F2D58A;border-radius:999px;padding:8px 22px 8px 14px;display:flex;align-items:center;gap:12px;font-size:19px;color:#fff;box-shadow:0 0 22px rgba(242,193,78,.4);white-space:nowrap}
+#findPill.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#findPill small{font-size:12px;color:#F2D58A;display:block}
+#banner{position:fixed;left:50%;top:84px;transform:translate(-50%,-20px);opacity:0;transition:opacity .4s,transform .6s var(--spring);pointer-events:none;text-align:center;background:linear-gradient(90deg,rgba(14,58,64,0),rgba(14,58,64,.85) 20%,rgba(14,58,64,.85) 80%,rgba(14,58,64,0));padding:10px 60px;width:min(560px,100%)}
+#banner.on{opacity:1;transform:translate(-50%,0)}
+#banner b{display:block;font-size:20px;color:#F7D77E;font-weight:400}
+#banner span{font-size:12.5px;color:#DCEDEF}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+#fx i{position:absolute;top:55%;width:9px;height:14px;border-radius:2px;animation:conf 1.5s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes conf{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 520px)) rotate(var(--r));opacity:0}}
+</style>
+<canvas id="view" aria-label="3D 굴착 현장 화면. 드래그해서 회전, 두 손가락이나 휠로 확대"></canvas>
+<canvas id="cut" aria-hidden="true"></canvas>
+<header id="top">
+  <button id="locPill" class="pill" aria-label="위치 바꾸기"><svg width="18" height="22" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.5 2 11c0 7.5 10 17 10 17s10-9.5 10-17C22 5.5 18 1 12 1z" fill="#fff"/><circle cx="12" cy="11" r="4" fill="#1C5A64"/></svg><b id="locName">현재 위치</b><span id="locSub">찾는 중</span></button>
+  <div id="coinPill" class="pill"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#F2B925"/><circle cx="13" cy="13" r="8.5" fill="#F7CE4E" stroke="#D89A12" stroke-width="1.5"/><path d="M13 8l1.4 3 3.2.3-2.4 2.1.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.4-2.1 3.2-.3z" fill="#E8A915"/></svg><span id="money">0</span></div>
+</header>
+<div id="tools">
+  <button id="bXray" aria-pressed="false">투시<small>OFF</small></button>
+  <button id="bSection" aria-pressed="false">단면</button>
+  <button id="bFocus" aria-label="시점 초기화"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  <button id="bSet" aria-label="설정"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="banner" role="status"><b id="bannerT"></b><span id="bannerS"></span></div>
+<div id="findPill" role="status"><svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true"><path d="M9 26L5 12l6-9 6 9-4 14z" fill="#F4F2EE"/><path d="M11 3l6 9-4 14z" fill="#C9DCE6"/><path d="M20 26l-3-10 5-7 5 7-3 10z" fill="#EDEBE6"/><path d="M22 9l5 7-3 10z" fill="#BFD3DE"/></svg><div><span id="findTxt"></span><small id="findSub"></small></div></div>
+
+<style>
+#panel{position:fixed;left:10px;right:10px;bottom:10px;max-width:560px;margin:0 auto;background:rgba(14,58,64,.82);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.3);border-radius:26px;padding:12px 14px;padding-bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 8px 30px rgba(5,30,40,.35)}
+#stat{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;border:0;background:none;padding:0;min-height:0;width:100%;text-align:left}
+.dep{display:flex;align-items:baseline;gap:10px}
+#depth{font:800 34px/1 'Nunito',sans-serif;color:#fff}
+#depth small{font-size:20px;font-weight:700;margin-left:2px}
+.dep i{width:1px;height:24px;background:rgba(255,255,255,.3);align-self:center}
+#today{font:700 15px 'Nunito','Gowun Dodum',sans-serif;color:#DCEDEF}
+.chev{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;transition:transform .3s var(--spring)}
+#panel.more .chev{transform:rotate(180deg)}
+#more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s var(--spring)}
+#panel.more #more{grid-template-rows:1fr}
+#more>div{overflow:hidden}
+#layerNow{font-size:13px;color:var(--mute);margin-top:6px}
+#layerNow b{color:var(--ink);font-weight:400}
+#rate{font-size:12px;color:var(--mute);margin-top:2px}
+#rate b{color:var(--ink);font-family:'Nunito',sans-serif}
+#gauge{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--mute)}
+.bar{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#D8B98E;border-radius:4px;transition:width .5s var(--spring)}
+.bar i.full{background:var(--red)}
+.bar.big{height:10px;margin:6px 0 4px}.bar.big i{background:var(--acc)}
+#spoilTxt{font:700 12px 'Nunito',sans-serif}
+#act{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr);gap:10px;margin-top:10px}
+#act button{min-height:62px;border-radius:18px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
+#bDig{background:linear-gradient(#FBD467,#F0AE22)!important;border:none!important;color:#fff;font-size:22px;text-shadow:0 1px 3px rgba(140,80,0,.6);display:flex;align-items:center;justify-content:center;gap:8px;touch-action:none;box-shadow:0 6px 18px rgba(240,174,34,.45),inset 0 2px 0 rgba(255,255,255,.5)}
+#bDig:active{transform:scale(.93);filter:brightness(.95)}
+#bAuto{font-size:14px;line-height:1.3}
+#bAuto.active{border-color:#3CCB8C!important;box-shadow:0 0 14px rgba(60,203,140,.3)}
+#bAuto .on{display:inline-block;background:#3CCB8C;color:#0B3A2A;border-radius:999px;padding:0 8px;font:800 12px/20px 'Nunito',sans-serif;margin-left:4px}
+#bAuto .off{display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:0 8px;font:800 12px/20px 'Nunito',sans-serif;margin-left:4px}
+#bAuto span.t{display:block;color:#9FF0CB;font:800 16px 'Nunito',sans-serif}
+#bTool{display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px}
+#nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+#nav button{font-size:13px;min-height:38px;padding:0;position:relative;border-radius:12px;background:rgba(255,255,255,.06)}
+#nav button .dot{position:absolute;top:5px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--acc);display:none;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{transform:scale(1.5);opacity:.6}}
+</style>
+<section id="panel" aria-label="굴착 조작">
+  <button id="stat" aria-label="상세 정보 펼치기"><div class="dep"><span id="depth"><span id="depthN">0.0</span><small>m</small></span><i></i><span id="today">오늘 +0.0 m</span></div><span class="chev" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 9l4-4 4 4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span></button>
+  <div id="more"><div><div id="layerNow">—</div><div id="rate"></div><div id="gauge"><span>흙더미</span><div class="bar"><i id="spoilBar"></i></div><span id="spoilTxt">0㎥</span></div></div></div>
+  <div id="act">
+    <button id="bAuto">자동 굴착<span class="t">꺼짐</span></button>
+    <button id="bDig"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M21 3l6 6-3 1-7 7-3-3 7-7z" fill="#fff"/><path d="M14 13l3 3-6 8c-2 2-5 3-7 2-1-2 0-5 2-7z" fill="#fff"/></svg>굴착</button>
+    <button id="bTool"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M8 14h8"/></svg>장비</button>
+  </div>
+  <nav id="nav">
+    <button id="nav-bag" data-sheet="bag">가방</button>
+    <button id="nav-shop" data-sheet="shop">상점</button>
+    <button id="nav-market" data-sheet="market">거래소</button>
+    <button id="nav-quest" data-sheet="quest">의뢰<i class="dot" id="questDot"></i></button>
+    <button id="nav-dex" data-sheet="dex">도감</button>
+  </nav>
+</section>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,0);display:flex;align-items:flex-end;justify-content:center;z-index:10;pointer-events:none;transition:background .3s}
+#sheet.open{background:rgba(0,20,30,.45);pointer-events:auto}
+#sheet .box{width:min(560px,100%);max-height:84vh;background:var(--solid);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .45s var(--spring);box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+#sheet.open .box{transform:none}
+#sheet .grab{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:8px auto 0}
+#sheet .hd{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 10px;border-bottom:1px solid var(--line)}
+#sheet .hd h2{margin:0;font-size:19px;font-weight:400}
+#sheet .bd{overflow:auto;padding:12px 16px 22px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.tabs button{min-height:38px;font-size:13.5px;white-space:nowrap;border-radius:999px}
+.tabs button[aria-selected=true]{border-color:var(--acc);color:#FBE7A9;background:rgba(242,193,78,.12)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.row .main{flex:1}.row .main b{font-weight:400;display:block}.row .main small{color:var(--mute);font-size:12px;display:block}
+.row .r{text-align:right;font-size:13px}.row button{min-height:40px;font-size:13.5px}
+.ri{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.06)}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.note{font-size:12.5px;color:var(--mute);margin:10px 0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+h3{font-size:15px;margin:16px 0 8px;font-weight:400;color:#DCEDEF}
+.wide{width:100%;margin-bottom:8px}.wide.left{text-align:left}.wide.pri,.pri{background:var(--acc);color:#3A2A0A;border:none}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.igrid.small{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));margin:8px 0}
+.icard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;min-height:118px;border-radius:16px;border:1.5px solid var(--rc);background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--rc) 28%,transparent),rgba(255,255,255,.03) 70%)}
+.icard img{width:56px;height:56px}
+.icard b{font-weight:400;font-size:12.5px;line-height:1.25;text-align:center}
+.icard small{font:800 12px 'Nunito',sans-serif;color:var(--mute)}
+.cardart{position:relative;width:170px;height:170px;margin:4px auto 10px;border-radius:24px;border:2px solid var(--rc);background:radial-gradient(circle,color-mix(in srgb,var(--rc) 45%,transparent),rgba(0,0,0,.15) 70%);display:grid;place-items:center;box-shadow:0 0 30px color-mix(in srgb,var(--rc) 45%,transparent)}
+.cardart img{width:140px;height:140px}
+.cardart.flip{animation:flip .7s var(--spring)}
+@keyframes flip{0%{transform:perspective(600px) rotateY(90deg) scale(.6)}100%{transform:none}}
+.cardart .rar{position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);background:var(--rc);color:#1B2A2E;font-size:12px;padding:2px 12px;border-radius:999px}
+.cardname{font-size:20px;text-align:center;margin:12px 0 2px}
+.qcard{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin-bottom:8px}
+.qcard img{width:48px;height:48px}.qcard .main{flex:1}.qcard .main b{font-weight:400;display:block}.qcard .main small{color:var(--mute);font-size:12px}
+.qcard .bar{margin:4px 0}.qcard .bar i{background:var(--acc)}.qcard.done{opacity:.6}
+.spark{background:rgba(0,0,0,.18);border-radius:14px;padding:8px 10px;margin:8px 0}
+.spark svg{width:100%;height:54px;display:block}.spark small{color:var(--mute);font-size:11.5px}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:50px;height:30px;border-radius:999px;background:rgba(255,255,255,.2);position:relative;transition:background .2s}
+.sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .3s var(--spring)}
+.sw input:checked+i{background:#3CCB8C}.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+.field{display:block;margin:12px 0;font-size:13px;color:var(--mute)}.field select,.field input{margin-top:4px}
+</style>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="box"><div class="grab"></div>
+    <div class="hd"><h2 id="sheetTitle"></h2><button id="sheetClose" aria-label="닫기">닫기</button></div>
+    <div class="bd" id="sheetBody"></div>
+  </div>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,20,30,.55);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px;opacity:0;pointer-events:none;transition:opacity .25s}
+#modal.open{opacity:1;pointer-events:auto}
+#modal .box{width:min(420px,100%);max-height:86vh;overflow:auto;background:var(--solid);border:1px solid var(--line);border-radius:24px;padding:18px;transform:scale(.85);transition:transform .45s var(--spring);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#modal.open .box{transform:none}
+#modal h2{margin:0 0 10px;font-size:20px;font-weight:400;text-align:center}
+#modal p{margin:0 0 10px;font-size:14px;color:#DCE8EC}
+#modal .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+#modal .btns button{flex:1;min-width:110px}
+#coach{position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .3s}
+#coach.on{opacity:1}
+#coachRing{position:fixed;border-radius:20px;border:3px solid #7FE9F2;box-shadow:0 0 0 9999px rgba(0,20,30,.25),0 0 20px #7FE9F2;animation:ring 1.4s infinite;transition:all .4s var(--spring)}
+@keyframes ring{50%{box-shadow:0 0 0 9999px rgba(0,20,30,.25),0 0 34px #7FE9F2}}
+#coachBub{position:fixed;background:#fff;color:#123;border-radius:18px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:all .4s var(--spring)}
+#coachBub b{display:block;font-weight:400;font-size:15px}#coachBub small{color:#4A6A72;font-size:12px}
+#coachBub::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff}
+#coachBub.below::after{bottom:auto;top:-8px;border-top:0;border-bottom:8px solid #fff}
+#title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:40px 24px max(48px,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(rgba(46,127,208,.15),rgba(14,58,64,.15) 55%,rgba(14,58,64,.85));transition:opacity .6s,transform .8s var(--spring)}
+#title.gone{opacity:0;pointer-events:none;transform:scale(1.06)}
+body:has(#title:not(.gone)) #top,body:has(#title:not(.gone)) #tools,body:has(#title:not(.gone)) #panel{opacity:0;pointer-events:none}
+#top,#tools,#panel{transition:opacity .5s}
+#title h1{margin:0 0 auto;padding-top:18vh;font:800 52px/1 'Nunito',sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 4px 30px rgba(20,60,100,.5);animation:float 4s ease-in-out infinite}
+#title h1 small{display:block;font:400 17px 'Gowun Dodum',sans-serif;letter-spacing:0;margin-top:10px;color:#EAF6FA}
+@keyframes float{50%{transform:translateY(-8px)}}
+#bStart{min-width:220px;min-height:60px;font-size:20px;border-radius:999px;background:linear-gradient(#FBD467,#F0AE22);border:none;color:#fff;text-shadow:0 1px 3px rgba(140,80,0,.6);box-shadow:0 8px 24px rgba(240,174,34,.5)}
+#loadMsg{font-size:13px;color:#DCEDEF;min-height:20px}
+</style>
+<div id="coach" aria-live="polite"><div id="coachRing"></div><div id="coachBub"><b id="coachT"></b><small id="coachS"></small></div></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<div id="fx"></div>
+<div id="title"><h1>DIG DEEEP<small>내가 선 곳의 땅을 파 보세요</small></h1><button id="bStart" disabled>시작하기</button><div id="loadMsg">3D 엔진을 불러오는 중…</div></div>
+
+<script>
+setTimeout(() => { if (!window.DD || !window.DD.World || !window.DD.World._ || !window.DD.World._.scene) { const m = document.getElementById('loadMsg'); if (m && !window.__ddok) m.textContent = '3D 엔진을 불러오지 못했어요. 네트워크를 확인하고 새로고침해 주세요.'; } }, 15000);
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.150.1/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
+import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+window.THREE = T;
+window.THREEX = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, HorizontalTiltShiftShader, VerticalTiltShiftShader, VignetteShader };
+const files = ['js/data.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/game.js'];
+try { for (const f of files) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(new Error(f)); document.body.appendChild(s); }); window.__ddok = 1; }
+catch (e) { document.getElementById('loadMsg').textContent = '파일을 불러오지 못했어요: ' + e.message; }
+</script>
+</body>
+</html>
