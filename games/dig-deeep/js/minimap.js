@@ -137,7 +137,7 @@
     if (!st) return; fullOn = true; view = { cx: st.player[0], cz: st.player[1], mpp: 0.55 };
     document.getElementById('mapFull').classList.add('open'); drawFull(); M.renderList && M.renderList();
   };
-  M.close = function () { fullOn = false; document.getElementById('mapFull').classList.remove('open'); };
+  M.close = function () { fullOn = false; const el = document.getElementById('mapFull'); el.classList.add('closing'); setTimeout(() => { el.classList.remove('open', 'closing'); }, 300); };
   M.isOpen = () => fullOn;
   M.focusSite = (x, z) => { view.cx = x; view.cz = z; drawFull(); };
 })(window.DD);

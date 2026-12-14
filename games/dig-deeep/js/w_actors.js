@@ -52,6 +52,11 @@
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), std('#9C7048')); handle.position.y = -0.45; tool.add(handle);
     const blade = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI), std('#B5BEC4')); blade.scale.set(0.2, 0.28, 0.07); blade.position.y = -1.22; blade.rotation.y = Math.PI / 2; tool.add(blade);
     tool.rotation.x = 1.2; tool.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    // 물병(왼손, 쉴 때만 보임)
+    const bottle = J.bottle = new THREE.Group(); J.handL.add(bottle); bottle.visible = false;
+    const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.13, 10), std('#7FB7C9')); bb.scale.setScalar(K); bb.position.y = -0.02 * K; bottle.add(bb);
+    const bc = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 8), std('#F1F1EE')); bc.scale.setScalar(K); bc.position.y = 0.065 * K; bottle.add(bc);
+    root.rotation.order = 'YXZ';
     root.userData.J = J; root.userData.K = K;
     return root;
   }
@@ -72,12 +77,21 @@
   }
   function Character() {
     const root = buildChar(), J = root.userData.J, K = root.userData.K;
-    const cur = P({}); let state = 'idle', st = 0, digQ = 0, digP = -1, impactCb = null, impacted = false, oneShot = null;
+    const cur = P({}); let state = 'idle', st = 0, digQ = 0, digP = -1, impactCb = null, impacted = false, oneShot = null, idleT = 0, idleAct = null, idleN = 0;
+    // 오래 가만히 있으면: 앉기 → 하늘 보기 → 물 마시기 → 기지개 (차례로, 사이사이 쉼)
+    const IDLE = [
+      { name: 'sit', dur: 7, pose: t => P({ hipY: -0.3, hLX: -1.45, hRX: -1.35, kL: 1.15, kR: 0.9, spX: -0.18, sLX: 0.55, sRX: 0.5, sLZ: 0.25, sRZ: -0.25, eL: -0.2, eR: -0.2, nkX: -0.15 + Math.sin(t * 0.5) * 0.06, nkY: Math.sin(t * 0.3) * 0.4, tool: 1.5 }) },
+      { name: 'sky', dur: 5, pose: t => P({ spX: -0.14, nkX: -0.6 + Math.sin(t * 0.8) * 0.05, nkY: Math.sin(t * 0.4) * 0.25, sLX: 0.15, sRX: 0.05, sLZ: 0.35, sRZ: -0.2, eL: -0.9, tool: 1.3 }) },
+      { name: 'drink', dur: 4.2, pose: t => { const k = Math.min(1, t / 0.8) * Math.min(1, (4.2 - t) / 0.6), sip = t > 1 && t < 3.2 ? 1 : 0; return P({ sLX: -1.2 * k - 0.8 * sip * k, sLZ: 0.35 * k, eL: -1.9 * k, nkX: -0.45 * sip * k, spX: -0.05 * sip, tool: 1.3 }); } },
+      { name: 'stretch', dur: 3.6, pose: t => { const k = Math.sin(Math.min(1, t / 3.6) * Math.PI); return P({ sLX: -2.95 * k, sRX: -2.95 * k, sLZ: 0.12 + 0.15 * k, sRZ: -0.12 - 0.15 * k, eL: -0.1, eR: -0.1, spX: -0.16 * k, nkX: -0.3 * k, bob: 0.05 * k, tool: 1.6 }); } }
+    ];
     const api = {
       root,
-      set(s) { if (state !== s) { state = s; st = 0; } },
+      set(s) { if (state !== s) { state = s; st = 0; idleT = 0; if (idleAct) { idleAct = null; J.bottle.visible = false; } } },
+      get idleAct() { return idleAct && idleAct.def.name; },
+      wake() { idleT = 0; if (idleAct) { idleAct = null; J.bottle.visible = false; } },
       get state() { return state; },
-      dig(cb) { if (digP < 0) { digP = 0; impacted = false; impactCb = cb; } else { digQ = Math.min(2, digQ + 1); api._next = cb; } },
+      dig(cb) { api.wake(); if (digP < 0) { digP = 0; impacted = false; impactCb = cb; } else { digQ = Math.min(2, digQ + 1); api._next = cb; } },
       cheer() { oneShot = { name: 'cheer', t: 0, dur: 1.4 }; },
       update(dt, t) {
         st += dt; let tgt;
@@ -92,8 +106,13 @@
         else if (state === 'climb') { const w = Math.sin(t * 5); tgt = P({ sLX: -2.5 + w * 0.4, sRX: -2.5 - w * 0.4, eL: -0.5, eR: -0.5, hLX: -0.8 + w * 0.5, hRX: -0.8 - w * 0.5, kL: 1 - w * 0.4, kR: 1 + w * 0.4, spX: 0.1, tool: 2.6 }); }
         else if (state === 'rest') { tgt = P({ spX: 0.5, hipY: -0.04, kL: 0.35, kR: 0.35, hLX: -0.3, hRX: -0.3, sLX: -0.6, sRX: -0.6, eL: -0.3, eR: -0.3, nkX: -0.3, tool: 1.5 }); }
         else if (state === 'watch') { tgt = P({ sLX: -0.2, sRX: 0.1, nkX: 0.15 + Math.sin(t * 0.7) * 0.05, nkY: Math.sin(t * 0.4) * 0.5, spX: 0.04 + Math.sin(t * 1.6) * 0.015, tool: 1.3 }); }
-        else { tgt = P({ spX: 0.02 + Math.sin(t * 1.6) * 0.02, nkY: Math.sin(t * 0.33) * Math.max(0, Math.sin(t * 0.11)) * 0.6, sLX: Math.sin(t * 1.6) * 0.04, sRX: -0.1, tool: 1.25 }); }
-        const k = 1 - Math.exp(-dt * (digP >= 0 ? 22 : 10));
+        else {
+          idleT += dt;
+          if (!idleAct && idleT > 12) { idleAct = { def: IDLE[idleN++ % IDLE.length], t: 0 }; J.bottle.visible = idleAct.def.name === 'drink'; }
+          if (idleAct) { idleAct.t += dt; tgt = idleAct.def.pose(idleAct.t); if (idleAct.t > idleAct.def.dur) { idleAct = null; J.bottle.visible = false; idleT = 12 - 6 - Math.random() * 5; } }
+          else tgt = P({ spX: 0.02 + Math.sin(t * 1.6) * 0.02, nkY: Math.sin(t * 0.33) * Math.max(0, Math.sin(t * 0.11)) * 0.6, sLX: Math.sin(t * 1.6) * 0.04, sRX: -0.1, tool: 1.25 });
+        }
+        const k = 1 - Math.exp(-dt * (digP >= 0 ? 22 : idleAct ? 4 : 10));
         for (const key in cur) cur[key] += (tgt[key] - cur[key]) * k;
         J.hips.position.y = (0.42 + cur.hipY) * K; J.spine.rotation.set(cur.spX, cur.spY, cur.spZ); J.neck.rotation.set(cur.nkX, cur.nkY, 0);
         J.hipL.rotation.x = cur.hLX; J.kneeL.rotation.x = cur.kL; J.hipR.rotation.x = cur.hRX; J.kneeR.rotation.x = cur.kR;
@@ -123,7 +142,9 @@
     const tip = new THREE.Group(); tip.position.set(0, 0, 1.75 * s); arm.add(tip);
     if (breaker) { part(new THREE.CylinderGeometry(0.18 * s, 0.18 * s, 0.7 * s, 10), dark, 0, -0.3 * s, 0, tip); part(new THREE.ConeGeometry(0.08 * s, 0.4 * s, 8), steel, 0, -0.85 * s, 0, tip).rotation.x = Math.PI; }
     else { const b = part(new THREE.BoxGeometry(0.55 * s, 0.45 * s, 0.45 * s), dark, 0, -0.15 * s, 0.1 * s, tip); part(new THREE.BoxGeometry(0.55 * s, 0.05 * s, 0.3 * s), steel, 0, -0.38 * s, 0.25 * s, tip); }
-    let cyc = 0, dumped = false;
+    let cyc = 0, dumped = false, lastP = 0;
+    const V = { dy: 0, dd: 0, du: 0, sp: 1 }; // 한 번 퍼 담을 때마다 조금씩 다른 각도·깊이·속도
+    const reroll = () => { V.dy = (Math.random() - 0.5) * 0.55; V.dd = Math.random() * 0.3; V.du = (Math.random() - 0.5) * 0.5; V.sp = 0.85 + Math.random() * 0.3; };
     const api = {
       root: g, body, boom, arm, tip, s, breaker, busy: false, mound: 1.6, onDump: null, onHit: null,
       update(dt, t) {
@@ -135,17 +156,19 @@
           if (busy && Math.random() < dt * 10) api.onHit && api.onHit(tip);
           return;
         }
-        if (busy) cyc += dt / (big ? 5 : 4); else cyc = 0;
-        const p = cyc % 1;
+        if (busy) cyc += dt * V.sp / (big ? 5 : 4); else cyc = 0;
+        const p = cyc % 1; if (p < lastP) reroll(); lastP = p;
         let yaw = 0, bm = 0.1, am = 0.9, bk = 0.2;
+        const dig = V.dy, dump = api.mound + V.du;
         if (busy) {
-          if (p < 0.15) { const e = sm(p / 0.15); yaw = api.mound * (1 - e); bm = 0.1; am = 0.9; }
-          else if (p < 0.35) { const e = sm((p - 0.15) / 0.2); bm = 0.1 + 0.5 * e; am = 0.9 + 0.6 * e; bk = 0.2 + 1.2 * e; }
-          else if (p < 0.5) { const e = sm((p - 0.35) / 0.15); bm = 0.6 - 0.6 * e; am = 1.5 - 0.7 * e; bk = 1.4; }
-          else if (p < 0.7) { const e = sm((p - 0.5) / 0.2); yaw = api.mound * e; bm = 0; am = 0.8; bk = 1.4; }
-          else if (p < 0.85) { const e = sm((p - 0.7) / 0.15); yaw = api.mound; bm = 0.05; am = 0.8; bk = 1.4 - 1.6 * e; if (!dumped && e > 0.5) { dumped = true; api.onDump && api.onDump(tip); } }
-          else { yaw = api.mound; bm = 0.05; am = 0.85; bk = -0.2; dumped = false; }
-        }
+          if (p < 0.15) { const e = sm(p / 0.15); yaw = dump + (dig - dump) * e; bm = 0.1; am = 0.9; }
+          else if (p < 0.35) { const e = sm((p - 0.15) / 0.2); yaw = dig; bm = 0.1 + (0.5 + V.dd) * e; am = 0.9 + 0.6 * e; bk = 0.2 + 1.2 * e; }
+          else if (p < 0.5) { const e = sm((p - 0.35) / 0.15); yaw = dig; bm = 0.6 + V.dd - (0.6 + V.dd) * e; am = 1.5 - 0.7 * e; bk = 1.4; }
+          else if (p < 0.7) { const e = sm((p - 0.5) / 0.2); yaw = dig + (dump - dig) * e; bm = -0.05 * Math.sin(e * Math.PI); am = 0.8; bk = 1.4; }
+          else if (p < 0.85) { const e = sm((p - 0.7) / 0.15); yaw = dump; bm = 0.05; am = 0.8 + 0.1 * e; bk = 1.4 - 1.6 * e; if (!dumped && e > 0.5) { dumped = true; api.onDump && api.onDump(tip); } }
+          else { yaw = dump; bm = 0.05; am = 0.85; bk = -0.2 + Math.sin(t * 30) * 0.08; dumped = false; }
+        } else { yaw = Math.sin(t * 0.13) * 0.15; bm = 0.1 + Math.sin(t * 0.21) * 0.04; }
+        g.position.y = (g.userData.baseY || 0) + (busy ? Math.abs(Math.sin(t * 18)) * 0.012 * s : 0);
         const k = 1 - Math.exp(-dt * 10);
         body.rotation.y += (yaw - body.rotation.y) * k; boom.rotation.x += (bm - boom.rotation.x) * k; arm.rotation.x += (am - arm.rotation.x) * k; tip.rotation.x += (bk - tip.rotation.x) * k;
       }

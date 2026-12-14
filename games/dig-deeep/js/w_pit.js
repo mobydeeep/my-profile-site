@@ -80,7 +80,7 @@
     const outer = Math.max(rim + 3, ...mounds.map(m => Math.hypot(m.x, m.z) + m.w)) + 2.5;
     const Rd = Math.ceil(Math.max(7, Math.min(60, outer)) / 2) * 2;
     const moundH = (x, z) => { let y = 0; for (const m of mounds) { const t = Math.hypot(x - m.x, z - m.z) / m.w; if (t < 1.05) y = Math.max(y, m.h * Math.max(0, 1 - Math.sqrt(t * t + 0.006)) * (1 + 0.05 * Math.sin(Math.atan2(z - m.z, x - m.x) * 7))); } return y; };
-    const isActive = p === active, NR = isActive ? 110 : 48, NS = isActive ? 104 : 56;
+    const isActive = p === active, NR = isActive ? 110 : p.far ? 20 : 48, NS = isActive ? 104 : p.far ? 28 : 56;
     if (!p.mesh || p.NR !== NR || p.Rd !== Rd) {
       if (p.mesh) { _.scene.remove(p.mesh); p.mesh.geometry.dispose(); }
       const pos = new Float32Array((NR + 1) * NS * 3), col = new Float32Array((NR + 1) * NS * 3), uv = new Float32Array((NR + 1) * NS * 2), lot = new Float32Array((NR + 1) * NS * 3), idx = [];
@@ -136,6 +136,8 @@
       M.compose(v.set(p.x + Math.cos(a) * R, 0.5, p.z + Math.sin(a) * R), q.identity(), s); post.setMatrixAt(i, M);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a2 + Math.PI / 2); M.compose(v.set(p.x + Math.cos(a2) * R, 0.72, p.z + Math.sin(a2) * R), q, s); panel.setMatrixAt(i, M); panel.setColorAt(i, c.set(i % 2 ? '#F2F2EE' : '#E9743A'));
     }
+    // 인스턴스 메시는 기본 경계구가 원점에 있어 시야 판정이 틀리므로 부지 둘레로 맞춤
+    [post, panel].forEach(m => { m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.x, 0.6, p.z), R + 1.5); });
     post.castShadow = true; p.fence.add(post); p.fence.add(panel);
   }
   function buildLadder(p) {
@@ -162,6 +164,7 @@
   W.snapPit = function () { if (!active) return; active.disp.D = active.tgt.D; active.disp.tot = active.tgt.spoilTot; buildPit(active); };
   W.setActive = function (key) {
     const p = key ? pits.get(key) : null; if (p === active) return;
+    pitReset(); if (ps.mode === 'go') { ps.mode = 'out'; flushPitQ(); }
     const prev = active; active = p; siteG.position.y = oy(); if (prev) buildPit(prev); if (p) buildPit(p);
     _.pit = activeView(); if (!p) winch.visible = false; buildXray(); if (exc) exc.root.visible = !!p; W.placeGroundBirds && W.placeGroundBirds();
   };
@@ -220,6 +223,9 @@
   W.playerXZ = () => [mv.x, mv.z];
   W.gpsXZ = () => [mv.gx, mv.gz, mv.R];
   W.walkTo = function (x, z, cb) {
+    if (ps.mode === 'in') { startUp(() => W.walkTo(x, z, cb)); return [x, z]; }
+    if (ps.mode === 'down' || ps.mode === 'up') { const prev = ps.after; ps.after = () => { prev && prev(); W.walkTo(x, z, cb); }; if (ps.mode === 'down') { ps.mode = 'up'; ps.t = ps.dur - ps.t; } return [x, z]; }
+    if (ps.mode === 'go') { ps.mode = 'out'; flushPitQ(); }
     const dx = x - mv.gx, dz = z - mv.gz, d = Math.hypot(dx, dz);
     if (d > mv.R) { x = mv.gx + dx / d * (mv.R - 0.5); z = mv.gz + dz / d * (mv.R - 0.5); }
     if (cutOn) return null;
@@ -239,7 +245,7 @@
   };
   W.isWalking = () => mv.tx !== null;
   function faceTo(x, z) { mv.face = Math.atan2(x - mv.x, z - mv.z); }
-  function placeChar() { if (cutOn) return; const y = groundHeight(mv.x, mv.z); ch.root.position.set(mv.x, y, mv.z); ch.root.userData.baseY = y; reticle.position.set(mv.x, y + 0.05, mv.z); }
+  function placeChar() { if (cutOn || (ps.mode !== 'out' && ps.mode !== 'go')) return; const y = groundHeight(mv.x, mv.z); ch.root.position.set(mv.x, y, mv.z); ch.root.userData.baseY = y; reticle.position.set(mv.x, y + 0.05, mv.z); }
   // 화면 탭 → 지면 좌표: 평면 교차를 지형 높이로 몇 번 고쳐 맞춤
   _.raycastGround = function (nx, ny) {
     const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(nx, ny), _.camera); const hit = new THREE.Vector3(); let y = ch.root.position.y;
@@ -295,25 +301,83 @@
     [_.groundMat, _.pitMat].forEach(m => { if (!m) return; m.transparent = on; m.opacity = on ? 0.3 : 1; m.depthWrite = !on; m.needsUpdate = true; });
   };
 
+  // ── 깊은 구덩이: 손 굴착이면 사다리로 내려가 바닥에서 파고, 한동안 안 파면 다시 올라옴 ──
+  const ps = { mode: 'out', t: 0, dur: 1, q: [], idle: 0, after: null, L: null };
+  function ladderPts(P) {
+    const a = PA + 0.55, c = Math.cos(a), sn = Math.sin(a), V = (r, y) => new THREE.Vector3(P.x + c * r, y, P.z + sn * r);
+    return { a, stand: V(P.rimR + 1.1, P.y), top: V(P.rimR + 0.15, P.y + 0.25), bot: V(P.rb + 0.55, P.y - P.D + 0.15), inP: V(Math.max(0.15, P.rb * 0.3), P.y - P.D) };
+  }
+  const deepHand = () => !!active && !cutOn && (toolId === 'shovel' || toolId === 'pick') && active.D > 2.2;
+  W.digSelfWalk = deepHand;
+  W.inPit = () => ps.mode !== 'out';
+  W.isClimbing = () => ps.mode === 'down' || ps.mode === 'up';
+  _.idleAct = () => ch.idleAct; _.chState = () => ch.state + '/' + ps.mode;
+  function flushPitQ() { const q = ps.q; ps.q = []; q.forEach(f => f()); }
+  function pitReset() { if (ps.mode === 'out') return; flushPitQ(); const L = ps.L; ps.mode = 'out'; ps.after = null; if (L) { mv.x = L.stand.x; mv.z = L.stand.z; } ch.set('idle'); placeChar(); }
+  function startDown() { const P = active; if (!P) { ps.mode = 'out'; flushPitQ(); return; } ps.L = ladderPts(P); ps.mode = 'down'; ps.t = 0; ps.dur = Math.min(7, 1.2 + P.D * 0.42); ch.set('climb'); }
+  function startUp(after) { if (ps.mode !== 'in') { after && after(); return; } ps.L = ladderPts(active); ps.mode = 'up'; ps.t = 0; ps.dur = Math.min(7, 1.2 + active.D * 0.42); ps.after = after || null; ch.set('climb'); }
+  W.climbOut = startUp;
+  // 사다리 경로 위치(k: 0 = 땅 위 설 자리, 1 = 구덩이 바닥)
+  function ladderPos(L, k, out) {
+    if (k < 0.1) return out.lerpVectors(L.stand, L.top, sm(k / 0.1));
+    if (k < 0.9) return out.lerpVectors(L.top, L.bot, (k - 0.1) / 0.8);
+    return out.lerpVectors(L.bot, L.inP, sm((k - 0.9) / 0.1));
+  }
+  const tmpLV = new THREE.Vector3();
+  function updatePit(dt) {
+    if (ps.mode === 'out' || ps.mode === 'go') return;
+    if (!active || cutOn) { pitReset(); return; }
+    const L = ps.L;
+    if (ps.mode === 'down' || ps.mode === 'up') {
+      ps.t += dt; const k0 = Math.min(1, ps.t / ps.dur), k = ps.mode === 'down' ? k0 : 1 - k0;
+      ladderPos(L, k, tmpLV); ch.root.position.copy(tmpLV); ch.root.userData.baseY = tmpLV.y; mv.x = tmpLV.x; mv.z = tmpLV.z;
+      const onLadder = k > 0.08 && k < 0.92; ch.set(onLadder ? 'climb' : 'walk');
+      ch.root.rotation.y = onLadder ? Math.atan2(Math.cos(L.a), Math.sin(L.a)) : Math.atan2(-Math.cos(L.a), -Math.sin(L.a)) + (ps.mode === 'up' && k < 0.1 ? Math.PI : 0);
+      reticle.position.set(tmpLV.x, tmpLV.y + 0.05, tmpLV.z);
+      if (k0 >= 1) {
+        if (ps.mode === 'down') { ps.mode = 'in'; ps.idle = 0; ch.set('idle'); mv.face = Math.atan2(active.x - tmpLV.x, active.z - tmpLV.z) + 0.6; const f = ps.q.shift(); f && f(); }
+        else { ps.mode = 'out'; ch.set('idle'); mv.x = L.stand.x; mv.z = L.stand.z; placeChar(); const a = ps.after; ps.after = null; a && a(); }
+      }
+      return;
+    }
+    // 바닥에 있음
+    ch.root.position.set(L.inP.x, L.inP.y, L.inP.z); ch.root.userData.baseY = L.inP.y; mv.x = L.inP.x; mv.z = L.inP.z;
+    reticle.position.set(L.inP.x, L.inP.y + 0.05, L.inP.z);
+    if (mv.face !== null) ch.root.rotation.y += Math.atan2(Math.sin(mv.face - ch.root.rotation.y), Math.cos(mv.face - ch.root.rotation.y)) * Math.min(1, dt * 8);
+    if (ps.q.length) { ps.idle = 0; const f = ps.q.shift(); f(); }
+    ps.idle += dt; if (ps.idle > 8 && !W.autoOn) startUp();
+  }
+
   // ── 굴착 연출 ─────────────────────────────────────
   W.dig = function (layerColor, rockish, onImpact) {
     const P = active; if (!P) { onImpact && onImpact(); return; }
     const hand = toolId === 'shovel' || toolId === 'pick';
     W.startle && W.startle(P.x, P.z, hand ? 22 : 40);
-    const impact = () => {
-      onImpact && onImpact();
-      const p = cutOn ? new THREE.Vector3(P.x - 0.9, P.y - P.D + 0.1, P.z + 0.45) : new THREE.Vector3(P.x, P.y - P.D + 0.1, P.z);
-      dust(p, hand ? 4 : 8, layerColor, hand ? 0.6 : 1.2); W.shake(hand ? 0.05 : 0.12); DD.Audio && DD.Audio.dig(rockish, hand);
-      const dst = cutOn ? new THREE.Vector3(P.x + 1.2, P.y - P.D + 0.3, P.z + 0.45) : winch.visible ? new THREE.Vector3(P.x, P.y - P.D + 0.3, P.z) : moundPoint(P);
-      for (let i = 0; i < (hand ? 3 : 6); i++) chunk(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)), dst.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 1.2)), layerColor, cutOn ? 0.8 : 1.5 + P.D * 0.25);
-      if (winch.visible) winch.userData.lift = 1;
-    };
+    if (deepHand()) {
+      const go = () => { ps.idle = 0; ch.dig(() => impactAt(P, layerColor, rockish, hand, onImpact, ch.root.position.clone().add(new THREE.Vector3(Math.sin(ch.root.rotation.y) * 0.55, 0.1, Math.cos(ch.root.rotation.y) * 0.55)))); };
+      if (ps.mode === 'in') { go(); return; }
+      ps.q.push(go); if (ps.q.length > 3) { const f = ps.q.shift(); f(); }
+      if (ps.mode === 'out') { ps.mode = 'go'; const L = ladderPts(P); ps.L = L; if (Math.hypot(L.stand.x - mv.x, L.stand.z - mv.z) < 0.6) startDown(); else { mv.tx = L.stand.x; mv.tz = L.stand.z; mv.path = findPath(mv.x, mv.z, L.stand.x, L.stand.z) || [[L.stand.x, L.stand.z]]; mv.cb = () => { if (ps.mode === 'go') startDown(); }; } }
+      return;
+    }
+    const impact = () => impactAt(P, layerColor, rockish, hand, onImpact, null);
     if (hand || cutOn) ch.dig(impact); else { impact(); if (exc) exc.manualT = 1.2; }
   };
+  function impactAt(P, layerColor, rockish, hand, onImpact, at) {
+    onImpact && onImpact();
+    {
+      const p = at || (cutOn ? new THREE.Vector3(P.x - 0.9, P.y - P.D + 0.1, P.z + 0.45) : new THREE.Vector3(P.x, P.y - P.D + 0.1, P.z));
+      dust(p, hand ? 4 : 8, layerColor, hand ? 0.6 : 1.2); W.shake(hand ? 0.05 : 0.12); DD.Audio && DD.Audio.dig(rockish, hand);
+      const dst = cutOn ? new THREE.Vector3(P.x + 1.2, P.y - P.D + 0.3, P.z + 0.45) : winch.visible ? new THREE.Vector3(P.x, P.y - P.D + 0.3, P.z) : moundPoint(P);
+      const toMound = !cutOn && !winch.visible;
+      for (let i = 0; i < (hand ? 3 : 6); i++) chunk(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)), dst.clone().add(new THREE.Vector3((Math.random() - 0.5) * (toMound ? 1.2 : 0.3), 0, (Math.random() - 0.5) * (toMound ? 1.2 : 0.3))), layerColor, cutOn ? 0.8 : winch.visible ? 0.4 : 1.5 + P.D * 0.25, toMound);
+      if (winch.visible) { winch.userData.lift = 1; winch.userData.col = layerColor; }
+    }
+  }
   function moundPoint(P) { const m = P.mounds.length ? P.mounds[Math.floor(Math.random() * P.mounds.length)] : { x: Math.cos(PA + 2) * (P.rimR + 2), z: Math.sin(PA + 2) * (P.rimR + 2), h: 0.3 }; return new THREE.Vector3(P.x + m.x, P.y + m.h * 0.9, P.z + m.z); }
   function sprite(tex, color, blend) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, color, blending: blend || THREE.NormalBlending })); _.scene.add(s); return s; }
   function dust(p, n, color, size) { for (let i = 0; i < n; i++) { let s = dusts.find(d => !d.visible); if (!s) { s = sprite(_.dustTex, '#fff'); dusts.push(s); } s.material.color.set(color).offsetHSL(0, 0, 0.05); s.visible = true; s.position.copy(p).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.3, (Math.random() - 0.5) * 0.6)); s.userData = { t: 0, dur: 0.9 + Math.random() * 0.5, v: new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.8 + Math.random(), (Math.random() - 0.5) * 1.2), sz: size }; } }
-  function chunk(from, to, color, peak) { let m = chunks.find(c => !c.visible); if (!m) { m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), new THREE.MeshLambertMaterial({ color })); m.castShadow = true; _.scene.add(m); chunks.push(m); } m.material.color.set(color); m.visible = true; m.position.copy(from); m.userData = { t: 0, dur: 0.6 + Math.random() * 0.4, from, to, peak: peak || 1.5 }; }
+  function chunk(from, to, color, peak, puff) { let m = chunks.find(c => !c.visible); if (!m) { m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), new THREE.MeshLambertMaterial({ color })); m.castShadow = true; _.scene.add(m); chunks.push(m); } m.material.color.set(color); m.visible = true; m.position.copy(from); m.userData = { t: 0, dur: 0.6 + Math.random() * 0.4, from, to, peak: peak || 1.5, puff: puff ? color : null }; }
   function spark(p) { for (let i = 0; i < 4; i++) { let s = sparks.find(x => !x.visible); if (!s) { s = sprite(_.moteTex, '#FFD27A', THREE.AdditiveBlending); sparks.push(s); } s.visible = true; s.position.copy(p); s.userData = { t: 0, v: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4) }; } }
   W.sparkle = function (n) { const P = active; if (!P) return; for (let i = 0; i < (n || 8); i++) { let s = sparks.find(x => !x.visible); if (!s) { s = sprite(_.moteTex, '#FFE9A8', THREE.AdditiveBlending); sparks.push(s); } s.visible = true; const a = Math.random() * 6.28, r = Math.random() * P.rb * 1.5; s.position.set(P.x + Math.cos(a) * r - (cutOn ? 0.5 : 0), P.y - P.D + 0.3 + Math.random() * 0.8, P.z + Math.sin(a) * r * (cutOn ? 0.2 : 1) + (cutOn ? 0.5 : 0)); s.userData = { t: Math.random() * 0.3, v: new THREE.Vector3(0, 1.2, 0) }; } };
   W.found = function (iconCanvas, color, big, done) {
@@ -342,11 +406,12 @@
     if (!truck) return; const T = truck, r = T.tr.root; T.t += dt;
     if (T.t < 3) r.position.lerpVectors(T.start, T.stop, sm(T.t / 3));
     else if (T.t >= 6 && T.t < 9.5) r.position.lerpVectors(T.stop, T.start, sm((T.t - 6) / 3.5));
-    r.position.y = _.T(r.position.x, r.position.z);
+    T.bounce = Math.max(0, (T.bounce || 0) - dt * 0.25); T.sink = T.t < 3 ? 0 : Math.min(0.16, (T.sink || 0) + (T.t < 6 ? dt * 0.06 : 0));
+    r.position.y = _.T(r.position.x, r.position.z) - T.sink - T.bounce;
     if (T.t < 3) { }
     else if (T.t < 6) {
       const k = (T.t - 3) / 3; T.tr.load.scale.y = Math.max(0.01, Math.min(1, k * 1.3)) * 8; T.tr.load.position.y = 0.6 + T.tr.load.scale.y * 0.05;
-      if (Math.random() < dt * 12 && T.P.mounds.length) { const m = T.P.mounds[Math.floor(Math.random() * T.P.mounds.length)]; chunk(new THREE.Vector3(T.P.x + m.x, T.P.y + m.h * 0.6, T.P.z + m.z), T.stop.clone().setY(r.position.y + 2), '#9C7B57', 2.5); }
+      if (Math.random() < dt * 12 && T.P.mounds.length) { const m = T.P.mounds[Math.floor(Math.random() * T.P.mounds.length)]; chunk(new THREE.Vector3(T.P.x + m.x, T.P.y + m.h * 0.6, T.P.z + m.z), T.stop.clone().setY(r.position.y + 2), '#9C7B57', 2.5); T.bounce = Math.min(0.06, T.bounce + 0.03); }
       if (!T.loaded && k > 0.35) { T.loaded = true; T.onLoaded && T.onLoaded(); }
     } else if (T.t < 9.5) { }
     else { _.scene.remove(r); const done = T.onDone; truck = null; done && done(); }
@@ -382,15 +447,16 @@
     const camera = _.camera, cam = _.cam, P = active;
     const from = { p: camera.position.clone(), t: cam.mode === 'cut' && P ? new THREE.Vector3(P.x, P.y - P.D / 2, P.z) : cam.target.clone() };
     if (on) {
+      pitReset(); if (ps.mode === 'go') { ps.mode = 'out'; flushPitQ(); mv.tx = null; }
       cutOn = true; refreshFace(); setClip(true); face.visible = true; lantern.visible = true; cutLadder.visible = true; reticle.visible = pin.visible = false; _.walkRing.visible = false;
       ch.set('climb'); placeActive(); setTimeout(() => ch.set('idle'), 900);
-      const c = _.cutCam(); cam.fly = { t: 0, dur: 1.3, p0: from.p, p1: c.p, t0: from.t, t1: c.t, f0: 38, f1: 32, done: () => { cam.mode = 'cut'; done && done(); } };
+      const c = _.cutCam(); cam.fly = { t: 0, dur: _.FLY, p0: from.p, p1: c.p, t0: from.t, t1: c.t, f0: 38, f1: 32, done: () => { cam.mode = 'cut'; done && done(); } };
     } else {
       cutOn = false; setClip(false); if (face) face.visible = false; lantern.visible = false; cutLadder.visible = false; reticle.visible = pin.visible = true; _.walkRing.visible = true;
       placeChar(); cam.mode = 'fly';
       const t = cam.target, dd = cam.dist * (camera.aspect < 1 ? Math.min(2.2, 1 / (camera.aspect * 1.4)) : 1);
       const p1 = new THREE.Vector3(t.x + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dd, t.y + Math.sin(cam.pitch) * dd, t.z + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dd);
-      cam.fly = { t: 0, dur: 1.2, p0: from.p, p1, t0: from.t, t1: t.clone(), f0: 32, f1: 38, done: () => { cam.mode = 'map'; done && done(); } };
+      cam.fly = { t: 0, dur: _.FLY, p0: from.p, p1, t0: from.t, t1: t.clone(), f0: 32, f1: 38, done: () => { cam.mode = 'map'; done && done(); } };
     }
     return true;
   };
@@ -398,11 +464,18 @@
   _.cutOrigin = () => active ? [active.x, active.z, active.y] : [0, 0, 0];
 
   // ── 매 프레임 ────────────────────────────────────
+  // 먼 부지(카메라 중심에서 150m 밖)는 낮은 해상도 + 울타리·사다리 숨김
+  let lodT = 0;
+  function updateLod(dt) {
+    lodT += dt; if (lodT < 1) return; lodT = 0; const c = _.cam.target;
+    for (const p of pits.values()) { if (p === active) { if (p.far) { p.far = false; p.needBuild = true; } p.fence.visible = p.ladder.visible = true; continue; } const far = Math.hypot(p.x - c.x, p.z - c.z) > 150; if (far !== !!p.far) { p.far = far; p.needBuild = true; } p.fence.visible = p.ladder.visible = !far; }
+  }
   _.updaters.push((dt, t) => {
-    const now = performance.now();
+    const now = performance.now(); updateLod(dt);
     for (const p of pits.values()) {
       if (!p.tgt) continue;
-      if (p === active) { const k = 1 - Math.exp(-dt * 7); if (Math.abs(p.disp.D - p.tgt.D) > 0.002 || Math.abs(p.disp.tot - p.tgt.spoilTot) > 0.01) { p.disp.D += (p.tgt.D - p.disp.D) * k; p.disp.tot += (p.tgt.spoilTot - p.disp.tot) * k; p.needBuild = true; } }
+      // 흙더미는 흙이 날아가 떨어진 뒤에 천천히 자라도록 깊이보다 느리게 따라감
+      if (p === active) { const k = 1 - Math.exp(-dt * 7), kt = 1 - Math.exp(-dt * 1.8); if (Math.abs(p.disp.D - p.tgt.D) > 0.002 || Math.abs(p.disp.tot - p.tgt.spoilTot) > 0.01) { p.disp.D += (p.tgt.D - p.disp.D) * k; p.disp.tot += (p.tgt.spoilTot - p.disp.tot) * kt; p.needBuild = true; } }
       else if (p.needBuild) { p.disp.D = p.tgt.D; p.disp.tot = p.tgt.spoilTot; }
       if (p.needBuild && now - p.lastBuild > (p === active ? 60 : 500)) { p.needBuild = false; p.lastBuild = now; buildPit(p); }
     }
@@ -414,27 +487,36 @@
       mv.v = Math.min(4.2, (mv.v || 0) + dt * 9, Math.sqrt(2 * 7 * rem) + 0.6); // 가속·감속
       const step = Math.min(d, dt * mv.v);
       if (d < 0.05) { mv.path.shift(); if (!mv.path.length) { mv.tx = null; mv.v = 0; const cb = mv.cb; mv.cb = null; cb && cb(); } }
-      else { mv.x += dx / d * step; mv.z += dz / d * step; walking = true; const yaw = Math.atan2(dx, dz); ch.root.rotation.y += Math.atan2(Math.sin(yaw - ch.root.rotation.y), Math.cos(yaw - ch.root.rotation.y)) * Math.min(1, dt * 12); }
+      else {
+        mv.x += dx / d * step; mv.z += dz / d * step; walking = true; const yaw = Math.atan2(dx, dz); ch.root.rotation.y += Math.atan2(Math.sin(yaw - ch.root.rotation.y), Math.cos(yaw - ch.root.rotation.y)) * Math.min(1, dt * 12);
+        // 경사·가속에 따라 몸 기울이기, 발 디딜 때마다 먼지
+        const sy = Math.sin(yaw), cy = Math.cos(yaw), slope = (groundHeight(mv.x + sy * 0.8, mv.z + cy * 0.8) - groundHeight(mv.x - sy * 0.8, mv.z - cy * 0.8)) / 1.6;
+        mv.lean = Math.atan(slope) * 0.55 + Math.max(-0.06, Math.min(0.08, ((mv.v || 0) - (mv.pv || 0)) / dt * 0.012)); mv.pv = mv.v;
+        const ph = Math.floor(t * 8 / Math.PI); if (ph !== mv.ph) { mv.ph = ph; if (mv.v > 1.2 && dusts.filter(q => q.visible).length < 40) { const side = ph % 2 ? 0.12 : -0.12; dust(new THREE.Vector3(mv.x + cy * side, groundHeight(mv.x, mv.z) + 0.05, mv.z - sy * side), 1, _.wx && _.wx.kind === 'snow' ? '#E8ECEF' : '#CDBF9F', 0.45); } }
+      }
       placeChar();
-    } else if (mv.face !== null && !cutOn) { ch.root.rotation.y += Math.atan2(Math.sin(mv.face - ch.root.rotation.y), Math.cos(mv.face - ch.root.rotation.y)) * Math.min(1, dt * 10); }
+    } else if (mv.face !== null && !cutOn && ps.mode === 'out') { ch.root.rotation.y += Math.atan2(Math.sin(mv.face - ch.root.rotation.y), Math.cos(mv.face - ch.root.rotation.y)) * Math.min(1, dt * 10); }
     if (tapMark.material.opacity > 0) { tapMark.material.opacity = Math.max(0, tapMark.material.opacity - dt * 0.9); tapMark.scale.multiplyScalar(1 + dt * 0.6); }
     const busyAuto = W.autoOn, hand = toolId === 'shovel' || toolId === 'pick';
     if (busyAuto && active && (hand || cutOn) && ch.state !== 'climb' && !walking) { if (Math.random() < dt * 1.1) W.dig(DD.LAYERS[DD.layerAt(active.geo, active.D + 0.01).key].color, false, null); }
-    if (ch.state !== 'climb') ch.set(walking ? 'walk' : busyAuto && !hand && !cutOn ? 'watch' : 'idle');
+    if (!walking) mv.lean = 0; ch.root.rotation.x += ((cutOn ? 0 : mv.lean || 0) - ch.root.rotation.x) * Math.min(1, dt * 6);
+    updatePit(dt);
+    if (ch.state !== 'climb' && ps.mode !== 'down' && ps.mode !== 'up') ch.set(walking ? 'walk' : busyAuto && !hand && !cutOn ? 'watch' : 'idle');
     ch.update(dt, t);
     if (ch.root.userData.baseY !== undefined) ch.root.position.y = ch.root.userData.baseY + (ch.root.userData.bob || 0);
     pin.position.set(ch.root.position.x, ch.root.position.y + 4.6 + Math.sin(t * 2) * 0.15 + (ch.root.userData.bob || 0) * 2, ch.root.position.z); pin.rotation.y = t * 0.8;
     reticle.rotation.y = t * 0.25;
     if (exc) { if (exc.manualT) exc.manualT = Math.max(0, exc.manualT - dt); exc.busy = !!(W.autoOn || exc.manualT > 0); exc.update(dt, t); }
     if (winch.visible && active) {
-      const u = winch.userData, P = active; if (u.lift) { u.u = Math.min(1, (u.u || 0) + dt * 1.6); if (u.u >= 1) u.lift = 0; } else u.u = Math.max(0, (u.u || 0) - dt * 1.2);
+      const u = winch.userData, P = active; if (u.lift) { u.u = Math.min(1, (u.u || 0) + dt * 1.6); if (u.u >= 1) { u.lift = 0; u.tip = 1; if (!cutOn) { const from = new THREE.Vector3(P.x, P.y + u.H - 0.9, P.z); for (let i = 0; i < 3; i++) chunk(from.clone(), moundPoint(P).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 1.2)), u.col || '#9C7B57', 1.2, true); } } } else u.u = Math.max(0, (u.u || 0) - dt * 1.2);
+      u.tip = Math.max(0, (u.tip || 0) - dt * 2.2);
       const by = -P.D + 0.3 + (u.H - 0.9 + P.D - 0.3) * sm(u.u);
-      u.bucket.position.set(0, by, 0); u.rope.scale.set(1, Math.max(0.1, u.H - 0.5 - by), 1); u.rope.position.set(0, (u.H - 0.5 + by) / 2, 0); u.drum.rotation.x = u.u * 12;
+      u.bucket.position.set(0, by, 0); u.bucket.rotation.z = Math.sin(u.tip * Math.PI) * 0.9; u.rope.scale.set(1, Math.max(0.1, u.H - 0.5 - by), 1); u.rope.position.set(0, (u.H - 0.5 + by) / 2, 0); u.drum.rotation.x = u.u * 12;
     }
     updateTruck(dt);
     if (lantern.visible) lantern.userData.light.intensity = 1.5 + Math.sin(t * 7) * 0.06 + Math.sin(t * 13) * 0.04;
     dusts.forEach(s => { if (!s.visible) return; const u = s.userData; u.t += dt; const k = u.t / u.dur; s.position.addScaledVector(u.v, dt); u.v.multiplyScalar(0.94); const sz = u.sz * (0.5 + k); s.scale.set(sz, sz, 1); s.material.opacity = 0.42 * (1 - k); if (k >= 1) s.visible = false; });
-    chunks.forEach(m => { if (!m.visible) return; const u = m.userData; u.t += dt; const k = Math.min(1, u.t / u.dur); m.position.lerpVectors(u.from, u.to, k); m.position.y += Math.sin(k * Math.PI) * u.peak; m.rotation.x += dt * 6; m.rotation.z += dt * 4; if (k >= 1) m.visible = false; });
+    chunks.forEach(m => { if (!m.visible) return; const u = m.userData; u.t += dt; const k = Math.min(1, u.t / u.dur); m.position.lerpVectors(u.from, u.to, k); m.position.y += Math.sin(k * Math.PI) * u.peak; m.rotation.x += dt * 6; m.rotation.z += dt * 4; if (k >= 1) { m.visible = false; if (u.puff && Math.random() < 0.5) dust(u.to, 1, u.puff, 0.5); } });
     sparks.forEach(s => { if (!s.visible) return; const u = s.userData; u.t += dt; s.position.addScaledVector(u.v, dt); u.v.y -= dt * 3; const k = u.t / 1.2; s.material.opacity = Math.max(0, 1 - k); const sc = 0.25 + k * 0.35; s.scale.set(sc, sc, 1); if (k >= 1) s.visible = false; });
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]; p.t += dt; const k = Math.min(1, p.t / p.dur), e = 1 - Math.pow(1 - k, 3), y = e * (p.big ? 2.6 : 1.8), sc = (p.big ? 1.3 : 0.9) * (0.3 + e * 0.7);

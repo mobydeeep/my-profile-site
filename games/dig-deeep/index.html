@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--r-card:16px;--r-btn:14px;--fs-s:12px;--fs-m:14px;--fs-l:16px;--fs-xl:19px;--btn-h:42px;--card-bg:rgba(255,255,255,.055);--card-bd:rgba(255,255,255,.14);--ease:cubic-bezier(.22,.9,.3,1);--t-ui:.42s;--bg:rgba(14,58,64,.82);--bg2:rgba(255,255,255,.08);--line:rgba(255,255,255,.2);--ink:#F5F8F8;--mute:#BCD2D9;--acc:#F2C14E;--blue:#9ED8EE;--red:#F08F78;--solid:#164A52;--spring:cubic-bezier(.2,1.25,.35,1)}
+:root{color-scheme:dark;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--r-card:16px;--r-btn:14px;--fs-s:12px;--fs-m:14px;--fs-l:16px;--fs-xl:19px;--btn-h:42px;--card-bg:rgba(255,255,255,.055);--card-bd:rgba(255,255,255,.14);--ease:cubic-bezier(.4,0,.2,1);--t-ui:.42s;--bg:rgba(14,58,64,.82);--bg2:rgba(255,255,255,.08);--line:rgba(255,255,255,.2);--ink:#F5F8F8;--mute:#BCD2D9;--acc:#F2C14E;--blue:#9ED8EE;--red:#F08F78;--solid:#164A52;--spring:cubic-bezier(.2,1.25,.35,1)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;background:#7DC3E6;color:var(--ink);font:15px/1.45 'Gowun Dodum',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg2);border-radius:14px;min-height:44px;padding:0 12px;transition:transform .12s var(--spring),filter .12s}
@@ -45,6 +45,8 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 #mapFull{position:fixed;inset:0;z-index:60;background:#1b2b28;display:none;flex-direction:column}
 #mapFull.open{display:flex;animation:mapIn var(--t-ui) var(--ease)}
 @keyframes mapIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+#mapFull.closing{animation:mapOut .3s var(--ease) forwards}
+@keyframes mapOut{to{opacity:0;transform:scale(.97)}}
 #mapCv{flex:1;width:100%;min-height:0;touch-action:none;display:block}
 #mapTop{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(10,30,34,.8),rgba(10,30,34,0))}
 #mapTop .seg{display:flex;background:rgba(18,64,74,.85);border-radius:999px;padding:3px}

@@ -13,6 +13,9 @@
     if (pc) for (const p of pc) { const d = Math.hypot(x - p.x, z - p.z), r0 = p.r + 2, r1 = p.r + 14; if (d < r1) { const w = d <= r0 ? 1 : 1 - smx((d - r0) / (r1 - r0)); h += (p.y - h) * w; } }
     return h;
   };
+  // 모든 전환(지상↔단면 카메라, 시트, 모달, 전체 지도)에 같은 곡선 cubic-bezier(.4,0,.2,1)을 씀
+  _.ease = (function () { const x1 = 0.4, y1 = 0, x2 = 0.2, y2 = 1; const bx = t => 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t, by = t => 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t; return x => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (bx(m) < x) lo = m; else hi = m; } return by((lo + hi) / 2); }; })();
+  _.FLY = 1.1;
   const cam = _.cam = { yaw: -0.8, pitch: 0.82, dist: 66, target: new THREE.Vector3(), shake: 0, mode: 'map', fly: null };
 
   W.init = function (canvas, opts) {
@@ -245,7 +248,7 @@
     applySky(false);
     // 카메라
     if (cam.fly) {
-      const f = cam.fly; f.t += rdt; const k = Math.min(1, f.t / f.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      const f = cam.fly; f.t += rdt; const k = Math.min(1, f.t / f.dur), e = _.ease(k);
       camera.position.lerpVectors(f.p0, f.p1, e); tmpV.lerpVectors(f.t0, f.t1, e); camera.lookAt(tmpV); camera.fov = f.f0 + (f.f1 - f.f0) * e; camera.updateProjectionMatrix();
       if (k >= 1) { cam.fly = null; f.done && f.done(); }
     } else if (cam.mode === 'cut') {

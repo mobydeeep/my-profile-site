@@ -98,7 +98,7 @@
   // ── 단면 화면 라벨(3D 화면 위 2D 오버레이) ──────────────
   let cv, g, on = false;
   C.init = function (canvas) { cv = canvas; g = cv.getContext('2d'); };
-  C.show = function (v) { on = v; cv.style.display = v ? 'block' : 'none'; };
+  C.show = function (v) { on = v; clearTimeout(C._ft); if (v) { cv.style.display = 'block'; cv.style.opacity = 0; requestAnimationFrame(() => { cv.style.transition = 'opacity .42s cubic-bezier(.4,0,.2,1) .5s'; cv.style.opacity = 1; }); } else { cv.style.transition = 'opacity .3s cubic-bezier(.4,0,.2,1)'; cv.style.opacity = 0; C._ft = setTimeout(() => { if (!on) cv.style.display = 'none'; }, 320); } };
   C.draw = function (st) {
     if (!on || !st) return;
     const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);

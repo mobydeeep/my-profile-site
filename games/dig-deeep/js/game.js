@@ -136,7 +136,7 @@
   function digTap() {
     if (!site) return;
     if (DD.World.isWalking()) return;
-    if (!DD.World.isCut()) { const [x, z] = DD.World.playerXZ(), P = DD.World.pitCircles().find(p => p.key === site.key); if (P && Math.abs(Math.hypot(x - P.x, z - P.z) - (P.rim + 1.5)) > 0.9) { DD.World.goDig(() => digTap()); return; } }
+    if (!DD.World.isCut() && !DD.World.digSelfWalk()) { const [x, z] = DD.World.playerXZ(), P = DD.World.pitCircles().find(p => p.key === site.key); if (P && Math.abs(Math.hypot(x - P.x, z - P.z) - (P.rim + 1.5)) > 0.9) { DD.World.goDig(() => digTap()); return; } }
     const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), def = DD.LAYERS[L.key];
     const why = blockReason(tool, L); if (why) { warn(why); return; }
     const fuel = tool.fuel ? tool.tap * tool.fuel / tool.auto : 0;
@@ -324,6 +324,7 @@
   function digState() {
     if (!S || !anchor) return { k: 'new', t: '굴착', s: '' };
     if (DD.World.isWalking() && !cutOn) return { k: 'walk', t: '걸어가는 중', s: '' };
+    if (DD.World.isClimbing()) return { k: 'walk', t: '사다리 타는 중', s: '' };
     if (!site) return { k: 'new', t: '새로 파기', s: '지금 선 곳에 부지' };
     const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), why = blockReason(tool, L);
     if (why) return { k: 'block', t: '막힘', s: shortWhy(why) };
