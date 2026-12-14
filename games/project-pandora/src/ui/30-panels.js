@@ -289,6 +289,8 @@ function renderPanel(first) {
         return [war ? 0 : pact ? 1 : lord ? 2 : truce ? 3 : 4, -Math.abs(r), `<li>${villageLink(o.id)} ${tag}${lord ? ` <span class="dim">${lord}</span>` : ''}${route ? ` <span class="dim">· 교역 ${route.n}번${goods ? ` (${goods})` : ''}</span>` : ''} <span class="dim" title="마음 ${r > 0 ? '+' : ''}${r}">· ${relWord(r)}</span></li>`];
       }).filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8);
       html += `<h4>이웃과의 관계</h4>${P.wearyOf(v) ? '<p class="dim">오랜 싸움에 지쳐, 한동안 누구와도 칼을 들 마음이 없습니다.</p>' : ''}<p>상인이 지고 가는 물건: <b>${P.GOODS[sp]}</b>${got.length ? ` · 들어온 물건: ${got.join(', ')}` : ''}</p>${rows.length ? `<ul class="rels">${rows.map(r => r[2]).join('')}</ul>` : '<p class="dim">아직 이렇다 할 이웃이 없습니다.</p>'}`;
+      { const gr = (v.grudges || []).filter(g => W.vils.find(o => o.id === g.vs)).slice(-3);   // old wounds, moved here from the world list
+        if (gr.length) html += `<p class="dim">잊지 않은 일: ${gr.map(g => { const o = W.vils.find(x => x.id === g.vs); return `${esc(o.name)}과의 ${esc(g.why)} (${Math.floor((P.day() - g.d) / P.DPY)}년 전${g.written ? ', 글로 남음' : ''})`; }).join(' · ')}</p>`; }
     }
     if (v.alive && (P.ERAS.indexOf(era) >= 1 || P.members(v).length >= 15 || v.gov !== 'chief' && v.gov)) { const pol = P.policyOf(v), top = P.realmTop(v), vass = W.vils.filter(o => o.alive && o !== v && P.realmTop(o) === top).length, un = v.unrest || 0;
       html += `<h4>다스림</h4><p>${P.GOV_NAME[v.gov || 'chief']} · ${P.TAX_NAME[pol.tax]} · 방침: ${P.FOCUS_NAME[pol.focus] || pol.focus}</p>
@@ -421,46 +423,31 @@ function renderPanel(first) {
       const EN = { stone: '석기', ancient: '고대', medieval: '중세', industrial: '산업', modern: '현대', future: '미래' }, tops = vs.filter(v => v.lord < 0 && vs.some(o => o !== v && P.realmTop(o) === v));
       const cells = [['시대', Object.entries(eras).map(([k, n]) => `${EN[k] || k} ${n}`).join(' · ')], ['전쟁', `${(W.wars || []).filter(w => !w.over).length}곳`], ['나라', tops.length ? tops.map(v => esc(P.realmName(v))).join(', ') : '아직 없음'], ['선거하는 마을', `${vs.filter(v => v.gov === 'elect').length}곳`], ['믿음', `✦ ${Math.floor(P.graceOf())}`], ['기도', W.prayer ? esc((W.vils.find(v => v.id === W.prayer.v) || {}).name || '') + '에서' : '없음'], ['큰 이야기', W.saga ? esc(P.SAGAS[W.saga.k].name) : '없음'], ['하늘의 이름', P.PERSONA[P.personaOf()]], ...(W.scenario ? [['도전', `${P.SCENARIOS[W.scenario.k].name}${W.scenario.done ? (W.scenario.done === 'win' ? ' · 성공' : ' · 실패') : ''}`]] : []), ['불안한 마을', `${vs.filter(v => (v.unrest || 0) >= 45).length}곳`]];
       html += `<div class="board">${cells.filter(([, v]) => !/^(0곳|없음|아직 없음|말 없는 하늘)$/.test(String(v))).map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`; }   // only what has something to say
-    html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">역사와 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
+    html += `<div class="tabs"><button class="${wtab === 'world' ? 'on' : ''}" data-wtab="world">지금의 세계</button><button class="${wtab === 'hist' ? 'on' : ''}" data-wtab="hist">남기고 나누기</button><button class="${wtab === 'rec' ? 'on' : ''}" data-wtab="rec">기록실</button></div>`;
     if (wtab === 'rec') html += recordsHtml();
     else if (wtab === 'hist') {
       html += `<p><button class="btn" id="replay-btn">▶ 역사 다시 보기</button> <span class="dim">${(W.hist || []).length}년치 기록</span></p>
       <p><button class="btn" data-album="1">초상 앨범 보기</button></p>
       <h4>남기고 나누기</h4><p class="share"><button class="btn" id="card-btn">장면 카드 저장</button><button class="btn" id="gif-btn">움직이는 그림(4초)</button><button class="btn" id="book-btn">역사책 내려받기</button><button class="btn" id="link-btn">이 세계 링크 복사</button></p><p class="dim" id="share-msg">같은 씨앗(${W.seed})과 이야기꾼으로 시작하면 같은 땅에서 시작합니다. 그 뒤의 역사는 매번 조금씩 달라집니다.</p>`;
       const named = W.years.filter(y => y.name).slice(-12).reverse();
+      html += timelineHtml();
       if (named.length) html += `<h4>최근의 해들</h4><p>${named.map(y => `${y.y}년 「${esc(y.name)}」`).join(' · ')}</p>`;
     } else {
     { const cnt = {}; for (const v of W.vils) if (v.alive) { const e = Art.eraOf(v, P); cnt[e] = (cnt[e] || 0) + 1; }
-      html += `<p class="eras">${P.ERAS.filter(e => cnt[e]).map(e => `<span class="era-chip">${P.ERA_NAMES[e]} ${cnt[e]}곳</span>`).join('')}</p>${(W.cycles || []).length ? `<p>지금은 <b>제${W.cycles.length + 1}문명</b>입니다. ${W.cycles.map(c => `${c.y}년 「${esc(c.name)}」로 무너짐(당시 ${c.peak}명)`).join(' · ')}</p>` : ''}<p class="hint">시대는 마을마다 다릅니다. 화면 위쪽과 연표의 시대는 가장 앞선 마을을 따르고, 건물·옷차림·소리는 각 마을의 시대를 따릅니다.</p>`; }
+      html += `${(W.cycles || []).length ? `<p>지금은 <b>제${W.cycles.length + 1}문명</b>입니다. ${W.cycles.map(c => `${c.y}년 「${esc(c.name)}」로 무너짐(당시 ${c.peak}명)`).join(' · ')}</p>` : ''}<p class="hint">시대는 마을마다 다릅니다. 화면 위쪽과 연표의 시대는 가장 앞선 마을을 따르고, 건물·옷차림·소리는 각 마을의 시대를 따릅니다.</p>`; }
     html += `<canvas id="pop-chart" class="pix" width="320" height="80"></canvas>`;
     html += `<h4>세계 지도</h4><p class="share"><button class="btn sm" data-wmap="1">관계</button><button class="btn sm" data-wmap="2">신앙</button><button class="btn sm" data-wmap="0">땅만</button></p><canvas id="world-map" class="pix" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas><p class="hint">관계: 금빛 점선 교역 · 초록 동맹 · 빨강 전쟁 · 회색 조공. 신앙: 같은 색은 같은 신을 믿는 마을.</p>`;
     const clans = (W.clans || []).map(c => [c, P.alive().filter(p => p.clan === c.id).length]).filter(([, n]) => n >= 3).sort((a, b) => (b[0].fame * 3 + b[1]) - (a[0].fame * 3 + a[1])).slice(0, 6);
     if (clans.length) html += `<h4>이름난 가문</h4><p>${clans.map(([c, n]) => `<a href="#" data-clan="${c.id}">${esc(c.name)} 가문</a> <span class="dim">${n}명${c.leaders ? ` · 지도자 ${c.leaders}명` : ''}</span>`).join(' · ')}</p>`;
     const an = (W.animals || []).reduce((a, x) => (a[x.k] = (a[x.k] || 0) + 1, a), {});
     html += `<p class="dim">들짐승: ${Object.entries(an).map(([k, n]) => `${P.ANIMAL[k].name} ${n}`).join(' · ') || '없음'}</p>`;
-    for (const v of vs) {
-      const leader = v.leader >= 0 ? personLink(v.leader) : '없음';
-      const rel = W.vils.filter(o => o !== v && o.alive).map(o => [o, P.relation(v, o)]).filter(([, r]) => Math.abs(r) >= 10);
-      const grudges = v.grudges.filter(g => W.vils.find(o => o.id === g.vs));
-      const myth = v.faith >= 0 && (W.myths || []).find(m => m.id === v.faith);
-      const lord = v.lord >= 0 && W.vils.find(o => o.id === v.lord);
-      const eth = P.ethosWords(v);
-      html += `<div class="vil"><h3><i style="background:${v.color}"></i>${villageLink(v.id)} <small>${P.dateStr(v.founded).replace('세계력 ', '')} 세움</small></h3>
-        ${v.product ? `<p class="dim">이름난 것: ${esc(v.product)}</p>` : ''}<p>주민 ${P.members(v).length} · ${P.leaderTitle(v)} ${leader}${v.famine ? ' · <span class="bad">기근</span>' : ''}${v.dogs ? ' · 개를 기름' : ''}</p>
-        <p>곡식 ${Math.floor(v.stock.food)} · 나무 ${Math.floor(v.stock.wood)} · 돌 ${Math.floor(v.stock.stone)}${v.spec ? ` · 특산 ${esc(v.spec)}` : ''}</p>
-        ${eth.length ? `<p class="dim">기질: ${eth.join(', ')}</p>` : ''}
-        ${myth ? `<p>믿음: <a href="#" data-faith="${myth.id}">'${esc(myth.name)}'</a> <span class="dim">— ${esc(myth.taboo.text)}</span></p>` : ''}
-        ${v.idea ? `<p>사상: <b>${P.IDEAS[v.idea].name}</b> <span class="dim">— ${P.IDEAS[v.idea].text}</span></p>` : ''}
-        ${lord ? `<p class="bad">${esc(lord.name)}에 곡식을 바치는 처지</p>` : ''}
-        <p class="techs"><em class="era">${P.ERA_NAMES[Art.eraOf(v, P)]} 시대</em>${v.tech.map(k => `<em>${P.TECH[k].name}</em>`).join('') || '<span class="dim">아직 아무것도 모른다</span>'}</p>
-        ${rel.length ? `<p>${rel.map(([o, r]) => `${villageLink(o.id)} <span class="${r < 0 ? 'bad' : 'good'}">${P.pactOf(v, o) ? '동맹' : r < 0 ? '적대' : '우호'} ${Math.round(r)}</span>`).join(' · ')}</p>` : ''}
-        ${grudges.length ? `<ul class="mem">${grudges.slice(-3).map(g => { const o = W.vils.find(x => x.id === g.vs); const yrs = Math.floor((P.day() - g.d) / P.DPY); const wit = g.wit.filter(id => P.byId(id)?.alive).length; return `<li>${esc(o.name)}과의 ${esc(g.why)} (${yrs}년 전) — ${g.written ? '글로 기록되어 잊히지 않음' : `기억하는 이 ${wit}명`}</li>`; }).join('')}</ul>` : ''}
-      </div>`;
-    }
+    { const big = vs.slice().sort((a, b) => P.members(b).length - P.members(a).length);   // one line per village; the village window holds the rest
+      html += `<h4>마을들 <small class="dim">${vs.length}곳 · 누르면 자세히</small></h4><ul class="vlist">${big.map(v => {
+        const flags = [v.famine ? '<span class="bad">기근</span>' : '', (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id)) ? '<span class="bad">⚔ 전쟁</span>' : '', v.lord >= 0 ? '<span class="dim">조공</span>' : ''].filter(Boolean).join(' ');
+        return `<li><i style="background:${v.color}"></i>${villageLink(v.id)} <span class="dim">${P.members(v).length}명 · ${P.ERA_NAMES[Art.eraOf(v, P)]}${v.leader >= 0 ? ` · ${P.leaderTitle(v)} ${esc(P.byId(v.leader)?.name || '')}` : ''}</span> ${flags}</li>`; }).join('')}</ul>`; }
     const wars = (W.wars || []).filter(w => !w.over);
     if (wars.length) html += `<p class="bad">지금 싸우는 중: ${wars.map(w => `${esc(W.vils.find(v => v.id === w.a)?.name)} ⚔ ${esc(W.vils.find(v => v.id === w.b)?.name)}`).join(', ')}</p>`;
     const gone = W.vils.filter(v => !v.alive); if (gone.length) html += `<p class="dim">사라진 마을: ${gone.map(v => esc(v.name)).join(', ')}</p>`;
-    html += timelineHtml();
     }
   } else if (panel === 'opts') {
     title = '설정';
