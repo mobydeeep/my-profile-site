@@ -105,7 +105,7 @@ const folded = {};
 const TABS = {
   person: [['이야기', ['삶', '생각', '일기', '생애 연표', '지금까지의 이야기', '생애 기록', '한 사람의 생애']], ['사람들', ['가족', '인연', '가까운 사람들']], ['신의 손', ['신의 손']]],
   opts: [['기본', ['보는 방법', '흐름', '읽기 편하게']], ['세계', ['이야기꾼', '새 세계']], ['더 보기', ['AI 이야기꾼', '소리 크기']], ['도움말', ['조작법']]],
-  vil: [['사람과 시설', ['주민', '시설', '오가는 길', '이 고장의 영웅']], ['다스림과 이웃', ['다스림', '이웃과의 관계', '최근의 큰 일', '최근의 해들', '전해 내려오는 이야기', '이 신앙']], ['신의 뜻', ['마을에 내리는 뜻']]],
+  vil: [['사람과 시설', ['살림과 사람 수', '주민', '시설', '오가는 길', '이 고장의 영웅']], ['다스림과 이웃', ['다스림', '이웃과의 관계', '최근의 큰 일', '최근의 해들', '전해 내려오는 이야기', '이 신앙']], ['신의 뜻', ['마을에 내리는 뜻']]],
 };
 const ptab = {};
 function tabSections(html, kind) {
@@ -269,8 +269,10 @@ function renderPanel(first) {
         const un = v.unrest || 0, face = v.famine ? ['😣', '굶주림'] : un >= 60 ? ['😠', '들끓음'] : un >= 40 ? ['😟', '불만'] : st.mood >= 60 ? ['😊', '평온'] : ['🙂', '그럭저럭'];
         const war = (W.wars || []).some(w => !w.over && (w.a === v.id || w.b === v.id)), now = (W.fires || []).some(f => { const b = W.blds.find(x => x.id === f.b); return b && b.vil === v.id; }) ? '🔥 불이 났어요' : war ? '⚔ 전쟁 중' : W.crisis && (W.crisis.v === v.id || W.crisis.a === v.id) ? '⚖ 하늘의 선택을 기다려요' : W.prayer && W.prayer.v === v.id ? '🙏 기도하는 중' : v.fest ? '🎉 잔치 중' : v.campaign ? '🗳 선거철' : '';
         return `<div class="glance"><div><small>주민</small><b>${st.pop}명</b></div><div><small>${esc(P.leaderTitle(v))}</small><b>${v.leader >= 0 ? personLink(v.leader) : '없음'}</b></div><div><small>민심</small><b>${face[0]} ${face[1]}</b></div>${now ? `<div class="now2"><small>지금</small><b>${now}</b></div>` : ''}</div>
-          <details class="mood"><summary class="dim">살림과 사람 수 자세히</summary><p>${P.GOV_NAME[v.gov || 'chief']} · 어른 ${st.adults} · 아이 ${st.kids} · 노인 ${st.elders} · 집 ${st.houses}채</p>${bar('살림', st.mood, '#8ad04a')}<p>곡식 ${st.food} · 나무 ${st.wood} · 돌 ${st.stone}${v.famine ? ' · <span class="bad">기근</span>' : ''}</p></details>`; })()}
-      <h4>하는 일</h4><div class="jobs">${Object.entries(st.jobs).filter(([k]) => k !== 'child' && k !== 'elder').sort((a, b) => b[1] - a[1]).map(([k, n]) => bar(P.JOBS[k] || k, n / Math.max(1, st.adults) * 100, '#4ab0e0').replace(/<em>\d+<\/em>/, `<em>${n}명</em>`)).join('')}</div>
+          <h4>살림과 사람 수</h4><p>${P.GOV_NAME[v.gov || 'chief']} · 어른 ${st.adults} · 아이 ${st.kids} · 노인 ${st.elders} · 집 ${st.houses}채</p>${bar('살림', st.mood, '#8ad04a')}<p>곡식 ${st.food} · 나무 ${st.wood} · 돌 ${st.stone}${v.famine ? ' · <span class="bad">기근</span>' : ''}</p>`; })()}
+      ${(() => { const byName = {}; for (const [k, n] of Object.entries(st.jobs)) if (k !== 'child' && k !== 'elder') { const nm = P.JOBS[k] || k; byName[nm] = (byName[nm] || 0) + n; }   // same name, one row
+        const rows = Object.entries(byName).sort((a, b) => b[1] - a[1]), top = rows.slice(0, 6), rest = rows.slice(6);
+        return `<h4>하는 일</h4><div class="jobs">${top.map(([nm, n]) => bar(nm, n / Math.max(1, st.adults) * 100, '#4ab0e0').replace(/<em>\d+<\/em>/, `<em>${n}명</em>`)).join('')}</div>${rest.length ? `<p class="dim">그 밖에 ${rest.map(([nm, n]) => `${nm} ${n}`).join(' · ')}</p>` : ''}`; })()}
       ${v.districts && v.districts.length ? `<h4>동네</h4><p class="dim">옛 마을 ${v.districts.map(esc).join(', ')}이(가) 합쳐져 지금의 ${esc(v.name)}이(가) 되었다.</p>` : ''}
       ${st.rails.length ? `<h4>철도</h4><p>${st.rails.map(id => '🚂 ' + villageLink(id)).join(' · ')}</p>` : ''}
       ${st.clans.length ? `<h4>큰 가문</h4><p>${st.clans.map(c => `${esc(c.name)} 가문 ${c.n}명`).join(' · ')}</p>` : ''}
