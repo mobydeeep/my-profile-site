@@ -18,9 +18,13 @@
 - js/audio.js: 효과음·생성형 BGM·환경음
 - js/minimap.js: 원형 미니맵 + 전체 지도(Esri 위성 타일, 실패 시 도식 지도), 부지 목록, 탭 이동
 - js/game.js: 저장(localStorage + Claude 아티팩트 db), 부지별 지층·부피 테이블, 굴착·발견·자동 굴착(오프라인 정산), 상점·가방·의뢰·도감·거래소, 튜토리얼 6단계, GPS watch
-- sw.js: 같은 출처는 네트워크 우선, 라이브러리·위성 타일은 캐시 우선(dd-v4)
+- js/config.js: Supabase URL·anon 키(비우면 로컬 모의 서버)
+- js/net.js: 거래소·저장 서버(DD.Net, 모의/Supabase, 가격 밴드·수수료 검증)
+- supabase.sql / README.md: 스키마·RPC·설정 안내
+- CHECKLIST.md: 1차 완성 체크리스트(전부 완료)
+- sw.js: 같은 출처는 네트워크 우선, 라이브러리·위성 타일은 캐시 우선(dd-v5)
 - 저장 구조: S.sites[key]={lat,lon,V,D,spoil,mix,auto,finds,...}, key는 "lat5,lon5". S.anchor(지도 중심), S.player(마지막 위치)
 ## 알려진 미비점
-1. 지형 고도 없음 2. 거래소 서버 검증 없음(Pages에선 NPC 상인만) 3. 여러 기기 저장 덮어쓰기 4. 내구도·제작·소모품·붕괴·세트 보너스·수수료 미구현 5. 걷기 경로가 직선이라 건물을 관통함
+- 1~5번(고도·서버 검증·저장 덮어쓰기·내구도 등·건물 관통)은 1차 체크리스트에서 해결. 거래소 실서버는 config.js에 키를 넣어야 동작.
 ## 테스트
 python3 -m http.server 후 헤드리스 크롬(swiftshader) 390x844. 외부 지도·위성·GPS가 막히면 생성 도시·도식 지도·서울시청(37.5663,126.9779)으로 검증. 모든 js는 node --check 통과.
