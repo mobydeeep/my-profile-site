@@ -167,7 +167,7 @@
             state = 'end'; K.award('school');
             const p = g.panel(`<p class="eg-kicker">ALL HOME</p><p class="eg-title">스무 바다를 모두 건넜어요</p>
                 <p class="eg-text">당신을 따라온 물고기 떼가<br>말미잘 품에서 쉬고 있어요.</p>
-                <p class="eg-hint">말미잘 사이로 작은 조개 하나가 굴러 나왔어요.</p>
+                <p class="eg-hint">말미잘 사이로 보석 <b>E</b>가 굴러 나왔어요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>
                 <div class="eg-actions"><button type="button" class="btn btn-ghost eg-quit">수면으로</button><button type="button" class="btn btn-primary eg-again">처음부터</button></div>`);
             p.querySelector('.eg-quit').addEventListener('click', () => g.close());
             p.querySelector('.eg-again').addEventListener('click', () => { g.clearPanels(); load(0); });

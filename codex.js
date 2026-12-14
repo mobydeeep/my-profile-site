@@ -1,58 +1,20 @@
-/* MOBYDEEEP secret — the sea's password (바다의 비밀번호).
- * Every hidden game you clear washes up a shell with one letter scratched into it:
- *   pearl · whale song · ink · stars · school · lamp · hourglass  →  seven letters.
- * Press and hold the name in the footer (MOBYDEEEP) to open the shell box, put the letters in order —
- * the deepest place — and the last secret opens: a dive to the very bottom and a diver's card to keep.
- * Previews: ?codex (all shells in hand) · ?deepest (the ending)
+/* MOBYDEEEP — gems from games, and the deepest place.
+ * Clearing a hidden game hands over one of the nine MOBYDEEEP gems (the gem tray lives in mysteries.js):
+ *   M 52Hz (hold the logo, mysteries.js)   O pearl rolling   B deep-sea lamp   Y moonlit stars   D the dive (1,000 m)
+ *   E whale song   E ink   E the school   P the hourglass sea
+ * Put the nine in order (MOBYDEEEP) and you go all the way down: a dive to 10,994 m and a DEEP DIVER card to keep,
+ * which unlocks the diver's kit (diver.js). Hold the name in the footer to open the gem box.
+ * Previews: ?deepest (the ending)
  */
 (() => {
     const K = window.EggKit; if (!K) return;
     const { $, sleep, store, busy, buzz, reduce } = K;
-    const ANSWER = 'DEEPEST';
-    const GAMES = [
-        { id: 'pearl', l: 'D', ko: '진주 굴리기', where: '물결 옆 물방울' },
-        { id: 'whalesong', l: 'E', ko: '고래의 대답', where: '해변의 소라' },
-        { id: 'ink', l: 'E', ko: '먹물 탈출', where: '스쳐 가는 그림자' },
-        { id: 'stars', l: 'P', ko: '달빛 별자리', where: '밤하늘' },
-        { id: 'school', l: 'E', ko: '물고기 떼', where: '흔들리는 카드' },
-        { id: 'lamp', l: 'S', ko: '심해 탐사등', where: '심연의 눈' },
-        { id: 'hourglass', l: 'T', ko: '모래시계 바다', where: '뒤집힌 세상' }
-    ];
     const SOLVED_KEY = 'mobydeeep.codex.solved', FIRST_KEY = 'mobydeeep.codex.first';
-    const found = () => (K.q('codex') || K.q('deepest')) ? GAMES.map(g => g.id) : store.get(K.CLEAR_KEY, []);
+    // which game gives which gem
+    const GEM_OF = { pearl: 'O', lamp: 'B', stars: 'Y', whalesong: 'E1', ink: 'E2', school: 'E3', hourglass: 'P' };
+    window.MDPGemOf = GEM_OF;
 
     document.head.insertAdjacentHTML('beforeend', `<style id="codex-style">
-    .cx-wash {
-        position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); z-index: 330; display: flex; align-items: center; gap: 12px;
-        padding: 10px 18px 10px 10px; border-radius: 20px; color: #fff; background: rgba(6,18,42,.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-        box-shadow: 0 16px 40px rgba(2,6,23,.4); width: max-content; transform: translate(-50%, 140%); opacity: 0; visibility: hidden; transition: transform .8s var(--ease), opacity .8s, visibility 0s .8s; pointer-events: none; max-width: 92vw;
-    }
-    .cx-wash.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .8s var(--ease), opacity .8s, visibility 0s; }
-    .cx-wash p { margin: 0; font-size: .86rem; line-height: 1.45; word-break: keep-all; }
-    .cx-wash small { display: block; opacity: .7; font-size: .74rem; }
-    .cx-shell { position: relative; flex: none; width: 48px; height: 44px; }
-    .cx-shell svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .cx-shell b { position: absolute; left: 0; right: 0; top: 13px; text-align: center; font-family: var(--wide); font-weight: 600; font-size: 1.05rem; color: var(--navy); }
-    .cx-box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 80px 16px 40px; z-index: 1; }
-    .cx-box h2 { margin: 0; font-family: var(--wide); font-weight: 600; font-size: .7rem; letter-spacing: .4em; padding-left: .4em; opacity: .75; }
-    .cx-box .cx-q { margin: -10px 0 0; font-family: "Noto Serif KR", "Batang", Georgia, serif; font-size: 1.02rem; color: #dce8ff; text-align: center; }
-    .cx-slots, .cx-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-    .cx-slot {
-        width: 42px; height: 52px; border-radius: 12px; border: 1px dashed rgba(220,236,255,.4); background: rgba(255,255,255,.04);
-        font-family: var(--wide); font-weight: 600; font-size: 1.35rem; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0;
-    }
-    .cx-slot.filled { border-style: solid; border-color: rgba(141,188,240,.8); background: rgba(141,188,240,.16); }
-    .cx-slots.shake { animation: cxShake .5s; }
-    .cx-slots.right .cx-slot { border-color: #fff; background: rgba(255,255,255,.3); box-shadow: 0 0 24px rgba(141,188,240,.9); }
-    @keyframes cxShake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
-    .cx-tray .cx-shell { width: 58px; height: 54px; cursor: pointer; border: 0; padding: 0; background: none; transition: transform .25s, opacity .25s; }
-    .cx-tray .cx-shell b { top: 17px; font-size: 1.2rem; }
-    .cx-tray .cx-shell.used { opacity: .18; transform: scale(.85); pointer-events: none; }
-    .cx-tray .cx-shell.missing { cursor: default; opacity: .5; }
-    .cx-tray .cx-shell.missing b { color: rgba(11,29,58,.35); }
-    .cx-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: .76rem; color: rgba(220,236,255,.75); }
-    .cx-list li.got { color: #fff; }
-    .cx-list li::before { content: "○ "; } .cx-list li.got::before { content: "● "; color: var(--sky); }
     .cx-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 1; pointer-events: none; padding: 20px; }
     .cx-depth { font-family: var(--wide); font-weight: 600; font-size: clamp(2.4rem, 12vw, 4rem); letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 0 0 30px rgba(141,188,240,.6); }
     .cx-zone { margin-top: 10px; font-family: var(--wide); font-size: .7rem; letter-spacing: .4em; padding-left: .4em; opacity: .75; }
@@ -62,79 +24,19 @@
     .cx-card.show { opacity: 1; transform: none; }
     .cx-btns { pointer-events: auto; display: flex; gap: 8px; margin-top: 18px; opacity: 0; transition: opacity 1s; }
     .cx-btns.show { opacity: 1; }
+    .cx-btns .btn-ghost { color: #fff; border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.08); }
     </style>`);
 
-    const shellSVG = (fill = '#f6e9f0') => `<svg viewBox="0 0 48 44" aria-hidden="true"><path d="M24 41 L4.5 20 C3 12 11 3.5 24 3.5 C37 3.5 45 12 43.5 20 Z" fill="${fill}" stroke="rgba(11,29,58,.25)" stroke-width="1"/>
-        <path d="M24 41 L10 9 M24 41 L17 5.5 M24 41 L24 4 M24 41 L31 5.5 M24 41 L38 9" stroke="rgba(11,29,58,.12)" stroke-width="1" fill="none"/><path d="M18 41 h12 l-2 3 h-8 z" fill="${fill}" stroke="rgba(11,29,58,.25)" stroke-width="1"/></svg>`;
-
-    // ---------- a shell washes up whenever a game is cleared ----------
-    const wash = document.createElement('div'); wash.className = 'cx-wash'; wash.setAttribute('aria-live', 'polite');
-    document.body.appendChild(wash);
-    let washT = 0;
+    // a game is cleared → its gem (handed over once the game layer is closed, so you see it fly into the tray)
     addEventListener('mdp:egg', ({ detail }) => {
-        const g = GAMES.find(x => x.id === detail.id); if (!g) return;
+        const id = GEM_OF[detail.id]; if (!id) return;
         if (!store.get(FIRST_KEY, 0)) store.set(FIRST_KEY, Date.now());
-        const n = found().length;
-        const sub = !detail.fresh ? '이미 주운 조개예요' : n >= GAMES.length ? '조개를 모두 모았어요 · 맨 아래 MOBYDEEEP을 길게 눌러 보세요' : n === 1 ? '맨 아래 MOBYDEEEP을 길게 누르면 모은 조개를 볼 수 있어요' : '';
-        wash.innerHTML = `<span class="cx-shell">${shellSVG()}<b>${g.l}</b></span><p>조개에 글자가 새겨져 있어요 · ${n} / ${GAMES.length}${sub ? `<small>${sub}</small>` : ''}</p>`;
-        setTimeout(() => wash.classList.add('show'), 1200);
-        clearTimeout(washT); washT = setTimeout(() => wash.classList.remove('show'), 7200);
-        buzz([20, 60, 20]);
+        window.MDPGems?.give(id);
     });
 
-    // ---------- the box: hold the footer name ----------
+    // hold the name in the footer → the gem box
     const brand = $('.foot-brand');
-    if (brand) K.longPress(brand, 900, () => { if (!busy()) openBox(); });
-
-    function openBox() {
-        const have = found();
-        const g = K.open({ label: '바다의 비밀번호', bg: 'radial-gradient(120% 80% at 50% 0%, #1f4f94 0%, #0b1d3a 45%, #030a1a 100%)' });
-        g.hud('CODEX', '바다의 비밀번호', `${have.length} / ${GAMES.length}`);
-        // shells in a shuffled order so the order has to be worked out
-        const pieces = GAMES.map((x, i) => ({ ...x, i, got: have.includes(x.id) })).sort(() => Math.random() - 0.5);
-        const box = g.el(`<div class="cx-box">
-            <h2>THE SEA'S PASSWORD</h2>
-            <p class="cx-q">가장 깊은 곳은 어디일까요</p>
-            <div class="cx-slots">${ANSWER.split('').map((_, i) => `<button type="button" class="cx-slot" data-i="${i}" aria-label="${i + 1}번째 칸"></button>`).join('')}</div>
-            <div class="cx-tray">${pieces.map((p, k) => `<button type="button" class="cx-shell${p.got ? '' : ' missing'}" data-k="${k}" aria-label="${p.got ? p.l + ' 조개' : '아직 못 찾은 조개'}">${shellSVG(p.got ? '#f6e9f0' : 'rgba(220,236,255,.35)')}<b>${p.got ? p.l : '?'}</b></button>`).join('')}</div>
-            <ul class="cx-list">${GAMES.map(x => `<li class="${have.includes(x.id) ? 'got' : ''}">${have.includes(x.id) ? x.ko : x.where}</li>`).join('')}</ul>
-        </div>`);
-        const slots = [...box.querySelectorAll('.cx-slot')], shells = [...box.querySelectorAll('.cx-tray .cx-shell')];
-        const put = new Array(ANSWER.length).fill(null);
-        const render = () => {
-            slots.forEach((s, i) => { const k = put[i]; s.textContent = k == null ? '' : pieces[k].l; s.classList.toggle('filled', k != null); });
-            shells.forEach((s, k) => s.classList.toggle('used', put.includes(k)));
-        };
-        shells.forEach((s, k) => s.addEventListener('click', () => {
-            if (!pieces[k].got || put.includes(k)) return;
-            const i = put.indexOf(null); if (i < 0) return;
-            put[i] = k; render(); buzz(8);
-            if (!put.includes(null)) check();
-        }));
-        slots.forEach((s, i) => s.addEventListener('click', () => { put[i] = null; render(); }));
-        async function check() {
-            const word = put.map(k => pieces[k].l).join('');
-            const wrap = $('.cx-slots', box);
-            if (word === ANSWER) {
-                wrap.classList.add('right'); buzz([40, 80, 40, 80, 160]);
-                store.set(SOLVED_KEY, true);
-                await sleep(1400); g.close(); await sleep(900); deepest();
-            } else {
-                wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake'); buzz(80);
-                await sleep(700); put.fill(null); render();
-            }
-        }
-        // ambient: slow bubbles
-        const bub = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 3, s: 0.02 + Math.random() * 0.05 }));
-        g.loop((dt, t) => {
-            const { ctx, W, H } = g; ctx.clearRect(0, 0, W, H);
-            for (const b of bub) {
-                b.y -= b.s * dt; if (b.y < -0.05) { b.y = 1.05; b.x = Math.random(); }
-                ctx.strokeStyle = 'rgba(220,236,255,.35)'; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.arc(b.x * W + Math.sin(t + b.r * 3) * 6, b.y * H, b.r, 0, 6.283); ctx.stroke();
-            }
-        });
-    }
+    if (brand) K.longPress(brand, 900, () => { if (!busy()) window.MDPGems?.open(); });
 
     // ---------- the last secret: down to the very bottom ----------
     function deepest() {
@@ -178,7 +80,7 @@
         async function finale() {
             zoneEl.textContent = 'CHALLENGER DEEP';
             await sleep(900);
-            lineEl.textContent = '여기가 가장 깊은 곳이에요.\n끝까지 내려와 줘서 고마워요.\n\n이제 오른쪽 아래에 다이버 배지가 생겼어요.';
+            lineEl.textContent = '아홉 개의 보석이 가리킨 이름, MOBYDEEEP.\n여기가 가장 깊은 곳이에요.\n끝까지 내려와 줘서 고마워요.\n\n이제 오른쪽 아래에 다이버 배지가 생겼어요.';
             lineEl.classList.add('show');
             await sleep(2600);
             const url = card();
@@ -242,13 +144,12 @@
         x.fillStyle = '#fff'; x.font = '700 54px Montserrat, "Pretendard Variable", sans-serif'; x.fillText('DEEP DIVER', 44, 150);
         x.fillStyle = 'rgba(220,236,255,.9)'; x.font = '600 22px Montserrat, sans-serif'; x.fillText(`No. ${no}`, 44, 190);
         x.font = '500 20px "Pretendard Variable", sans-serif'; x.fillText('10,994 m · CHALLENGER DEEP', 44, 252);
-        x.fillText(`7개의 바다를 건너 ${date}`, 44, 284);
+        x.fillText(`아홉 개의 보석을 모아 ${date}`, 44, 284);
         x.fillStyle = '#8dbcf0'; x.font = '700 26px Montserrat, sans-serif'; x.fillText('GO DEEEP.', 44, 350);
         return c.toDataURL('image/png');
     }
 
-    window.MDPCodex = { card, open: openBox };
-    (window.MDPGames ||= {}).codex = () => openBox();
-    if (K.q('codex')) setTimeout(openBox, 900);
+    window.MDPCodex = { card, deepest };
+    (window.MDPGames ||= {}).codex = () => window.MDPGems?.open();
     if (K.q('deepest')) setTimeout(deepest, 900);
 })();

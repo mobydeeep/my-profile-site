@@ -1,9 +1,8 @@
 /* MOBYDEEEP mysteries — the deeper layer of secrets.
- *  · Gems    — nine gems spell M·O·B·Y·D·E·E·E·P. Put them in order to open the last secret.
- *      M : 52Hz (hold the logo)        O : the mirror sea          B : in the dark below the footer (abyss)
- *      Y : the dream notebook at 03:33 D : the dive game, reach 1,000 m
- *      E : a glint on the QR code      E : a glint after "LIFE"    E : rewind the tape (secrets.js)
- *      P : pearl rolling, clear level 10 (pearl.js)
+ *  · Gems    — nine gems spell M·O·B·Y·D·E·E·E·P. Put them in order to go all the way down (codex.js).
+ *      M : 52Hz (hold the logo)          D : the dive game, reach 1,000 m (minigame.js)
+ *      every other gem comes from clearing a hidden game (codex.js maps game → gem):
+ *      O pearl · B lamp · Y stars · E whale song · E ink · E school · P hourglass
  *  · 03:33   — for that one minute (visitor's local time) a page of the dream notebook drifts in.  Preview: ?t=333
  *  · Abyss   — the page stops at the footer. Keep pushing and the dark below is dragged up, until it gives way:
  *              total darkness, your finger or cursor is the only light.
@@ -42,19 +41,20 @@
     // =====================================================================
     // Shards
     // =====================================================================
-    // nine gems, one per letter of MOBYDEEEP — some lie on the page, some are earned in games and secrets
-    //   M 52Hz (hold the logo) · O mirror sea · B the abyss · Y the 03:33 dream · D the dive (reach 1,000 m)
-    //   E the QR glint · E the glint after LIFE · E rewind · P pearl rolling (clear level 10)
+    // nine gems, one per letter of MOBYDEEEP: two from secrets on the page, seven from clearing the hidden games
+    //   M 52Hz (hold the logo) · D the dive (reach 1,000 m) · O pearl · B lamp · Y stars · E whale song · E ink · E school · P hourglass
     const GEMS = ['M', 'O', 'B', 'Y', 'D', 'E1', 'E2', 'E3', 'P'];
     const WORD = 'MOBYDEEEP';
-    const SHARD_KEY = 'mobydeeep.gems', DONE_KEY = 'mobydeeep.gems.done', OLD_KEY = 'mobydeeep.shards';
+    const SHARD_KEY = 'mobydeeep.gems.v2', DONE_KEY = 'mobydeeep.gems.done';
     const letter = (id) => id[0];
     let found = store.get(SHARD_KEY, null);
-    if (!found) {                                              // carry over glass shards found before the change
-        const map = { I: 'E1', V: 'E2', E: 'B', L: 'Y' };
-        found = store.get(OLD_KEY, []).map(c => map[c]).filter(Boolean);
+    if (!found) {                                              // games already cleared before the change still count
+        const gemOf = { pearl: 'O', lamp: 'B', stars: 'Y', whalesong: 'E1', ink: 'E2', school: 'E3', hourglass: 'P' };
+        found = store.get('mobydeeep.codex.found', []).map(g => gemOf[g]).filter(Boolean);
+        if ((+localStorage.getItem('mobydeeep.dive.best') || 0) >= 1000) found.push('D');
         store.set(SHARD_KEY, found);
     }
+    if (/[?&]gems\b/.test(location.search)) found = [...GEMS];     // preview: every gem in hand
     found = found.filter(id => GEMS.includes(id));
     document.head.insertAdjacentHTML('beforeend', `<style>
         .shard-panel { width: min(92vw, 420px); }
@@ -148,9 +148,16 @@
         whisper(n === 1 ? '반짝이는 보석 하나를 주웠어요.' : n < GEMS.length ? `보석이 하나 더. (${n}/${GEMS.length})` : '아홉 개의 보석이 모두 모였어요.\n순서를 맞춰 보세요.');
         return true;
     }
-    // other scripts (games, rewind, the dive) hand gems over through here
+    // games and the dive hand gems over through here; while a game or another secret is on screen, the gem waits
+    const queue = [];
+    setInterval(() => { if (queue.length && !busy() && !document.querySelector('dialog.egg')) collect(queue.shift()); }, 700);
     window.MDPGems = {
-        give(id, el) { if (store.get(DONE_KEY, false)) return false; return collect(id, el); },
+        give(id, el) {
+            if (store.get(DONE_KEY, false) || found.includes(id) || queue.includes(id)) return false;
+            if (busy() || document.querySelector('dialog.egg')) { queue.push(id); return true; }
+            return collect(id, el);
+        },
+        open: () => openPanel(),
         has: (id) => found.includes(id), list: () => [...found], all: GEMS, word: WORD, done: () => !!store.get(DONE_KEY, false)
     };
 
@@ -164,50 +171,14 @@
         parent.appendChild(m);
         return m;
     }
-    mote($('.corner.bl'), 'E2', 'mote-corner');
-    mote($('.qr'), 'E1', 'mote-qr');
 
     // =====================================================================
     // Finale — the last secret
     // =====================================================================
-    async function finale() {
+    // the nine gems in order: down to the deepest place (codex.js draws it and hands over the DEEP DIVER card)
+    function finale() {
         store.set(DONE_KEY, true); drawTray(); markDone();
-        const f = document.createElement('div');
-        f.className = 'finale';
-        f.innerHTML = `<canvas aria-hidden="true"></canvas><img src="assets/tail.png" alt="" class="finale-tail"><div class="finale-lines" aria-live="polite"></div><p class="finale-hint">화면을 누르면 수면으로</p>`;
-        document.body.appendChild(f);
-        const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
-        const cv = f.querySelector('canvas'), ctx = cv.getContext('2d');
-        let W, H, raf;
-        const fit = () => { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
-        fit(); addEventListener('resize', fit);
-        const motes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2, s: .01 + Math.random() * .03, p: Math.random() * 6.3 }));
-        const loop = (ms) => {
-            const t = ms / 1000; ctx.clearRect(0, 0, W, H);
-            for (const m of motes) {
-                m.y -= m.s / 60; if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
-                const a = .2 + .6 * (.5 + .5 * Math.sin(t * 1.5 + m.p));
-                ctx.fillStyle = `rgba(170,215,255,${a})`; ctx.beginPath(); ctx.arc(m.x * W + Math.sin(t + m.p) * 6, m.y * H, m.r, 0, 6.283); ctx.fill();
-            }
-            raf = requestAnimationFrame(loop);
-        };
-        raf = requestAnimationFrame(loop);
-        requestAnimationFrame(() => f.classList.add('show'));
-        const box = f.querySelector('.finale-lines');
-        const lines = ['같은 바다,', '조금 더 깊이.', '여기까지 내려온 사람은\n많지 않아요.', '아홉 개의 보석이 가리킨 이름은', 'MOBYDEEEP', '끝까지, 더 깊이 들어가는 사람.', '— GO DEEEP.'];
-        await sleep(reduce ? 300 : 2400);
-        for (const l of lines) {
-            const p = document.createElement('p'); p.textContent = l;
-            if (l === 'MOBYDEEEP') p.className = 'word';
-            box.appendChild(p);
-            await sleep(reduce ? 200 : 1700);
-        }
-        f.classList.add('end');
-        const close = () => {
-            f.classList.remove('show'); f.classList.add('out');
-            setTimeout(() => { cancelAnimationFrame(raf); removeEventListener('resize', fit); f.remove(); document.body.style.overflow = prev; }, 1400);
-        };
-        f.addEventListener('click', close, { once: true });
+        if (window.MDPCodex?.deepest) window.MDPCodex.deepest();
     }
     function markDone() {
         if (!store.get(DONE_KEY, false)) return;
@@ -234,11 +205,6 @@
             <p class="dream-foot">03:33</p>
         </div>`;
         const page = dream.querySelector('.dream-page');
-        if (!found.includes('Y') && !store.get(DONE_KEY, false)) {
-            const slot = document.createElement('span'); slot.className = 'dream-shard'; page.appendChild(slot);
-            const m = mote(slot, 'Y', 'mote-dream');
-            if (m) m.innerHTML = shardSVG('Y', 34);
-        }
         dream.hidden = false;
         requestAnimationFrame(() => dream.classList.add('show'));
         dream.onclick = (e) => {
@@ -272,9 +238,6 @@
         footer.after(a);
         const floor = a.querySelector('.abyss-floor');
         const content = a.querySelector('.abyss-content');
-        const shardSpot = document.createElement('span'); shardSpot.className = 'abyss-shard'; content.appendChild(shardSpot);
-        const m = mote(shardSpot, 'B', 'mote-abyss');
-        if (m) m.innerHTML = shardSVG('B', 40);
 
         let lx = 0.5, ly = 0.5, active = 0, raf = 0, visible = false;
         const set = (x, y) => { floor.style.setProperty('--lx', x + 'px'); floor.style.setProperty('--ly', y + 'px'); };
@@ -507,7 +470,6 @@
             await sleep(reduce ? 0 : 900);
             if (sub) sub.textContent = '반대편의 나도, 같은 바다를 봅니다.';
             const done = whisper(['수면 아래, 반대편의 세계.', '거기서도 누군가\n이 바다를 보고 있어요.'], 2400);
-            setTimeout(() => window.MDPGems?.give('O'), 5200);
             let back;
             const leave = new Promise(r => { back = r; });
             const tapBack = () => back();

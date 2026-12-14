@@ -175,7 +175,7 @@
             const p = g.panel(`<p class="eg-kicker">${win ? 'INK CLEARED' : 'TIME UP'}</p>
                 <p class="eg-big">${got} / ${TOTAL}</p>
                 <p class="eg-small">${win ? `${used.toFixed(1)}초 만에 모두 찾았어요${isNew ? ' · 새 기록!' : best ? ` · 최고 ${best.toFixed(1)}초` : ''}` : '먹물이 다시 바다를 덮었어요'}</p>
-                ${win ? '<p class="eg-hint">먹물이 걷히자 반짝이는 조개 하나가 보여요.</p>' : ''}
+                ${win ? '<p class="eg-hint">먹물이 걷히자 반짝이는 보석 <b>E</b>가 보여요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>' : ''}
                 <div class="eg-actions"><button type="button" class="btn btn-ghost eg-quit">수면으로</button><button type="button" class="btn btn-primary eg-again">다시</button></div>`);
             p.querySelector('.eg-quit').addEventListener('click', () => g.close());
             p.querySelector('.eg-again').addEventListener('click', start);

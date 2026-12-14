@@ -288,7 +288,7 @@
                 <p class="pg-big">00:00.0</p>
                 <p class="pg-small pg-stat"></p>
                 <p class="pg-new" hidden>새 기록!</p>
-                <p class="pg-hint">모든 진주가 조개로 돌아갔어요.<br>바닷가의 소라를 귀에 대 보면,<br>무언가 들릴지도 몰라요.</p>
+                <p class="pg-hint">모든 진주가 조개로 돌아갔어요.<br>마지막 조개 속에서 보석 <b>O</b>가 반짝여요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>
                 <div class="pg-actions"><button type="button" class="btn btn-ghost pg-quit">수면으로</button><button type="button" class="btn btn-primary pg-again">다시</button></div>
             </div>`;
         document.body.appendChild(dlg);
@@ -527,7 +527,6 @@
         function win() {
             state = 'win'; P.win = 0; buzz([30, 50, 30]);
             Object.assign(P, { vx: 0, vy: 0 });
-            if (lvl === 9) setTimeout(() => window.MDPGems?.give('P'), 400);          // level 10 cleared: the P gem
             setTimeout(() => {
                 if (!dlg) return;
                 if (lvl + 1 < LEVELS.length) { load(lvl + 1); state = 'play'; }
