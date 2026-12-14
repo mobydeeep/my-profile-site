@@ -46,4 +46,5 @@ running = false;
 const idle = () => { if (!running && P.W) { for (let i = 0; i < 2; i++) P.tick(); P.ephemeral.feed.length = 0; } if (!running) setTimeout(idle, 60); };
 idle();
 requestAnimationFrame(frame);
+$('#t-more') && $('#t-more').addEventListener('toggle', () => { if (!$('#t-more').open) $('#t-new').textContent = '세계를 직접 정해서 만들기'; });   // folding the settings away puts the button back
 })();

@@ -176,6 +176,7 @@ setInterval(() => {
   order.forEach((e, i) => e.classList.toggle('qwait', i > 0));
   const st = document.getElementById('story'); if (st && st.classList.contains('out')) st.classList.remove('qwait');
   document.body.classList.toggle('aiming', !!aim);
+  document.body.classList.toggle('carding', order.length > 0);   // a card on screen speaks for the news bar underneath it
   // a panel open on a phone pushes the cards up above it
   const pn = document.getElementById('panel'), mob = innerWidth < 720;
   for (const e of order) e.style.setProperty('bottom', mob && pn && !pn.hidden ? `calc(${pn.classList.contains('tall') ? 89 : 57}vh + 6px)` : '', 'important');
