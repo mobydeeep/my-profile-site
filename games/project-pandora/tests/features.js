@@ -9,6 +9,7 @@ P.create(11); years(25);
 const W = P.W, vs = () => W.vils.filter(v => v.alive);
 const big = () => vs().sort((a, b) => P.members(b).length - P.members(a).length)[0];
 ok(vs().length > 0 && P.alive().length > 20, 'world grew');
+ok(P.alive().every(p => P.actText(p)), 'everyone has a line for what they are doing');
 
 // ---- titles: every town's ruler has a proper title, never the bare word
 for (const v of vs()) ok(P.leaderTitle(v) && P.leaderTitle(v) !== '지도자', `title of ${v.name}`);

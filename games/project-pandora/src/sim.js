@@ -956,9 +956,11 @@ function actSchool(p, v) {
   return setAct(p, 'school', b.x + RI(-1, 1), b.y + 1, RI(16, 24), { b: b.id });
 }
 // a line for the window: what this person is doing right now
+const pick2 = (xs, n) => xs[Math.abs(n | 0) % xs.length];   // steady per person, so the status line does not flicker
 function actText(p) {
   if (p.train) { const rr = railById(p.train.r), stp = rr && p.train.to != null && railStops(rr).find(x => x.i === p.train.to), end = stp ? W.vils.find(v => v.id === stp.v) : rr && W.vils.find(v => v.id === (p.train.from ? rr.a : rr.b)); return p.train.on ? `${end ? end.name + '행 ' : ''}기차를 타고 가는 중` : '역에서 기차를 기다리는 중'; }
-  const a = p.act; if (!a) return '';
+  const a = p.act; if (!a) return p.path && p.path.length ? '어디론가 걸어가는 중' : ageOf(p) < 6 ? '엄마 곁에서 노는 중' : '잠시 숨을 돌리는 중';   // never a blank line in the status window
+  if (a.type === 'habit') return p.habit && HABITS[p.habit.k] ? HABITS[p.habit.k].act : '늘 하던 대로 시간을 보내는 중';
   if (a.type === 'douse') return '불을 끄러 달려가는 중';
   if (a.type === 'hobby') return hobbyAct(p);
   if (a.type === 'envoy') { const o = W.vils.find(x => x.id === a.data.to); return `사절로 ${o ? 로(o.name) + ' ' : ''}가는 중`; }
@@ -971,7 +973,7 @@ function actText(p) {
   if (a.type === 'work') { const t = jobAct(p); return t ? `${place && !/에서/.test(t) ? place + '에서 ' : ''}${t}` : '일하는 중'; }
   if (a.type === 'leisure') return `${place ? place + '에서 ' : ''}${venueAct(a.data.kind, v, a.data.s || 0)} 중`;
   if (a.type === 'school') return `${place || '서당'}에서 공부하는 중`;
-  return ({ farm: '밭일하는 중', chop: '나무를 하는 중', build: '집을 짓는 중', hunt: '사냥하는 중', forage: '먹을거리를 찾는 중', explore: '탐험하는 중', trade: '장사하러 가는 중', sleep: '자는 중', eat: '밥 먹는 중', social: '이야기 나누는 중', play: '노는 중', fest: '잔치에 간 중', pray: '기도하는 중', story: '옛이야기를 들려주는 중', gaze: '먼 곳을 바라보는 중', sitwater: '물가에 앉아 있는 중', care: '누군가를 돌보는 중', deliver: '짐을 나르는 중', quarry: '돌을 캐는 중', idle: '쉬는 중' })[a.type] || '';
+  return ({ farm: '밭일하는 중', chop: '나무를 하는 중', build: '집을 짓는 중', hunt: '사냥하는 중', forage: '먹을거리를 찾는 중', explore: '탐험하는 중', trade: '장사하러 가는 중', sleep: '자는 중', eat: '밥 먹는 중', social: '이야기 나누는 중', play: '노는 중', fest: '잔치에 간 중', pray: '기도하는 중', story: '옛이야기를 들려주는 중', gaze: '먼 곳을 바라보는 중', sitwater: '물가에 앉아 있는 중', care: '누군가를 돌보는 중', deliver: '짐을 나르는 중', quarry: '돌을 캐는 중', idle: '쉬는 중', wander: pick2(['동네를 어슬렁거리는 중', '골목을 천천히 걷는 중', '이웃집 앞을 기웃거리는 중'], p.id), hum: pick2(['콧노래를 흥얼거리는 중', '혼자 노래를 부르는 중'], p.id) })[a.type] || '할 일을 찾는 중';
 }
 // each worker belongs to one building of their trade, and a shop has an owner
 const OWNED = new Set(['market', 'mart', 'inn', 'pub', 'smithy', 'mill', 'theater']);
