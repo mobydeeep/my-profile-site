@@ -244,7 +244,7 @@
             msg.querySelector('p').textContent = line;
             setTimeout(() => { msg.hidden = false; }, reduce ? 0 : 700);
             setTimeout(() => vhs.classList.add('fade'), reduce ? 3500 : 4600);
-            setTimeout(() => { vhs.remove(); busy = false; }, reduce ? 3800 : 5600);
+            setTimeout(() => { vhs.remove(); busy = false; setTimeout(() => window.MDPGems?.give('E3'), 1200); }, reduce ? 3800 : 5600);
         };
         if (!dur) { finish(); return; }
         const step = (now) => {

@@ -11,9 +11,12 @@
 (() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const BEST_KEY = 'mobydeeep.pearl.best';
+    const REACH_KEY = 'mobydeeep.pearl.reached';
     const store = {
         get() { try { return +localStorage.getItem(BEST_KEY) || 0; } catch { return 0; } },
-        set(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch { } }
+        set(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch { } },
+        getN(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } },
+        setN(k, v) { try { localStorage.setItem(k, String(v)); } catch { } }
     };
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const $ = (s, r = document) => r.querySelector(s);
@@ -204,18 +207,31 @@
         { ko: '소용돌이', en: 'MAELSTROM', map: [
             '#########', '#S..#...#', '#...#...#', '#...O...#', '#.......#', '#.......#', '#.O...O.#',
             '#.......#', '#...#...#', '#...#.O.#', '#...#...#', '#...#..G#', '#########'] },
-        { ko: '어스름 미로', en: 'TWILIGHT MAZE', dark: true, map: [
-            '#########', '#S#.....#', '#.#.###.#', '#.#.#...#', '#...#.###', '#####...#', '#...###.#',
-            '#.#.....#', '#.#######', '#.#.....#', '#.#.###.#', '#...#..G#', '#########'] },
         { ko: '역류', en: 'UNDERTOW', map: [
             '#########', '#S......#', '#vvvv...#', '#vvvv.J.#', '#vvvv...#', '#.......#', '#...^^^^#',
             '#.J.^^^^#', '#...^^^^#', '#.......#', '#>>>>>..#', '#....O.G#', '#########'] },
-        { ko: '한밤의 회랑', en: 'MIDNIGHT HALL', dark: true, jsp: 1.6, map: [      // wait in the upper lane, slip past when the jellyfish turns
-            '#########', '#S......#', '#######.#', '#.......#', '#...J...#', '#.#######', '#.......#',
-            '#..J....#', '#######.#', '#.......#', '#.....J.#', '#G#######', '#########'] },
+        { ko: '어스름 미로', en: 'TWILIGHT MAZE', dark: true, map: [
+            '#########', '#S#.....#', '#.#.###.#', '#.#.#...#', '#...#.###', '#####...#', '#...###.#',
+            '#.#.....#', '#.#######', '#.#.....#', '#.#.###.#', '#...#..G#', '#########'] },
         { ko: '심연의 조개', en: 'ABYSSAL SHELL', dark: true, map: [
             '#########', '#S..>>>.#', '#...>>>.#', '#.O.....#', '#.......#', '#..J..O.#', '#.......#',
-            '#<<<<...#', '#<<<<.J.#', '#.......#', '#.O...O.#', '#...G...#', '#########'] }
+            '#<<<<...#', '#<<<<.J.#', '#.......#', '#.O...O.#', '#...G...#', '#########'] },
+        { ko: '한밤의 회랑', en: 'MIDNIGHT HALL', dark: true, jsp: 1.4, map: [      // wait in the upper lane, slip past when the jellyfish turns
+            '#########', '#S......#', '#######.#', '#.......#', '#...J...#', '#.#######', '#.......#',
+            '#..J....#', '#######.#', '#.......#', '#.....J.#', '#G#######', '#########'] },
+        // 9–20: generated mazes, checked for a clear path, a safe lane beside every jellyfish and a rising difficulty score
+        { ko: '산호 회랑', en: 'CORAL CORRIDOR', dark: true, jsp: 1.3, map: ['###########', '#S#...>.#.#', '#.#.J...#.#', '#.....#.#.#', '#######.#.#', '#.....#.#.#', '###.#....O#', '#...#.J...#', '#.###.#.#.#', '#.#...#...#', '#.#.#####.#', '#.......>.#', '#.###.J...#', '#..G..#...#', '###########'] },
+        { ko: '난파선', en: 'SHIPWRECK', dark: true, jsp: 1.36, map: ['###########', '#S....#...#', '#####..J>.#', '#...#.>...#', '#.#.#.#.#.#', '#.....#.#.#', '#.#####.#.#', '#....<..#.#', '###.J.O##.#', '#.........#', '#.###.#.###', '#...#.#...#', '###.#.....#', '#G..#..J..#', '###########'] },
+        { ko: '심해 협곡', en: 'DEEP CANYON', dark: true, jsp: 1.42, map: ['###########', '#S#G..<...#', '#.###.<J..#', '#...#.#...#', '###.###.#.#', '#.<...#.#.#', '#.JO.^#.#.#', '#...#.#.#.#', '#.###..J..#', '#.#.......#', '#.#.###.#.#', '#.#.#...#.#', '#.#.#..J..#', '#.........#', '###########'] },
+        { ko: '해초 미궁', en: 'KELP LABYRINTH', dark: true, jsp: 1.48, map: ['###########', '#S..#.#.O.#', '#.#.#.#.#.#', '#.>.....#^#', '#.J..####.#', '#.#.#...>O#', '#.#.#.###.#', '#...#.#...#', '#v###.###.#', '#.........#', '###^.J..v##', '#G#...#...#', '#.###.###.#', '#...#...#.#', '#.#.#..J..#', '#.#.......#', '###########'] },
+        { ko: '물결 동굴', en: 'TIDE CAVE', dark: true, jsp: 1.54, map: ['#############', '#S....<>....#', '#.#.J...###.#', '#...>.#...#.#', '#.###.###.#.#', '#.#..O.O....#', '#.#.#..J>...#', '#.#.......#.#', '#.#######.#v#', '#...#.....#.#', '#.###.#####.#', '#...#.....#.#', '#.#.#.J.<.#.#', '#.#v....#...#', '#.#.J...###.#', '#.#........G#', '#############'] },
+        { ko: '열수구', en: 'HYDROTHERMAL VENTS', dark: true, jsp: 1.6, map: ['#############', '#S..#.....#.#', '#..J....#.#^#', '#.......#.#.#', '#.#####.#.#^#', '#.<.#...#...#', '###.#.#######', '#..v#.......#', '#O#..J...##.#', '#.#.......#.#', '#.#######v#.#', '#....<>.#..^#', '#.#####.###.#', '#v#..O......#', '#.#.###..J..#', '#.#G........#', '#############'] },
+        { ko: '빙하 아래', en: 'UNDER THE ICE', dark: true, jsp: 1.66, map: ['#############', '#S#.#..<....#', '#.#.#.#####.#', '#..J....#...#', '#...<.<.#.#.#', '#.#v#...#.#.#', '#.#.###.#.###', '#.#...#.#...#', '#.###.<J....#', '#...#......O#', '###.###.#.###', '#O....#.#...#', '#v###.#.###.#', '#.><..#.#...#', '#.J..####.#^#', '#.........#.#', '#.#####.###.#', '#.O..>..#G..#', '#############'] },
+        { ko: '고래 무덤', en: 'WHALE FALL', dark: true, jsp: 1.72, map: ['#############', '#S....#.....#', '#.###^..<...#', '#.>.#..J.<<.#', '#.#####.#.#v#', '#.....#...#.#', '###.#######.#', '#...#.....#v#', '#.#.#.###.#.#', '#.#.#.#.....#', '#.###.#v.J..#', '#.....#O#O..#', '#.#####.#####', '#.#.......>.#', '#.###^#O#####', '#...#.#.>..G#', '###.###.J>..#', '#...........#', '#############'] },
+        { ko: '심연 평원', en: 'ABYSSAL PLAIN', dark: true, jsp: 1.78, map: ['###############', '#S..#...#..O..#', '#.#.#.#.#.#.#.#', '#...<.....#.#.#', '#..J...####^###', '#^..#.....#...#', '#.#v#####.#.#.#', '#^#.#.....#.#.#', '#.#.#^#######^#', '#.#.#.#......v#', '#.#.#.#.#..J..#', '#.#.#...#.#v#.#', '#.#.#####.#.###', '#.#...#.<.#..G#', '#.#v#.J..####.#', '#O#.<O..<...#.#', '#.#########.#.#', '#.............#', '###############'] },
+        { ko: '해구 입구', en: 'TRENCH MOUTH', dark: true, jsp: 1.84, map: ['###############', '#S#...........#', '#.#.#.#..J<...#', '#v#.#.#...#..O#', '#.###.#.###.###', '#^........#...#', '#..J>..##.#.#.#', '#.O.....#.#.#O#', '#.#.#####.#v#.#', '#.#.#.>.O.#.#.#', '#^#.#.#######.#', '#...........#.#', '#..J....###.#.#', '#.#...#.#...#.#', '#v#####.###.#G#', '#.....>...#.#^#', '#.#.#####.#.#.#', '#.#..>..>>....#', '#v###..J..^##.#', '#.............#', '###############'] },
+        { ko: '초심연', en: 'HADAL DEPTHS', dark: true, jsp: 1.9, map: ['###############', '#S............#', '#.#..J....###.#', '#...#...#...#.#', '#.#.###.#.#.#.#', '#.J.>.#O#.#^#.#', '#^...v#.#.#.#.#', '#..<..#.#v#.#.#', '#.#####.#.#.#.#', '#.>.....#...#.#', '#.#######..J>.#', '#O#..<.......O#', '#.###.###.#.#.#', '#.<...>.#.#.#.#', '#######.#.###.#', '#....>.v#.<...#', '#..J....#####^#', '#.........#G..#', '#.###.#.###.###', '#.<...#..O....#', '###############'] },
+        { ko: '챌린저 해연', en: 'CHALLENGER DEEP', dark: true, jsp: 1.96, map: ['###############', '#S.........<.O#', '#.###.J...###.#', '#.....#.#...#.#', '#.#^#.#v###.#.#', '#.#.O...O.#...#', '###.J..##v###.#', '#...#v..#.....#', '#.###^#.#####.#', '#.#...#...#...#', '#.#.#####.J..##', '#.#.....#.....#', '#.#^###.#.###.#', '#.#^#....><.#.#', '#.#.#.#######.#', '#...#...>.#.>.#', '#^#######.#.###', '#v#G.......>..#', '#.#####v.J..>.#', '#...>......O..#', '###############'] }
     ];
     const SEA = [['#6aa6e6', '#2f6fc4'], ['#4f8fdc', '#1f4f94'], ['#3a7bcf', '#173f7d'], ['#2c66b4', '#10305f'],
                  ['#163a6e', '#06122a'], ['#1d4785', '#0a1d3d'], ['#0d2246', '#030a1a'], ['#0a1a38', '#02060f']];
@@ -249,7 +265,7 @@
     // Game
     // =====================================================================
     let dlg = null;
-    let startAt = clamp((+(location.search.match(/[?&]pearl=(\d)/) || [])[1] || 1) - 1, 0, 7);   // ?pearl=5 → start at level 5
+    let startAt = clamp((+(location.search.match(/[?&]pearl=(\d+)/) || [])[1] || 1) - 1, 0, LEVELS.length - 1);   // ?pearl=15 → start at level 15
     function openGame(ox, oy) {
         if (dlg) return;
         dlg = document.createElement('dialog');
@@ -257,7 +273,7 @@
         dlg.setAttribute('aria-label', '진주 굴리기 미니게임');
         dlg.innerHTML = `
             <canvas aria-hidden="true"></canvas>
-            <div class="pg-hud" aria-hidden="true"><div class="pg-lv"><b>1 / 8</b><span>SHALLOWS</span></div><div class="pg-time">00:00.0</div></div>
+            <div class="pg-hud" aria-hidden="true"><div class="pg-lv"><b>1 / 20</b><span>SHALLOWS</span></div><div class="pg-time">00:00.0</div></div>
             <button type="button" class="pg-x" aria-label="게임 닫기">×</button>
             <p class="pg-toast" aria-live="polite"></p>
             <div class="pg-panel pg-start">
@@ -265,7 +281,7 @@
                 <p class="pg-title">진주 굴리기</p>
                 <p class="pg-text">폰을 기울여 진주를 굴려<br>열린 조개까지 데려다 주세요.</p>
                 <p class="pg-small">시작할 때의 자세가 수평이 돼요. 두 번 탭하면 지금 자세로 다시 맞춰요.</p>
-                <div class="pg-actions"><button type="button" class="btn btn-primary pg-go">시작</button></div>
+                <div class="pg-actions"><button type="button" class="btn btn-ghost pg-cont" hidden>이어하기</button><button type="button" class="btn btn-primary pg-go">처음부터</button></div>
             </div>
             <div class="pg-panel pg-end" hidden>
                 <p class="pg-kicker">PEARL COMPLETE</p>
@@ -293,7 +309,7 @@
             dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
             cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const top = 84, bottom = 28, cols = 9, rows = 13;
+            const top = 84, bottom = 28, cols = L ? L.cols : 9, rows = L ? L.rows : 13;
             cell = Math.floor(Math.min((W - 24) / cols, (H - top - bottom) / rows));
             offX = (W - cell * cols) / 2; offY = top + (H - top - bottom - cell * rows) / 2;
         }
@@ -426,7 +442,8 @@
         }
 
         function load(i) {
-            lvl = i; L = parse(LEVELS[i]); bakeRock();
+            lvl = i; L = parse(LEVELS[i]); fit(); bakeRock();
+            if (i > store.getN(REACH_KEY)) store.setN(REACH_KEY, i);
             Object.assign(P, { x: L.start.x, y: L.start.y, vx: 0, vy: 0, trail: [], flash: 0, win: 0 });
             hudLv.textContent = `${i + 1} / ${LEVELS.length}`; hudEn.textContent = LEVELS[i].en;
             showToast(LEVELS[i].en, LEVELS[i].ko);
@@ -510,6 +527,7 @@
         function win() {
             state = 'win'; P.win = 0; buzz([30, 50, 30]);
             Object.assign(P, { vx: 0, vy: 0 });
+            if (lvl === 9) setTimeout(() => window.MDPGems?.give('P'), 400);          // level 10 cleared: the P gem
             setTimeout(() => {
                 if (!dlg) return;
                 if (lvl + 1 < LEVELS.length) { load(lvl + 1); state = 'play'; }
@@ -519,10 +537,10 @@
         function finish() {
             state = 'end';
             window.EggKit?.award('pearl');
-            const best = store.get(), isNew = !best || total < best;
+            const best = store.get(), isNew = fromStart && (!best || total < best);     // the record only counts for a run from level 1
             if (isNew) store.set(total);
             $('.pg-big', dlg).textContent = fmtTime(total);
-            $('.pg-stat', dlg).textContent = `휩쓸리거나 쏘인 횟수 ${falls}번 · 최고 기록 ${fmtTime(isNew ? total : best)}`;
+            $('.pg-stat', dlg).textContent = `휩쓸리거나 쏘인 횟수 ${falls}번` + (fromStart ? ` · 최고 기록 ${fmtTime(isNew ? total : best)}` : ' · 이어하기 기록');
             $('.pg-new', dlg).hidden = !isNew;
             $('.pg-end', dlg).hidden = false;
         }
@@ -530,7 +548,7 @@
         // ---- drawing ----
         const X = (x) => offX + x * cell, Y = (y) => offY + y * cell;
         function draw(tm) {
-            const [c1, c2] = SEA[lvl];
+            const [c1, c2] = SEA[Math.min(lvl, SEA.length - 1)];
             const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, c1); bg.addColorStop(1, c2);
             ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
             // light shafts on the shallow levels
@@ -595,9 +613,9 @@
             drawShell(tm);
             drawPearl(tm);
             if (LEVELS[lvl].dark) {
-                const px = X(P.x), py = Y(P.y), rr = cell * 2.4;
+                const px = X(P.x), py = Y(P.y), rr = Math.max(cell * 2.6, Math.min(W, H) * .3);
                 const gr = ctx.createRadialGradient(px, py, rr * 0.25, px, py, rr);
-                gr.addColorStop(0, 'rgba(2,6,15,0)'); gr.addColorStop(1, 'rgba(2,6,15,.96)');
+                gr.addColorStop(0, 'rgba(2,6,15,0)'); gr.addColorStop(1, 'rgba(2,6,15,.9)');            // the cave walls still show faintly
                 ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
                 // the shell glows faintly through the dark
                 const gx = X(L.goal.x), gy = Y(L.goal.y), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, cell * 1.2);
@@ -663,15 +681,21 @@
             raf = requestAnimationFrame(loop);
         }
 
-        function begin() {
+        let fromStart = true;
+        function begin(at = startAt) {
             $('.pg-start', dlg).hidden = true; $('.pg-end', dlg).hidden = true;
-            total = 0; falls = 0; recalibrate(); load(startAt); startAt = 0; state = 'play';
+            fromStart = at === 0;
+            total = 0; falls = 0; recalibrate(); load(at); startAt = 0; state = 'play';
         }
+        // pick up where you left off: the furthest level reached is remembered
+        const reached = store.getN(REACH_KEY), cont = $('.pg-cont', dlg);
+        if (reached > 0 && !startAt) { cont.hidden = false; cont.textContent = `이어하기 · ${reached + 1}단계`; }
+        cont.addEventListener('click', async () => { if (!tilt.live) await askMotion(); begin(reached); });
         $('.pg-go', dlg).addEventListener('click', async () => {
             if (!tilt.live) await askMotion();               // came in by holding? ask now, from this tap
             begin();
         });
-        $('.pg-again', dlg).addEventListener('click', begin);
+        $('.pg-again', dlg).addEventListener('click', () => begin(0));
         $('.pg-quit', dlg).addEventListener('click', close);
         $('.pg-x', dlg).addEventListener('click', close);
 
@@ -698,5 +722,6 @@
         }
     }
 
+    (window.MDPGames ||= {}).pearl = (x, y) => openGame(x ?? innerWidth / 2, y ?? innerHeight / 2);
     if (/[?&]pearl\b/.test(location.search)) setTimeout(() => openGame(innerWidth / 2, innerHeight / 2), 900);
 })();

@@ -213,4 +213,5 @@
     }
 
     if (K.q('lamp')) setTimeout(() => game(), 900);
+    (window.MDPGames ||= {}).lamp = (x, y) => game(x, y);
 })();

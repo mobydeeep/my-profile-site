@@ -5,7 +5,8 @@
  *   and when you bring the phone back down the game is open.
  *   No tilt sensor (desktop, or access denied): press and hold the conch instead.   Preview: ?song
  * Game: the whale sings a growing phrase of four notes; hum it back (mic) or tap the notes.
- *   Notes are tuned to the first comfortable "oo~" you hum. Reach a phrase of 8 and someone answers.
+ *   Notes are tuned to the first comfortable "oo~" you hum. 20 stages: longer, faster, backwards, in the dark —
+ *   finish the 20th and someone answers.
  *   The voice is analysed on the device only — nothing is recorded or sent anywhere.
  */
 (() => {
@@ -312,7 +313,13 @@
     // =====================================================================
     const K = [-4, 0, 4, 8];                                  // note offsets in semitones from the hummed base
     const HUE = ['#6c9cf0', '#4fbbe8', '#62d6c6', '#b6ecff'];
-    const GOAL = 8;
+    // 20 stages. len = notes in the phrase, dur = seconds per note, r = sing it backwards, d = in the dark (no lights while the whale sings)
+    // difficulty = len × (0.7 / dur) × (r ? 1.5 : 1) × (d ? 1.4 : 1) rises every stage (checked by test/check_song.js)
+    const STAGES = [
+        [2, .65], [3, .65], [3, .55], [4, .6], [4, .5], [5, .55], [4, .6, 'r'], [5, .6, 'd'], [5, .55, 'r'], [7, .45],
+        [6, .5, 'd'], [6, .5, 'r'], [8, .42], [5, .5, 'rd'], [7, .45, 'd'], [7, .45, 'r'], [10, .4], [6, .45, 'rd'], [9, .42, 'd'], [7, .42, 'rd']
+    ].map(([len, dur, m = ''], i) => ({ n: i + 1, len, dur, rev: m.includes('r'), dim: m.includes('d') }));
+    const REACH_KEY = 'mobydeeep.song.reached';
     let dlg = null;
 
     function openGame() {
@@ -342,13 +349,13 @@
                 <p class="ws-big">0</p>
                 <p class="ws-text ws-over-line"></p>
                 <p class="ws-small ws-over-best"></p>
-                <div class="ws-actions row"><button type="button" class="btn btn-ghost ws-quit">수면으로</button><button type="button" class="btn btn-primary ws-again">다시</button></div>
+                <div class="ws-actions row"><button type="button" class="btn btn-ghost ws-from1">처음부터</button><button type="button" class="btn btn-primary ws-again">이 단계 다시</button></div>
             </div>
             <div class="ws-panel ws-done" hidden>
                 <p class="ws-kicker">THE ANSWER</p>
                 <p class="ws-title">대답이 왔어요</p>
-                <p class="ws-text">당신이 부른 노래가<br>바다 건너 누군가에게 닿았어요.</p>
-                <div class="ws-actions row"><button type="button" class="btn btn-ghost ws-quit">수면으로</button><button type="button" class="btn btn-primary ws-more">계속 부르기</button></div>
+                <p class="ws-text">스무 개의 노래가<br>바다 건너 누군가에게 닿았어요.</p>
+                <div class="ws-actions row"><button type="button" class="btn btn-ghost ws-quit">수면으로</button><button type="button" class="btn btn-primary ws-more">처음부터</button></div>
             </div>`;
         document.body.appendChild(dlg);
         dlg.setAttribute('open', '');
@@ -364,7 +371,7 @@
         fit(); addEventListener('resize', fit);
 
         // ---- state ----
-        let state = 'intro', useMic = false, base = 220, seq = [], pos = 0, lives = 3, answered = false, endless = false;
+        let state = 'intro', useMic = false, base = 220, seq = [], pos = 0, lives = 3;
         let stream = null, src = null, an = null, buf = null, quietUntil = 0;
         let semis = null, hist = [], recent = [], lit = [0, 0, 0, 0], litWrong = 0, rings = [], singing = 0;
         let cand = -1, candT = 0, armed = true, silentT = 0, calib = [], calibStart = 0;
@@ -403,40 +410,49 @@
         dlg.querySelectorAll('.ws-quit').forEach(b => b.addEventListener('click', close));
         $('.ws-x', dlg).addEventListener('click', close);
         dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
-        $('.ws-again', dlg).addEventListener('click', () => { $('.ws-over', dlg).hidden = true; newGame(); });
-        $('.ws-more', dlg).addEventListener('click', () => { $('.ws-done', dlg).hidden = true; lines.innerHTML = ''; endless = true; nextRound(); });
+        $('.ws-again', dlg).addEventListener('click', () => { $('.ws-over', dlg).hidden = true; startStage(stage); });
+        $('.ws-from1', dlg).addEventListener('click', () => { $('.ws-over', dlg).hidden = true; startStage(0); });
+        $('.ws-more', dlg).addEventListener('click', () => { $('.ws-done', dlg).hidden = true; lines.innerHTML = ''; startStage(0); });
 
+        let stage = 0, expect = [];
+        const S = () => STAGES[stage];
         async function greet() {
             state = 'greet'; setStatus('고래가 인사해요');
             await sleep(500);
             await play([0, 1, 2, 3], 0.55);
             await sleep(400);
-            newGame();
+            const reached = clamp(store.get(REACH_KEY, 0), 0, STAGES.length - 1);
+            if (reached > 0) { setStatus(`${reached + 1}단계부터 이어서 불러요`, '처음부터 하려면 틀렸을 때 나오는 화면에서 고를 수 있어요'); await sleep(1800); }
+            startStage(reached);
         }
-        function newGame() {
-            seq = [rnd(), rnd()]; lives = 3; answered = false; endless = false; drawLives();
+        function startStage(i) {
+            stage = i; lives = 3; drawLives();
+            if (i > store.get(REACH_KEY, 0)) store.set(REACH_KEY, i);
+            seq = Array.from({ length: S().len }, rnd);
             whaleTurn();
         }
         const rnd = () => Math.floor(Math.random() * 4);
-        function nextRound() { seq.push(rnd()); whaleTurn(); }
         async function whaleTurn() {
             state = 'whale';
-            roundB.textContent = `ROUND ${seq.length - 1}`; roundS.textContent = `${seq.length}음${!endless && seq.length <= GOAL ? ' · 목표 ' + GOAL + '음' : ''}`;
-            setStatus('고래가 부르는 중…');
-            await sleep(700);
+            const st = S();
+            roundB.textContent = `STAGE ${st.n}`;
+            roundS.textContent = `${st.len}음${st.rev ? ' · 거꾸로' : ''}${st.dim ? ' · 어둠 속' : ''} · ${st.n} / ${STAGES.length}`;
+            setStatus(st.dim ? '불빛 없이, 소리만 들어요…' : '고래가 부르는 중…', st.rev ? '이번엔 끝에서부터 거꾸로 불러야 해요' : '');
+            await sleep(st.n === 1 ? 700 : 1100);
             if (!dlg) return;
-            await play(seq, seq.length > 6 ? 0.55 : 0.65);
+            await play(seq, st.dur, st.dim);
             if (!dlg) return;
+            expect = st.rev ? [...seq].reverse() : seq;
             state = 'you'; pos = 0; cand = -1; candT = 0; armed = true;
-            setStatus(useMic ? '당신 차례예요' : '당신 차례예요', useMic ? `0 / ${seq.length} · 음마다 끊어서 불러 주세요` : `0 / ${seq.length} · 들은 순서대로 눌러 주세요`);
+            setStatus(st.rev ? '거꾸로 불러 주세요' : '당신 차례예요', useMic ? `0 / ${seq.length} · 음마다 끊어서 불러 주세요` : `0 / ${seq.length} · ${st.rev ? '마지막 음부터 눌러 주세요' : '들은 순서대로 눌러 주세요'}`);
         }
-        function play(list, dur) {
+        function play(list, dur, dim = false) {
             return new Promise(res => {
                 const gap = 0.18, t0 = ac.currentTime + 0.1;
                 list.forEach((n, i) => {
                     const t = t0 + i * (dur + gap);
                     tone(base * Math.pow(2, K[n] / 12), t, dur);
-                    setTimeout(() => { if (!dlg) return; lit[n] = 1; singing = 1; rings.push({ r: 0, a: 1, c: HUE[n] }); }, (t - ac.currentTime) * 1000);
+                    setTimeout(() => { if (!dlg) return; if (!dim) lit[n] = 1; singing = 1; rings.push({ r: 0, a: 1, c: dim ? '#dce8ff' : HUE[n] }); }, (t - ac.currentTime) * 1000);
                 });
                 const total = (list.length * (dur + gap) + 0.1) * 1000;
                 quietUntil = performance.now() + total + 450;          // don't hear the whale through the mic
@@ -445,11 +461,11 @@
         }
         function register(n) {
             if (state !== 'you') return;
-            if (n === seq[pos]) {
+            if (n === expect[pos]) {
                 lit[n] = 1; pos++;
                 if (!useMic) tone(base * Math.pow(2, K[n] / 12), ac.currentTime + 0.01, 0.35, 0.18);
-                setStatus('당신 차례예요', `${pos} / ${seq.length}`);
-                if (pos === seq.length) roundDone();
+                setStatus(S().rev ? '거꾸로 불러 주세요' : '당신 차례예요', `${pos} / ${seq.length}`);
+                if (pos === seq.length) stageDone();
             } else {
                 litWrong = 1; lives--; drawLives(); buzz(80);
                 if (lives <= 0) return gameOver();
@@ -457,18 +473,17 @@
                 setTimeout(() => dlg && whaleTurn(), 1300);
             }
         }
-        async function roundDone() {
+        async function stageDone() {
             state = 'good';
-            if (!endless && !answered && seq.length >= GOAL) { answered = true; return answer(); }
-            setStatus(['좋아요', '고래가 기뻐해요', '바다가 조용히 듣고 있어요', '조금 더 깊이'][Math.floor(Math.random() * 4)]);
-            const best = store.get(BEST_KEY, 0); if (seq.length > best) store.set(BEST_KEY, seq.length);
-            await sleep(1100);
-            if (dlg) nextRound();
+            const best = store.get(BEST_KEY, 0); if (S().n > best) store.set(BEST_KEY, S().n);
+            if (stage === STAGES.length - 1) return answer();
+            setStatus(['좋아요', '고래가 기뻐해요', '바다가 조용히 듣고 있어요', '조금 더 깊이'][Math.floor(Math.random() * 4)], `${S().n}단계 완료`);
+            await sleep(1300);
+            if (dlg) startStage(stage + 1);
         }
         async function answer() {
             store.set(DONE_KEY, true);
             window.EggKit?.award('whalesong');
-            const best = store.get(BEST_KEY, 0); if (seq.length > best) store.set(BEST_KEY, seq.length);
             state = 'answer'; setStatus('');
             await sleep(1200);
             const dur = whaleCall(true);
@@ -485,11 +500,10 @@
         }
         function gameOver() {
             state = 'over';
-            const reached = seq.length - 1, best = Math.max(store.get(BEST_KEY, 0), reached);
-            store.set(BEST_KEY, best);
-            $('.ws-big', dlg).textContent = `${reached}음`;
-            $('.ws-over-line', dlg).textContent = reached >= GOAL ? '긴 노래를 함께 불렀어요.' : reached >= 5 ? '거의 닿을 뻔했어요.' : '고래가 잠시 쉬러 갔어요.';
-            $('.ws-over-best', dlg).textContent = `최고 기록 ${best}음` + (store.get(DONE_KEY, false) ? ' · 대답을 들은 적 있어요' : ` · ${GOAL}음을 부르면 무언가 일어나요`);
+            const best = Math.max(store.get(BEST_KEY, 0), stage);
+            $('.ws-big', dlg).textContent = `${S().n}단계`;
+            $('.ws-over-line', dlg).textContent = S().n >= 15 ? '깊은 노래까지 내려왔어요.' : S().n >= 8 ? '거의 닿을 뻔했어요.' : '고래가 잠시 쉬러 갔어요.';
+            $('.ws-over-best', dlg).textContent = `가장 멀리 간 단계 ${best}` + (store.get(DONE_KEY, false) ? ' · 대답을 들은 적 있어요' : ` · ${STAGES.length}단계 끝에서 무언가 일어나요`);
             $('.ws-over', dlg).hidden = false; setStatus('');
         }
 
@@ -642,5 +656,6 @@
         }
     }
 
+    (window.MDPGames ||= {}).whalesong = () => { getAC(); openGame(); };
     if (/[?&]song\b/.test(location.search)) setTimeout(openGame, 900);
 })();

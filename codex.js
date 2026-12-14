@@ -178,13 +178,14 @@
         async function finale() {
             zoneEl.textContent = 'CHALLENGER DEEP';
             await sleep(900);
-            lineEl.textContent = '여기가 가장 깊은 곳이에요.\n끝까지 내려와 줘서 고마워요.';
+            lineEl.textContent = '여기가 가장 깊은 곳이에요.\n끝까지 내려와 줘서 고마워요.\n\n이제 오른쪽 아래에 다이버 배지가 생겼어요.';
             lineEl.classList.add('show');
             await sleep(2600);
             const url = card();
             const img = $('.cx-card', end); img.src = url; img.classList.add('show');
             $('.cx-save', end).href = url;
             await sleep(900); $('.cx-btns', end).classList.add('show');
+            store.set(SOLVED_KEY, true); dispatchEvent(new CustomEvent('mdp:diver'));
         }
     }
 
@@ -246,6 +247,8 @@
         return c.toDataURL('image/png');
     }
 
+    window.MDPCodex = { card, open: openBox };
+    (window.MDPGames ||= {}).codex = () => openBox();
     if (K.q('codex')) setTimeout(openBox, 900);
     if (K.q('deepest')) setTimeout(deepest, 900);
 })();
