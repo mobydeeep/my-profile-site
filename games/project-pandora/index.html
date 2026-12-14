@@ -6605,7 +6605,8 @@ function hud() {
   const wEl = $('#d-weather'); if (wEl.dataset.k !== W.weather + wText + !!wIcon) { wEl.dataset.k = W.weather + wText + !!wIcon; wEl.innerHTML = (wIcon ? `<img class="pix ico" src="${wIcon}" alt="">` : (WEATHER_ICON[W.weather] || '') + ' ') + esc(wText); }
   const sp = P.spotlight(), spEl = $('#d-spot');
   if (spEl) { const k = sp ? sp.id + '|' + d : ''; if (spEl.dataset.k !== k) { spEl.dataset.k = k; spEl.hidden = !sp; if (sp) { spEl.dataset.spot = sp.id; const u = Art.portraitURL(sp, P); spEl.innerHTML = `${u ? `<img class="pix" src="${u}" width="24" height="24" alt="">` : ''}<span>오늘의 인물 · <b>${esc(sp.nick ? sp.nick + ' ' : '')}${esc(sp.name)}</b></span>`; } } }
-  $('#d-pop').textContent = `${P.ERA_NAMES[topEra()]} 시대 · 인구 ${P.alive().length} · 마을 ${W.vils.filter(v => v.alive).length}${W.branch > 1 ? ` · 평행세계 #${W.branch}` : ''}`;
+  { const n = P.alive().length, m = W.vils.filter(v => v.alive).length, br = W.branch > 1 ? ` · 평행세계 #${W.branch}` : '';
+    $('#d-pop').textContent = innerWidth < 720 ? `${P.ERA_NAMES[topEra()]} · ${n}명 · 마을 ${m}${W.branch > 1 ? ` · #${W.branch}` : ''}` : `${P.ERA_NAMES[topEra()]} 시대 · 인구 ${n} · 마을 ${m}${br}`; }   // phones: one short line
 }
 
 // ---------- message window (typewriter) ----------
