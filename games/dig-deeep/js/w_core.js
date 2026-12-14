@@ -4,6 +4,15 @@
   const W = DD.World = {};
   const _ = W._ = { SIZE: 720, HALF: 360, TEX: 2048, PA: -0.35, updaters: [], timeScale: 1 };
   let renderer, scene, camera, composer, passes = {}, sun, hemi, sky, skyRing, lampMat, winMats = [], quality = 'mid';
+  // 지형: _.Traw = 고도 데이터(앵커 기준 상대 높이), _.T = 부지 주변을 평평하게 다진 최종 지면 높이
+  const smx = t => t * t * (3 - 2 * t);
+  _.Traw = () => 0;
+  W.setTerrain = t => { _.terrain = t; _.Traw = t ? t.at : () => 0; };
+  _.T = function (x, z) {
+    let h = _.Traw(x, z); const pc = _.pitCircles;
+    if (pc) for (const p of pc) { const d = Math.hypot(x - p.x, z - p.z), r0 = p.r + 2, r1 = p.r + 14; if (d < r1) { const w = d <= r0 ? 1 : 1 - smx((d - r0) / (r1 - r0)); h += (p.y - h) * w; } }
+    return h;
+  };
   const cam = _.cam = { yaw: -0.8, pitch: 0.82, dist: 66, target: new THREE.Vector3(), shake: 0, mode: 'map', fly: null };
 
   W.init = function (canvas, opts) {
@@ -68,9 +77,9 @@
   // ── 하늘·원경·낮밤 ───────────────────────────────
   _.canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return new THREE.CanvasTexture(c); };
   const SKY = {
-    day: { top: '#2E7FD0', mid: '#7CC4EE', hor: '#DDF0F6', sun: '#FFF0D6', si: 0.72, hs: '#E8F4FF', hi: 0.66, fog: '#CFE7F2', night: 0 },
-    gold: { top: '#3F6FB4', mid: '#E9A98A', hor: '#FBD3A6', sun: '#FFC58A', si: 0.62, hs: '#FFE1C2', hi: 0.55, fog: '#F1D2B8', night: 0.35 },
-    night: { top: '#0B1D3E', mid: '#1E3E6E', hor: '#3A5A86', sun: '#B4C8F0', si: 0.42, hs: '#8FA6D0', hi: 0.55, fog: '#2E4670', night: 1 }
+    day: { top: '#5B8FC0', mid: '#9DC3DD', hor: '#E2EBEC', sun: '#FFF1DC', si: 0.74, hs: '#E9F1F6', hi: 0.66, fog: '#D5E3E8', night: 0 },
+    gold: { top: '#55709E', mid: '#D9AE96', hor: '#F2D6B8', sun: '#FFCF9E', si: 0.62, hs: '#F6E2CC', hi: 0.55, fog: '#E8D3C2', night: 0.35 },
+    night: { top: '#14233F', mid: '#283F63', hor: '#43597A', sun: '#B8C6E2', si: 0.42, hs: '#93A5C6', hi: 0.55, fog: '#34486A', night: 1 }
   };
   function buildSky() {
     const m = new THREE.ShaderMaterial({
@@ -152,11 +161,20 @@
   W.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); const c = renderer.domElement; return [(v.x + 1) / 2 * c.clientWidth, (1 - v.y) / 2 * c.clientHeight]; };
 
   // ── 루프 ─────────────────────────────────────────
+  // 프레임 감시: 시작 2초 뒤부터 3초 단위로 재서 30fps가 안 되면 품질을 한 단계씩 낮춤
+  const mon = { on: true, t0: 0, n: 0, skip: 2000, born: performance.now() };
+  W.setAutoQuality = on => { mon.on = on; mon.t0 = 0; mon.n = 0; };
+  function monitor(now) {
+    if (!mon.on || now - mon.born < mon.skip || document.hidden) { mon.t0 = 0; return; }
+    if (!mon.t0) { mon.t0 = now; mon.n = 0; return; }
+    mon.n++; const el = now - mon.t0;
+    if (el >= 3000) { const fps = mon.n * 1000 / el; _.fps = fps; mon.t0 = 0; if (fps < 30 && quality !== 'low') { const q = quality === 'high' ? 'mid' : 'low'; W.setQuality(q); W.onAutoQuality && W.onAutoQuality(q, fps); } }
+  }
   let last = performance.now();
   const tmpV = new THREE.Vector3();
   function loop(now) {
     const rdt = Math.min(0.05, (now - last) / 1000); last = now;
-    const dt = rdt * _.timeScale; _.t = (_.t || 0) + dt;
+    const dt = rdt * _.timeScale; _.t = (_.t || 0) + dt; monitor(now);
     applySky(false);
     // 카메라
     if (cam.fly) {
@@ -166,7 +184,7 @@
     } else if (cam.mode === 'cut') {
       const c = _.cutCam && _.cutCam(); if (c) { camera.position.lerp(c.p, 0.1); tmpV.copy(c.t); camera.lookAt(tmpV); }
     } else {
-      if (_.player) { const pp = _.player.position, P = _.pit, near = P && Math.hypot(pp.x - P.x, pp.z - P.z) < P.rimR + 8; const tx = near ? pp.x * 0.5 + P.x * 0.5 : pp.x, tz = near ? pp.z * 0.5 + P.z * 0.5 : pp.z; cam.target.lerp(tmpV.set(tx, near ? -Math.min(P.D, 16) * 0.15 : 0, tz), 0.08); }
+      if (_.player) { const pp = _.player.position, P = _.pit, near = P && Math.hypot(pp.x - P.x, pp.z - P.z) < P.rimR + 8; const tx = near ? pp.x * 0.5 + P.x * 0.5 : pp.x, tz = near ? pp.z * 0.5 + P.z * 0.5 : pp.z; cam.target.lerp(tmpV.set(tx, _.T(tx, tz) + (near ? -Math.min(P.D, 16) * 0.15 : 0), tz), 0.08); }
       const t = cam.target, dd = cam.dist * (camera.aspect < 1 ? Math.min(2.2, 1 / (camera.aspect * 1.4)) : 1);
       camera.position.set(t.x + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dd, t.y + Math.sin(cam.pitch) * dd, t.z + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dd);
       camera.lookAt(t);

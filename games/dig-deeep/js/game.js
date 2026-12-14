@@ -24,7 +24,7 @@
 
   // ── 저장 ──────────────────────────────────────────
   function newSave() {
-    return { v: 2, money: DD.START_MONEY, inv: {}, tools: ['shovel'], tool: 'shovel', gear: {}, fuel: 0, dur: {}, cons: { shoring: 1, gloves: 1 }, chiselV: 0, gloveUse: 0, sync: { rev: 0, base: null }, sites: {}, cur: null, dex: {}, quests: [], questDay: '', npcDay: '', npcBought: [], savedAt: 0, loc: null, tut: 0, onboarded: false, settings: { sfx: true, bgm: true, vib: true, quality: 'mid', time: 'real' } };
+    return { v: 2, money: DD.START_MONEY, inv: {}, tools: ['shovel'], tool: 'shovel', gear: {}, fuel: 0, dur: {}, cons: { shoring: 1, gloves: 1 }, chiselV: 0, gloveUse: 0, sync: { rev: 0, base: null }, sites: {}, cur: null, dex: {}, quests: [], questDay: '', npcDay: '', npcBought: [], savedAt: 0, loc: null, tut: 0, onboarded: false, settings: { sfx: true, bgm: true, vib: true, quality: 'mid', time: 'real', autoQ: true } };
   }
   function loadLocal() { try { const t = localStorage.getItem(KEY); if (t) return JSON.parse(t); } catch (e) { } return null; }
   // 자동 저장: 바뀌면 표시만 해 두고 15초마다 기기에 저장, 30초마다 서버와 동기화(버전 비교·병합)
@@ -434,7 +434,7 @@
     },
     set() {
       const st = S.settings, sw = (id, on, label) => '<label class="sw"><span>' + label + '</span><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label>';
-      return sw('stSfx', st.sfx, '효과음') + sw('stBgm', st.bgm, '배경음악·주변음') + sw('stVib', st.vib, '진동') +
+      return sw('stSfx', st.sfx, '효과음') + sw('stBgm', st.bgm, '배경음악·주변음') + sw('stVib', st.vib, '진동') + sw('stAutoQ', st.autoQ !== false, '자동 품질(30fps 안 되면 낮춤)') +
         '<label class="field">그래픽 품질<select id="stQ"><option value="low">낮음 (배터리 절약)</option><option value="mid">중간</option><option value="high">높음 (틸트시프트 포함)</option></select></label>' +
         '<label class="field">하늘 시간<select id="stTime"><option value="real">실제 시간</option><option value="day">낮</option><option value="gold">노을</option><option value="night">밤</option></select></label>' +
         '<button data-act="tutReset" class="wide">튜토리얼 다시 보기</button><p class="note">DIG DEEEP · 지층 자료는 국토부 시추 데이터 분류와 한국 지질 분포를 참고했고, 가격과 속도는 게임 밸런스 값이에요.</p>';
@@ -442,8 +442,8 @@
   };
   function bindSettings() {
     $('stQ').value = S.settings.quality; $('stTime').value = S.settings.time;
-    const ap = () => { const st = S.settings; st.sfx = $('stSfx').checked; st.bgm = $('stBgm').checked; st.vib = $('stVib').checked; st.quality = $('stQ').value; st.time = $('stTime').value; DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib }); DD.World.setQuality(st.quality); DD.World.setTimeMode(st.time); save(true); };
-    ['stSfx', 'stBgm', 'stVib', 'stQ', 'stTime'].forEach(id => $(id).onchange = ap);
+    const ap = () => { const st = S.settings; st.sfx = $('stSfx').checked; st.bgm = $('stBgm').checked; st.vib = $('stVib').checked; st.quality = $('stQ').value; st.time = $('stTime').value; st.autoQ = $('stAutoQ').checked; DD.World.setAutoQuality(st.autoQ); DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib }); DD.World.setQuality(st.quality); DD.World.setTimeMode(st.time); save(true); };
+    ['stSfx', 'stBgm', 'stVib', 'stQ', 'stTime', 'stAutoQ'].forEach(id => $(id).onchange = ap);
   }
   function bindLoc() {
     const b = $('goLL'); if (!b) return;
@@ -672,8 +672,9 @@
     const tk = ++locToken;
     S.loc = { lat, lon, how };
     $('locName').textContent = '현재 위치'; $('locSub').textContent = '지도 불러오는 중';
-    let map; try { map = await DD.fetchOSM(lat, lon); } catch (e) { map = DD.genMap(lat, lon); }
+    const [map, ter] = await Promise.all([DD.fetchOSM(lat, lon).catch(() => DD.genMap(lat, lon)), DD.fetchTerrain(lat, lon).catch(() => null)]);
     if (tk !== locToken) return;
+    DD.World.setTerrain(ter); S.alt = ter ? Math.round(ter.h0) : null;
     if (cutOn) setCut(false);
     anchor = { lat, lon }; S.anchor = anchor; toLocal = DD.toLocal(lat, lon); toLL = DD.toLatLon(lat, lon);
     mapInfo = map; ctxCache.clear(); site = null;
@@ -684,7 +685,7 @@
     if (S.player) { const [x, z] = toLocal(S.player.lat, S.player.lon); if (Math.hypot(x, z) < WALK_R) { px = x; pz = z; } }
     DD.World.pitCircles().forEach(p => { const d = Math.hypot(px - p.x, pz - p.z); if (d < p.rim + 2) { const a = d > 0.01 ? Math.atan2(pz - p.z, px - p.x) : -0.35; px = p.x + Math.cos(a) * (p.rim + 2.2); pz = p.z + Math.sin(a) * (p.rim + 2.2); } });
     DD.World.setPlayer(px, pz); updateActive(); DD.World.focus();
-    $('locSub').textContent = how;
+    $('locSub').textContent = how + (S.alt !== null && S.alt !== undefined ? ' · 해발 ' + S.alt + 'm' : '');
     ensureQuests(); render(); save(true);
     if (firstFallback && !gpsOK) toast('기기 위치를 쓸 수 없어 기본 위치에서 시작해요', '왼쪽 위 위치를 눌러 바꿀 수 있어요', 'info');
     worldReady = true; hideLoading(); tutShow();
@@ -729,7 +730,7 @@
     cutOn = on; $('bSection').setAttribute('aria-pressed', on); $('bSection').textContent = on ? '지도' : '단면';
     $('bXray').style.display = $('bFocus').style.display = on ? 'none' : '';
     DD.Cut.show(on); DD.World.setCut(on); DD.Audio.click(); if (on) tutCheck('cut');
-    $('mini').style.display = on ? 'none' : '';
+    $('miniBtn').style.display = on ? 'none' : '';
   }
   $('bSection').onclick = () => setCut(!cutOn);
   $('locPill').onclick = () => openSheet('loc');
@@ -747,6 +748,8 @@
     S = Object.assign(newSave(), loadLocal() || {}); S.settings = Object.assign(newSave().settings, S.settings || {});
     DD.Audio.set({ sfx: S.settings.sfx, bgm: S.settings.bgm, vib: S.settings.vib });
     DD.World.init($('view'), { quality: S.settings.quality }); DD.World.setTimeMode(S.settings.time);
+    DD.World.setAutoQuality(S.settings.autoQ !== false);
+    DD.World.onAutoQuality = (q, fps) => { S.settings.quality = q; save(true); toast('화면이 느려서 그래픽 품질을 낮췄어요', Math.round(fps) + 'fps → ' + (q === 'low' ? '낮음' : '중간') + ' · 설정에서 바꿀 수 있어요', 'info'); };
     DD.Cut.init($('cut')); sndLabel();
     if (S.onboarded && S.loc) setLocation(S.loc.lat, S.loc.lon, S.loc.how || '저장된 위치');
     $('loadMsg').textContent = S.onboarded ? '현장을 불러오는 중…' : '';
@@ -771,6 +774,10 @@
       $('mapList').querySelectorAll('.msite').forEach(b => b.onclick = () => { const p = st.sites.find(x => x.key === b.dataset.k); DD.Mini.focusSite(p.x, p.z); });
     };
     requestAnimationFrame(tick);
+    // 자동 검증용 훅(헤드리스 테스트에서 상태를 읽고 장면을 만들 때 사용)
+    DD.debug = { get S() { return S; }, site: () => site, newSite: createSiteHere, openSheet, closeSheet, setCut, render, sync: syncNow,
+      setV(v) { if (!site) return; site.V = v; site.D = DfromV(v); site.maxD = Math.max(site.maxD, site.D); drawPit(); DD.World.snapPit(); render(); },
+      addSpoil(v) { if (!site) return; site.spoil.mix += v; site.mix.push({ k: 'fill', v }); drawPit(); DD.World.snapPit(); render(); } };
     DD.Net.init().then(k => { if (DD.Net.error) toast(DD.Net.error, '', 'warn'); syncNow(); });
     if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => { });
   }

@@ -35,23 +35,32 @@
     _.groundTex = tex; _.whiteUV = [2 / TEX, 1 - 2 / TEX];
     if (!_.groundMat) _.groundMat = new THREE.MeshLambertMaterial({ map: tex }); else { _.groundMat.map = tex; _.groundMat.needsUpdate = true; }
     _.pitMat && (_.pitMat.map = tex, _.pitMat.needsUpdate = true);
-    groundMesh = null; W.rebuildGround();
+    groundMesh = null; W.rebuildGround(); buildObstacles(map);
     // 트럭이 드나들 도로 지점
     _.roadPts = []; map.roads.filter(r => r.type !== 'water' && r.w >= 5).forEach(r => r.pts.forEach((p, i) => { if (i) { const q = r.pts[i - 1]; for (let t = 0; t < 1; t += 0.2) _.roadPts.push([q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t]); } }));
     buildBuildings(map); buildTrees(map); buildProps(map); buildPeds(map); buildBirds();
     _.applySky(true);
   };
   // 바닥: 구덩이 부지마다 구멍을 뚫은 평면(구덩이 지형이 그 자리를 채움)
+  // 지면: 지형 높이를 따르는 격자. 부지 자리는 셰이더에서 원형으로 뚫는다(구덩이 지형이 그 자리를 채움)
+  const pitU = { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 0, -1)) }, pitN = { value: 0 };
+  function holeShader(m) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uPits = pitU; sh.uniforms.uPitN = pitN;
+      sh.vertexShader = 'varying vec2 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGW = (modelMatrix * vec4(position, 1.0)).xz;');
+      sh.fragmentShader = 'uniform vec3 uPits[16]; uniform int uPitN; varying vec2 vGW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n for (int i = 0; i < 16; i++) { if (i >= uPitN) break; if (distance(vGW, uPits[i].xy) < uPits[i].z) discard; }');
+    };
+    m.customProgramCacheKey = () => 'ddground';
+  }
   W.rebuildGround = function () {
     if (!_.groundMat) return;
     const { HALF, SIZE } = _;
-    if (groundMesh) { _.cityGroup.remove(groundMesh); groundMesh.geometry.dispose(); }
-    const sh = new THREE.Shape([new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(HALF, -HALF), new THREE.Vector2(HALF, HALF), new THREE.Vector2(-HALF, HALF)]);
-    (_.pitCircles || []).forEach(p => { const h = new THREE.Path(); h.absarc(p.x, -p.z, p.r, 0, Math.PI * 2, true); sh.holes.push(h); });
-    const geo = new THREE.ShapeGeometry(sh, 48); geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + HALF) / SIZE, 1 - (pos.getZ(i) + HALF) / SIZE);
-    groundMesh = new THREE.Mesh(geo, _.groundMat); groundMesh.receiveShadow = true; _.cityGroup.add(groundMesh);
+    if (!_.groundMat.userData.hole) { holeShader(_.groundMat); _.groundMat.userData.hole = 1; _.groundMat.needsUpdate = true; }
+    const pc = (_.pitCircles || []).slice(0, 16); pitN.value = pc.length; pc.forEach((p, i) => pitU.value[i].set(p.x, p.z, p.r - 0.05));
+    if (!groundMesh) { const geo = new THREE.PlaneGeometry(SIZE, SIZE, 160, 160); geo.rotateX(-Math.PI / 2); groundMesh = new THREE.Mesh(geo, _.groundMat); groundMesh.receiveShadow = true; _.cityGroup.add(groundMesh); groundMesh.userData.keep = 1; }
+    const pos = groundMesh.geometry.attributes.position, uv = groundMesh.geometry.attributes.uv;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, _.T(x, z)); uv.setXY(i, (x + HALF) / SIZE, 1 - (z + HALF) / SIZE); }
+    pos.needsUpdate = true; uv.needsUpdate = true; groundMesh.geometry.computeVertexNormals(); groundMesh.geometry.computeBoundingSphere();
     // 부지와 겹치는 건물은 숨김(공사 중인 자리)
     buildingMeshes.forEach(b => { b.m.visible = !(_.pitCircles || []).some(p => b.x1 > p.x - p.r && b.x0 < p.x + p.r && b.z1 > p.z - p.r && b.z0 < p.z + p.r); b.extra.forEach(e => e.visible = b.m.visible); });
   };
@@ -69,6 +78,16 @@
   });
   W.refreshCityNearPits = function () { if (!lastMap) return; const keep = _.cityGroup.children.filter(o => o.userData.keep); _.cityGroup.children.filter(o => o.userData.tree || o.userData.prop).forEach(o => { _.cityGroup.remove(o); o.geometry && o.geometry.dispose(); }); buildTrees(lastMap); };
 
+  // 길찾기용 장애물 지도(1m 격자): 건물·물. 캔버스에 그려서 한 번에 만든다
+  function buildObstacles(map) {
+    const { SIZE, HALF } = _, c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, SIZE, SIZE); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.lineJoin = 'round';
+    const poly = pts => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] + HALF, p[1] + HALF) : g.moveTo(p[0] + HALF, p[1] + HALF)); g.closePath(); g.fill(); g.stroke(); };
+    map.buildings.forEach(b => poly(b.pts)); map.water.forEach(poly);
+    map.roads.filter(r => r.type === 'water').forEach(r => { g.lineWidth = r.w; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(p[0] + HALF, p[1] + HALF) : g.moveTo(p[0] + HALF, p[1] + HALF)); g.stroke(); });
+    const d = g.getImageData(0, 0, SIZE, SIZE).data, o = new Uint8Array(SIZE * SIZE); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] > 100 ? 1 : 0;
+    _.obs = { N: SIZE, data: o };
+  }
   function windowTex(wall, glass, emissive) {
     const t = _.canvasTex(64, 64, g => {
       g.fillStyle = emissive ? '#000' : wall; g.fillRect(0, 0, 64, 64);
@@ -84,15 +103,18 @@
     const rim = new THREE.MeshLambertMaterial({ color: '#F7F7F3' }), box = new THREE.MeshLambertMaterial({ color: '#E9EAE6' });
     const R = DD.rng(99);
     map.buildings.forEach(b => {
+      // 경사지: 가장 낮은 모서리를 기초로 박고 지붕은 가장 높은 모서리 + 건물 높이
+      let lo = 1e9, hi = -1e9; b.pts.forEach(p => { const t = _.T(p[0], p[1]); lo = Math.min(lo, t); hi = Math.max(hi, t); });
+      const base = lo - 0.4, top = hi + b.h;
       const shape = new THREE.Shape(b.pts.map(p => new THREE.Vector2(p[0], -p[1])));
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); geo.translate(0, base, 0);
       const m = new THREE.Mesh(geo, [roofs[Math.floor(R() * roofs.length)], walls[Math.floor(R() * walls.length)]]);
       m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; b.pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
-      const rec = { m, x0, x1, z0, z1, h: b.h, mat: m.material, extra: [] }; buildingMeshes.push(rec);
+      const rec = { m, x0, x1, z0, z1, h: top, mat: m.material, extra: [] }; buildingMeshes.push(rec);
       const pts = b.pts.concat([b.pts[0]]);
-      for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue; const pr = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.35), rim); pr.position.set((x0 + x1) / 2, b.h + 0.35, (z0 + z1) / 2); pr.rotation.y = -Math.atan2(z1 - z0, x1 - x0); _.cityGroup.add(pr); rec.extra.push(pr); }
-      if (b.h > 8 && R() < 0.8) { let cx = 0, cz = 0; b.pts.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= b.pts.length; cz /= b.pts.length; const t = new THREE.Mesh(new THREE.BoxGeometry(3 + R() * 3, 2.4, 3 + R() * 2), box); t.position.set(cx + (R() - 0.5) * 3, b.h + 1.2, cz + (R() - 0.5) * 3); t.castShadow = true; _.cityGroup.add(t); rec.extra.push(t); }
+      for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue; const pr = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.35), rim); pr.position.set((x0 + x1) / 2, top + 0.35, (z0 + z1) / 2); pr.rotation.y = -Math.atan2(z1 - z0, x1 - x0); _.cityGroup.add(pr); rec.extra.push(pr); }
+      if (b.h > 8 && R() < 0.8) { let cx = 0, cz = 0; b.pts.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= b.pts.length; cz /= b.pts.length; const t = new THREE.Mesh(new THREE.BoxGeometry(3 + R() * 3, 2.4, 3 + R() * 2), box); t.position.set(cx + (R() - 0.5) * 3, top + 1.2, cz + (R() - 0.5) * 3); t.castShadow = true; _.cityGroup.add(t); rec.extra.push(t); }
     });
   }
 
@@ -109,8 +131,8 @@
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
     const greens = ['#5DAA45', '#6CB84E', '#4E9A42', '#7AC25A', '#579F48'];
     spots.forEach((s, i) => {
-      const k = s[2]; M.compose(p.set(s[0], 1.1 * k, s[1]), q.identity(), sc.set(k, k, k)); trunk.setMatrixAt(i, M);
-      [[0, 3.3, 0, 1.7], [0.9, 2.8, 0.5, 1.25], [-0.9, 2.9, -0.3, 1.2], [0.1, 4.2, -0.2, 1.1]].forEach((o, j) => { M.compose(p.set(s[0] + o[0] * k, o[1] * k, s[1] + o[2] * k), q.identity(), sc.set(o[3] * k, o[3] * k * 0.92, o[3] * k)); crown.setMatrixAt(i * 4 + j, M); crown.setColorAt(i * 4 + j, col.set(greens[(i + j) % greens.length]).offsetHSL(0, 0, j === 3 ? 0.05 : 0)); });
+      const k = s[2], ty = _.T(s[0], s[1]); M.compose(p.set(s[0], ty + 1.1 * k, s[1]), q.identity(), sc.set(k, k, k)); trunk.setMatrixAt(i, M);
+      [[0, 3.3, 0, 1.7], [0.9, 2.8, 0.5, 1.25], [-0.9, 2.9, -0.3, 1.2], [0.1, 4.2, -0.2, 1.1]].forEach((o, j) => { M.compose(p.set(s[0] + o[0] * k, ty + o[1] * k, s[1] + o[2] * k), q.identity(), sc.set(o[3] * k, o[3] * k * 0.92, o[3] * k)); crown.setMatrixAt(i * 4 + j, M); crown.setColorAt(i * 4 + j, col.set(greens[(i + j) % greens.length]).offsetHSL(0, 0, j === 3 ? 0.05 : 0)); });
     });
     trunk.castShadow = crown.castShadow = true; crown.receiveShadow = true;
     trunk.userData.tree = crown.userData.tree = true; _.cityGroup.add(trunk); _.cityGroup.add(crown);
@@ -130,7 +152,7 @@
     const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), new THREE.MeshLambertMaterial({ color: '#4A5258' }), lamps.length || 1);
     const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 12, 8), _.lampMat, lamps.length || 1);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
-    lamps.forEach((l, i) => { M.compose(p.set(l[0], 3, l[1]), q, sc); pole.setMatrixAt(i, M); M.compose(p.set(l[0], 6.1, l[1]), q, sc); head.setMatrixAt(i, M); });
+    lamps.forEach((l, i) => { const ly = _.T(l[0], l[1]); M.compose(p.set(l[0], ly + 3, l[1]), q, sc); pole.setMatrixAt(i, M); M.compose(p.set(l[0], ly + 6.1, l[1]), q, sc); head.setMatrixAt(i, M); });
     pole.castShadow = true; _.cityGroup.add(pole); _.cityGroup.add(head);
     const colors = ['#F4F4F2', '#E5574A', '#3E6FB0', '#2E3338', '#C9CED2', '#F2C14E'];
     cars.splice(60);
@@ -189,13 +211,13 @@
       // 부지 출입구 근처에서 트럭이 드나들 때는 감속
       c.t += c.sp * dt; if (c.t > c.L) c.t -= c.L; if (c.t < 0) c.t += c.L;
       const s = Math.sign(c.sp), x = c.x0 + c.ux * c.t + c.nx * c.lane * s, z = c.z0 + c.uz * c.t + c.nz * c.lane * s;
-      c.mesh.position.set(x, 0, z); c.mesh.rotation.y = -c.dir + (c.sp < 0 ? Math.PI : 0);
+      c.mesh.position.set(x, _.T(x, z), z); c.mesh.rotation.y = -c.dir + (c.sp < 0 ? Math.PI : 0);
     });
     peds.forEach(p => {
       p.t += p.sp * dt; if (p.t > p.p.L || p.t < 0) { p.sp *= -1; p.t = Math.max(0, Math.min(p.p.L, p.t)); }
       const q = p.p, x = q.x0 + q.ux * p.t + q.nx * q.off * p.side, z = q.z0 + q.uz * p.t + q.nz * q.off * p.side;
-      p.g.position.set(x, 0, z); p.g.rotation.y = -Math.atan2(q.uz * Math.sign(p.sp), q.ux * Math.sign(p.sp)) + Math.PI / 2;
-      const sw = Math.sin(t * 7 + p.ph) * 0.5; p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw; p.g.position.y = Math.abs(Math.sin(t * 7 + p.ph)) * 0.04;
+      p.g.position.set(x, _.T(x, z), z); p.g.rotation.y = -Math.atan2(q.uz * Math.sign(p.sp), q.ux * Math.sign(p.sp)) + Math.PI / 2;
+      const sw = Math.sin(t * 7 + p.ph) * 0.5; p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw; p.g.position.y += Math.abs(Math.sin(t * 7 + p.ph)) * 0.04;
     });
     birds.forEach(b => { const u = b.userData; u.a += dt * 0.12; b.position.set(Math.cos(u.a) * u.r, u.y + Math.sin(t + u.ph) * 1.5, Math.sin(u.a) * u.r); b.rotation.y = -u.a; const f = Math.sin(t * 9 + u.ph) * 0.6; u.wl.rotation.z = f; u.wr.rotation.z = -f; });
   });

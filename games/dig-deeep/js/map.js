@@ -69,6 +69,52 @@
     return map;
   };
   DD.toLocal = toLocal;
+
+  // ── 지형 고도: AWS Terrarium 고도 타일(공개 데이터, CORS 허용) → 10m 격자. 실패하면 위치 기반 완만한 생성 지형.
+  // 높이 = (R×256 + G + B/256) − 32768 (m). 격자는 기기에 30일 저장.
+  const DEM_N = 73, DEM_STEP = 10, DEM_HALF = 360;
+  async function demTile(z, x, y) {
+    const res = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + z + '/' + x + '/' + y + '.png', { mode: 'cors' });
+    if (!res.ok) throw new Error('dem ' + res.status);
+    const bmp = await createImageBitmap(await res.blob()), c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); return g.getImageData(0, 0, 256, 256).data;
+  }
+  async function demGrid(lat, lon) {
+    const z = 15, n = Math.pow(2, z), LL = DD.toLatLon(lat, lon), tiles = new Map(), grid = new Float32Array(DEM_N * DEM_N), pts = [];
+    for (let j = 0; j < DEM_N; j++) for (let i = 0; i < DEM_N; i++) {
+      const [la, lo] = LL(-DEM_HALF + i * DEM_STEP, -DEM_HALF + j * DEM_STEP), s = Math.sin(la * Math.PI / 180);
+      const px = (lo + 180) / 360 * n * 256, py = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * 256;
+      const k = Math.floor(px / 256) + '/' + Math.floor(py / 256); if (!tiles.has(k)) tiles.set(k, null); pts.push([k, Math.floor(px % 256), Math.floor(py % 256)]);
+    }
+    if (tiles.size > 6) throw new Error('dem tiles');
+    await Promise.all([...tiles.keys()].map(async k => { const [x, y] = k.split('/'); tiles.set(k, await demTile(z, x, y)); }));
+    pts.forEach(([k, x, y], i) => { const d = tiles.get(k), o = (y * 256 + x) * 4; grid[i] = d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768; });
+    return grid;
+  }
+  function genGrid(lat, lon) {
+    const R = DD.rng(DD.hash('dem' + lat.toFixed(2) + ',' + lon.toFixed(2))), w = [0, 1, 2, 3].map(() => [R() * 6.28, 0.004 + R() * 0.01, 0.004 + R() * 0.01, 1 + R() * 3]);
+    const grid = new Float32Array(DEM_N * DEM_N);
+    for (let j = 0; j < DEM_N; j++) for (let i = 0; i < DEM_N; i++) { const x = -DEM_HALF + i * DEM_STEP, z = -DEM_HALF + j * DEM_STEP; let h = 30; w.forEach(([p, a, b, amp]) => { h += Math.sin(x * a + p) * Math.cos(z * b - p) * amp; }); grid[j * DEM_N + i] = h; }
+    return grid;
+  }
+  DD.fetchTerrain = async function (lat, lon) {
+    const k = 'dd.dem1.' + lat.toFixed(4) + ',' + lon.toFixed(4); let grid = null, source = 'dem';
+    try { const c = JSON.parse(localStorage.getItem(k)); if (c && Date.now() - c.t < 30 * 864e5) grid = Float32Array.from(c.d); } catch (e) { }
+    if (!grid) {
+      try { grid = await demGrid(lat, lon); try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: Array.from(grid, v => Math.round(v * 10) / 10) })); } catch (e) { } }
+      catch (e) { grid = genGrid(lat, lon); source = 'gen'; }
+    }
+    // 데이터 잡음(한 칸짜리 튐)을 줄이려고 3×3 평균
+    const sm = new Float32Array(grid.length);
+    for (let j = 0; j < DEM_N; j++) for (let i = 0; i < DEM_N; i++) { let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < DEM_N && jj < DEM_N) { s += grid[jj * DEM_N + ii]; c++; } } sm[j * DEM_N + i] = s / c; }
+    const mid = (DEM_N - 1) / 2, h0 = sm[mid * DEM_N + mid];
+    const at = (x, z) => {
+      const fx = Math.max(0, Math.min(DEM_N - 1.001, (x + DEM_HALF) / DEM_STEP)), fz = Math.max(0, Math.min(DEM_N - 1.001, (z + DEM_HALF) / DEM_STEP));
+      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * DEM_N + i;
+      return (sm[o] * (1 - u) + sm[o + 1] * u) * (1 - v) + (sm[o + DEM_N] * (1 - u) + sm[o + DEM_N + 1] * u) * v - h0;
+    };
+    return { at, h0, source };
+  };
   DD.toLatLon = (lat0, lon0) => { const kx = 111320 * Math.cos(lat0 * Math.PI / 180), kz = 110540; return (x, z) => [lat0 - z / kz, lon0 + x / kx]; };
 
   // 위치 시드로 만드는 도시 블록 (OSM을 못 불러올 때 사용)

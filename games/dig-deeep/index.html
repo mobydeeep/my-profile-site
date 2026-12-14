@@ -30,7 +30,9 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 .pill{display:inline-flex;align-items:center;gap:8px;background:rgba(18,64,74,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 14px 6px 10px;min-height:44px;box-shadow:0 4px 14px rgba(10,40,60,.25);color:#fff}
 #top{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));pointer-events:none}
 #top>*{pointer-events:auto}
-#locPill b{font-weight:400;font-size:15px}
+#locPill{max-width:62vw;white-space:nowrap;overflow:hidden}
+#locPill b{font-weight:400;font-size:15px;flex:none}
+#locPill span{overflow:hidden;text-overflow:ellipsis}
 #locPill span{font:600 12px 'Nunito',sans-serif;color:#CFE6EA}
 #coinPill{font:800 17px 'Nunito',sans-serif}
 #tools{position:fixed;right:12px;top:84px;display:flex;flex-direction:column;gap:8px}
