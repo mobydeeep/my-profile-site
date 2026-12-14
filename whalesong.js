@@ -354,7 +354,7 @@
             <div class="ws-panel ws-done" hidden>
                 <p class="ws-kicker">THE ANSWER</p>
                 <p class="ws-title">대답이 왔어요</p>
-                <p class="ws-text">스무 개의 노래가<br>바다 건너 누군가에게 닿았어요.</p>
+                <p class="ws-text">스무 개의 노래가<br>바다 건너 누군가에게 닿았어요.</p><p class="ws-text" style="margin-top:10px">대답과 함께 보석 <b>E</b>가 떠내려왔어요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>
                 <div class="ws-actions row"><button type="button" class="btn btn-ghost ws-quit">수면으로</button><button type="button" class="btn btn-primary ws-more">처음부터</button></div>
             </div>`;
         document.body.appendChild(dlg);

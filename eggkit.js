@@ -1,7 +1,7 @@
 /* MOBYDEEEP egg kit — shared parts for the hidden games (ink, stars, school, lamp, hourglass, codex).
  *  · EggKit.open({...})  a full-screen game layer (canvas + HUD + close button + panels + toast)
  *  · EggKit.motion       one shared tilt listener (iPhone asks for access from a tap: EggKit.motion.ask())
- *  · EggKit.award(id)    marks a game as cleared; codex.js turns each one into a letter of the sea's password
+ *  · EggKit.award(id)    marks a game as cleared; codex.js turns it into one of the nine MOBYDEEEP gems
  */
 (() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

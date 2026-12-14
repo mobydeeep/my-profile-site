@@ -319,7 +319,7 @@
             state = 'end'; K.award('hourglass');
             const p = g.panel(`<p class="eg-kicker">ALL TANKS FULL</p><p class="eg-title">바다를 뒤집었어요</p>
                 <p class="eg-text">위아래가 바뀌어도 물은 늘 길을 찾아요.<br>스무 개의 수조가 모두 찼어요.</p>
-                <p class="eg-hint">마지막 물방울과 함께 조개 하나가 떨어졌어요.</p>
+                <p class="eg-hint">마지막 물방울과 함께 보석 <b>P</b>가 떨어졌어요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>
                 <div class="eg-actions"><button type="button" class="btn btn-ghost eg-quit">수면으로</button><button type="button" class="btn btn-primary eg-again">처음부터</button></div>`);
             p.querySelector('.eg-quit').addEventListener('click', () => g.close());
             p.querySelector('.eg-again').addEventListener('click', () => { g.clearPanels(); load(0); });

@@ -105,7 +105,7 @@
             state = 'end'; K.award('lamp');
             const p = g.panel(`<p class="eg-kicker">FIELD BOOK COMPLETE</p><p class="eg-title">심해 도감 완성</p>
                 <p class="eg-text">빛이 닿지 않는 곳에 사는<br>여덟 생물을 모두 만났어요.</p>
-                <p class="eg-hint">초롱아귀의 불빛 아래, 조개 하나가 반짝여요.</p>
+                <p class="eg-hint">초롱아귀의 불빛 아래, 보석 <b>B</b>가 반짝여요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>
                 <div class="eg-actions"><button type="button" class="btn btn-ghost eg-quit">수면으로</button><button type="button" class="btn btn-primary eg-stay">더 둘러보기</button></div>`);
             p.querySelector('.eg-quit').addEventListener('click', () => g.close());
             p.querySelector('.eg-stay').addEventListener('click', () => { g.clearPanels(); state = 'play'; });

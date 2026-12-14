@@ -102,7 +102,7 @@
             state = 'end'; K.award('stars');
             const p = g.panel(`<p class="eg-kicker">CONSTELLATIONS</p><p class="eg-title">밤바다가 완성됐어요</p>
                 <p class="eg-text">불가사리, 물고기, 해파리, 바다거북,<br>그리고 고래까지 — 다섯 별자리를 모두 이었어요.</p>
-                <p class="eg-hint">별빛이 비친 물 위로 조개 하나가 떠올랐어요.</p>
+                <p class="eg-hint">별빛이 비친 물 위로 보석 <b>Y</b>가 떠올랐어요.<br><small style="opacity:.7">게임을 닫으면 보석함으로 날아가요.</small></p>
                 <div class="eg-actions"><button type="button" class="btn btn-ghost eg-quit">수면으로</button><button type="button" class="btn btn-primary eg-again">처음부터</button></div>`);
             p.querySelector('.eg-quit').addEventListener('click', () => g.close());
             p.querySelector('.eg-again').addEventListener('click', () => { g.clearPanels(); load(0); });

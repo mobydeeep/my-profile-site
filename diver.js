@@ -1,11 +1,11 @@
 /* MOBYDEEEP — DEEP DIVER perks.
- * Once you've solved the sea's password and received the DEEP DIVER card (codex.js), a small diver badge appears
+ * Once you've put the nine MOBYDEEEP gems in order and received the DEEP DIVER card (codex.js), a small diver badge appears
  * in the corner. It opens the diver's kit:
  *   · 고래 친구     a little whale that swims around the page after your finger, and sings when you tap it
  *   · 물방울 손끝   bubbles rise wherever you touch or move
  *   · 심해 모드     the night sea, at any hour (reloads the page)
  *   · 숨은 게임     every hidden game, one tap away
- *   · 소나          which gems and shells are still out there, with a hint for each
+ *   · 소나          where each of the nine gems comes from (found ones are crossed out)
  *   · 내 카드       the DEEP DIVER card again
  * Preview: ?diver
  */
@@ -54,10 +54,10 @@
     // register every game so the kit can open them (each game file also adds itself to window.MDPGames)
     const GAMES = [
         ['dive', '🐋', '잠수'], ['pearl', '🫧', '진주 굴리기'], ['whalesong', '🐚', '고래의 대답'], ['ink', '🦑', '먹물 탈출'], ['stars', '🌙', '별자리'],
-        ['school', '🐠', '물고기 떼'], ['lamp', '🔦', '탐사등'], ['hourglass', '⏳', '모래시계'], ['codex', '🗝️', '비밀번호']
+        ['school', '🐠', '물고기 떼'], ['lamp', '🔦', '탐사등'], ['hourglass', '⏳', '모래시계'], ['codex', '💎', '보석함']
     ];
-    const GEM_HINTS = { M: '메뉴의 로고를 길게 눌러 보세요', O: '맨 위에서 세 번 연달아 당겨 보세요', B: '맨 아래, 더 아래 어둠 속', Y: '새벽 3시 33분의 꿈', D: '잠수 게임에서 1,000 m까지', E1: 'QR 코드 근처의 반짝임', E2: 'LIFE 옆의 반짝임', E3: '테이프를 되감아 보세요', P: '진주 굴리기 10단계' };
-    const SHELLS = [['pearl', 'D', '진주 굴리기 20단계'], ['whalesong', 'E', '고래의 대답 20단계'], ['ink', 'E', '먹물 탈출'], ['stars', 'P', '달빛 별자리'], ['school', 'E', '물고기 떼 20단계'], ['lamp', 'S', '심해 탐사등'], ['hourglass', 'T', '모래시계 바다 20단계']];
+    const GEM_HINTS = { M: '메뉴의 로고를 길게 눌러 고래 노래 듣기', O: '진주 굴리기 20단계', B: '심해 탐사등 (심연 속의 눈)', Y: '달빛 별자리 (밤에만)', D: '잠수 게임에서 1,000 m까지',
+        E1: '고래의 대답 20단계', E2: '먹물 탈출 (스쳐 가는 오징어)', E3: '물고기 떼 20단계', P: '모래시계 바다 20단계' };
 
     let badge = null, panel = null;
     function mount() {
@@ -76,16 +76,16 @@
     function hide() { panel.classList.remove('show'); }
     function show() {
         store.set('mobydeeep.diver.seen', true); badge.classList.remove('new');
-        const gems = window.MDPGems, gotG = gems ? gems.list() : [], shells = store.get(K.CLEAR_KEY, []);
+        const gems = window.MDPGems, gotG = gems ? gems.list() : [];
         const night = store.get('mobydeeep.diver.night', false);
         panel.innerHTML = `<h3>DEEP DIVER</h3><p class="dv-title">다이버 특전</p>
             <div class="dv-row"><span>🐋 고래 친구<small>손끝을 따라 헤엄치고, 누르면 노래해요</small></span><button type="button" class="dv-sw" role="switch" data-k="buddy" aria-checked="${!!opts.buddy}"></button></div>
             <div class="dv-row"><span>🫧 물방울 손끝<small>닿는 곳마다 물방울이 올라와요</small></span><button type="button" class="dv-sw" role="switch" data-k="bubbles" aria-checked="${!!opts.bubbles}"></button></div>
             <div class="dv-row"><span>🌊 심해 모드<small>언제든 밤바다로 (페이지를 다시 열어요)</small></span><button type="button" class="dv-sw" role="switch" data-k="night" aria-checked="${night}"></button></div>
             <div class="dv-row" style="display:block"><span>🎮 숨은 게임 바로가기</span><div class="dv-games">${GAMES.filter(([id]) => window.MDPGames?.[id]).map(([id, ic, ko]) => `<button type="button" data-g="${id}"><b>${ic}</b>${ko}</button>`).join('')}</div></div>
-            <div class="dv-row" style="display:block"><span>📡 소나 <small>아직 찾지 못한 것들</small></span>
-                <ul class="dv-sonar">${(gems ? gems.all : []).map(id => `<li class="${gotG.includes(id) ? 'got' : ''}"><i>${id[0]}</i>보석 · ${GEM_HINTS[id]}</li>`).join('')}
-                ${SHELLS.map(([id, l, ko]) => `<li class="${shells.includes(id) ? 'got' : ''}"><i>${l}</i>조개 · ${ko}</li>`).join('')}</ul></div>
+            <div class="dv-row" style="display:block"><span>📡 소나 <small>보석 9개가 나오는 곳</small></span>
+                <ul class="dv-sonar">${(gems ? gems.all : []).map(id => `<li class="${gotG.includes(id) ? 'got' : ''}"><i>${id[0]}</i>${GEM_HINTS[id]}</li>`).join('')}
+</ul></div>
             <div class="dv-row" style="display:block"><span>🪪 내 카드</span>${window.MDPCodex?.card ? `<img class="dv-card" alt="DEEP DIVER 카드" src="${window.MDPCodex.card()}">` : ''}</div>`;
         panel.querySelectorAll('.dv-sw').forEach(sw => sw.addEventListener('click', () => {
             const k = sw.dataset.k, on = sw.getAttribute('aria-checked') !== 'true';
