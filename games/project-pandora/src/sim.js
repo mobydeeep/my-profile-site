@@ -370,7 +370,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 // ---------- world creation ----------
 // opts: size small | normal | large, shape continent | islands | desert | frozen, start few | normal | many
 const MAP_SIZES = { small: [120, 76], normal: [180, 114], large: [240, 150] };
-function create(seed, teller = 'classic', opts = {}) {
+function create(seed, teller = 'classic', opts = {}) { graceMemo.d = -1;
   [MAP_W, MAP_H] = MAP_SIZES[opts.size] || MAP_SIZES.normal; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
     v: 1, clans: [], cid: 0, mw: MAP_W, mh: MAP_H, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
@@ -3689,9 +3689,17 @@ function miracle2(k, target, at) {
   return false;
 }
 // ---------- grace: what the god has to spend, gathered from people's faith; and the prayers that ask for it ----------
-const GRACE_COST = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wanderer: 8, dream: 4, prophecy: 12, land: 6, grove: 6, fill: 6, bridge: 10,
+const GRACE_BASE = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wanderer: 8, dream: 4, prophecy: 12, land: 6, grove: 6, fill: 6, bridge: 10,
   smite: 8, plague: 20, storm: 15, discord: 15, wisdom: 30, revive: 40, golden: 60, meteor: 25 };
 const GRACE_MAX = 100;
+// a crowded world prays more, so its heaven grows dearer: costs rise with the people, keeping ✦ a little short
+let graceMemo = { d: -1, t: null };
+function graceCosts() {
+  if (graceMemo.d === day() && graceMemo.t) return graceMemo.t;
+  const n = alive().length, m = 1 + Math.min(1.5, Math.max(0, n - 150) / 500), t = {};
+  for (const k in GRACE_BASE) t[k] = Math.round(GRACE_BASE[k] * m);
+  graceMemo = { d: day(), t }; return t;
+}
 const graceOf = () => W.scenario && W.scenario.k === 'faithless' ? 0 : W.grace == null ? (W.grace = 50) : W.grace;
 
 // ---------- the opening: the first days of a new world are full of small firsts, so there is something to watch at once ----------
@@ -3885,16 +3893,20 @@ function splitLater(l) {
 }
 // ---------- endings: a world can arrive somewhere, and is told so; it may go on after ----------
 function endingDay() {
-  if (W.ending || day() % 4 || (W.scenario && !W.scenario.done)) return;
+  if (day() % 4 || (W.scenario && !W.scenario.done)) return;
+  const got = W.endings || (W.endings = W.ending ? [W.ending.k] : []);   // one world can reach each ending once, one after another
+  if (W.ending && !W.ending.shown && W.ending.d > day() - DPY) return;   // let the last one be seen first
   const vs = W.vils.filter(v => v.alive);
   const tops = new Set(vs.map(v => realmTop(v).id));
-  if (vs.length >= 6 && tops.size === 1) return setEnding('unity', `${realmName(realmTop(vs[0]))}${josa(realmName(realmTop(vs[0])), '이', '가')} 온 세상을 하나로 묶었다. 더는 국경이 없다.`);
-  if ((W.sagaDone || []).includes('space') && vs.some(v => eraIdx(v) >= 5) && alive().length >= 900) return setEnding('stars', '하늘 너머를 다녀온 사람들이 별로 가는 배를 띄웠다. 이 세계의 이야기는 이제 별들 사이에서 이어진다.');
+  if (!got.includes('unity') && vs.length >= 6 && tops.size === 1) return setEnding('unity', `${realmName(realmTop(vs[0]))}${josa(realmName(realmTop(vs[0])), '이', '가')} 온 세상을 하나로 묶었다. 더는 국경이 없다.`);
+  if (!got.includes('stars') && (W.sagaDone || []).includes('space') && vs.some(v => eraIdx(v) >= 5) && alive().length >= 900) return setEnding('stars', '하늘 너머를 다녀온 사람들이 별로 가는 배를 띄웠다. 이 세계의 이야기는 이제 별들 사이에서 이어진다.');
   const lastWar = Math.max(0, ...(W.wars || []).map(w => w.d || 0));
-  if (day() > DPY * 120 && day() - lastWar > DPY * 50 && alive().length >= 300) return setEnding('peace', '오십 년 동안 아무도 칼을 들지 않았다. 사람들은 이 시대를 큰 평화라 불렀다.');
+  if (!got.includes('peace') && day() > DPY * 120 && day() - lastWar > DPY * 50 && alive().length >= 300) return setEnding('peace', '오십 년 동안 아무도 칼을 들지 않았다. 사람들은 이 시대를 큰 평화라 불렀다.');
 }
+const ENDING_GOALS = { unity: ['하나가 된 세계', '온 세상의 마을이 한 나라 아래 모이면'], stars: ['별로 떠난 세계', '미래 시대에 하늘 너머를 다녀오고, 사람이 900명을 넘으면'], peace: ['큰 평화의 세계', '세계력 120년이 지나고, 오십 년 동안 전쟁이 없으면'] };
 function setEnding(k, text) {
   W.ending = { k, d: day(), text, pop: alive().length, vils: W.vils.filter(v => v.alive).length };
+  (W.endings || (W.endings = [])).includes(k) || W.endings.push(k);
   addEvent('ending', text, { imp: 3 });
 }
 
@@ -3967,7 +3979,7 @@ function answerPrayer(k, target, at) {
   addEvent('prayer', `${v.name}의 기도가 이루어졌다. 사람들은 하늘을 우러러 감사의 노래를 불렀다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
 }
 function miracle(k, target, at) {
-  const c = GRACE_COST[k] || 0; if (graceOf() < c) return false;
+  const c = graceCosts()[k] || 0; if (graceOf() < c) return false;
   const ok = miracleRaw(k, target, at);
   if (ok !== false) { W.grace = graceOf() - c; answerPrayer(k, target, at); styleAdd(STYLE_OF[k]); if ((k === 'revive' || k === 'bless' || k === 'heal') && target != null && byId(target)) deed(k, [target], { revive: `죽은 ${을를(byId(target).name)} 되살렸다`, bless: `${을를(byId(target).name)} 축복했다`, heal: `${을를(byId(target).name)} 낫게 했다` }[k]); }
   return ok;
@@ -4772,7 +4784,7 @@ function tick() {
 // fractions are kept to three places when saved: traits, skills, feelings and positions never need more, and it trims the file by a lot
 const keep3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
 function serialize() { return JSON.stringify(W, keep3); }
-function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function load(json) { graceMemo.d = -1; W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
 function upgrade() {
   const n = MAP_W * MAP_H;
   for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;
@@ -4811,7 +4823,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, SCENARIOS,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, SCENARIOS,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, get GRACE_COST() { return graceCosts(); }, ENDING_GOALS, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,

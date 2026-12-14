@@ -98,6 +98,8 @@ function endingTick() {
   box.innerHTML = `<div class="ecard"><div class="es">— 결말 —</div><h2>${T}</h2><p>${esc(E.text)}</p>
     <div class="board"><div><small>흐른 세월</small><b>${years}년</b></div><div><small>사람</small><b>${E.pop}명</b></div><div><small>마을</small><b>${E.vils}곳</b></div><div><small>영웅</small><b>${heroes}명</b></div><div><small>전쟁</small><b>${wars}번</b></div><div><small>하늘의 이름</small><b>${P.PERSONA[P.personaOf()]}</b></div></div>
     <h4>이 세계가 걸어온 길</h4><ul>${big.map(e => `<li><span class="dim">${P.yearOf(e.d)}년</span> ${esc(e.text)}</li>`).join('')}</ul>
+    ${(() => { const got = W.endings || [E.k], left = Object.entries(P.ENDING_GOALS).filter(([k]) => !got.includes(k));   // what is still out there to see
+      return E.k.startsWith('scen') ? '' : left.length ? `<h4>아직 남은 결말 <small class="dim">본 결말 ${got.filter(k => P.ENDING_GOALS[k]).length}/${Object.keys(P.ENDING_GOALS).length}</small></h4><ul>${left.map(([, [n, how]]) => `<li><b>${n}</b> <span class="dim">— ${how}</span></li>`).join('')}</ul><p class="dim">계속 지켜보면 이 세계에서 다음 결말을 볼 수도 있어요.</p>` : '<h4>모든 결말을 보았어요</h4><p class="dim">이 세계는 갈 수 있는 끝을 모두 지나왔어요.</p>'; })()}
     <div class="sb"><button class="btn" id="end-go">계속 지켜보기</button><button class="btn" id="end-card">이 세계를 카드로</button><button class="btn" id="end-new">새 세계 만들기</button></div></div>`;
   document.body.appendChild(box);
 }

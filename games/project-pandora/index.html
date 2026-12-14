@@ -638,7 +638,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 // ---------- world creation ----------
 // opts: size small | normal | large, shape continent | islands | desert | frozen, start few | normal | many
 const MAP_SIZES = { small: [120, 76], normal: [180, 114], large: [240, 150] };
-function create(seed, teller = 'classic', opts = {}) {
+function create(seed, teller = 'classic', opts = {}) { graceMemo.d = -1;
   [MAP_W, MAP_H] = MAP_SIZES[opts.size] || MAP_SIZES.normal; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
     v: 1, clans: [], cid: 0, mw: MAP_W, mh: MAP_H, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
@@ -3957,9 +3957,17 @@ function miracle2(k, target, at) {
   return false;
 }
 // ---------- grace: what the god has to spend, gathered from people's faith; and the prayers that ask for it ----------
-const GRACE_COST = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wanderer: 8, dream: 4, prophecy: 12, land: 6, grove: 6, fill: 6, bridge: 10,
+const GRACE_BASE = { rain: 10, bounty: 10, heal: 10, bless: 6, calm: 12, wanderer: 8, dream: 4, prophecy: 12, land: 6, grove: 6, fill: 6, bridge: 10,
   smite: 8, plague: 20, storm: 15, discord: 15, wisdom: 30, revive: 40, golden: 60, meteor: 25 };
 const GRACE_MAX = 100;
+// a crowded world prays more, so its heaven grows dearer: costs rise with the people, keeping ✦ a little short
+let graceMemo = { d: -1, t: null };
+function graceCosts() {
+  if (graceMemo.d === day() && graceMemo.t) return graceMemo.t;
+  const n = alive().length, m = 1 + Math.min(1.5, Math.max(0, n - 150) / 500), t = {};
+  for (const k in GRACE_BASE) t[k] = Math.round(GRACE_BASE[k] * m);
+  graceMemo = { d: day(), t }; return t;
+}
 const graceOf = () => W.scenario && W.scenario.k === 'faithless' ? 0 : W.grace == null ? (W.grace = 50) : W.grace;
 
 // ---------- the opening: the first days of a new world are full of small firsts, so there is something to watch at once ----------
@@ -4153,16 +4161,20 @@ function splitLater(l) {
 }
 // ---------- endings: a world can arrive somewhere, and is told so; it may go on after ----------
 function endingDay() {
-  if (W.ending || day() % 4 || (W.scenario && !W.scenario.done)) return;
+  if (day() % 4 || (W.scenario && !W.scenario.done)) return;
+  const got = W.endings || (W.endings = W.ending ? [W.ending.k] : []);   // one world can reach each ending once, one after another
+  if (W.ending && !W.ending.shown && W.ending.d > day() - DPY) return;   // let the last one be seen first
   const vs = W.vils.filter(v => v.alive);
   const tops = new Set(vs.map(v => realmTop(v).id));
-  if (vs.length >= 6 && tops.size === 1) return setEnding('unity', `${realmName(realmTop(vs[0]))}${josa(realmName(realmTop(vs[0])), '이', '가')} 온 세상을 하나로 묶었다. 더는 국경이 없다.`);
-  if ((W.sagaDone || []).includes('space') && vs.some(v => eraIdx(v) >= 5) && alive().length >= 900) return setEnding('stars', '하늘 너머를 다녀온 사람들이 별로 가는 배를 띄웠다. 이 세계의 이야기는 이제 별들 사이에서 이어진다.');
+  if (!got.includes('unity') && vs.length >= 6 && tops.size === 1) return setEnding('unity', `${realmName(realmTop(vs[0]))}${josa(realmName(realmTop(vs[0])), '이', '가')} 온 세상을 하나로 묶었다. 더는 국경이 없다.`);
+  if (!got.includes('stars') && (W.sagaDone || []).includes('space') && vs.some(v => eraIdx(v) >= 5) && alive().length >= 900) return setEnding('stars', '하늘 너머를 다녀온 사람들이 별로 가는 배를 띄웠다. 이 세계의 이야기는 이제 별들 사이에서 이어진다.');
   const lastWar = Math.max(0, ...(W.wars || []).map(w => w.d || 0));
-  if (day() > DPY * 120 && day() - lastWar > DPY * 50 && alive().length >= 300) return setEnding('peace', '오십 년 동안 아무도 칼을 들지 않았다. 사람들은 이 시대를 큰 평화라 불렀다.');
+  if (!got.includes('peace') && day() > DPY * 120 && day() - lastWar > DPY * 50 && alive().length >= 300) return setEnding('peace', '오십 년 동안 아무도 칼을 들지 않았다. 사람들은 이 시대를 큰 평화라 불렀다.');
 }
+const ENDING_GOALS = { unity: ['하나가 된 세계', '온 세상의 마을이 한 나라 아래 모이면'], stars: ['별로 떠난 세계', '미래 시대에 하늘 너머를 다녀오고, 사람이 900명을 넘으면'], peace: ['큰 평화의 세계', '세계력 120년이 지나고, 오십 년 동안 전쟁이 없으면'] };
 function setEnding(k, text) {
   W.ending = { k, d: day(), text, pop: alive().length, vils: W.vils.filter(v => v.alive).length };
+  (W.endings || (W.endings = [])).includes(k) || W.endings.push(k);
   addEvent('ending', text, { imp: 3 });
 }
 
@@ -4235,7 +4247,7 @@ function answerPrayer(k, target, at) {
   addEvent('prayer', `${v.name}의 기도가 이루어졌다. 사람들은 하늘을 우러러 감사의 노래를 불렀다.`, { imp: 2, v: v.id, x: v.x, y: v.y });
 }
 function miracle(k, target, at) {
-  const c = GRACE_COST[k] || 0; if (graceOf() < c) return false;
+  const c = graceCosts()[k] || 0; if (graceOf() < c) return false;
   const ok = miracleRaw(k, target, at);
   if (ok !== false) { W.grace = graceOf() - c; answerPrayer(k, target, at); styleAdd(STYLE_OF[k]); if ((k === 'revive' || k === 'bless' || k === 'heal') && target != null && byId(target)) deed(k, [target], { revive: `죽은 ${을를(byId(target).name)} 되살렸다`, bless: `${을를(byId(target).name)} 축복했다`, heal: `${을를(byId(target).name)} 낫게 했다` }[k]); }
   return ok;
@@ -5040,7 +5052,7 @@ function tick() {
 // fractions are kept to three places when saved: traits, skills, feelings and positions never need more, and it trims the file by a lot
 const keep3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
 function serialize() { return JSON.stringify(W, keep3); }
-function load(json) { W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function load(json) { graceMemo.d = -1; W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
 function upgrade() {
   const n = MAP_W * MAP_H;
   for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;
@@ -5079,7 +5091,7 @@ function branchFrom(json, n) {
 }
 
 return {
-  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, SCENARIOS,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, GRACE_COST, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
+  get MAP_W() { return MAP_W; }, allEvents, clanRelOf, ckey, GOODS, specialty, truceOf, warOf, wearyOf, railLinked, stationOf, spotlight, vilStats, clanOf, clanName, MIRACLES, ACH, IDEAS, INST, instName, actText, jobAct, command, villageCommand, SCENARIOS,  CRISES, resolveCrisis, personaOf, PERSONA, forcePrayer, milesView, SAGAS, HOBBIES, policyOf, FOCUS_NAME, TAX_NAME, PLEDGE, realmTop, realmName, workOf, ownerOf, classOf, CLASS_NAME, coinName, startFire, get GRACE_COST() { return graceCosts(); }, ENDING_GOALS, GRACE_MAX, graceOf, PRAYERS, reviveWho, ORDER_JOBS, orderJobs, findPath, railStops, TRAIN_SPEED, RIDES, railById, leaderTitle, LEADER_RE, GOV_NAME, RELIC, miracleCan, setLine, jobName, _collapse: () => collapse(yearOf(day())), takeAch: () => { const a = ephemeral.ach || []; ephemeral.ach = []; return a; }, _swan: () => blackSwan(), _neg: (s) => negative(s), miracle, miracleReady, get MAP_H() { return MAP_H; }, TERRAIN_NAMES, TPD, DPS, DPY, SEASONS, T, TECH, JOBS, TELLERS, ACT_TEXT, ERAS, ERA_NAMES, LANDMARK_NAMES, eraOf,
   get W() { return W; }, ephemeral,
   create, tick, serialize, load, branchFrom,
   day, hour, yearOf, seasonOf, sdayOf, dateStr, ageOf, isNight, byId, alive, members, vilOf, aff, hearts, relation, perCap, eventById, has, idx, josa,
@@ -7131,7 +7143,7 @@ function renderPanel(first) {
       if (P.personaOf() !== 'none') html += `<p>사람들은 당신을 <b>${P.PERSONA[P.personaOf()]}</b>이라 부릅니다.</p>`;   // only once the sky has earned a name
       html += `<div class="grace"><b>믿음 ✦ ${g}</b> / ${P.GRACE_MAX}<div class="bar"><span style="width:${g}%"></span></div></div>`;
       if (pr && pv) html += `<div class="prayer"><b>🙏 ${esc(pv.name)}의 기도</b> — "${esc(P.PRAYERS[pr.k][0])}" <small class="dim">${(() => { const f = Math.max(0, Math.min(1, (pr.until - P.day()) / (pr.until - pr.d || 1))); return `<span class="tbar"><span style="width:${Math.round(f * 100)}%"></span></span>`; })()} 시간이 지나면 믿음이 흔들립니다 · 들어줄 손길: ${P.PRAYERS[pr.k][1].map(k => k === 'vpeace' ? '마을 창의 \'싸움 멈추기\'' : P.MIRACLES[k] ? P.MIRACLES[k].name : '').filter(Boolean).join(', ')}</small> <button class="btn" data-vil="${pv.id}">그 마을 보기</button></div>`; }
-    html += `<p class="dim">손길엔 믿음 ✦이 들고, 대가가 따를 수도 있어요. ⓘ로 자세히 볼 수 있어요.</p>
+    html += `<p class="dim">손길엔 믿음 ✦이 들고, 대가가 따를 수도 있어요. ⓘ로 자세히 볼 수 있어요.${P.alive().length > 150 ? ' 사람이 많아질수록 손길값도 올라요.' : ''}</p>
       ${(() => { // a few powers up front: the ones that answer the prayer first, then the gentle everyday ones; everything else folds away
         const pr = W.prayer && P.PRAYERS[W.prayer.k] ? P.PRAYERS[W.prayer.k][1].filter(k => P.MIRACLES[k]) : [];
         const rec = [...new Set([...pr, 'rain', 'heal', 'bless', 'calm', 'dream'])].filter(k => P.MIRACLES[k] && !P.MIRACLES[k].hidden).slice(0, 4);
@@ -8133,6 +8145,8 @@ function endingTick() {
   box.innerHTML = `<div class="ecard"><div class="es">— 결말 —</div><h2>${T}</h2><p>${esc(E.text)}</p>
     <div class="board"><div><small>흐른 세월</small><b>${years}년</b></div><div><small>사람</small><b>${E.pop}명</b></div><div><small>마을</small><b>${E.vils}곳</b></div><div><small>영웅</small><b>${heroes}명</b></div><div><small>전쟁</small><b>${wars}번</b></div><div><small>하늘의 이름</small><b>${P.PERSONA[P.personaOf()]}</b></div></div>
     <h4>이 세계가 걸어온 길</h4><ul>${big.map(e => `<li><span class="dim">${P.yearOf(e.d)}년</span> ${esc(e.text)}</li>`).join('')}</ul>
+    ${(() => { const got = W.endings || [E.k], left = Object.entries(P.ENDING_GOALS).filter(([k]) => !got.includes(k));   // what is still out there to see
+      return E.k.startsWith('scen') ? '' : left.length ? `<h4>아직 남은 결말 <small class="dim">본 결말 ${got.filter(k => P.ENDING_GOALS[k]).length}/${Object.keys(P.ENDING_GOALS).length}</small></h4><ul>${left.map(([, [n, how]]) => `<li><b>${n}</b> <span class="dim">— ${how}</span></li>`).join('')}</ul><p class="dim">계속 지켜보면 이 세계에서 다음 결말을 볼 수도 있어요.</p>` : '<h4>모든 결말을 보았어요</h4><p class="dim">이 세계는 갈 수 있는 끝을 모두 지나왔어요.</p>'; })()}
     <div class="sb"><button class="btn" id="end-go">계속 지켜보기</button><button class="btn" id="end-card">이 세계를 카드로</button><button class="btn" id="end-new">새 세계 만들기</button></div></div>`;
   document.body.appendChild(box);
 }

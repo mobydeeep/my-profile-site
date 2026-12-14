@@ -397,7 +397,7 @@ function renderPanel(first) {
       if (P.personaOf() !== 'none') html += `<p>사람들은 당신을 <b>${P.PERSONA[P.personaOf()]}</b>이라 부릅니다.</p>`;   // only once the sky has earned a name
       html += `<div class="grace"><b>믿음 ✦ ${g}</b> / ${P.GRACE_MAX}<div class="bar"><span style="width:${g}%"></span></div></div>`;
       if (pr && pv) html += `<div class="prayer"><b>🙏 ${esc(pv.name)}의 기도</b> — "${esc(P.PRAYERS[pr.k][0])}" <small class="dim">${(() => { const f = Math.max(0, Math.min(1, (pr.until - P.day()) / (pr.until - pr.d || 1))); return `<span class="tbar"><span style="width:${Math.round(f * 100)}%"></span></span>`; })()} 시간이 지나면 믿음이 흔들립니다 · 들어줄 손길: ${P.PRAYERS[pr.k][1].map(k => k === 'vpeace' ? '마을 창의 \'싸움 멈추기\'' : P.MIRACLES[k] ? P.MIRACLES[k].name : '').filter(Boolean).join(', ')}</small> <button class="btn" data-vil="${pv.id}">그 마을 보기</button></div>`; }
-    html += `<p class="dim">손길엔 믿음 ✦이 들고, 대가가 따를 수도 있어요. ⓘ로 자세히 볼 수 있어요.</p>
+    html += `<p class="dim">손길엔 믿음 ✦이 들고, 대가가 따를 수도 있어요. ⓘ로 자세히 볼 수 있어요.${P.alive().length > 150 ? ' 사람이 많아질수록 손길값도 올라요.' : ''}</p>
       ${(() => { // a few powers up front: the ones that answer the prayer first, then the gentle everyday ones; everything else folds away
         const pr = W.prayer && P.PRAYERS[W.prayer.k] ? P.PRAYERS[W.prayer.k][1].filter(k => P.MIRACLES[k]) : [];
         const rec = [...new Set([...pr, 'rain', 'heal', 'bless', 'calm', 'dream'])].filter(k => P.MIRACLES[k] && !P.MIRACLES[k].hidden).slice(0, 4);
