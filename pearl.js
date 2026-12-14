@@ -518,6 +518,7 @@
         }
         function finish() {
             state = 'end';
+            window.EggKit?.award('pearl');
             const best = store.get(), isNew = !best || total < best;
             if (isNew) store.set(total);
             $('.pg-big', dlg).textContent = fmtTime(total);

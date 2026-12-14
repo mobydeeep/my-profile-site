@@ -467,6 +467,7 @@
         }
         async function answer() {
             store.set(DONE_KEY, true);
+            window.EggKit?.award('whalesong');
             const best = store.get(BEST_KEY, 0); if (seq.length > best) store.set(BEST_KEY, seq.length);
             state = 'answer'; setStatus('');
             await sleep(1200);
