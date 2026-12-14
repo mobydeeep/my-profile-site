@@ -54,7 +54,11 @@
     lantern = _.buildLantern(); lantern.visible = false; siteG.add(lantern);
     cutLadder = new THREE.Group(); cutLadder.visible = false; siteG.add(cutLadder);
     tapMark = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 32), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false })); tapMark.rotation.x = -Math.PI / 2; sc.add(tapMark);
-    const walkRing = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); sc.add(walkRing); _.walkRing = walkRing;
+    // 걷기 범위 경계: 가운데가 밝고 양옆이 부드럽게 사라지는 빛 띠(가산 혼합), 천천히 숨쉬듯 밝아졌다 어두워짐
+    const ringTex = _.canvasTex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(255,255,255,.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(0.58, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const walkRing = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#FFE3A6', map: ringTex, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); walkRing.renderOrder = 3; sc.add(walkRing); _.walkRing = walkRing;
+    let ringPulse = 0; W.pulseWalkRing = () => { ringPulse = 1; };
+    _.updaters.push((dt, t) => { ringPulse = Math.max(0, ringPulse - dt * 0.8); walkRing.material.opacity = (0.32 + Math.sin(t * 1.6) * 0.08 + ringPulse * 0.6) * (1 - (_.night || 0) * 0.3); walkRing.material.color.set(ringPulse > 0.05 ? '#FFD27A' : '#FFE3A6'); });
   };
 
   // ── 부지(구덩이) 하나 ─────────────────────────────
@@ -206,9 +210,9 @@
   W.setGps = function (gx, gz, R) { mv.gx = gx; mv.gz = gz; if (R) { mv.R = R; } buildWalkRing(); };
   // 이동 반경 링: 지형을 따라 깔리는 띠
   function buildWalkRing() {
-    const n = 160, pos = new Float32Array((n + 1) * 2 * 3), idx = [];
-    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; [mv.R - 0.35, mv.R + 0.35].forEach((r, k) => { const x = mv.gx + Math.cos(a) * r, z = mv.gz + Math.sin(a) * r, o = (i * 2 + k) * 3; pos[o] = x; pos[o + 1] = _.T(x, z) + 0.14; pos[o + 2] = z; }); if (i < n) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+    const n = 200, pos = new Float32Array((n + 1) * 2 * 3), uv = new Float32Array((n + 1) * 2 * 2), idx = [];
+    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; [mv.R - 1.6, mv.R + 1.6].forEach((r, k) => { const x = mv.gx + Math.cos(a) * r, z = mv.gz + Math.sin(a) * r, o = (i * 2 + k) * 3; pos[o] = x; pos[o + 1] = _.T(x, z) + 0.16; pos[o + 2] = z; uv[(i * 2 + k) * 2] = i / n * 40; uv[(i * 2 + k) * 2 + 1] = k; }); if (i < n) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
     _.walkRing.geometry.dispose(); _.walkRing.geometry = g;
   }
   W.refreshWalkRing = buildWalkRing;

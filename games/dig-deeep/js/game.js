@@ -196,10 +196,10 @@
       const first = !S.dex[it.id]; S.dex[it.id] = 1;
       if (it.cat !== '골재' && it.cat !== '잡동사니' || Math.random() < 0.12) { site.finds = site.finds || []; site.finds.push({ id: it.id, d: site.D, s: Math.random() }); if (site.finds.length > 50) site.finds.shift(); }
       if (sum) { sum[it.id] = (sum[it.id] || 0) + n; continue; }
-      const r = rarityOf(it), big = first || r >= 2;
+      const r = rarityOf(it), big = r >= 2;
       DD.Audio.find(r);
       DD.World.found(DD.Cut.icon(it.id, 128), RARITY[r].c, big, () => { if (big) showCard(it, n, first); });
-      findPill(it.name + ' ×' + n, (first ? '첫 발견 · ' : '') + RARITY[r].n + ' · GL-' + f1(site.D) + 'm');
+      if (!big) findPill(it.name + ' ×' + n, (first ? '첫 발견 · 도감 등록 · ' : '') + RARITY[r].n + ' · GL-' + f1(site.D) + 'm');
       tutCheck('find');
     }
   }
@@ -256,7 +256,24 @@
 
   // ── HUD 갱신(숫자 롤링) ────────────────────────────
   const shown = { money: null, depth: null };
-  function tick() {
+  // 돈·깊이 변화량 숫자 팝(짧은 시간 변화는 모아서 한 번에)
+  const dlt = { m: 0, mt: 0, lm: null, d: 0, dt: 0, ld: null, key: null };
+  function popDelta(id, txt, up) {
+    const r = $(id).getBoundingClientRect(), el = document.createElement('div'); el.className = 'dpop ' + (up ? 'up' : 'down'); el.textContent = txt;
+    el.style.top = (r.bottom + 2) + 'px'; if (id === 'coinPill') el.style.right = (innerWidth - r.right + 8) + 'px'; else el.style.left = (r.left + 4) + 'px';
+    if (id === 'depthN') el.style.top = (r.top - 24) + 'px';
+    $('fx').appendChild(el); setTimeout(() => el.remove(), 1300);
+  }
+  function deltaTick(now) {
+    if (!S || !titleGone || !worldReady) { dlt.lm = S ? S.money : null; dlt.ld = site ? site.D : null; dlt.key = site && site.key; return; }
+    if (dlt.lm === null) dlt.lm = S.money;
+    const dm = S.money - dlt.lm; if (Math.abs(dm) >= 1) { dlt.m += dm; dlt.lm = S.money; dlt.mt = now; }
+    if (dlt.m && now - dlt.mt > 350) { popDelta('coinPill', (dlt.m > 0 ? '+₩' : '−₩') + Math.round(Math.abs(dlt.m)).toLocaleString('ko-KR'), dlt.m > 0); dlt.m = 0; }
+    const key = site && site.key; if (key !== dlt.key) { dlt.key = key; dlt.ld = site ? site.D : null; dlt.d = 0; }
+    if (site) { const dd = site.D - dlt.ld; if (Math.abs(dd) >= 0.001) { dlt.d += dd; dlt.ld = site.D; dlt.dt = now; } if (Math.abs(dlt.d) >= 0.01 && now - dlt.dt > 500) { popDelta('depthN', (dlt.d > 0 ? '+' : '−') + Math.abs(dlt.d).toFixed(2) + 'm', dlt.d > 0); dlt.d = 0; } }
+  }
+  function tick(now) {
+    deltaTick(now || performance.now());
     if (S && !site) $('money').textContent = Math.round(S.money).toLocaleString('ko-KR');
     if (S && site) {
       const m = S.money, d = site.D;
@@ -276,7 +293,7 @@
       $('layerNow').innerHTML = '근처에 구덩이가 없어요 · <b>굴착</b>을 누르면 지금 선 곳에 새 부지를 만들어요';
       $('rate').textContent = ''; $('spoilBar').style.width = '0%'; $('spoilTxt').textContent = '';
       $('bAuto').innerHTML = '자동 굴착<span class="off">OFF</span><span class="t" style="color:var(--mute)">부지 없음</span>';
-      DD.World.setAuto(false); DD.Audio.engine(false); return;
+      DD.World.setAuto(false); DD.Audio.engine(false); updateDigBtn(); return;
     }
     const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), def = DD.LAYERS[L.key];
     if (site.day !== today()) { site.day = today(); site.dayStart = site.D; }
@@ -294,7 +311,33 @@
     $('bAuto').classList.toggle('active', on);
     DD.World.setAuto(on); DD.Audio.engine(on && !isHand());
     $('questDot').style.display = S.quests.some(q => !q.done && (S.inv[q.item] || 0) >= q.qty) ? 'block' : 'none';
+    updateDigBtn();
   }
+  // 굴착 버튼: 새로 파기 / 이어 파기 / 걸어가는 중 / 막힘(이유)
+  const ICO = {
+    dig: '<svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M21 3l6 6-3 1-7 7-3-3 7-7z" fill="#fff"/><path d="M14 13l3 3-6 8c-2 2-5 3-7 2-1-2 0-5 2-7z" fill="#fff"/></svg>',
+    new: '<svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M21 3l6 6-3 1-7 7-3-3 7-7z" fill="#fff"/><path d="M14 13l3 3-6 8c-2 2-5 3-7 2-1-2 0-5 2-7z" fill="#fff"/><circle cx="23" cy="23" r="6" fill="#fff"/><path d="M23 20v6M20 23h6" stroke="#E49A12" stroke-width="2" stroke-linecap="round"/></svg>',
+    walk: '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><ellipse cx="9" cy="8" rx="3.2" ry="4.6" fill="#fff"/><ellipse cx="17" cy="15" rx="3.2" ry="4.6" fill="#fff"/><circle cx="9" cy="15.5" r="1.8" fill="#fff"/><circle cx="17" cy="22.5" r="1.8" fill="#fff"/></svg>',
+    block: '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><circle cx="13" cy="13" r="10"/><path d="M6 6l14 14" stroke-linecap="round"/></svg>'
+  };
+  function shortWhy(w) { return /조사/.test(w) ? '매장유산 조사 중' : /팔 수 없/.test(w) ? '장비가 부족해요' : /망가/.test(w) ? '장비 수리 필요' : /치즐/.test(w) ? '치즐이 없어요' : /지하수|펌프/.test(w) ? '펌프가 필요해요' : /흙더미/.test(w) ? '흙더미가 가득' : /최대/.test(w) ? '최대 깊이' : /경유/.test(w) ? '경유가 없어요' : w.split(' · ')[0]; }
+  function digState() {
+    if (!S || !anchor) return { k: 'new', t: '굴착', s: '' };
+    if (DD.World.isWalking() && !cutOn) return { k: 'walk', t: '걸어가는 중', s: '' };
+    if (!site) return { k: 'new', t: '새로 파기', s: '지금 선 곳에 부지' };
+    const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), why = blockReason(tool, L);
+    if (why) return { k: 'block', t: '막힘', s: shortWhy(why) };
+    if (tool.fuel && S.fuel < tool.tap * tool.fuel / tool.auto) return { k: 'block', t: '막힘', s: '경유가 없어요' };
+    return site.V < 0.005 ? { k: 'new', t: '새로 파기', s: '' } : { k: 'go', t: '이어 파기', s: '' };
+  }
+  let digKey = '';
+  function updateDigBtn() {
+    const st = digState(), key = st.k + st.t + st.s; if (key === digKey) return; digKey = key;
+    const b = $('bDig'); b.className = st.k === 'go' ? '' : st.k;
+    b.innerHTML = (st.k === 'walk' ? ICO.walk : st.k === 'block' ? ICO.block : st.k === 'new' ? ICO.new : ICO.dig) + '<span class="dl">' + esc(st.t) + (st.s ? '<small>' + esc(st.s) + '</small>' : '') + '</span>';
+    b.setAttribute('aria-label', st.t + (st.s ? ', ' + st.s : ''));
+  }
+  setInterval(updateDigBtn, 250);
   const hhmm = ms => { const m = Math.ceil(ms / 60000); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
   // ── 알림·카드·배너 ────────────────────────────────
@@ -640,9 +683,19 @@
     $('coachT').textContent = step.t; $('coachS').textContent = step.s || ('튜토리얼 ' + (S.tut + 1) + ' / ' + TUT.length);
     el.classList.add('on');
     const ring = $('coachRing'); ring.style.left = (r.left - 6) + 'px'; ring.style.top = (r.top - 6) + 'px'; ring.style.width = (r.width + 12) + 'px'; ring.style.height = (r.height + 12) + 'px';
-    const bub = $('coachBub'), bw = Math.min(280, innerWidth - 24); bub.style.width = bw + 'px';
-    bub.style.left = Math.max(12, Math.min(innerWidth - bw - 12, r.left + r.width / 2 - bw / 2)) + 'px';
-    const above = r.top > 160; bub.style.top = above ? (r.top - 86) + 'px' : (r.bottom + 14) + 'px'; bub.classList.toggle('below', !above);
+    // 말풍선 자리: 위·아래·왼쪽·오른쪽 후보 중 미니맵·버튼·패널·대상과 가장 덜 겹치는 곳
+    const bub = $('coachBub'), bw = Math.min(300, innerWidth - 24); bub.style.width = bw + 'px';
+    const bh = bub.offsetHeight || 64, cx = r.left + r.width / 2, cy = r.top + r.height / 2, M = 12;
+    const avoid = ['miniBtn', 'tools', 'top', 'panel', 'toasts'].map(id => $(id)).filter(e => e && e.offsetParent !== null).map(e => e.getBoundingClientRect()).concat([{ left: r.left - 6, top: r.top - 6, right: r.left + r.width + 6, bottom: r.top + r.height + 6 }]);
+    const ov = (x, y) => avoid.reduce((a, q) => a + Math.max(0, Math.min(x + bw, q.right) - Math.max(x, q.left)) * Math.max(0, Math.min(y + bh, q.bottom) - Math.max(y, q.top)), 0);
+    const clampX = x => Math.max(M, Math.min(innerWidth - bw - M, x)), clampY = y => Math.max(M, Math.min(innerHeight - bh - M, y));
+    const cands = [['up', clampX(cx - bw / 2), r.top - bh - 14], ['down', clampX(cx - bw / 2), r.top + r.height + 14], ['side', r.left - bw - 14, clampY(cy - bh / 2)], ['side', r.left + r.width + 14, clampY(cy - bh / 2)], ['side', clampX(cx - bw / 2), clampY(innerHeight * 0.42)]]
+      .filter(c => c[1] >= M - 1 && c[1] + bw <= innerWidth - M + 1 && c[2] >= M - 1 && c[2] + bh <= innerHeight - M + 1)
+      .map((c, i) => ({ c, s: ov(c[1], c[2]) + i * 30 })).sort((a, b) => a.s - b.s);
+    const best = cands.length ? cands[0].c : ['side', clampX(cx - bw / 2), M];
+    bub.style.left = best[1] + 'px'; bub.style.top = best[2] + 'px';
+    bub.classList.toggle('below', best[0] === 'down'); bub.classList.toggle('side', best[0] === 'side');
+    bub.style.setProperty('--ax', Math.max(18, Math.min(bw - 18, cx - best[1])) + 'px');
   }
   function tutCheck(ev) {
     if (!S || S.tut >= TUT.length) return;
@@ -654,6 +707,7 @@
     setTimeout(tutShow, 400);
   }
   window.addEventListener('resize', () => setTimeout(tutShow, 100));
+  $('coachSkip').onclick = () => { if (!S) return; DD.Audio.click(); S.tut = TUT.length; save(true); tutShow(); toast('튜토리얼을 건너뛰었어요', '설정에서 다시 볼 수 있어요', 'info'); };
 
   // ── 위치 & 지도 ───────────────────────────────────
   let gpsOK = false, watchId = null, locToken = 0;
@@ -675,8 +729,11 @@
     const tk = ++locToken;
     S.loc = { lat, lon, how };
     $('locName').textContent = '현재 위치'; $('locSub').textContent = '지도 불러오는 중';
+    window.DDLoad && !worldReady && DDLoad(0.62, '지도와 지형을 불러오는 중…');
     const [map, ter] = await Promise.all([DD.fetchOSM(lat, lon).catch(() => DD.genMap(lat, lon)), DD.fetchTerrain(lat, lon).catch(() => null)]);
     if (tk !== locToken) return;
+    window.DDLoad && !worldReady && DDLoad(0.84, '도시를 짓는 중…');
+    await new Promise(r => setTimeout(r, 30));
     DD.World.setTerrain(ter); S.alt = ter ? Math.round(ter.h0) : null;
     if (cutOn) setCut(false);
     anchor = { lat, lon }; S.anchor = anchor; toLocal = DD.toLocal(lat, lon); toLL = DD.toLatLon(lat, lon);
@@ -703,6 +760,7 @@
   }
   DD.World.onTapGround = function (nx, ny) {
     if (cutOn || !anchor) return; const hit = DD.World._.raycastGround(nx, ny); if (!hit) return;
+    const [gx, gz, gR] = DD.World.gpsXZ(); if (Math.hypot(hit.x - gx, hit.z - gz) > gR) { DD.World.pulseWalkRing && DD.World.pulseWalkRing(); warn('여기가 걸을 수 있는 끝이에요 · 내 위치에서 ' + gR + 'm까지'); }
     if (!DD.World.walkTo(hit.x, hit.z, () => { updateActive(); savePlayer(); })) { warn('건물 안으로는 들어갈 수 없어요'); return; } tutCheck('walk');
   };
   function savePlayer() { if (!toLL) return; const [x, z] = DD.World.playerXZ(), [la, lo] = toLL(x, z); S.player = { lat: la, lon: lo }; save(); }
@@ -747,7 +805,7 @@
   // ── 시작 화면·온보딩 ─────────────────────────────
   function applyFeel() { const st = S.settings; DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib, vibK: st.vibK }); DD.World.setShake(st.shakeK); DD.World.setWeatherOn(st.weather !== false); }
   let worldReady = false, titleGone = false;
-  function hideLoading() { if (titleGone) $('title').classList.add('gone'); $('loadMsg').textContent = '준비됐어요'; }
+  function hideLoading() { if (titleGone) $('title').classList.add('gone'); window.DDLoad && DDLoad(1, '준비됐어요'); }
   function start() {
     S = Object.assign(newSave(), loadLocal() || {}); S.settings = Object.assign(newSave().settings, S.settings || {});
     DD.World.init($('view'), { quality: S.settings.quality }); DD.World.setTimeMode(S.settings.time); applyFeel();
@@ -755,9 +813,8 @@
     DD.World.onWeather = k => { if (WXN[k] && titleGone) toast(WXN[k][0], WXN[k][1], 'info'); };
     DD.World.setAutoQuality(S.settings.autoQ !== false);
     DD.World.onAutoQuality = (q, fps) => { S.settings.quality = q; save(true); toast('화면이 느려서 그래픽 품질을 낮췄어요', Math.round(fps) + 'fps → ' + (q === 'low' ? '낮음' : '중간') + ' · 설정에서 바꿀 수 있어요', 'info'); };
-    DD.Cut.init($('cut')); sndLabel();
+    DD.Cut.init($('cut')); sndLabel(); window.DDLoad && DDLoad(S.onboarded ? 0.58 : 1, S.onboarded ? '현장을 불러오는 중…' : '');
     if (S.onboarded && S.loc) setLocation(S.loc.lat, S.loc.lon, S.loc.how || '저장된 위치');
-    $('loadMsg').textContent = S.onboarded ? '현장을 불러오는 중…' : '';
     $('bStart').disabled = false;
     $('bStart').onclick = () => {
       DD.Audio.unlock(); DD.Audio.click(); titleGone = true;

@@ -60,11 +60,18 @@
     // 이동 가능 범위
     g.setLineDash([5, 4]); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.6; g.beginPath(); g.arc(X(s.gps[0]), Y(s.gps[1]), s.gps[2] / v.mpp, 0, 7); g.stroke(); g.setLineDash([]);
     // 부지
+    // 깊이에 따라 색(얕으면 모래색 → 깊으면 짙은 흙색)과 크기. GPS 점과 겹치면 옆으로 비켜 그리고 가는 선으로 이음
+    const gx = X(s.gps[0]), gy = Y(s.gps[1]);
+    const depthCol = D => D < 2 ? '#DCC392' : D < 10 ? '#C38D52' : D < 30 ? '#94603D' : '#5E4036';
     s.sites.forEach(p => {
-      const r = Math.max(4, p.rim / v.mpp);
-      g.fillStyle = p.active ? 'rgba(242,193,78,.9)' : 'rgba(150,100,60,.9)'; g.strokeStyle = '#fff'; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(X(p.x), Y(p.z), r, 0, 7); g.fill(); g.stroke();
-      if (!round || p.active) { g.font = '700 11px Nunito, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 3; g.fillText(p.D.toFixed(1) + 'm', X(p.x), Y(p.z) - r - 4); g.shadowBlur = 0; }
+      const r = Math.max(4 + Math.min(5, Math.sqrt(p.D) * 1.1), p.rim / v.mpp);
+      let x = X(p.x), y = Y(p.z); const rx = x, ry = y, dd = Math.hypot(x - gx, y - gy), need = r + 8;
+      if (dd < need) { const ux = dd > 0.5 ? (x - gx) / dd : 0.7071, uy = dd > 0.5 ? (y - gy) / dd : -0.7071; x = gx + ux * need; y = gy + uy * need; }
+      if (x !== rx || y !== ry) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(rx, ry); g.lineTo(x, y); g.stroke(); }
+      g.fillStyle = depthCol(p.D); g.strokeStyle = p.active ? '#F2C14E' : '#fff'; g.lineWidth = p.active ? 2.5 : 1.5;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+      if (p.D > 0.3) { g.fillStyle = 'rgba(20,14,10,.55)'; g.beginPath(); g.arc(x, y, r * Math.min(0.6, 0.25 + p.D / 60), 0, 7); g.fill(); }
+      if (!round || p.active) { g.font = '700 11px Nunito, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 3; g.fillText(p.D.toFixed(1) + 'm', x, y - r - 4); g.shadowBlur = 0; }
     });
     // GPS 지점
     g.fillStyle = '#4A9BE8'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.gps[0]), Y(s.gps[1]), 5, 0, 7); g.fill(); g.stroke();
