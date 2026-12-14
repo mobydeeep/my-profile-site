@@ -29,6 +29,7 @@
     else { noise(t, hand ? 0.22 : 0.35, 900, 220, 0.9, hand ? 0.55 : 0.8); tone(t, hand ? 110 : 70, 0.18, 'sine', 0.4, sfxBus, 50); noise(t + 0.12, 0.25, 2400, 800, 1.2, 0.18); }
     if (navigator.vibrate && A.vib !== false) try { navigator.vibrate(hand ? 8 : 15); } catch (e) { }
   };
+  A.collapse = function () { if (!ctx) return; const t = ctx.currentTime; noise(t, 1.4, 400, 90, 0.7, 0.9); tone(t, 55, 1.2, 'sine', 0.5, sfxBus, 30); for (let i = 0; i < 6; i++) noise(t + 0.1 + i * 0.15, 0.12, 1800, 700, 1.5, 0.2); };
   A.hit = function () { if (!ctx) return; const t = ctx.currentTime; noise(t, 0.05, 2600, 1800, 3, 0.18); tone(t, 900 + Math.random() * 300, 0.05, 'square', 0.04); };
   A.click = function () { if (!ctx) return; const t = ctx.currentTime; tone(t, 880, 0.05, 'sine', 0.12, sfxBus, 660); };
   A.coin = function () { if (!ctx) return; const t = ctx.currentTime; tone(t, 1320, 0.08, 'triangle', 0.18); tone(t + 0.07, 1760, 0.14, 'triangle', 0.18); };

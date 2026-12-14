@@ -33,8 +33,8 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 #locPill b{font-weight:400;font-size:15px}
 #locPill span{font:600 12px 'Nunito',sans-serif;color:#CFE6EA}
 #coinPill{font:800 17px 'Nunito',sans-serif}
-#tools{position:fixed;right:12px;top:72px;display:flex;flex-direction:column;gap:10px}
-#tools button{width:60px;min-height:60px;padding:0;background:rgba(18,64,74,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);border-radius:16px;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(10,40,60,.25)}
+#tools{position:fixed;right:12px;top:84px;display:flex;flex-direction:column;gap:8px}
+#tools button{width:56px;min-height:52px;padding:0;background:rgba(18,64,74,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);border-radius:16px;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(10,40,60,.25)}
 #tools button[aria-pressed=true]{border:2px solid var(--acc);color:#FBE7A9;background:rgba(80,70,30,.6)}
 #tools button small{font:800 12px 'Nunito',sans-serif}
 #miniBtn{position:fixed;left:12px;top:70px;width:120px;height:120px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:#2E4A40;box-shadow:0 6px 18px rgba(10,40,60,.35);overflow:hidden}
@@ -69,6 +69,10 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 #banner b{display:block;font-size:20px;color:#F7D77E;font-weight:400}
 #banner span{font-size:12.5px;color:#DCEDEF}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+#saveDot{position:fixed;top:max(62px,calc(env(safe-area-inset-top) + 52px));right:14px;font:700 11px 'Nunito','Gowun Dodum',sans-serif;color:#DCEDEF;background:rgba(18,64,74,.7);border-radius:999px;padding:2px 9px;opacity:0;transition:opacity .4s;pointer-events:none}
+#saveDot.on{opacity:1}
+.tapf{position:fixed;transform:translate(-50%,0);font:800 15px 'Nunito',sans-serif;color:#FBE7A9;text-shadow:0 1px 3px rgba(60,40,0,.7);animation:tapf .9s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes tapf{to{transform:translate(-50%,-46px);opacity:0}}
 #fx i{position:absolute;top:55%;width:9px;height:14px;border-radius:2px;animation:conf 1.5s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes conf{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 520px)) rotate(var(--r));opacity:0}}
 </style>
@@ -76,11 +80,13 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 <canvas id="cut" aria-hidden="true"></canvas>
 <header id="top">
   <button id="locPill" class="pill" aria-label="위치 바꾸기"><svg width="18" height="22" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.5 2 11c0 7.5 10 17 10 17s10-9.5 10-17C22 5.5 18 1 12 1z" fill="#fff"/><circle cx="12" cy="11" r="4" fill="#1C5A64"/></svg><b id="locName">현재 위치</b><span id="locSub">찾는 중</span></button>
+  <span id="saveDot" aria-live="polite"></span>
   <div id="coinPill" class="pill"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#F2B925"/><circle cx="13" cy="13" r="8.5" fill="#F7CE4E" stroke="#D89A12" stroke-width="1.5"/><path d="M13 8l1.4 3 3.2.3-2.4 2.1.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.4-2.1 3.2-.3z" fill="#E8A915"/></svg><span id="money">0</span></div>
 </header>
 <div id="tools">
   <button id="bXray" aria-pressed="false">투시<small>OFF</small></button>
   <button id="bSection" aria-pressed="false">단면</button>
+  <button id="bSnd" aria-pressed="false" aria-label="효과음 켜기/끄기">소리<small>ON</small></button>
   <button id="bFocus" aria-label="시점 초기화"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
   <button id="bSet" aria-label="설정"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
 </div>
@@ -250,7 +256,7 @@ import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftS
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 window.THREE = T;
 window.THREEX = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, HorizontalTiltShiftShader, VerticalTiltShiftShader, VignetteShader };
-const files = ['js/data.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/minimap.js','js/game.js'];
+const files = ['js/config.js', 'js/data.js', 'js/net.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/minimap.js','js/game.js'];
 try { for (const f of files) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(new Error(f)); document.body.appendChild(s); }); window.__ddok = 1; }
 catch (e) { document.getElementById('loadMsg').textContent = '파일을 불러오지 못했어요: ' + e.message; }
 </script>

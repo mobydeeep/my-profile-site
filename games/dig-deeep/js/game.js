@@ -11,23 +11,35 @@
   const rarityOf = it => it.heritage ? 4 : it.rate >= 0.5 ? 0 : it.rate >= 0.1 ? 1 : it.rate >= 0.02 ? 2 : 3;
   DD.rarityOf = rarityOf; DD.RARITY = RARITY;
 
-  let S, site, geo, Sx, Vt, db = null, userApi = null, uid = null, mapInfo = null, saveDirty = false;
+  // 세트 보너스: 세트의 물건을 모두 도감에 올리면 효과가 곱해짐
+  const setDone = st => st.items.every(id => S.dex[id]);
+  const eff = k => DD.SETS.reduce((m, st) => m * (st.eff[k] && setDone(st) ? st.eff[k] : 1), 1);
+  DD.setDone = st => S && setDone(st);
+  const durOf = t => (S.dur[t.id] === undefined ? t.dur : S.dur[t.id]);
+  const isMachineT = t => t.id === 'mini' || t.id === 'breaker';
+  function wearTool(t, cls, taps, auto) { const before = durOf(t); S.dur[t.id] = Math.max(0, before - taps * DD.WEAR[cls] * (isMachineT(t) ? 0.5 : 1) * (auto ? 0.3 : 1) * eff('wear')); if (before > t.dur * 0.2 && S.dur[t.id] <= t.dur * 0.2 && !auto) warn(t.name.split(' (')[0] + ' 내구도가 20% 아래예요 · 상점에서 수리하세요'); }
+  const needChisel = (t, cls) => t.chisel && (cls === 'srock' || cls === 'hrock');
+  function useChisel(vol) { S.chiselV = (S.chiselV || 0) - vol; while (S.chiselV < 0 && (S.cons.chisel || 0) > 0) { S.cons.chisel--; S.chiselV += 3; } if (S.chiselV < 0) S.chiselV = 0; }
+  let S, site, geo, Sx, Vt, mapInfo = null, saveDirty = false;
 
   // ── 저장 ──────────────────────────────────────────
   function newSave() {
-    return { v: 1, money: DD.START_MONEY, inv: {}, tools: ['shovel'], tool: 'shovel', gear: {}, fuel: 0, sites: {}, cur: null, dex: {}, quests: [], questDay: '', npcDay: '', npcBought: [], savedAt: 0, loc: null, tut: 0, onboarded: false, settings: { sfx: true, bgm: true, vib: true, quality: 'mid', time: 'real' } };
+    return { v: 2, money: DD.START_MONEY, inv: {}, tools: ['shovel'], tool: 'shovel', gear: {}, fuel: 0, dur: {}, cons: { shoring: 1, gloves: 1 }, chiselV: 0, gloveUse: 0, sync: { rev: 0, base: null }, sites: {}, cur: null, dex: {}, quests: [], questDay: '', npcDay: '', npcBought: [], savedAt: 0, loc: null, tut: 0, onboarded: false, settings: { sfx: true, bgm: true, vib: true, quality: 'mid', time: 'real' } };
   }
   function loadLocal() { try { const t = localStorage.getItem(KEY); if (t) return JSON.parse(t); } catch (e) { } return null; }
+  // 자동 저장: 바뀌면 표시만 해 두고 15초마다 기기에 저장, 30초마다 서버와 동기화(버전 비교·병합)
+  let syncDirty = false;
+  function localSave() { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   function save(force) {
-    saveDirty = true; if (!force) return;
-    S.savedAt = Date.now(); const json = JSON.stringify(S);
-    try { localStorage.setItem(KEY, json); } catch (e) { }
-    if (db && uid) db.doc('data/users/' + uid + '/save').set({ json, savedAt: S.savedAt }).catch(() => { });
-    saveDirty = false;
+    saveDirty = true; syncDirty = true; if (!force) return;
+    localSave(); saveDirty = false; setSaveDot('저장됨');
   }
+  let dotT = null;
+  function setSaveDot(t) { const el = $('saveDot'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(dotT); dotT = setTimeout(() => el.classList.remove('on'), 1600); }
   setInterval(() => { if (saveDirty) save(true); }, 15000);
-  window.addEventListener('pagehide', () => save(true));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+  setInterval(() => { if (syncDirty && S && DD.Net.ready) { syncDirty = false; syncNow(); } }, 30000);
+  window.addEventListener('pagehide', () => { save(true); if (DD.Net.ready) syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(true); if (DD.Net.ready) syncNow(); } });
 
   // ── 구덩이 기하(사면 기울기 + 1.5m마다 소단) ───────────
   function tablesFor(g) {
@@ -111,6 +123,9 @@
     const def = DD.LAYERS[L.key];
     if (Date.now() < site.pausedUntil) return '매장유산 조사 중이라 작업이 중지됐어요';
     if (!tool.f[def.cls]) return def.name + '은(는) ' + tool.name + '(으)로 팔 수 없어요 · 상점에서 장비를 갖추세요';
+    if (durOf(tool) <= 0) return tool.name.split(' (')[0] + '이(가) 망가졌어요 · 상점에서 수리하거나 작업장에서 수리 키트를 만드세요';
+    if (needChisel(tool, def.cls) && (S.chiselV || 0) <= 0 && !(S.cons.chisel > 0)) return '브레이커 치즐이 없어요 · 상점이나 작업장에서 마련하세요';
+    if (site.D > geo.gw + 1 && !S.gear.pump) return '지하수가 차올라 더 팔 수 없어요 · 수중펌프가 필요해요';
     if (berm().full) return '흙더미가 가득 찼어요 · 상점에서 덤프트럭을 불러 반출하세요';
     if (site.D >= NZ * DZ - 0.1) return '최대 깊이(80m)에 도달했어요';
     return '';
@@ -134,7 +149,12 @@
       const L2 = DD.layerAt(geo, site.D + 0.01), d2 = DD.LAYERS[L2.key];
       if (blockReason(tool, L2)) return;
       S.fuel = Math.max(0, S.fuel - fuel);
-      addVolume(tool.tap * tool.f[d2.cls] * wetFactor(), L2, null);
+      const glove = isHand() && S.cons.gloves > 0 ? 1.15 : 1;
+      if (glove > 1 && ++S.gloveUse >= 200) { S.gloveUse = 0; S.cons.gloves--; toast('작업 장갑이 해졌어요', '남은 장갑 ' + S.cons.gloves + '켤레', 'info'); }
+      const vol = tool.tap * tool.f[d2.cls] * wetFactor() * glove * (isHand() ? eff('hand') : 1);
+      wearTool(tool, d2.cls, 1, false); if (needChisel(tool, d2.cls)) useChisel(vol);
+      addVolume(vol, L2, null);
+      tapFloat(vol);
       S.stats = S.stats || { digs: 0 }; S.stats.digs++;
       tutCheck('dig');
       save();
@@ -146,14 +166,29 @@
     const last = site.mix[site.mix.length - 1]; if (last && last.k === L.key) last.v += vol; else site.mix.push({ k: L.key, v: vol });
     if (site.D > site.maxD) site.maxD = site.D;
     rollItems(L.key, vol, sum);
+    checkCollapse(vol, L, sum);
     const nowKey = DD.layerAt(geo, site.D + 0.01).key;
     if (nowKey !== prevKey && !sum) layerBanner(nowKey);
     drawPit(); render();
   }
+  // 붕괴: 무른 지층에서 깊어지면 사면이 무너질 수 있음(버팀목이 있으면 1개 써서 막음)
+  function checkCollapse(vol, L, sum) {
+    const def = DD.LAYERS[L.key]; if ((def.cls !== 'soil' && def.cls !== 'wsoil') || site.D < 2.5) return;
+    if (!sum && Date.now() - (site.lastCollapse || 0) < 30000) return;
+    const p = vol * 0.08 * (L.key === 'sediment' ? 2 : 1) * (site.D > geo.gw ? 1.5 : 1);
+    if (Math.random() >= p) return;
+    site.lastCollapse = Date.now();
+    if ((S.cons.shoring || 0) > 0) { S.cons.shoring--; if (sum) sum.__shoring = (sum.__shoring || 0) + 1; else toast('사면이 무너지려 했지만 버팀목이 막았어요', '흙막이 버팀목 1개 소모 · 남은 ' + S.cons.shoring + '개', 'info'); return; }
+    const back = Math.min(3, site.V * 0.03), t = DD.TOOL[S.tool];
+    site.V = Math.max(0, site.V - back); site.D = DfromV(site.V); S.dur[t.id] = Math.max(0, durOf(t) - t.dur * 0.08);
+    if (sum) { sum.__collapse = (sum.__collapse || 0) + 1; return; }
+    DD.World.shake(0.6); DD.Audio.collapse && DD.Audio.collapse(); if (navigator.vibrate && S.settings.vib) try { navigator.vibrate([60, 40, 120]); } catch (e) { }
+    modal('사면 붕괴!', '<p>' + esc(def.name) + ' 사면이 무너져 흙 ' + f1(back) + '㎥가 다시 쏟아졌어요. 장비도 조금 상했어요.</p><p class="mute">무른 흙·모래층(특히 지하수위 아래)은 잘 무너져요. 상점이나 작업장에서 흙막이 버팀목을 갖춰 두면 막을 수 있어요.</p>', [{ t: '확인', pri: true }]);
+  }
   function rollItems(key, vol, sum) {
     for (const it of DD.ITEMS) {
       if (!it.layer.includes(key) || (it.rock && it.rock !== geo.rock)) continue;
-      const lam = it.rate * vol * (S.gear.lamp && site.D > 10 ? 1.1 : 1);
+      const lam = it.rate * vol * (S.gear.lamp && site.D > 10 ? 1.1 : 1) * eff('find');
       let n = Math.floor(lam); if (Math.random() < lam - n) n++;
       if (!n) continue;
       if (it.heritage) { heritage(it); continue; }
@@ -171,11 +206,11 @@
   function heritage(it) {
     if (Date.now() < site.pausedUntil) return;
     site.pausedUntil = Date.now() + 3 * 60 * 1000;
-    site.reward = Math.round(DD.HERITAGE_REWARD[0] + Math.random() * (DD.HERITAGE_REWARD[1] - DD.HERITAGE_REWARD[0]));
+    site.reward = Math.round((DD.HERITAGE_REWARD[0] + Math.random() * (DD.HERITAGE_REWARD[1] - DD.HERITAGE_REWARD[0])) * eff('heritage'));
     site.rewardItem = it.id; S.dex[it.id] = 1; save(true);
     DD.Audio.find(4);
     DD.World.found(DD.Cut.icon(it.id, 128), RARITY[4].c, true, () => modal('매장유산으로 보이는 유물이 나왔어요',
-      '<div class="cardart" style="--rc:' + RARITY[4].c + '"><img alt="" src="' + DD.Cut.icon(it.id, 160).toDataURL() + '"></div><p><b>' + esc(it.name) + '</b> · GL-' + f1(site.D) + 'm</p><p>공사 중 매장유산을 발견하면 즉시 작업을 멈추고 신고해야 해요(매장유산 보호 및 조사에 관한 법률). 신고 후 조사가 끝나면 보상금을 받아요.</p><p class="mute">게임에서는 3분 동안 이 부지의 굴착이 멈춰요.</p>',
+      '<div class="cardart" style="--rc:' + RARITY[4].c + '"><img alt="" src="' + DD.Cut.icon(it.id, 160).toDataURL() + '"></div><p><b>' + esc(it.name) + '</b> · GL-' + f1(site.D) + 'm</p><p>공사 중 매장유산을 발견하면 즉시 작업을 멈추고, 발견한 날부터 30일 안에 신고해야 해요(매장유산 보호 및 조사에 관한 법률). 신고 후 조사가 끝나면 보상금을 받아요.</p><p class="mute">게임에서는 3분 동안 이 부지의 굴착이 멈춰요.</p>',
       [{ t: '신고하기', pri: true, fn: () => toast('신고를 접수했어요', '조사가 끝나면 보상금이 지급돼요', 'info') }]));
   }
   function checkPause() {
@@ -192,18 +227,22 @@
     const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), def = DD.LAYERS[L.key];
     const why = blockReason(tool, L); if (why) return why;
     const fuel = tool.fuel * hours; if (fuel && S.fuel < fuel) return '경유가 떨어졌어요';
-    S.fuel -= fuel; addVolume(tool.auto * tool.f[def.cls] * wetFactor() * hours, L, sum); return '';
+    const vol = tool.auto * tool.f[def.cls] * wetFactor() * hours;
+    S.fuel -= fuel; wearTool(tool, def.cls, vol / tool.tap, true); if (needChisel(tool, def.cls)) useChisel(vol);
+    addVolume(vol, L, sum); return '';
   }
   function autoRun(now, offline) {
     const a = site.auto; if (!a.until) return;
-    const end = Math.min(now, a.until); let t = a.last || end; const sum = offline ? {} : null; let stop = ''; const V0 = site.V;
+    // 자리를 비운 시간은 최대 8시간(하루 작업 시간)까지만 정산
+    const end = Math.min(now, a.until); let t = Math.max(a.last || end, end - 8 * 3600000); const sum = offline ? {} : null; let stop = ''; const V0 = site.V, V0t = a.last || end;
     while (t < end) { const step = Math.min(offline ? 60000 : 5000, end - t); stop = autoStep(step / 3600000, sum); t += step; if (stop) break; }
     a.last = end;
     if (stop) { a.until = 0; if (!offline) warn('자동 굴착 멈춤 · ' + stop); }
     else if (now >= a.until) { a.until = 0; if (!offline) toast('자동 굴착 시간이 끝났어요', '', 'info'); }
     if (offline && site.V - V0 > 0.001) {
-      const ids = Object.keys(sum);
-      modal('자리를 비운 동안', '<p>자동으로 <b>' + f1(site.V - V0) + '㎥</b>를 파서 지금 깊이는 <b>' + f1(site.D) + 'm</b>예요.</p>' + (ids.length ? '<div class="igrid small">' + ids.map(id => itemCard(DD.ITEM[id], sum[id])).join('') + '</div>' : '<p class="mute">새로 찾은 물건은 없어요.</p>') + (stop ? '<p class="mute">멈춘 이유: ' + esc(stop) + '</p>' : ''), [{ t: '확인', pri: true }]);
+      const ids = Object.keys(sum).filter(k => DD.ITEM[k]);
+      const ev = (sum.__collapse ? '<p>사면 붕괴 ' + sum.__collapse + '회로 흙이 다시 쏟아졌어요.</p>' : '') + (sum.__shoring ? '<p class="mute">버팀목 ' + sum.__shoring + '개로 붕괴를 막았어요.</p>' : '');
+      modal('자리를 비운 동안', '<p>자동으로 <b>' + f1(site.V - V0) + '㎥</b>를 파서 지금 깊이는 <b>' + f1(site.D) + 'm</b>예요.</p>' + (ids.length ? '<div class="igrid small">' + ids.map(id => itemCard(DD.ITEM[id], sum[id])).join('') + '</div>' : '<p class="mute">새로 찾은 물건은 없어요.</p>') + ev + (Date.now() - V0t > 8 * 3600000 ? '<p class="mute">자리를 비운 시간이 8시간을 넘어 8시간까지만 정산했어요.</p>' : '') + (stop ? '<p class="mute">멈춘 이유: ' + esc(stop) + '</p>' : ''), [{ t: '확인', pri: true }]);
     }
     save();
   }
@@ -245,7 +284,8 @@
     const wet = site.D > geo.gw;
     $('layerNow').innerHTML = '<b>' + esc(def.name) + '</b> 굴착 중' + (wet ? ' · <span style="color:var(--blue)">지하수위 아래</span>' : ' · 아래는 미확인');
     const f = tool.f[def.cls], tapL = Math.round(tool.tap * f * wetFactor() * 1000);
-    $('rate').innerHTML = esc(tool.name.split(' (')[0]) + ' · 1회 <b>' + (tapL >= 1000 ? f1(tapL / 1000) + '㎥' : tapL + 'L') + '</b> · 자동 <b>' + (Math.round(tool.auto * f * wetFactor() * 100) / 100) + '㎥/h</b>' + (tool.fuel ? ' · 경유 <b>' + f1(S.fuel) + 'L</b>' : '');
+    const dp = Math.round(durOf(tool) / tool.dur * 100);
+    $('rate').innerHTML = '내구도 <b style="color:' + (dp < 20 ? 'var(--red)' : 'inherit') + '">' + dp + '%</b> · 버팀목 <b>' + (S.cons.shoring || 0) + '</b>' + (S.cons.gloves > 0 && isHand() ? ' · 장갑 <b>' + S.cons.gloves + '</b>' : '') + (tool.chisel ? ' · 치즐 <b>' + (S.cons.chisel || 0) + '</b>' : '') + '<br>' + esc(tool.name.split(' (')[0]) + ' · 1회 <b>' + (tapL >= 1000 ? f1(tapL / 1000) + '㎥' : tapL + 'L') + '</b> · 자동 <b>' + (Math.round(tool.auto * f * wetFactor() * 100) / 100) + '㎥/h</b>' + (tool.fuel ? ' · 경유 <b>' + f1(S.fuel) + 'L</b>' : '');
     const b = berm();
     $('spoilBar').style.width = Math.min(100, b.tot / b.cap * 100) + '%'; $('spoilBar').className = b.full ? 'full' : '';
     $('spoilTxt').textContent = f1(b.tot) + ' / ' + f1(b.cap) + '㎥';
@@ -331,29 +371,35 @@
     bag() { const list = invList(); return list.length ? '<div class="igrid">' + list.map(it => itemCard(it, S.inv[it.id])).join('') + '</div><p class="note">물건을 누르면 자세히 보고 팔 수 있어요.</p>' : '<p class="note">아직 찾은 물건이 없어요. 굴착을 시작해 보세요.</p>'; },
     item() {
       const it = DD.ITEM[curItem], r = rarityOf(it), n = S.inv[it.id] || 0;
-      return '<div class="cardart" style="--rc:' + RARITY[r].c + '"><img alt="" src="' + DD.Cut.icon(it.id, 160).toDataURL() + '"><span class="rar">' + RARITY[r].n + '</span></div><p class="cardname">' + esc(it.name) + '</p><p class="mute">' + esc(it.cat) + (it.note ? ' · ' + esc(it.note) : '') + '</p><p>나오는 곳: ' + it.layer.map(k => DD.LAYERS[k].name).join(', ') + ' · 시세 ' + won(it.value) + '</p>' + sparkSvg(it, 14) +
-        (n ? '<p>보유 <b>' + n + '</b>개</p><div class="grid2"><button data-act="sell" data-id="' + it.id + '" data-n="1">1개 팔기 ' + won(it.value) + '</button><button data-act="sell" data-id="' + it.id + '" data-n="all">전부 팔기 ' + won(it.value * n) + '</button></div>' : '') + '<button data-act="back" style="width:100%;margin-top:8px">가방으로</button>';
+      return '<div class="cardart" style="--rc:' + RARITY[r].c + '"><img alt="" src="' + DD.Cut.icon(it.id, 160).toDataURL() + '"><span class="rar">' + RARITY[r].n + '</span></div><p class="cardname">' + esc(it.name) + '</p><p class="mute">' + esc(it.cat) + (it.note ? ' · ' + esc(it.note) : '') + '</p><p>나오는 곳: ' + it.layer.map(k => DD.LAYERS[k].name).join(', ') + ' · 시세 ' + won(it.value) + '</p>' + historyChart(it) +
+        (n ? '<p>보유 <b>' + n + '</b>개</p><div class="grid2"><button data-act="sell" data-id="' + it.id + '" data-n="1">1개 팔기 ' + won(sellP(it)) + '</button><button data-act="sell" data-id="' + it.id + '" data-n="all">전부 팔기 ' + won(sellP(it) * n) + '</button></div>' : '') + '<button data-act="back" style="width:100%;margin-top:8px">가방으로</button>';
     },
     tool() { return DD.TOOLS.map(t => { const own = S.tools.includes(t.id), cur = S.tool === t.id; return '<div class="row"><div class="main"><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + ' · 1회 ' + (t.tap >= 0.05 ? t.tap + '㎥' : Math.round(t.tap * 1000) + 'L') + ' · 자동 ' + t.auto + '㎥/h</small></div>' + (cur ? '<span class="chip">사용 중</span>' : own ? '<button data-act="equip" data-id="' + t.id + '">사용</button>' : '<span class="chip">미보유</span>') + '</div>'; }).join('') + '<p class="note">장비는 상점에서 살 수 있어요. 지층이 단단할수록 더 강한 장비가 필요해요.</p>'; },
     shop() {
       const t = sheetTab.shop || 'sell';
-      let h = tabs('shop', [['sell', '고물상·광물상'], ['spoil', '사토 반출'], ['tools', '장비'], ['fuel', '경유']]);
-      if (t === 'sell') { const list = invList(); h += list.length ? list.map(it => '<div class="row"><img class="ri" alt="" src="' + DD.Cut.icon(it.id, 64).toDataURL() + '"><div class="main"><b>' + esc(it.name) + ' <span class="mute">×' + S.inv[it.id] + '</span></b><small>개당 ' + won(it.value) + '</small></div><button data-act="sell" data-id="' + it.id + '" data-n="all">' + won(it.value * S.inv[it.id]) + '</button></div>').join('') : '<p class="note">팔 물건이 없어요.</p>'; }
+      let h = tabs('shop', [['sell', '고물상·광물상'], ['spoil', '사토 반출'], ['tools', '장비·수리'], ['cons', '소모품'], ['craft', '작업장']]);
+      if (t === 'sell') { const list = invList(); h += list.length ? list.map(it => '<div class="row"><img class="ri" alt="" src="' + DD.Cut.icon(it.id, 64).toDataURL() + '"><div class="main"><b>' + esc(it.name) + ' <span class="mute">×' + S.inv[it.id] + '</span></b><small>개당 ' + won(sellP(it)) + '</small></div><button data-act="sell" data-id="' + it.id + '" data-n="all">' + won(sellP(it) * S.inv[it.id]) + '</button></div>').join('') + (eff('sell') > 1 ? '<p class="note">세트 보너스로 판매가 +' + Math.round((eff('sell') - 1) * 100) + '%</p>' : '') : '<p class="note">팔 물건이 없어요.</p>'; }
       else if (t === 'spoil') {
         const b = berm(); let net = 0;
         h += '<p>현장에 쌓인 흙 <b>' + f1(b.tot) + '㎥</b> (흐트러진 부피)</p>';
         Object.keys(site.spoil).forEach(k => { const v = site.spoil[k]; if (v < 0.01) return; const p = DD.SPOIL[k]; net += v * p.price; h += '<div class="row"><div class="main"><b>' + p.name + '</b><small>' + esc(p.note || '') + '</small></div><div class="r">' + f1(v) + '㎥<br>' + (p.price >= 0 ? '+' : '') + won(v * p.price) + '</div></div>'; });
-        const trips = Math.ceil(b.tot / DD.TRUCK.cap), cost = trips * DD.TRUCK.cost;
+        const trips = Math.ceil(b.tot / DD.TRUCK.cap), cost = Math.round(trips * DD.TRUCK.cost * eff('haul'));
         h += '<div class="row"><div class="main"><b>15톤 덤프트럭 ' + trips + '회</b><small>1회 약 ' + DD.TRUCK.cap + '㎥ · ' + won(DD.TRUCK.cost) + '</small></div><div class="r">-' + won(cost) + '</div></div>';
         h += '<p>정산 <b>' + (net - cost >= 0 ? '+' : '') + won(net - cost) + '</b></p><button data-act="haul" class="wide" ' + (b.tot < 0.05 || hauling ? 'disabled' : '') + '>' + (hauling ? '트럭 작업 중…' : '덤프트럭 부르기') + '</button>';
         h += '<p class="note">파낸 흙은 부피가 늘어나요(토사 약 1.2~1.25배, 암석 1.4~1.55배). 게임 가격이에요.</p>';
       } else if (t === 'tools') {
         h += DD.TOOLS.filter(x => x.price).map(x => '<div class="row"><div class="main"><b>' + esc(x.name) + '</b><small>' + esc(x.desc) + '</small></div>' + (S.tools.includes(x.id) ? '<span class="chip">보유</span>' : '<button data-act="buyTool" data-id="' + x.id + '">' + won(x.price) + '</button>') + '</div>').join('');
         h += DD.GEAR.map(x => '<div class="row"><div class="main"><b>' + esc(x.name) + '</b><small>' + esc(x.desc) + '</small></div>' + (S.gear[x.id] ? '<span class="chip">보유</span>' : '<button data-act="buyGear" data-id="' + x.id + '">' + won(x.price) + '</button>') + '</div>').join('');
-      } else {
-        h += '<p>보유 경유 <b>' + f1(S.fuel) + 'L</b></p>';
+        h += '<h3>수리</h3>' + S.tools.map(id => { const t = DD.TOOL[id], d = durOf(t), pct = Math.round(d / t.dur * 100), c = repairCost(t); return '<div class="row"><div class="main"><b>' + esc(t.name.split(' (')[0]) + ' <span class="mute">' + pct + '%</span></b><div class="bar"><i style="width:' + pct + '%;background:' + (pct < 20 ? 'var(--red)' : 'var(--acc)') + '"></i></div></div>' + (pct >= 100 ? '<span class="chip">멀쩡함</span>' : '<button data-act="repair" data-id="' + id + '">' + won(c) + '</button>') + '</div>'; }).join('');
+        h += '<p class="note">단단한 지층일수록 장비가 빨리 닳아요. 내구도가 0이 되면 수리 전까지 쓸 수 없어요.</p>';
+      } else if (t === 'cons') {
+        h += DD.CONS.map(c => '<div class="row"><div class="main"><b>' + esc(c.name) + ' <span class="mute">보유 ' + (S.cons[c.id] || 0) + '</span></b><small>' + esc(c.desc) + '</small></div><button data-act="buyCons" data-id="' + c.id + '">' + won(c.price) + '</button></div>').join('');
+        h += '<h3>경유 <span class="mute">보유 ' + f1(S.fuel) + 'L</span></h3>';
         [20, 100, 400].forEach(n => { h += '<div class="row"><div class="main"><b>경유 ' + n + 'L</b><small>L당 ' + won(DD.FUEL_PRICE) + '</small></div><button data-act="fuel" data-n="' + n + '">' + won(n * DD.FUEL_PRICE) + '</button></div>'; });
-        h += '<p class="note">미니굴착기는 시간당 약 3L, 굴착기는 약 12L를 써요.</p>';
+        h += '<p class="note">미니굴착기는 시간당 약 3L, 굴착기는 약 12L를 써요. 치즐 남은 양 ' + f1(S.chiselV || 0) + '㎥</p>';
+      } else {
+        h += '<p class="note">파낸 물건을 재료로 장비·소모품을 만들어요. 재료는 가방에서 빠져요.</p>';
+        h += DD.RECIPES.map(r => { const ok = canCraft(r), done = (r.out.tool && S.tools.includes(r.out.tool)) || (r.out.gear && S.gear[r.out.gear]); return '<div class="row"><div class="main"><b>' + esc(r.name) + '</b><small>' + esc(r.desc) + '</small><small>' + Object.keys(r.need).map(k => esc(DD.ITEM[k].name) + ' ' + Math.min(S.inv[k] || 0, r.need[k]) + '/' + r.need[k]).join(' · ') + '</small></div>' + (done ? '<span class="chip">보유</span>' : '<button data-act="craft" data-id="' + r.id + '" ' + (ok ? '' : 'disabled') + '>만들기</button>') + '</div>'; }).join('');
       }
       return h;
     },
@@ -367,6 +413,7 @@
     dex() {
       const n = Object.keys(S.dex).length;
       let h = '<p>발견 <b>' + n + ' / ' + DD.ITEMS.length + '</b></p><div class="bar big"><i style="width:' + (n / DD.ITEMS.length * 100) + '%"></i></div>';
+      h += '<h3>세트 보너스</h3>' + DD.SETS.map(st => { const got = st.items.filter(id => S.dex[id]).length, done = got === st.items.length; return '<div class="row"><div class="main"><b>' + esc(st.name) + ' <span class="mute">' + got + '/' + st.items.length + '</span></b><small>' + st.items.map(id => S.dex[id] ? esc(DD.ITEM[id].name) : '???').join(' · ') + '</small></div><span class="chip"' + (done ? ' style="border-color:var(--acc);color:#FBE7A9"' : '') + '>' + esc(st.bonus) + (done ? ' ✓' : '') + '</span></div>'; }).join('');
       Object.keys(DD.LAYERS).forEach(k => {
         const rk = (geo || DD.genGeology(anchor.lat, anchor.lon)).rock, list = DD.ITEMS.filter(it => it.layer[0] === k && (!it.rock || it.rock === rk || S.dex[it.id])); if (!list.length) return;
         h += '<h3>' + DD.LAYERS[k].name + '</h3><div class="igrid">' + list.map(it => itemCard(it, 0, !S.dex[it.id])).join('') + '</div>';
@@ -402,22 +449,16 @@
     const b = $('goLL'); if (!b) return;
     b.onclick = () => { const la = parseFloat($('inLat').value), lo = parseFloat($('inLon').value); if (isFinite(la) && isFinite(lo) && Math.abs(la) < 85 && Math.abs(lo) <= 180) { closeSheet(); setLocation(la, lo, '직접 입력'); } else warn('좌표를 확인해 주세요'); };
   }
-  function sparkSvg(it, days) {
-    const R = DD.rng(DD.hash('px' + it.id)), pts = []; let v = 1;
-    for (let i = 0; i < days; i++) { v = Math.max(0.7, Math.min(1.4, v + (R() - 0.5) * 0.16)); pts.push(v); }
-    const w = 300, h = 54, mn = Math.min(...pts), mx = Math.max(...pts);
-    const d = pts.map((p, i) => (i ? 'L' : 'M') + (i / (days - 1) * w).toFixed(1) + ' ' + (h - 6 - (p - mn) / (mx - mn + 1e-6) * (h - 12)).toFixed(1)).join(' ');
-    return '<div class="spark"><small>최근 ' + days + '일 시세 (NPC 기준)</small><svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke="#F2C14E" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><small>' + won(it.value * pts[0]) + ' → ' + won(it.value * pts[days - 1]) + '</small></div>';
-  }
+
 
   let hauling = false;
   const ACT = {
     equip(id) { S.tool = id; DD.World.setTool(id); save(true); },
     back() { sheetName = 'bag'; },
-    sell(id, n) { const c = n === 'all' ? S.inv[id] : 1; if (!c) return; S.money += DD.ITEM[id].value * c; S.inv[id] -= c; DD.Audio.coin(); save(true); tutCheck('sell'); if (sheetName === 'item' && !S.inv[id]) sheetName = 'bag'; },
+    sell(id, n) { const c = n === 'all' ? S.inv[id] : 1; if (!c) return; S.money += sellP(DD.ITEM[id]) * c; S.inv[id] -= c; DD.Audio.coin(); save(true); tutCheck('sell'); if (sheetName === 'item' && !S.inv[id]) sheetName = 'bag'; },
     haul() {
       if (hauling) return;
-      const b = berm(), trips = Math.ceil(b.tot / DD.TRUCK.cap); let net = -trips * DD.TRUCK.cost;
+      const b = berm(), trips = Math.ceil(b.tot / DD.TRUCK.cap); let net = -Math.round(trips * DD.TRUCK.cost * eff('haul'));
       Object.keys(site.spoil).forEach(k => net += site.spoil[k] * DD.SPOIL[k].price);
       if (S.money + net < 0) { warn('반출 비용이 부족해요'); return; }
       hauling = true; closeSheet();
@@ -425,6 +466,18 @@
     },
     buyTool(id) { const t = DD.TOOL[id]; if (S.money < t.price) { warn('돈이 부족해요'); return; } S.money -= t.price; S.tools.push(id); S.tool = id; DD.World.setTool(id); DD.Audio.coin(); toast(t.name + ' 구입', '바로 사용 중', 'info'); save(true); },
     buyGear(id) { const g = DD.GEAR.find(x => x.id === id); if (S.money < g.price) { warn('돈이 부족해요'); return; } S.money -= g.price; S.gear[id] = 1; drawPit(); DD.Audio.coin(); save(true); },
+    repair(id) { const t = DD.TOOL[id], c = repairCost(t); if (S.money < c) { warn('돈이 부족해요'); return; } S.money -= c; S.dur[id] = t.dur; DD.Audio.coin(); toast(t.name.split(' (')[0] + ' 수리 완료', won(c), 'info'); save(true); },
+    buyCons(id) { const c = DD.CON[id]; if (S.money < c.price) { warn('돈이 부족해요'); return; } S.money -= c.price; S.cons[id] = (S.cons[id] || 0) + 1; DD.Audio.coin(); save(true); },
+    craft(id) {
+      const r = DD.RECIPES.find(x => x.id === id); if (!r || !canCraft(r)) return;
+      Object.keys(r.need).forEach(k => S.inv[k] -= r.need[k]);
+      const o = r.out; let msg = r.name;
+      if (o.cons) S.cons[o.cons] = (S.cons[o.cons] || 0) + o.n;
+      else if (o.tool) { S.tools.push(o.tool); }
+      else if (o.gear) S.gear[o.gear] = 1;
+      else if (o.repair) { const ids = S.tools.filter(t => (o.repair === 'hand') !== isMachineT(DD.TOOL[t])); if (!ids.length) msg += ' (고칠 장비 없음)'; ids.forEach(t => { const T = DD.TOOL[t]; S.dur[t] = Math.min(T.dur, durOf(T) + T.dur * o.n); }); }
+      DD.Audio.coin(); toast('작업장 · ' + msg + ' 완성', '', 'info'); save(true);
+    },
     fuel(_, n) { n = +n; const c = n * DD.FUEL_PRICE; if (S.money < c) { warn('돈이 부족해요'); return; } S.money -= c; S.fuel += n; save(true); },
     quest(i) { const q = S.quests[+i]; if (q.done || (S.inv[q.item] || 0) < q.qty) return; S.inv[q.item] -= q.qty; S.money += q.reward; q.done = true; DD.Audio.coin(); confetti('#F2C14E'); toast('의뢰 완료 · ' + won(q.reward), q.who, 'info'); save(true); },
     showSite(key) { const s0 = S.sites[key]; closeSheet(); DD.Mini.open(); const [x, z] = siteXZ(s0); DD.Mini.focusSite(x, z); },
@@ -433,6 +486,16 @@
     tutReset() { S.tut = 0; closeSheet(); tutShow(); save(true); },
     buy(id) { marketBuy(id); }, cancel(id) { marketCancel(id); }, npcBuy(id) { npcBuy(id); }
   };
+  const sellP = it => Math.round(it.value * eff('sell'));
+  const repairCost = t => Math.max(500, Math.round((isMachineT(t) ? t.price * 0.08 : 3000) * (1 - durOf(t) / t.dur) / 10) * 10);
+  const canCraft = r => Object.keys(r.need).every(k => (S.inv[k] || 0) >= r.need[k]);
+  let floatT = 0;
+  function tapFloat(vol) {
+    const n = performance.now(); if (n - floatT < 120) return; floatT = n;
+    const el = document.createElement('div'), b = $('bDig').getBoundingClientRect(); el.className = 'tapf';
+    el.textContent = '+' + (vol >= 1 ? f1(vol) + '㎥' : Math.round(vol * 1000) + 'L'); el.style.left = (b.left + b.width / 2 + (Math.random() - 0.5) * 40) + 'px'; el.style.top = (b.top - 6) + 'px';
+    $('fx').appendChild(el); setTimeout(() => el.remove(), 900);
+  }
   function ensureQuests() {
     if (S.questDay === today() && S.quests.length) return;
     const qg = geo || DD.genGeology(anchor.lat, anchor.lon), md = site ? site.maxD : 0;
@@ -444,90 +507,112 @@
     S.questDay = today(); save(true);
   }
 
-  // ── 거래소 ────────────────────────────────────────
-  let listings = [], listingsReady = false; const names = {};
+  // ── 거래소(서버 검증: DD.Net) ───────────────────────
+  let listings = [], listingsReady = false, histCache = {};
+  const uidNow = () => DD.Net.ready ? DD.Net.uid() : null;
   function npcOffers() {
     const R = DD.rng(DD.hash('npc' + today())), pool = DD.ITEMS.filter(it => !it.heritage && it.value >= 60), out = [];
     for (let i = 0; i < 6; i++) { const it = pool[Math.floor(R() * pool.length)], qty = it.value > 10000 ? 1 : 1 + Math.floor(R() * 5); out.push({ id: 'npc' + i, item: it.id, qty, price: Math.round(it.value * (1.05 + R() * 0.45) / 10) * 10, who: ['고물상 김씨', '광물상 이씨', '수집가 박씨'][Math.floor(R() * 3)] }); }
     if (S.npcDay !== today()) { S.npcDay = today(); S.npcBought = []; }
     return out.filter(o => !S.npcBought.includes(o.id));
   }
+  async function refreshListings() { listings = await DD.Net.listings(); listingsReady = true; if (sheetName === 'market') drawSheet(); }
+  async function loadHistory(id) { histCache[id] = { t: Date.now(), d: await DD.Net.history(id) }; if (sheetName === 'item' || sheetName === 'market') drawSheet(); }
+  // 시세 그래프: 체결 기록(서버) + 과거 흐름
+  function historyChart(it) {
+    const hc = histCache[it.id]; if (!hc || Date.now() - hc.t > 60000) { if (!hc || !hc.loading) { histCache[it.id] = Object.assign(hc || { d: [] }, { loading: true, t: hc ? hc.t : 0 }); loadHistory(it.id); } }
+    const pts = DD.Net.series(it, (histCache[it.id] || {}).d || []), w = 300, h = 70, ps = pts.map(p => p.price), mn = Math.min(...ps), mx = Math.max(...ps);
+    const X = i => (i / Math.max(1, pts.length - 1) * w).toFixed(1), Y = v => (h - 8 - (v - mn) / (mx - mn + 1e-6) * (h - 16)).toFixed(1);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(p.price)).join(' ');
+    const dots = pts.map((p, i) => p.npc ? '' : '<circle cx="' + X(i) + '" cy="' + Y(p.price) + '" r="3" fill="#7FE9F2"/>').join('');
+    const real = pts.filter(p => !p.npc), last = pts[pts.length - 1].price;
+    return '<div class="spark"><small>시세 그래프 · 점은 거래소 실제 체결(' + real.length + '건)</small><svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke="#F2C14E" stroke-width="2.5" vector-effect="non-scaling-stroke"/>' + dots + '</svg><small>최저 ' + won(mn) + ' · 최고 ' + won(mx) + ' · 최근 ' + won(last) + '</small></div>';
+  }
+  function sparkSvg(it) { return historyChart(it); }
   function marketSheet() {
-    const t = sheetTab.market || 'buy';
+    const t = sheetTab.market || 'buy', me = uidNow();
+    if (!listingsReady) refreshListings();
     let h = tabs('market', [['buy', '매물'], ['mine', '내 등록'], ['sell', '판매 등록']]);
-    if (!db) h += '<p class="note">다른 플레이어와의 거래는 공유 저장소에 연결돼야 열려요. 지금은 NPC 상인과만 거래할 수 있어요.</p>';
+    h += '<p class="note">' + (DD.Net.kind === 'supabase' ? '공유 서버(Supabase)에 연결됨' : '로컬 모의 서버로 거래 중 · Supabase 키를 넣으면 다른 플레이어와 거래해요') + ' · 판매 수수료 ' + Math.round(DD.Net.RULE.fee * 100) + '% · 가격·수량·잔액은 서버가 검증해요</p>';
     const row = (it, top, sub, btn) => '<div class="row"><img class="ri" alt="" src="' + DD.Cut.icon(it.id, 64).toDataURL() + '"><div class="main"><b>' + top + '</b><small>' + sub + '</small></div>' + btn + '</div>';
+    const nm = s => String(s).startsWith('npc:') ? s.slice(4) : (s === me ? '나' : '플레이어');
     if (t === 'buy') {
-      const open = listings.filter(l => l.status === 'open' && l.seller !== uid);
-      if (db) h += '<h3>플레이어 매물</h3>' + (open.length ? open.map(l => { const it = DD.ITEM[l.item]; if (!it) return ''; return row(it, esc(it.name) + ' ×' + l.qty, '판매자 ' + esc(names[l.seller] || '플레이어') + ' · 개당 ' + won(l.price) + ' (시세 ' + won(it.value) + ')', '<button data-act="buy" data-id="' + esc(l.id) + '">' + won(l.price * l.qty) + '</button>'); }).join('') : '<p class="note">' + (listingsReady ? '올라온 매물이 없어요.' : '불러오는 중…') + '</p>');
+      const open = listings.filter(l => l.status === 'open' && l.seller !== me);
+      h += '<h3>플레이어 매물</h3>' + (open.length ? open.map(l => { const it = DD.ITEM[l.item]; if (!it) return ''; return row(it, esc(it.name) + ' ×' + l.qty, esc(nm(l.seller)) + ' · 개당 ' + won(l.price) + ' (시세 ' + won(it.value) + ')', '<button data-act="buy" data-id="' + esc(l.id) + '">' + won(l.price * l.qty) + '</button>'); }).join('') : '<p class="note">' + (listingsReady ? '올라온 매물이 없어요.' : '불러오는 중…') + '</p>');
       h += '<h3>NPC 상인</h3>' + npcOffers().map(o => { const it = DD.ITEM[o.item]; return row(it, esc(it.name) + ' ×' + o.qty, o.who + ' · 개당 ' + won(o.price), '<button data-act="npcBuy" data-id="' + o.id + '">' + won(o.price * o.qty) + '</button>'); }).join('');
     } else if (t === 'mine') {
-      const mine = listings.filter(l => l.seller === uid);
-      h += mine.length ? mine.map(l => { const it = DD.ITEM[l.item]; return it ? row(it, esc(it.name) + ' ×' + l.qty, '개당 ' + won(l.price) + ' · ' + (l.status === 'open' ? '판매 중' : '판매 완료'), l.status === 'open' ? '<button data-act="cancel" data-id="' + esc(l.id) + '">내리기</button>' : '<span class="chip">정산됨</span>') : ''; }).join('') : '<p class="note">등록한 매물이 없어요.</p>';
+      const mine = listings.filter(l => l.seller === me && l.status !== 'cancelled');
+      h += mine.length ? mine.map(l => { const it = DD.ITEM[l.item]; if (!it) return ''; const tot = l.price * l.qty, fee = DD.Net.feeOf(tot); return row(it, esc(it.name) + ' ×' + l.qty, '개당 ' + won(l.price) + ' · ' + (l.status === 'open' ? '판매 중' : '판매 완료 · 수수료 ' + won(fee) + ' 빼고 ' + won(tot - fee) + ' 입금'), l.status === 'open' ? '<button data-act="cancel" data-id="' + esc(l.id) + '">내리기</button>' : '<span class="chip">정산됨</span>'); }).join('') : '<p class="note">등록한 매물이 없어요.</p>';
     } else {
       const list = invList();
-      if (!db) h += '<p class="note">판매 등록은 공유 저장소 연결이 필요해요.</p>';
-      else if (!list.length) h += '<p class="note">올릴 물건이 없어요.</p>';
-      else h += '<form id="sellForm"><label class="field">물건<select id="sfItem">' + list.map(it => '<option value="' + it.id + '">' + esc(it.name) + ' (보유 ' + S.inv[it.id] + ')</option>').join('') + '</select></label><div id="sfSpark"></div><div class="grid2"><label class="field">수량<input id="sfQty" type="number" min="1" value="1" inputmode="numeric"></label><label class="field">개당 가격<input id="sfPrice" type="number" min="1" inputmode="numeric"></label></div><button type="submit" class="wide pri">거래소에 올리기</button></form><p class="note">올린 물건은 팔리거나 내릴 때까지 가방에서 빠져요. 팔리면 다음 접속 때 자동으로 정산돼요.</p>';
+      if (!list.filter(it => !it.heritage).length) h += '<p class="note">올릴 물건이 없어요.</p>';
+      else h += '<form id="sellForm"><label class="field">물건<select id="sfItem">' + list.filter(it => !it.heritage).map(it => '<option value="' + it.id + '">' + esc(it.name) + ' (보유 ' + S.inv[it.id] + ')</option>').join('') + '</select></label><div id="sfSpark"></div><div class="grid2"><label class="field">수량<input id="sfQty" type="number" min="1" value="1" inputmode="numeric"></label><label class="field">개당 가격<input id="sfPrice" type="number" min="1" inputmode="numeric"></label></div><p class="note" id="sfFee"></p><button type="submit" class="wide pri">거래소에 올리기</button></form><p class="note">올린 물건은 서버 보관함으로 옮겨져요. 팔리면 수수료를 뺀 금액이 들어와요.</p>';
     }
     return h;
   }
   function bindMarketForm() {
     const f = $('sellForm'); if (!f) return;
-    const setP = () => { const it = DD.ITEM[$('sfItem').value]; $('sfPrice').value = it.value; $('sfSpark').innerHTML = sparkSvg(it, 14); };
-    $('sfItem').onchange = setP; setP();
+    const fee = () => { const it = DD.ITEM[$('sfItem').value], q = Math.floor(+$('sfQty').value) || 0, p = Math.floor(+$('sfPrice').value) || 0, [lo, hi] = DD.Net.band(it), tot = q * p; $('sfFee').textContent = '허용 가격 ' + won(lo) + '~' + won(hi) + ' · 판매되면 ' + won(tot) + ' − 수수료 ' + won(DD.Net.feeOf(tot)) + ' = ' + won(tot - DD.Net.feeOf(tot)); };
+    const setP = () => { const it = DD.ITEM[$('sfItem').value]; $('sfPrice').value = it.value; $('sfSpark').innerHTML = historyChart(it); fee(); };
+    $('sfItem').onchange = setP; $('sfQty').oninput = fee; $('sfPrice').oninput = fee; setP();
     f.onsubmit = async e => {
       e.preventDefault();
       const id = $('sfItem').value, qty = Math.floor(+$('sfQty').value), price = Math.floor(+$('sfPrice').value);
-      if (!(qty > 0) || qty > (S.inv[id] || 0) || !(price > 0)) { warn('수량과 가격을 확인해 주세요'); return; }
-      S.inv[id] -= qty; save(true);
-      try { await db.collection('market').add({ seller: uid, item: id, qty, price, status: 'open', at: Date.now() }); toast('거래소에 올렸어요', DD.ITEM[id].name + ' ×' + qty, 'info'); sheetTab.market = 'mine'; }
-      catch (err) { S.inv[id] += qty; save(true); warn(err && err.code === 'invalid_argument' ? '이 계정은 거래소에 쓸 권한이 없어요' : '등록에 실패했어요'); }
-      drawSheet(); render();
+      if (!(qty > 0) || qty > (S.inv[id] || 0)) { warn('수량을 확인해 주세요'); return; }
+      await syncNow(); const r = await DD.Net.list(id, qty, price);
+      if (!r || !r.ok) { warn((r && r.err) || '등록에 실패했어요'); return; }
+      await syncNow(); toast('거래소에 올렸어요', DD.ITEM[id].name + ' ×' + qty, 'info'); sheetTab.market = 'mine'; await refreshListings(); render();
     };
   }
   async function marketBuy(id) {
-    const l = listings.find(x => x.id === id); if (!l) return; const total = l.price * l.qty; if (S.money < total) { warn('돈이 부족해요'); return; }
-    const ref = db.doc('market/' + id);
-    try {
-      const lease = await ref.acquire({ holder: uid, ttlMs: 5000 }); if (!lease.acquired) { warn('다른 사람이 거래 중이에요'); return; }
-      const snap = await ref.get(); if (!snap.exists || snap.data().status !== 'open') { warn('이미 팔린 매물이에요'); return; }
-      await ref.update({ status: 'sold', buyer: uid, soldAt: Date.now() });
-      S.money -= total; S.inv[l.item] = (S.inv[l.item] || 0) + l.qty; S.dex[l.item] = 1; save(true); DD.Audio.coin();
-      toast('구매 완료 · ' + DD.ITEM[l.item].name + ' ×' + l.qty, won(total), 'info');
-    } catch (e) { warn('구매에 실패했어요'); }
-    drawSheet(); render();
+    const l = listings.find(x => x.id === id); if (!l) return; if (S.money < l.price * l.qty) { warn('돈이 부족해요'); return; }
+    await syncNow(); const r = await DD.Net.buy(id);
+    if (!r || !r.ok) { warn((r && r.err) || '구매에 실패했어요'); await refreshListings(); return; }
+    await syncNow(); DD.Audio.coin(); toast('구매 완료 · ' + DD.ITEM[r.item].name + ' ×' + r.qty, won(r.total), 'info'); await refreshListings(); render();
   }
   async function marketCancel(id) {
-    const l = listings.find(x => x.id === id); if (!l || l.status !== 'open') return; const ref = db.doc('market/' + id);
-    try { const lease = await ref.acquire({ holder: uid, ttlMs: 5000 }); if (!lease.acquired) { warn('지금 거래 중이에요 · 잠시 뒤 다시'); return; } const snap = await ref.get(); if (!snap.exists || snap.data().status !== 'open') return; await ref.delete(); S.inv[l.item] = (S.inv[l.item] || 0) + l.qty; save(true); toast('매물을 내렸어요', '', 'info'); } catch (e) { warn('내리기에 실패했어요'); }
-    drawSheet(); render();
+    await syncNow(); const r = await DD.Net.cancel(id);
+    if (!r || !r.ok) { warn((r && r.err) || '내리기에 실패했어요'); return; }
+    await syncNow(); toast('매물을 내렸어요', '물건이 가방으로 돌아왔어요', 'info'); await refreshListings(); render();
   }
   function npcBuy(id) {
     const o = npcOffers().find(x => x.id === id); if (!o) return; const total = o.price * o.qty; if (S.money < total) { warn('돈이 부족해요'); return; }
     S.money -= total; S.inv[o.item] = (S.inv[o.item] || 0) + o.qty; S.dex[o.item] = 1; S.npcBought.push(id); save(true); DD.Audio.coin();
     toast('구매 완료 · ' + DD.ITEM[o.item].name + ' ×' + o.qty, o.who, 'info');
   }
-  let settling = false;
-  async function settle() {
-    if (settling || !db) return; settling = true;
-    for (const l of listings.filter(x => x.seller === uid && x.status === 'sold')) { try { await db.doc('market/' + l.id).update({ status: 'settled' }); S.money += l.price * l.qty; save(true); DD.Audio.coin(); toast('거래소 판매 정산 · ' + won(l.price * l.qty), DD.ITEM[l.item] ? DD.ITEM[l.item].name + ' ×' + l.qty : '', 'info'); } catch (e) { } }
-    settling = false; render();
+
+  // ── 여러 기기 저장 동기화: 버전(rev) 비교 + 3방향 병합 ─────────
+  // base = 마지막으로 서버와 맞춘 순간의 값. 돈·연료·가방·소모품은 (서버 값 + 내 변화량)으로 합치고,
+  // 부지는 더 깊이 판 쪽, 도감·장비는 합집합을 남겨 어느 기기의 진행도 덮어쓰지 않는다.
+  const snap = o => ({ money: o.money, fuel: o.fuel, inv: Object.assign({}, o.inv), cons: Object.assign({}, o.cons) });
+  function mergeInto(L, B, Rm) {
+    const num = (l, b, r) => (b === undefined || b === null) ? Math.max(l || 0, r || 0) : Math.max(0, (r || 0) + ((l || 0) - (b || 0)));
+    L.money = num(L.money, B && B.money, Rm.money); L.fuel = num(L.fuel, B && B.fuel, Rm.fuel);
+    ['inv', 'cons'].forEach(k => { const keys = new Set([...Object.keys(L[k] || {}), ...Object.keys(Rm[k] || {})]); L[k] = L[k] || {}; keys.forEach(id => { L[k][id] = num(L[k][id], B ? (B[k][id] || 0) : undefined, (Rm[k] || {})[id]); }); });
+    Object.values(Rm.sites || {}).forEach(rs => { const ls = L.sites[rs.key]; if (!ls) L.sites[rs.key] = rs; else if (rs.V > ls.V + 1e-6) Object.assign(ls, rs); });
+    Object.assign(L.dex, Rm.dex || {}); Object.keys(Rm.gear || {}).forEach(g => { if (Rm.gear[g]) L.gear[g] = 1; });
+    (Rm.tools || []).forEach(t => { if (!L.tools.includes(t)) L.tools.push(t); });
+    L.tut = Math.max(L.tut || 0, Rm.tut || 0); L.onboarded = L.onboarded || Rm.onboarded;
+    if (Rm.questDay === L.questDay && Rm.quests && Rm.quests.length === L.quests.length) L.quests.forEach((q, i) => { q.done = q.done || Rm.quests[i].done; });
+    if (Rm.npcDay === L.npcDay) (Rm.npcBought || []).forEach(x => { if (!L.npcBought.includes(x)) L.npcBought.push(x); });
   }
-  async function connectShared() {
-    try {
-      const c = window.claude; if (!c || !c.use) return;
-      db = await c.use('db'); userApi = await c.use('user');
-      if (!db || !userApi) { db = null; return; }
-      uid = await userApi.id(); if (!uid) { db = null; return; }
-      try { const snap = await db.doc('data/users/' + uid + '/save').get(); if (snap.exists) { const d = snap.data(); if (d.savedAt > (S.savedAt || 0)) { S = Object.assign(newSave(), JSON.parse(d.json)); if (S.loc) { site = null; setLocation(S.loc.lat, S.loc.lon, S.loc.how || '저장된 위치'); } toast('저장된 진행을 불러왔어요', '', 'info'); } } } catch (e) { }
-      db.collection('market').orderBy('at', 'desc').limit(200).onSnapshot(async snap => {
-        listings = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); listingsReady = !snap.metadata.fromCache;
-        const ids = [...new Set(listings.map(l => l.seller))].filter(Boolean);
-        try { const ps = await userApi.profiles(ids); ids.forEach(id => names[id] = (ps[id] && ps[id].name) || '플레이어'); } catch (e) { }
-        settle(); if (sheetName === 'market') drawSheet();
-      }, () => { listingsReady = true; });
-    } catch (e) { db = null; }
+  let syncing = null, lastSync = 0;
+  function syncNow() {
+    if (syncing) return syncing;
+    syncing = (async () => {
+      let merged = false;
+      try {
+        for (let i = 0; i < 4; i++) {
+          const r = await DD.Net.pullSave(), rrev = r ? r.rev : 0;
+          if (r && rrev !== S.sync.rev) { mergeInto(S, S.sync.base, r.data); merged = true; if (site) { actx = ctxFor(site); site.D = DfromV(site.V); } }
+          const data = Object.assign({}, S); delete data.sync;
+          const p = await DD.Net.pushSave(rrev, data);
+          if (p.ok) { S.sync = { rev: p.rev, base: snap(S) }; lastSync = Date.now(); localSave(); setSaveDot('동기화됨'); break; }
+        }
+      } catch (e) { setSaveDot('오프라인 저장'); }
+      syncing = null; if (merged) { refreshSites(); if (site) drawPit(); } render(); if (sheetName) drawSheet();
+    })();
+    return syncing;
   }
 
   // ── 튜토리얼 ─────────────────────────────────────
@@ -537,7 +622,8 @@
     { el: 'nav-shop', t: '상점의 고물상에 팔아 돈을 벌어요', ev: 'sell' },
     { el: 'nav-quest', t: '의뢰를 채우면 더 크게 벌 수 있어요', ev: 'sheet:quest' },
     { el: 'bSection', t: '단면을 눌러 땅속을 들여다보세요', ev: 'cut' },
-    { el: 'mini', t: '땅을 탭하면 걸어가요. 미니맵을 누르면 위성지도가 열려요', s: '이동은 내 위치 주변 60m 안에서만 돼요', ev: 'map' }
+    { el: '@player', t: '땅을 탭하면 그곳으로 걸어가요', s: '건물은 돌아서 가요 · 내 위치 주변 60m 안에서만', ev: 'walk' },
+    { el: 'mini', t: '미니맵을 누르면 위성지도가 열려요', s: '지도에서 내 부지를 찾아 걸어갈 수 있어요', ev: 'map' }
   ];
   let tutCount = 0, tutWaitDone = false;
   function tutShow() {
@@ -545,8 +631,9 @@
     if (!S || S.tut >= TUT.length) { el.classList.remove('on'); return; }
     const step = TUT[S.tut]; if (step.wait && !tutWaitDone && !Object.keys(S.inv).some(k => S.inv[k] > 0)) { el.classList.remove('on'); return; }
     if (!worldReady || !$('title').classList.contains('gone') || cutOn && step.ev !== 'cut') { el.classList.remove('on'); return; }
-    const tgt = $(step.el); if (!tgt) return;
-    const r = tgt.getBoundingClientRect();
+    let r;
+    if (step.el === '@player') { const p = DD.World._.player.position, q = DD.World.project(p.x, p.y + 1.6, p.z); r = { left: q[0] - 40, top: q[1] - 50, width: 80, height: 90, bottom: q[1] + 40 }; }
+    else { const tgt = $(step.el); if (!tgt) return; r = tgt.getBoundingClientRect(); }
     $('coachT').textContent = step.t; $('coachS').textContent = step.s || ('튜토리얼 ' + (S.tut + 1) + ' / ' + TUT.length);
     el.classList.add('on');
     const ring = $('coachRing'); ring.style.left = (r.left - 6) + 'px'; ring.style.top = (r.top - 6) + 'px'; ring.style.width = (r.width + 12) + 'px'; ring.style.height = (r.height + 12) + 'px';
@@ -648,6 +735,8 @@
   $('locPill').onclick = () => openSheet('loc');
   $('bSet').onclick = () => openSheet('set');
   $('bFocus').onclick = () => { DD.World.focus(); DD.Audio.click(); };
+  const sndLabel = () => { const on = S.settings.sfx; $('bSnd').setAttribute('aria-pressed', !on); $('bSnd').innerHTML = '소리<small>' + (on ? 'ON' : 'OFF') + '</small>'; };
+  $('bSnd').onclick = () => { S.settings.sfx = !S.settings.sfx; S.settings.bgm = S.settings.sfx; DD.Audio.set({ sfx: S.settings.sfx, bgm: S.settings.bgm }); sndLabel(); DD.Audio.click(); save(true); };
   $('bXray').onclick = () => { const on = $('bXray').getAttribute('aria-pressed') !== 'true'; $('bXray').setAttribute('aria-pressed', on); $('bXray').innerHTML = '투시<small>' + (on ? 'ON' : 'OFF') + '</small>'; DD.World.setXray(on); DD.Audio.click(); };
   document.addEventListener('pointerdown', () => DD.Audio.unlock(), { once: true });
 
@@ -658,7 +747,7 @@
     S = Object.assign(newSave(), loadLocal() || {}); S.settings = Object.assign(newSave().settings, S.settings || {});
     DD.Audio.set({ sfx: S.settings.sfx, bgm: S.settings.bgm, vib: S.settings.vib });
     DD.World.init($('view'), { quality: S.settings.quality }); DD.World.setTimeMode(S.settings.time);
-    DD.Cut.init($('cut'));
+    DD.Cut.init($('cut')); sndLabel();
     if (S.onboarded && S.loc) setLocation(S.loc.lat, S.loc.lon, S.loc.how || '저장된 위치');
     $('loadMsg').textContent = S.onboarded ? '현장을 불러오는 중…' : '';
     $('bStart').disabled = false;
@@ -682,7 +771,7 @@
       $('mapList').querySelectorAll('.msite').forEach(b => b.onclick = () => { const p = st.sites.find(x => x.key === b.dataset.k); DD.Mini.focusSite(p.x, p.z); });
     };
     requestAnimationFrame(tick);
-    connectShared();
+    DD.Net.init().then(k => { if (DD.Net.error) toast(DD.Net.error, '', 'warn'); syncNow(); });
     if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => { });
   }
   start();
