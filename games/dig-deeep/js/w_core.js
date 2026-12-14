@@ -2,7 +2,7 @@
 (function (DD) {
   const X = window.THREEX || {};
   const W = DD.World = {};
-  const _ = W._ = { SIZE: 520, HALF: 260, HOLE: 44, LOT: 36, TEX: 2048, PA: -0.35, updaters: [], timeScale: 1 };
+  const _ = W._ = { SIZE: 720, HALF: 360, TEX: 2048, PA: -0.35, updaters: [], timeScale: 1 };
   let renderer, scene, camera, composer, passes = {}, sun, hemi, sky, skyRing, lampMat, winMats = [], quality = 'mid';
   const cam = _.cam = { yaw: -0.8, pitch: 0.82, dist: 66, target: new THREE.Vector3(), shake: 0, mode: 'map', fly: null };
 
@@ -130,15 +130,18 @@
 
   // ── 카메라 조작 ────────────────────────────────────
   function bindControls(el) {
-    const pts = new Map(); let lastD = 0;
-    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+    const pts = new Map(); let lastD = 0, down = null;
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); down = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: false } : null; });
     el.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId) || cam.mode !== 'map') return;
-      const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) down.moved = true;
       if (pts.size === 1) { cam.yaw -= (e.clientX - prev[0]) * 0.006; cam.pitch = Math.min(1.4, Math.max(0.15, cam.pitch + (e.clientY - prev[1]) * 0.005)); }
       else if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (lastD) zoom(lastD / d); lastD = d; }
     });
-    const up = e => { pts.delete(e.pointerId); lastD = 0; };
+    const up = e => {
+      if (down && !down.moved && pts.size === 1 && performance.now() - down.t < 400 && cam.mode === 'map' && W.onTapGround) { const r = el.getBoundingClientRect(); W.onTapGround(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
+      pts.delete(e.pointerId); lastD = 0; down = null;
+    };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', e => { e.preventDefault(); if (cam.mode === 'map') zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
   }
@@ -163,7 +166,7 @@
     } else if (cam.mode === 'cut') {
       const c = _.cutCam && _.cutCam(); if (c) { camera.position.lerp(c.p, 0.1); tmpV.copy(c.t); camera.lookAt(tmpV); }
     } else {
-      if (_.pit && _.player) { const pp = _.player.position; cam.target.lerp(tmpV.set(pp.x * 0.45, -Math.min(_.pit.D, 16) * 0.15, pp.z * 0.45), 0.08); }
+      if (_.player) { const pp = _.player.position, P = _.pit, near = P && Math.hypot(pp.x - P.x, pp.z - P.z) < P.rimR + 8; const tx = near ? pp.x * 0.5 + P.x * 0.5 : pp.x, tz = near ? pp.z * 0.5 + P.z * 0.5 : pp.z; cam.target.lerp(tmpV.set(tx, near ? -Math.min(P.D, 16) * 0.15 : 0, tz), 0.08); }
       const t = cam.target, dd = cam.dist * (camera.aspect < 1 ? Math.min(2.2, 1 / (camera.aspect * 1.4)) : 1);
       camera.position.set(t.x + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dd, t.y + Math.sin(cam.pitch) * dd, t.z + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dd);
       camera.lookAt(t);

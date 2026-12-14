@@ -4,12 +4,15 @@
   const LAWN = _.LAWN = '#6CA94E';
   let groundMesh, cars = [], peds = [], birds = [], treeUniform = { value: 0 };
   function inPoly(x, z, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if (((a[1] > z) !== (b[1] > z)) && (x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1] + 1e-9) + a[0])) c = !c; } return c; }
-  const insideLot = (x, z, m) => Math.abs(x) < _.LOT + (m || 0) && Math.abs(z) < _.LOT + (m || 0);
+  _.inPoly = inPoly;
+  // 구덩이 부지(원) 근처에는 나무·가로등을 두지 않음
+  const insideLot = (x, z, m) => (_.pitCircles || []).some(p => Math.hypot(x - p.x, z - p.z) < p.r + (m || 0));
+  let lastMap = null, buildingMeshes = [];
 
   W.setMap = function (map) {
     const g0 = _.cityGroup; while (g0.children.length) { const m = g0.children.pop(); m.traverse && m.traverse(o => o.geometry && o.geometry.dispose()); }
     cars = []; peds = []; birds = [];
-    const { SIZE, HALF, HOLE, LOT, TEX } = _;
+    const { SIZE, HALF, TEX } = _; lastMap = map; buildingMeshes = [];
     const cv = document.createElement('canvas'); cv.width = cv.height = TEX;
     const g = cv.getContext('2d'), S = TEX / SIZE, P = (x, z) => [(x + HALF) * S, (z + HALF) * S];
     g.fillStyle = '#86B866'; g.fillRect(0, 0, TEX, TEX);
@@ -26,23 +29,45 @@
     big.filter(r => r.w >= 12).forEach(r => line(r.pts, 0.4, '#F2C94C', [4 * S, 3 * S]));
     big.filter(r => r.w >= 7 && r.w < 12).forEach(r => line(r.pts, 0.3, '#F4F2EC', [3 * S, 3 * S]));
     (map.crossings || []).forEach(c => { for (let k = -3; k <= 3; k++) { const ox = c.dir ? k * 1.4 : 0, oz = c.dir ? 0 : k * 1.4, w = c.dir ? 0.7 : 3.2, h = c.dir ? 3.2 : 0.7, q = P(c.x + ox - w / 2, c.z + oz - h / 2); g.fillStyle = '#F4F2EC'; g.fillRect(q[0], q[1], w * S, h * S); } });
-    const q0 = P(-LOT, -LOT); g.fillStyle = '#C9C2B3'; g.fillRect(q0[0] - 2 * S, q0[1] - 2 * S, (LOT * 2 + 4) * S, (LOT * 2 + 4) * S);
-    g.fillStyle = LAWN; g.fillRect(q0[0], q0[1], LOT * 2 * S, LOT * 2 * S);
-    // 출입구(트럭이 드나드는 길)
-    const gq = P(-3, LOT - 1); g.fillStyle = '#B9AE98'; g.fillRect(gq[0], gq[1], 6 * S, 14 * S);
-    for (let i = 0; i < 500; i++) { const x = q0[0] + R() * LOT * 2 * S, y = q0[1] + R() * LOT * 2 * S; g.fillStyle = R() < 0.5 ? 'rgba(60,120,50,.12)' : 'rgba(200,230,150,.12)'; g.beginPath(); g.arc(x, y, 4 + R() * 18, 0, 7); g.fill(); }
     map.buildings.forEach(b => poly(b.pts.map(p => [p[0] + 1.5, p[1] + 1.5]), 'rgba(30,60,50,.18)'));
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 8, 8); // 구덩이 벽용 흰 칸(정점 색을 그대로 쓰기 위함)
     const tex = new THREE.CanvasTexture(cv); tex.anisotropy = _.renderer.capabilities.getMaxAnisotropy();
-    const sh = new THREE.Shape([new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(HALF, -HALF), new THREE.Vector2(HALF, HALF), new THREE.Vector2(-HALF, HALF)]);
-    const hole = new THREE.Path(); hole.absarc(0, 0, HOLE, 0, Math.PI * 2, true); sh.holes.push(hole);
-    const geo = new THREE.ShapeGeometry(sh, 64); geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + HALF) / SIZE, 1 - (pos.getZ(i) + HALF) / SIZE);
-    groundMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex })); groundMesh.receiveShadow = true; g0.add(groundMesh);
-    _.groundMat = groundMesh.material;
-    buildBuildings(map); buildTrees(map); buildProps(map); buildFence(); buildPeds(map); buildBirds();
+    _.groundTex = tex; _.whiteUV = [2 / TEX, 1 - 2 / TEX];
+    if (!_.groundMat) _.groundMat = new THREE.MeshLambertMaterial({ map: tex }); else { _.groundMat.map = tex; _.groundMat.needsUpdate = true; }
+    _.pitMat && (_.pitMat.map = tex, _.pitMat.needsUpdate = true);
+    groundMesh = null; W.rebuildGround();
+    // 트럭이 드나들 도로 지점
+    _.roadPts = []; map.roads.filter(r => r.type !== 'water' && r.w >= 5).forEach(r => r.pts.forEach((p, i) => { if (i) { const q = r.pts[i - 1]; for (let t = 0; t < 1; t += 0.2) _.roadPts.push([q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t]); } }));
+    buildBuildings(map); buildTrees(map); buildProps(map); buildPeds(map); buildBirds();
     _.applySky(true);
   };
+  // 바닥: 구덩이 부지마다 구멍을 뚫은 평면(구덩이 지형이 그 자리를 채움)
+  W.rebuildGround = function () {
+    if (!_.groundMat) return;
+    const { HALF, SIZE } = _;
+    if (groundMesh) { _.cityGroup.remove(groundMesh); groundMesh.geometry.dispose(); }
+    const sh = new THREE.Shape([new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(HALF, -HALF), new THREE.Vector2(HALF, HALF), new THREE.Vector2(-HALF, HALF)]);
+    (_.pitCircles || []).forEach(p => { const h = new THREE.Path(); h.absarc(p.x, -p.z, p.r, 0, Math.PI * 2, true); sh.holes.push(h); });
+    const geo = new THREE.ShapeGeometry(sh, 48); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + HALF) / SIZE, 1 - (pos.getZ(i) + HALF) / SIZE);
+    groundMesh = new THREE.Mesh(geo, _.groundMat); groundMesh.receiveShadow = true; _.cityGroup.add(groundMesh);
+    // 부지와 겹치는 건물은 숨김(공사 중인 자리)
+    buildingMeshes.forEach(b => { b.m.visible = !(_.pitCircles || []).some(p => b.x1 > p.x - p.r && b.x0 < p.x + p.r && b.z1 > p.z - p.r && b.z0 < p.z + p.r); b.extra.forEach(e => e.visible = b.m.visible); });
+  };
+  // 캐릭터를 가리는 건물은 반투명하게
+  const fadeWall = new THREE.MeshLambertMaterial({ color: '#F2F4F2', transparent: true, opacity: 0.22, depthWrite: false }), fadeRoof = new THREE.MeshLambertMaterial({ color: '#9FD3B5', transparent: true, opacity: 0.22, depthWrite: false });
+  let occT = 0;
+  _.updaters.push(dt => {
+    occT += dt; if (occT < 0.15 || !_.player) return; occT = 0;
+    const c = _.camera.position, p = _.player.position, cut = _.cam.mode === 'cut';
+    buildingMeshes.forEach(b => {
+      let hit = false;
+      if (!cut && b.m.visible !== false) for (let i = 1; i < 24 && !hit; i++) { const t = i / 24, x = c.x + (p.x - c.x) * t, z = c.z + (p.z - c.z) * t, y = c.y + (p.y + 1 - c.y) * t; if (x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5 && y < b.h + 1) hit = true; }
+      if (hit !== !!b.faded) { b.faded = hit; b.m.material = hit ? [fadeRoof, fadeWall] : b.mat; b.m.castShadow = !hit; b.extra.forEach(e => e.userData.hideOcc = hit); b.extra.forEach(e => { if (e.visible || hit === false) e.visible = !hit && b.m.visible; }); }
+    });
+  });
+  W.refreshCityNearPits = function () { if (!lastMap) return; const keep = _.cityGroup.children.filter(o => o.userData.keep); _.cityGroup.children.filter(o => o.userData.tree || o.userData.prop).forEach(o => { _.cityGroup.remove(o); o.geometry && o.geometry.dispose(); }); buildTrees(lastMap); };
 
   function windowTex(wall, glass, emissive) {
     const t = _.canvasTex(64, 64, g => {
@@ -63,9 +88,11 @@
       const geo = new THREE.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(geo, [roofs[Math.floor(R() * roofs.length)], walls[Math.floor(R() * walls.length)]]);
       m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; b.pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
+      const rec = { m, x0, x1, z0, z1, h: b.h, mat: m.material, extra: [] }; buildingMeshes.push(rec);
       const pts = b.pts.concat([b.pts[0]]);
-      for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue; const pr = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.35), rim); pr.position.set((x0 + x1) / 2, b.h + 0.35, (z0 + z1) / 2); pr.rotation.y = -Math.atan2(z1 - z0, x1 - x0); _.cityGroup.add(pr); }
-      if (b.h > 8 && R() < 0.8) { let cx = 0, cz = 0; b.pts.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= b.pts.length; cz /= b.pts.length; const t = new THREE.Mesh(new THREE.BoxGeometry(3 + R() * 3, 2.4, 3 + R() * 2), box); t.position.set(cx + (R() - 0.5) * 3, b.h + 1.2, cz + (R() - 0.5) * 3); t.castShadow = true; _.cityGroup.add(t); }
+      for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue; const pr = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.35), rim); pr.position.set((x0 + x1) / 2, b.h + 0.35, (z0 + z1) / 2); pr.rotation.y = -Math.atan2(z1 - z0, x1 - x0); _.cityGroup.add(pr); rec.extra.push(pr); }
+      if (b.h > 8 && R() < 0.8) { let cx = 0, cz = 0; b.pts.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= b.pts.length; cz /= b.pts.length; const t = new THREE.Mesh(new THREE.BoxGeometry(3 + R() * 3, 2.4, 3 + R() * 2), box); t.position.set(cx + (R() - 0.5) * 3, b.h + 1.2, cz + (R() - 0.5) * 3); t.castShadow = true; _.cityGroup.add(t); rec.extra.push(t); }
     });
   }
 
@@ -74,7 +101,6 @@
     const ok = (x, z) => Math.abs(x) < HALF - 10 && Math.abs(z) < HALF - 10 && !insideLot(x, z, 3) && !map.buildings.some(b => inPoly(x, z, b.pts)) && !map.water.some(w => inPoly(x, z, w));
     map.roads.filter(r => r.type !== 'water' && r.w >= 6).forEach(r => { for (let i = 1; i < r.pts.length; i++) { const [x0, z0] = r.pts[i - 1], [x1, z1] = r.pts[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 1) continue; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L, off = r.w / 2 + 2; for (let t = 6; t < L; t += 9 + R() * 3) [1, -1].forEach(sd => { const x = x0 + (x1 - x0) * t / L + nx * off * sd, z = z0 + (z1 - z0) * t / L + nz * off * sd; if (spots.length < 800 && ok(x, z)) spots.push([x, z, 0.75 + R() * 0.35]); }); } });
     map.parks.forEach(p => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; p.forEach(q => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); }); for (let i = 0; i < 40; i++) { const x = a + R() * (b - a), z = c + R() * (d - c); if (inPoly(x, z, p) && ok(x, z)) spots.push([x, z, 0.9 + R() * 0.6]); } });
-    const LOT = _.LOT; for (let i = 0; i < 16; i++) { const side = i % 4, t = (R() - 0.5) * 2 * (LOT - 4); const x = side < 2 ? t : (side === 2 ? -1 : 1) * (LOT - 2.5), z = side < 2 ? (side === 0 ? -1 : 1) * (LOT - 2.5) : t; if (Math.abs(x) > 5 || z < 0) spots.push([x, z, 0.7 + R() * 0.3]); }
     const n = spots.length; if (!n) return;
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2.2, 6), new THREE.MeshLambertMaterial({ color: '#8A6448' }), n);
     const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
@@ -87,7 +113,7 @@
       [[0, 3.3, 0, 1.7], [0.9, 2.8, 0.5, 1.25], [-0.9, 2.9, -0.3, 1.2], [0.1, 4.2, -0.2, 1.1]].forEach((o, j) => { M.compose(p.set(s[0] + o[0] * k, o[1] * k, s[1] + o[2] * k), q.identity(), sc.set(o[3] * k, o[3] * k * 0.92, o[3] * k)); crown.setMatrixAt(i * 4 + j, M); crown.setColorAt(i * 4 + j, col.set(greens[(i + j) % greens.length]).offsetHSL(0, 0, j === 3 ? 0.05 : 0)); });
     });
     trunk.castShadow = crown.castShadow = true; crown.receiveShadow = true;
-    _.cityGroup.add(trunk); _.cityGroup.add(crown);
+    trunk.userData.tree = crown.userData.tree = true; _.cityGroup.add(trunk); _.cityGroup.add(crown);
   }
 
   function buildProps(map) {

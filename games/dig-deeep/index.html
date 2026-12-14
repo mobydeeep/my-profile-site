@@ -37,7 +37,25 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 #tools button{width:60px;min-height:60px;padding:0;background:rgba(18,64,74,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);border-radius:16px;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(10,40,60,.25)}
 #tools button[aria-pressed=true]{border:2px solid var(--acc);color:#FBE7A9;background:rgba(80,70,30,.6)}
 #tools button small{font:800 12px 'Nunito',sans-serif}
-#toasts{position:fixed;left:12px;top:72px;display:flex;flex-direction:column;gap:6px;width:min(240px,58vw);pointer-events:none}
+#miniBtn{position:fixed;left:12px;top:70px;width:120px;height:120px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:#2E4A40;box-shadow:0 6px 18px rgba(10,40,60,.35);overflow:hidden}
+#mini{width:100%;height:100%;display:block}
+#miniBtn::after{content:'N';position:absolute;top:3px;left:50%;transform:translateX(-50%);font:800 10px 'Nunito',sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+#mapFull{position:fixed;inset:0;z-index:60;background:#1b2b28;display:none;flex-direction:column}
+#mapFull.open{display:flex;animation:mapIn .35s var(--spring)}
+@keyframes mapIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+#mapCv{flex:1;width:100%;min-height:0;touch-action:none;display:block}
+#mapTop{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(10,30,34,.8),rgba(10,30,34,0))}
+#mapTop .seg{display:flex;background:rgba(18,64,74,.85);border-radius:999px;padding:3px}
+#mapTop .seg button{min-height:36px;padding:0 14px;border-radius:999px;background:none;border:0;font-size:14px}
+#mapTop .seg button[aria-pressed=true]{background:var(--acc);color:#2A2210}
+#mapZoom{position:absolute;right:12px;top:40%;display:flex;flex-direction:column;gap:8px}
+#mapZoom button{width:46px;height:46px;border-radius:14px;background:rgba(18,64,74,.85);border:1px solid var(--line);font-size:20px}
+#mapBottom{background:var(--solid);padding:10px 12px calc(10px + env(safe-area-inset-bottom));max-height:34vh;overflow:auto}
+#mapList{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.msite{flex:none;min-width:104px;text-align:left;padding:8px 12px;border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
+.msite b{display:block;font-weight:400}.msite small{color:var(--mute);font-size:11.5px}
+#mapAttr{font-size:10.5px;color:var(--mute);margin-top:6px}
+#toasts{position:fixed;left:12px;top:202px;display:flex;flex-direction:column;gap:6px;width:min(240px,58vw);pointer-events:none}
 .toast{background:rgba(18,64,74,.82);backdrop-filter:blur(8px);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:12px;padding:7px 10px;font-size:13px;animation:tin .35s var(--spring);transition:opacity .3s,transform .3s}
 .toast.out{opacity:0;transform:translateX(-14px)}
 .toast small{display:block;color:var(--mute);font-size:11.5px}
@@ -66,7 +84,14 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
   <button id="bFocus" aria-label="시점 초기화"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
   <button id="bSet" aria-label="설정"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
 </div>
+<button id="miniBtn" aria-label="지도 열기"><canvas id="mini"></canvas></button>
 <div id="toasts" aria-live="polite"></div>
+<div id="mapFull" role="dialog" aria-label="지도">
+  <canvas id="mapCv"></canvas>
+  <div id="mapTop"><button id="mapClose" aria-label="닫기" style="min-height:40px;padding:0 14px">닫기</button><div class="seg"><button data-mode="sat" aria-pressed="true">위성</button><button data-mode="map" aria-pressed="false">지도</button></div><span class="mute" style="font-size:12px;margin-left:auto">탭하면 그곳으로 걸어가요</span></div>
+  <div id="mapZoom"><button id="mapIn" aria-label="확대">+</button><button id="mapOut" aria-label="축소">−</button><button id="mapMe" aria-label="내 위치" style="font-size:14px">나</button></div>
+  <div id="mapBottom"><div style="font-size:13px;margin-bottom:6px">내 부지</div><div id="mapList"></div><div id="mapAttr"></div></div>
+</div>
 <div id="banner" role="status"><b id="bannerT"></b><span id="bannerS"></span></div>
 <div id="findPill" role="status"><svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true"><path d="M9 26L5 12l6-9 6 9-4 14z" fill="#F4F2EE"/><path d="M11 3l6 9-4 14z" fill="#C9DCE6"/><path d="M20 26l-3-10 5-7 5 7-3 10z" fill="#EDEBE6"/><path d="M22 9l5 7-3 10z" fill="#BFD3DE"/></svg><div><span id="findTxt"></span><small id="findSub"></small></div></div>
 
@@ -225,7 +250,7 @@ import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftS
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 window.THREE = T;
 window.THREEX = { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, HorizontalTiltShiftShader, VerticalTiltShiftShader, VignetteShader };
-const files = ['js/data.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/game.js'];
+const files = ['js/data.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/minimap.js','js/game.js'];
 try { for (const f of files) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(new Error(f)); document.body.appendChild(s); }); window.__ddok = 1; }
 catch (e) { document.getElementById('loadMsg').textContent = '파일을 불러오지 못했어요: ' + e.message; }
 </script>

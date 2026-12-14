@@ -30,39 +30,78 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
 
   // ── 구덩이 기하(사면 기울기 + 1.5m마다 소단) ───────────
-  function buildTables() {
-    Sx = new Float64Array(NZ + 1);
-    for (let i = 1; i <= NZ; i++) { Sx[i] = Sx[i - 1] + DD.LAYERS[DD.layerAt(geo, (i - 0.5) * DZ).key].slope * DZ; if (i % 30 === 0) Sx[i] += 0.3; }
-    Vt = new Float64Array(NZ + 1);
-    for (let n = 1; n <= NZ; n++) { let sum = 0; const Sd = Sx[n]; for (let i = 0; i < n; i++) { const R = RB + Sd - (Sx[i] + Sx[i + 1]) / 2; sum += R * R; } Vt[n] = Math.PI * sum * DZ; }
+  function tablesFor(g) {
+    const sx = new Float64Array(NZ + 1);
+    for (let i = 1; i <= NZ; i++) { sx[i] = sx[i - 1] + DD.LAYERS[DD.layerAt(g, (i - 0.5) * DZ).key].slope * DZ; if (i % 30 === 0) sx[i] += 0.3; }
+    const vt = new Float64Array(NZ + 1);
+    for (let n = 1; n <= NZ; n++) { let sum = 0; const Sd = sx[n]; for (let i = 0; i < n; i++) { const R = RB + Sd - (sx[i] + sx[i + 1]) / 2; sum += R * R; } vt[n] = Math.PI * sum * DZ; }
+    return { Sx: sx, Vt: vt, geo: g };
   }
-  const Sat = z => { const k = Math.min(NZ - 1, Math.floor(z / DZ)); const t = z / DZ - k; return Sx[k] + (Sx[k + 1] - Sx[k]) * t; };
-  function DfromV(V) { if (V <= 0) return 0; if (V >= Vt[NZ]) return NZ * DZ; let lo = 0, hi = NZ; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (Vt[m] < V) lo = m; else hi = m; } return (lo + (V - Vt[lo]) / (Vt[hi] - Vt[lo])) * DZ; }
-  const radiusAt = (z, D) => RB + Sat(D) - Sat(z);
-  const spoilTotal = () => Object.values(site.spoil).reduce((a, b) => a + b, 0);
+  const ctxCache = new Map();
+  function ctxFor(s) { let c = ctxCache.get(s.key); if (!c) { c = tablesFor(DD.genGeology(s.lat, s.lon, { nearWater: !!(mapInfo && mapInfo.nearWater) })); ctxCache.set(s.key, c); } return c; }
+  const SatC = (c, z) => { const k = Math.min(NZ - 1, Math.floor(z / DZ)); const t = z / DZ - k; return c.Sx[k] + (c.Sx[k + 1] - c.Sx[k]) * t; };
+  const radiusC = (c, z, D) => RB + SatC(c, D) - SatC(c, z);
+  function DfromVC(c, V) { const vt = c.Vt; if (V <= 0) return 0; if (V >= vt[NZ]) return NZ * DZ; let lo = 0, hi = NZ; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (vt[m] < V) lo = m; else hi = m; } return (lo + (V - vt[lo]) / (vt[hi] - vt[lo])) * DZ; }
+  let actx = null;
+  const DfromV = V => DfromVC(actx, V);
+  const radiusAt = (z, D) => radiusC(actx, z, D);
+  const spoilTotal = (s0) => Object.values((s0 || site).spoil).reduce((a, b) => a + b, 0);
   function berm() {
     const tot = spoilTotal(), rim = radiusAt(0, site.D), inner = rim + 0.4, w = Math.min(16, Math.max(3, 3 + Math.sqrt(tot) * 0.45)), outer = Math.min(60, inner + w);
     const cap = BERM_MAX * 0.62 * Math.PI * (outer * outer - inner * inner);
     return { tot, cap, full: tot >= cap * 0.995 };
   }
-  function spoilColor() {
+  function spoilColor(s0) {
     const c = new THREE.Color(0, 0, 0); let w = 0;
-    (site.mix || []).forEach(m => { const col = new THREE.Color(DD.LAYERS[m.k].color); c.r += col.r * m.v; c.g += col.g * m.v; c.b += col.b * m.v; w += m.v; });
+    ((s0 || site).mix || []).forEach(m => { const col = new THREE.Color(DD.LAYERS[m.k].color); c.r += col.r * m.v; c.g += col.g * m.v; c.b += col.b * m.v; w += m.v; });
     if (!w) return '#9C7B57'; c.r /= w; c.g /= w; c.b /= w; c.offsetHSL(0.01, 0.12, 0.08); return '#' + c.getHexString();
   }
-  const waterNow = () => (site.D > geo.gw && !S.gear.pump) ? Math.min(0.6, (site.D - geo.gw) * 0.3) : 0;
-  function drawPit() {
-    DD.World.setPit({ D: site.D, rb: RB, radius: radiusAt, geo, spoilTot: spoilTotal(), spoilColor: spoilColor(), water: waterNow(), finds: site.finds || [], key: site.key });
-  }
+  const waterOf = (s0, c) => (s0.D > c.geo.gw && !S.gear.pump) ? Math.min(0.6, (s0.D - c.geo.gw) * 0.3) : 0;
+  const waterNow = () => waterOf(site, actx);
+  function stateOf(s0) { const c = ctxFor(s0); s0.D = DfromVC(c, s0.V); return { D: s0.D, rb: RB, radius: (z, D) => radiusC(c, z, D), geo: c.geo, spoilTot: spoilTotal(s0), spoilColor: spoilColor(s0), water: waterOf(s0, c), finds: s0.finds || [], key: s0.key }; }
+  function drawPit() { if (site) DD.World.updateSite(site.key, stateOf(site)); }
 
   // ── 부지 ──────────────────────────────────────────
   const distM = (a, b, c, d) => Math.hypot((d - b) * 111320 * Math.cos(a * Math.PI / 180), (c - a) * 110540);
-  function openSite(lat, lon) {
-    let best = null;
-    for (const k in S.sites) { const s = S.sites[k], d = distM(s.lat, s.lon, lat, lon); if (d < 40 && (!best || d < best.d)) best = { s, d }; }
-    if (best) site = best.s;
-    else { const k = lat.toFixed(4) + ',' + lon.toFixed(4); site = S.sites[k] = { key: k, lat, lon, V: 0, D: 0, spoil: { mix: 0, waste: 0, aggregate: 0, masa: 0, rock: 0 }, mix: [], auto: { until: 0, last: 0 }, pausedUntil: 0, reward: 0, created: Date.now(), maxD: 0, finds: [] }; }
-    S.cur = site.key;
+  let anchor = null, toLocal = null, toLL = null;
+  function siteXZ(s0) { return toLocal(s0.lat, s0.lon); }
+  function refreshSites() {
+    if (!anchor) return;
+    const list = Object.values(S.sites).filter(s0 => distM(anchor.lat, anchor.lon, s0.lat, s0.lon) < 450).map(s0 => { const [x, z] = siteXZ(s0); return { key: s0.key, x, z, state: stateOf(s0) }; });
+    DD.World.setSites(list);
+  }
+  function activate(key) {
+    const s0 = key ? S.sites[key] : null;
+    if (s0 === site) return;
+    if (cutOn && site) setCut(false);
+    site = s0;
+    if (site) { actx = ctxFor(site); geo = actx.geo; site.D = DfromV(site.V); S.cur = site.key; DD.World.setActive(site.key); autoRun(Date.now(), true); drawPit(); }
+    else { DD.World.setActive(null); }
+    render();
+  }
+  function updateActive() {
+    if (!anchor) return; const [x, z] = DD.World.playerXZ(); const near = DD.World.siteNear(x, z, 5);
+    activate(near ? near.key : null);
+  }
+  DD.World._.isBlocked = (x, z) => inBuilding(x, z);
+  function inBuilding(x, z) { return mapInfo && mapInfo.buildings.some(b => DD.World._.inPoly(x, z, b.pts)); }
+  function onRoad(x, z) {
+    if (!mapInfo) return false;
+    return mapInfo.roads.some(r => { if (r.type === 'water' || r.w < 5) return false; for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r.w / 2 + 0.5) return true; } return false; });
+  }
+  function createSiteHere() {
+    const [x, z] = DD.World.playerXZ();
+    if (inBuilding(x, z)) { warn('건물 안에서는 팔 수 없어요 · 빈 땅으로 걸어가세요'); return; }
+    if (onRoad(x, z)) { warn('도로는 굴착 허가 없이 팔 수 없어요 · 공터나 잔디로 이동하세요'); return; }
+    const near = DD.World.pitCircles().find(p => Math.hypot(p.x - x, p.z - z) < p.r + 10);
+    if (near) { warn('다른 부지와 너무 가까워요'); return; }
+    const [lat, lon] = toLL(x, z);
+    modal('여기에 새 부지를 만들까요?', '<p>지금 서 있는 곳(' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ')에 굴착 부지를 만들어요. 만든 부지는 지도에 남아서 언제든 다시 와서 이어 팔 수 있어요.</p>',
+      [{ t: '취소' }, { t: '여기서 파기', pri: true, fn: () => {
+        const k = lat.toFixed(5) + ',' + lon.toFixed(5);
+        S.sites[k] = { key: k, lat, lon, V: 0, D: 0, spoil: { mix: 0, waste: 0, aggregate: 0, masa: 0, rock: 0 }, mix: [], auto: { until: 0, last: 0 }, pausedUntil: 0, reward: 0, created: Date.now(), maxD: 0, finds: [] };
+        refreshSites(); activate(k); save(true); DD.Audio.coin(); toast('새 부지를 만들었어요', '굴착 버튼으로 파기 시작', 'info');
+      } }]);
   }
 
   // ── 굴착 ─────────────────────────────────────────
@@ -80,6 +119,9 @@
   const isHand = () => S.tool === 'shovel' || S.tool === 'pick';
   let digPending = 0;
   function digTap() {
+    if (!site) return;
+    if (DD.World.isWalking()) return;
+    if (!DD.World.isCut()) { const [x, z] = DD.World.playerXZ(), P = DD.World.pitCircles().find(p => p.key === site.key); if (P && Math.abs(Math.hypot(x - P.x, z - P.z) - (P.rim + 1.5)) > 0.9) { DD.World.goDig(() => digTap()); return; } }
     const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), def = DD.LAYERS[L.key];
     const why = blockReason(tool, L); if (why) { warn(why); return; }
     const fuel = tool.fuel ? tool.tap * tool.fuel / tool.auto : 0;
@@ -176,6 +218,7 @@
   // ── HUD 갱신(숫자 롤링) ────────────────────────────
   const shown = { money: null, depth: null };
   function tick() {
+    if (S && !site) $('money').textContent = Math.round(S.money).toLocaleString('ko-KR');
     if (S && site) {
       const m = S.money, d = site.D;
       if (shown.money === null) shown.money = m; if (shown.depth === null) shown.depth = d;
@@ -188,7 +231,14 @@
     requestAnimationFrame(tick);
   }
   function render() {
-    if (!site) return;
+    if (!S) return;
+    if (!site) {
+      $('depthN').textContent = '—'; $('today').textContent = '구덩이 없음';
+      $('layerNow').innerHTML = '근처에 구덩이가 없어요 · <b>굴착</b>을 누르면 지금 선 곳에 새 부지를 만들어요';
+      $('rate').textContent = ''; $('spoilBar').style.width = '0%'; $('spoilTxt').textContent = '';
+      $('bAuto').innerHTML = '자동 굴착<span class="off">OFF</span><span class="t" style="color:var(--mute)">부지 없음</span>';
+      DD.World.setAuto(false); DD.Audio.engine(false); return;
+    }
     const tool = DD.TOOL[S.tool], L = DD.layerAt(geo, site.D + 0.01), def = DD.LAYERS[L.key];
     if (site.day !== today()) { site.day = today(); site.dayStart = site.D; }
     $('today').textContent = '오늘 +' + f1(site.D - (site.dayStart || 0)) + ' m';
@@ -318,7 +368,7 @@
       const n = Object.keys(S.dex).length;
       let h = '<p>발견 <b>' + n + ' / ' + DD.ITEMS.length + '</b></p><div class="bar big"><i style="width:' + (n / DD.ITEMS.length * 100) + '%"></i></div>';
       Object.keys(DD.LAYERS).forEach(k => {
-        const list = DD.ITEMS.filter(it => it.layer[0] === k && (!it.rock || it.rock === geo.rock || S.dex[it.id])); if (!list.length) return;
+        const rk = (geo || DD.genGeology(anchor.lat, anchor.lon)).rock, list = DD.ITEMS.filter(it => it.layer[0] === k && (!it.rock || it.rock === rk || S.dex[it.id])); if (!list.length) return;
         h += '<h3>' + DD.LAYERS[k].name + '</h3><div class="igrid">' + list.map(it => itemCard(it, 0, !S.dex[it.id])).join('') + '</div>';
       });
       return h;
@@ -331,8 +381,8 @@
       h += '<button data-act="gps" class="wide">기기 GPS로 다시 찾기</button>';
       h += P.map(p => '<button data-act="goto" data-id="' + p[1] + ',' + p[2] + '" class="wide left">' + p[0] + '</button>').join('');
       h += '<h3>좌표 직접 입력</h3><div class="grid2"><label>위도<input id="inLat" inputmode="decimal" value="' + (site ? site.lat.toFixed(5) : '') + '"></label><label>경도<input id="inLon" inputmode="decimal" value="' + (site ? site.lon.toFixed(5) : '') + '"></label></div><button id="goLL" class="wide">이 위치로 이동</button>';
-      const ks = Object.values(S.sites);
-      if (ks.length > 1) h += '<h3>내 부지</h3>' + ks.map(s => '<button data-act="goto" data-id="' + s.lat + ',' + s.lon + '" class="wide left">' + s.lat.toFixed(4) + ', ' + s.lon.toFixed(4) + ' · ' + f1(s.D) + 'm</button>').join('');
+      const ks = Object.values(S.sites).map(s0 => ({ s0, d: anchor ? distM(anchor.lat, anchor.lon, s0.lat, s0.lon) : 0 })).sort((a, b) => a.d - b.d);
+      if (ks.length) h += '<h3>내 부지 ' + ks.length + '곳</h3>' + ks.map(({ s0, d }) => '<div class="row"><div class="main"><b>' + f1(s0.D) + 'm 깊이</b><small>' + s0.lat.toFixed(4) + ', ' + s0.lon.toFixed(4) + ' · 여기서 ' + (d < 1000 ? Math.round(d) + 'm' : f1(d / 1000) + 'km') + '</small></div>' + (gpsOK ? (d < 450 ? '<button data-act="showSite" data-id="' + s0.key + '">지도</button>' : '<span class="chip">걸어서 가야 해요</span>') : '<button data-act="goto" data-id="' + s0.lat + ',' + s0.lon + '">여기로 이동</button>') + '</div>').join('') + (gpsOK ? '<p class="note">GPS를 쓰는 중에는 실제로 그 장소에 가야 이어서 팔 수 있어요.</p>' : '');
       return h;
     },
     set() {
@@ -377,6 +427,7 @@
     buyGear(id) { const g = DD.GEAR.find(x => x.id === id); if (S.money < g.price) { warn('돈이 부족해요'); return; } S.money -= g.price; S.gear[id] = 1; drawPit(); DD.Audio.coin(); save(true); },
     fuel(_, n) { n = +n; const c = n * DD.FUEL_PRICE; if (S.money < c) { warn('돈이 부족해요'); return; } S.money -= c; S.fuel += n; save(true); },
     quest(i) { const q = S.quests[+i]; if (q.done || (S.inv[q.item] || 0) < q.qty) return; S.inv[q.item] -= q.qty; S.money += q.reward; q.done = true; DD.Audio.coin(); confetti('#F2C14E'); toast('의뢰 완료 · ' + won(q.reward), q.who, 'info'); save(true); },
+    showSite(key) { const s0 = S.sites[key]; closeSheet(); DD.Mini.open(); const [x, z] = siteXZ(s0); DD.Mini.focusSite(x, z); },
     goto(id) { const [la, lo] = id.split(',').map(Number); closeSheet(); setLocation(la, lo, '선택한 위치'); },
     gps() { closeSheet(); tryGPS(true); },
     tutReset() { S.tut = 0; closeSheet(); tutShow(); save(true); },
@@ -384,8 +435,9 @@
   };
   function ensureQuests() {
     if (S.questDay === today() && S.quests.length) return;
-    const R = DD.rng(DD.hash(today() + site.key));
-    const pool = DD.ITEMS.filter(it => !it.heritage && it.rate >= 0.05 && (!it.rock || it.rock === geo.rock) && geo.layers.some(L => it.layer.includes(L.key) && L.top < Math.max(8, site.maxD + 4)));
+    const qg = geo || DD.genGeology(anchor.lat, anchor.lon), md = site ? site.maxD : 0;
+    const R = DD.rng(DD.hash(today() + (site ? site.key : anchor.lat.toFixed(3))));
+    const pool = DD.ITEMS.filter(it => !it.heritage && it.rate >= 0.05 && (!it.rock || it.rock === qg.rock) && qg.layers.some(L => it.layer.includes(L.key) && L.top < Math.max(8, md + 4)));
     const who = ['동네 고물상', '조경 업체', '광물 수집가', '근대사 박물관', '건축 자재상', '지질 동호회'];
     S.quests = [];
     for (let i = 0; i < 3 && pool.length; i++) { const it = pool.splice(Math.floor(R() * pool.length), 1)[0]; const qty = Math.round(it.rate >= 1 ? 8 + R() * 12 : it.rate >= 0.3 ? 3 + R() * 5 : it.rate >= 0.1 ? 2 + R() * 2 : 1); S.quests.push({ item: it.id, qty, reward: Math.round((it.value * qty * 1.8 + 3000) / 100) * 100, who: who[Math.floor(R() * who.length)], done: false }); }
@@ -484,13 +536,15 @@
     { el: 'nav-bag', t: '무언가 나왔어요! 가방을 열어 보세요', ev: 'sheet:bag', wait: 'find' },
     { el: 'nav-shop', t: '상점의 고물상에 팔아 돈을 벌어요', ev: 'sell' },
     { el: 'nav-quest', t: '의뢰를 채우면 더 크게 벌 수 있어요', ev: 'sheet:quest' },
-    { el: 'bSection', t: '단면을 눌러 땅속을 들여다보세요', ev: 'cut' }
+    { el: 'bSection', t: '단면을 눌러 땅속을 들여다보세요', ev: 'cut' },
+    { el: 'mini', t: '땅을 탭하면 걸어가요. 미니맵을 누르면 위성지도가 열려요', s: '이동은 내 위치 주변 60m 안에서만 돼요', ev: 'map' }
   ];
   let tutCount = 0, tutWaitDone = false;
   function tutShow() {
     const el = $('coach');
     if (!S || S.tut >= TUT.length) { el.classList.remove('on'); return; }
     const step = TUT[S.tut]; if (step.wait && !tutWaitDone && !Object.keys(S.inv).some(k => S.inv[k] > 0)) { el.classList.remove('on'); return; }
+    if (!worldReady || !$('title').classList.contains('gone') || cutOn && step.ev !== 'cut') { el.classList.remove('on'); return; }
     const tgt = $(step.el); if (!tgt) return;
     const r = tgt.getBoundingClientRect();
     $('coachT').textContent = step.t; $('coachS').textContent = step.s || ('튜토리얼 ' + (S.tut + 1) + ' / ' + TUT.length);
@@ -521,32 +575,57 @@
     try {
       navigator.geolocation.getCurrentPosition(p => {
         if (done) return; done = true; clearTimeout(t); gpsOK = true;
-        setLocation(p.coords.latitude, p.coords.longitude, 'GPS ±' + Math.round(p.coords.accuracy) + 'm');
-        if (watchId == null) watchId = navigator.geolocation.watchPosition(q => { if (!site) return; const d = distM(site.lat, site.lon, q.coords.latitude, q.coords.longitude); $('locSub').textContent = 'GPS ±' + Math.round(q.coords.accuracy) + 'm' + (d > 40 ? ' · 부지 밖' : ''); }, () => { }, { enableHighAccuracy: true, maximumAge: 10000 });
+        onGps(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+        let lastW = 0; if (watchId == null) watchId = navigator.geolocation.watchPosition(q => { const n = Date.now(); if (n - lastW < 3000) return; lastW = n; onGps(q.coords.latitude, q.coords.longitude, q.coords.accuracy); }, () => { }, { enableHighAccuracy: true, maximumAge: 5000 });
       }, fail, { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
     } catch (e) { fail(); }
   }
-  function fallbackLoc() { if (site) return; const l = S.loc || { lat: 37.5663, lon: 126.9779, how: '기본 위치' }; setLocation(l.lat, l.lon, l.how || '기본 위치', true); }
+  function fallbackLoc() { if (anchor) return; const l = S.loc || { lat: 37.5663, lon: 126.9779, how: '기본 위치' }; setLocation(l.lat, l.lon, l.how || '기본 위치', true); }
   async function setLocation(lat, lon, how, firstFallback) {
     const tk = ++locToken;
-    S.loc = { lat, lon, how }; openSite(lat, lon);
+    S.loc = { lat, lon, how };
     $('locName').textContent = '현재 위치'; $('locSub').textContent = '지도 불러오는 중';
-    let map; try { map = await DD.fetchOSM(site.lat, site.lon); } catch (e) { map = DD.genMap(site.lat, site.lon); }
+    let map; try { map = await DD.fetchOSM(lat, lon); } catch (e) { map = DD.genMap(lat, lon); }
     if (tk !== locToken) return;
-    mapInfo = map; geo = DD.genGeology(site.lat, site.lon, { nearWater: map.nearWater }); buildTables(); site.D = DfromV(site.V);
-    DD.World.setMap(map); DD.World.setTool(S.tool); drawPit(); DD.World.snapPit(); DD.World.focus();
+    if (cutOn) setCut(false);
+    anchor = { lat, lon }; S.anchor = anchor; toLocal = DD.toLocal(lat, lon); toLL = DD.toLatLon(lat, lon);
+    mapInfo = map; ctxCache.clear(); site = null;
+    DD.World.setMap(map); DD.World.setTool(S.tool); DD.World.setGps(0, 0, WALK_R);
+    refreshSites();
+    // 플레이어: 저장된 자리가 이동 범위 안이면 그 자리, 아니면 GPS 지점(구덩이 안이면 가장자리로)
+    let px = 0, pz = 0;
+    if (S.player) { const [x, z] = toLocal(S.player.lat, S.player.lon); if (Math.hypot(x, z) < WALK_R) { px = x; pz = z; } }
+    DD.World.pitCircles().forEach(p => { const d = Math.hypot(px - p.x, pz - p.z); if (d < p.rim + 2) { const a = d > 0.01 ? Math.atan2(pz - p.z, px - p.x) : -0.35; px = p.x + Math.cos(a) * (p.rim + 2.2); pz = p.z + Math.sin(a) * (p.rim + 2.2); } });
+    DD.World.setPlayer(px, pz); updateActive(); DD.World.focus();
     $('locSub').textContent = how;
-    autoRun(Date.now(), true); ensureQuests(); render(); save(true);
+    ensureQuests(); render(); save(true);
     if (firstFallback && !gpsOK) toast('기기 위치를 쓸 수 없어 기본 위치에서 시작해요', '왼쪽 위 위치를 눌러 바꿀 수 있어요', 'info');
-    worldReady = true; hideLoading();
+    worldReady = true; hideLoading(); tutShow();
+  }
+  const WALK_R = 60;
+  // GPS가 움직이면: 가까우면 이동 범위만 옮기고, 멀어지면 지도를 다시 불러옴
+  function onGps(lat, lon, acc) {
+    S.gpsPt = { lat, lon }; $('locSub').textContent = 'GPS ±' + Math.round(acc) + 'm';
+    if (!anchor || distM(anchor.lat, anchor.lon, lat, lon) > 220) { setLocation(lat, lon, 'GPS ±' + Math.round(acc) + 'm'); return; }
+    const [gx, gz] = toLocal(lat, lon); DD.World.setGps(gx, gz, WALK_R);
+    const [px, pz] = DD.World.playerXZ(); if (Math.hypot(px - gx, pz - gz) > WALK_R) DD.World.walkTo(gx, gz, () => updateActive());
+  }
+  DD.World.onTapGround = function (nx, ny) {
+    if (cutOn || !anchor) return; const hit = DD.World._.raycastGround(nx, ny); if (!hit) return;
+    if (!DD.World.walkTo(hit.x, hit.z, () => { updateActive(); savePlayer(); })) { warn('건물 안으로는 들어갈 수 없어요'); return; } tutCheck('walk');
+  };
+  function savePlayer() { if (!toLL) return; const [x, z] = DD.World.playerXZ(), [la, lo] = toLL(x, z); S.player = { lat: la, lon: lo }; save(); }
+  function miniState() {
+    if (!anchor) return null; const g = DD.World.gpsXZ(), a = site ? site.key : null;
+    return { anchor, map: mapInfo, player: DD.World.playerXZ(), gps: g, yaw: DD.World._.cam.yaw, sites: DD.World.pitCircles().map(p => ({ key: p.key, x: p.x, z: p.z, rim: p.rim, D: p.D, active: p.key === a })) };
   }
 
   // ── 입력 ─────────────────────────────────────────
   let holdT = null;
   const bDig = $('bDig');
-  bDig.addEventListener('pointerdown', e => { e.preventDefault(); if (!site) return; DD.Audio.unlock(); digTap(); clearInterval(holdT); holdT = setInterval(digTap, isHand() ? 900 : 650); });
+  bDig.addEventListener('pointerdown', e => { e.preventDefault(); DD.Audio.unlock(); if (!site) { if (anchor && !cutOn) createSiteHere(); return; } digTap(); clearInterval(holdT); holdT = setInterval(digTap, isHand() ? 900 : 650); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bDig.addEventListener(ev, () => clearInterval(holdT)));
-  bDig.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && site) { e.preventDefault(); digTap(); } });
+  bDig.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); digTap(); } });
   $('bAuto').onclick = () => {
     if (!site) return; DD.Audio.click(); const tool = DD.TOOL[S.tool];
     if (site.auto.until > Date.now()) { modal('자동 굴착 중', '<p>' + hhmm(site.auto.until - Date.now()) + ' 남았어요. 앱을 닫아도 다시 열었을 때 그동안 판 만큼 정산돼요.</p>', [{ t: '중지', fn: () => { site.auto.until = 0; save(true); render(); } }, { t: '계속', pri: true }]); return; }
@@ -558,9 +637,12 @@
   $('stat').onclick = () => { $('panel').classList.toggle('more'); DD.Audio.click(); setTimeout(tutShow, 250); };
   let cutOn = false;
   function setCut(on) {
+    if (on && !site) { warn('가까운 구덩이가 없어요 · 구덩이 옆으로 가거나 새로 파세요'); return; }
+    if (on && DD.World.isWalking()) return;
     cutOn = on; $('bSection').setAttribute('aria-pressed', on); $('bSection').textContent = on ? '지도' : '단면';
     $('bXray').style.display = $('bFocus').style.display = on ? 'none' : '';
     DD.Cut.show(on); DD.World.setCut(on); DD.Audio.click(); if (on) tutCheck('cut');
+    $('mini').style.display = on ? 'none' : '';
   }
   $('bSection').onclick = () => setCut(!cutOn);
   $('locPill').onclick = () => openSheet('loc');
@@ -588,7 +670,17 @@
           [{ t: '직접 고르기', fn: () => { S.onboarded = true; fallbackLoc(); setTimeout(() => openSheet('loc'), 600); setTimeout(tutShow, 1200); } }, { t: '현재 위치 사용', pri: true, fn: () => { S.onboarded = true; tryGPS(true); setTimeout(tutShow, 1500); } }]);
       } else { if (worldReady) $('title').classList.add('gone'); else $('loadMsg').textContent = '현장을 불러오는 중…'; tryGPS(false); setTimeout(tutShow, 1200); }
     };
-    setInterval(() => { if (!site || !geo) return; autoRun(Date.now(), false); checkPause(); render(); }, 1000);
+    setInterval(() => { if (!anchor) return; if (!cutOn && !DD.World.isWalking()) updateActive(); if (site) { autoRun(Date.now(), false); checkPause(); } render(); }, 1000);
+    setInterval(() => { const m = miniState(); if (m) DD.Mini.update(m); }, 250);
+    DD.Mini.init({ mini: $('mini'), miniBtn: $('miniBtn'), full: $('mapCv'), close: $('mapClose'), modeBtns: [...document.querySelectorAll('#mapFull [data-mode]')], zoomIn: $('mapIn'), zoomOut: $('mapOut'), me: $('mapMe'), list: $('mapList'), attr: $('mapAttr'),
+      onWalk: (x, z) => { const [gx, gz, R] = DD.World.gpsXZ(); if (Math.hypot(x - gx, z - gz) > R) { warn('이동 범위(' + R + 'm) 밖이에요 · 실제로 그쪽으로 걸어가 보세요'); return; } if (!DD.World.walkTo(x, z, () => { updateActive(); savePlayer(); })) { warn('건물 안으로는 들어갈 수 없어요'); return; } DD.Mini.close(); },
+      onSite: key => { const p = DD.World.pitCircles().find(c => c.key === key), [gx, gz, R] = DD.World.gpsXZ(); if (!p) return; if (Math.hypot(p.x - gx, p.z - gz) > R + p.rim) { warn('이 부지는 이동 범위 밖이에요 · 실제로 가까이 가야 해요'); DD.Mini.focusSite(p.x, p.z); return; } DD.Mini.close(); const [px, pz] = DD.World.playerXZ(), a = Math.atan2(pz - p.z, px - p.x); DD.World.walkTo(p.x + Math.cos(a) * (p.rim + 1.6), p.z + Math.sin(a) * (p.rim + 1.6), () => { updateActive(); savePlayer(); }); } });
+    $('miniBtn').addEventListener('click', () => tutCheck('map'));
+    DD.Mini.renderList = () => {
+      const st = miniState(); if (!st) return; const [gx, gz, R] = st.gps;
+      $('mapList').innerHTML = st.sites.length ? st.sites.map(p => { const d = Math.hypot(p.x - gx, p.z - gz); return '<button class="msite" data-k="' + esc(p.key) + '"><b>' + f1(p.D) + 'm</b><small>' + Math.round(d) + 'm · ' + (d < R + p.rim ? '걸어서 갈 수 있음' : '범위 밖') + '</small></button>'; }).join('') : '<p class="note">아직 판 부지가 없어요. 빈 땅에서 굴착을 누르면 부지가 생겨요.</p>';
+      $('mapList').querySelectorAll('.msite').forEach(b => b.onclick = () => { const p = st.sites.find(x => x.key === b.dataset.k); DD.Mini.focusSite(p.x, p.z); });
+    };
     requestAnimationFrame(tick);
     connectShared();
     if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => { });

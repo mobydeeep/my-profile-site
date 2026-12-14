@@ -69,7 +69,7 @@
     const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const P = DD.World.project, D = st.D, y0 = P(0, 0, 0)[1], yD = P(0, -D, 0)[1], k = (yD - y0) / Math.max(D, 0.01);
+    const P = DD.World.project, D = st.D, o = DD.World._.cutOrigin ? DD.World._.cutOrigin() : [0, 0], y0 = P(o[0], 0, o[1])[1], yD = P(o[0], -D, o[1])[1], k = (yD - y0) / Math.max(D, 0.01);
     const rx = W * 0.18, step = D <= 8 ? 1 : D <= 20 ? 2 : D <= 50 ? 5 : 10;
     g.strokeStyle = 'rgba(255,255,255,.85)'; g.fillStyle = '#FFFFFF'; g.lineWidth = 1.5; g.font = '700 13px Nunito, "Gowun Dodum", sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4;

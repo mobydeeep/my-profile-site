@@ -1,7 +1,7 @@
 // DIG DEEEP – 지도 데이터: OpenStreetMap(가능할 때) 또는 위치 기반 절차 생성
 // 좌표계: 미터, x = 동쪽, z = 남쪽(three.js 기준), 원점 = 플레이어 굴착 부지
 (function (DD) {
-  const LOT = 40; // 부지(울타리 36m + 여유) 안의 건물은 그리지 않음(공터로 가정)
+  const LOT = 22; // 절차 생성 지도에서 시작 지점 주변은 비워 둠
   const hitsLot = pts => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; pts.forEach(p => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }); return b > -LOT && a < LOT && d > -LOT && c < LOT; };
 
   function toLocal(lat0, lon0) {
@@ -11,51 +11,70 @@
 
   const ROAD_W = { motorway: 24, trunk: 22, primary: 20, secondary: 15, tertiary: 11, residential: 7, unclassified: 7, living_street: 6, service: 4.5, pedestrian: 5, footway: 2.4, path: 2, cycleway: 2.4, steps: 2 };
 
-  DD.fetchOSM = async function (lat, lon) {
-    const q = '[out:json][timeout:20];(' +
-      'way["building"](around:230,' + lat + ',' + lon + ');' +
-      'way["highway"](around:260,' + lat + ',' + lon + ');' +
-      'way["natural"="water"](around:450,' + lat + ',' + lon + ');' +
-      'way["waterway"](around:450,' + lat + ',' + lon + ');' +
-      'way["leisure"~"park|pitch"](around:230,' + lat + ',' + lon + ');' +
+  // OpenStreetMap: 여러 서버를 차례로 시도하고, 받은 데이터는 지역별로 기기에 저장해 다시 쓴다
+  const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  const CKEY = (lat, lon) => 'dd.osm2.' + lat.toFixed(3) + ',' + lon.toFixed(3);
+  async function fetchRaw(lat, lon) {
+    const q = '[out:json][timeout:25];(' +
+      'way["building"](around:380,' + lat + ',' + lon + ');' +
+      'way["highway"](around:420,' + lat + ',' + lon + ');' +
+      'way["natural"="water"](around:600,' + lat + ',' + lon + ');' +
+      'way["waterway"](around:600,' + lat + ',' + lon + ');' +
+      'way["leisure"~"park|pitch|playground"](around:380,' + lat + ',' + lon + ');' +
+      'way["landuse"~"grass|forest|recreation_ground"](around:380,' + lat + ',' + lon + ');' +
       ');out geom;';
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
-    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error('osm ' + res.status);
-    const js = await res.json();
+    let lastErr;
+    for (const url of MIRRORS) {
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 11000);
+      try {
+        const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) { lastErr = new Error('osm ' + res.status); continue; }
+        const js = await res.json();
+        // 압축 저장: [종류, 태그, [lat,lon...]]
+        const out = [];
+        for (const el of js.elements || []) {
+          if (!el.geometry) continue; const t = el.tags || {};
+          const flat = []; el.geometry.forEach(g => { flat.push(+g.lat.toFixed(6), +g.lon.toFixed(6)); });
+          const tag = { b: t.building, h: t.height, l: t['building:levels'], hw: t.highway, n: t.natural, ww: t.waterway, le: t.leisure, lu: t.landuse };
+          Object.keys(tag).forEach(k => tag[k] === undefined && delete tag[k]);
+          out.push([tag, flat]);
+        }
+        return out;
+      } catch (e) { clearTimeout(timer); lastErr = e; }
+    }
+    throw lastErr || new Error('osm');
+  }
+  DD.fetchOSM = async function (lat, lon) {
+    let raw = null, k = CKEY(lat, lon);
+    try { const c = localStorage.getItem(k); if (c) { const o = JSON.parse(c); if (Date.now() - o.t < 30 * 864e5) raw = o.d; } } catch (e) { }
+    if (!raw) {
+      raw = await fetchRaw(lat, lon);
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: raw })); } catch (e) { try { Object.keys(localStorage).filter(x => x.startsWith('dd.osm')).forEach(x => localStorage.removeItem(x)); localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: raw })); } catch (e2) { } }
+    }
     const L = toLocal(lat, lon);
-    const map = { buildings: [], roads: [], water: [], parks: [], crossings: [], source: 'osm', nearWater: false };
-    for (const el of js.elements || []) {
-      if (!el.geometry) continue;
-      const pts = el.geometry.map(g => L(g.lat, g.lon));
-      const t = el.tags || {};
-      if (t.building) {
+    const map = { buildings: [], roads: [], water: [], parks: [], crossings: [], source: 'osm', nearWater: false, lat, lon };
+    for (const [t, flat] of raw) {
+      const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push(L(flat[i], flat[i + 1]));
+      if (t.b) {
         if (pts.length < 4) continue;
-        if (hitsLot(pts)) continue;
-        let h = parseFloat(t.height);
-        if (!h && t['building:levels']) h = parseFloat(t['building:levels']) * 3.1;
-        if (!h) h = t.building === 'apartments' ? 45 : t.building === 'house' ? 6 : 10;
-        map.buildings.push({ pts: pts.slice(0, -1), h: Math.min(h, 200), kind: t.building });
-      } else if (t.highway) {
-        map.roads.push({ pts, w: ROAD_W[t.highway] || 6, type: t.highway });
-      } else if (t.natural === 'water' || t.waterway) {
-        if (t.waterway && t.waterway !== 'riverbank') map.roads.push({ pts, w: t.waterway === 'river' ? 40 : 6, type: 'water' });
-        else map.water.push(pts);
-        map.nearWater = true;
-      } else if (t.leisure) {
-        map.parks.push(pts);
-      }
+        let h = parseFloat(t.h); if (!h && t.l) h = parseFloat(t.l) * 3.1;
+        if (!h) h = t.b === 'apartments' ? 45 : t.b === 'house' ? 6 : t.b === 'garage' || t.b === 'shed' ? 3.5 : 10;
+        map.buildings.push({ pts: pts.slice(0, -1), h: Math.min(h, 250), kind: t.b });
+      } else if (t.hw) map.roads.push({ pts, w: ROAD_W[t.hw] || 6, type: t.hw });
+      else if (t.n === 'water' || t.ww) { if (t.ww && t.ww !== 'riverbank') map.roads.push({ pts, w: t.ww === 'river' ? 40 : 6, type: 'water' }); else map.water.push(pts); map.nearWater = true; }
+      else if (t.le || t.lu) map.parks.push(pts);
     }
     if (map.buildings.length + map.roads.length < 3) throw new Error('osm empty');
     return map;
   };
+  DD.toLocal = toLocal;
+  DD.toLatLon = (lat0, lon0) => { const kx = 111320 * Math.cos(lat0 * Math.PI / 180), kz = 110540; return (x, z) => [lat0 - z / kz, lon0 + x / kx]; };
 
   // 위치 시드로 만드는 도시 블록 (OSM을 못 불러올 때 사용)
   DD.genMap = function (lat, lon) {
     const R = DD.rng(DD.hash('map' + lat.toFixed(3) + ',' + lon.toFixed(3)));
-    const map = { buildings: [], roads: [], water: [], parks: [], crossings: [], source: 'gen', nearWater: false };
+    const map = { buildings: [], roads: [], water: [], parks: [], crossings: [], source: 'gen', nearWater: false, lat, lon };
     const lx = 112 + R() * 40, lz = 112 + R() * 40;
     const ox = -lx / 2 + (R() - 0.5) * 8, oz = -lz / 2 + (R() - 0.5) * 8;
     const xs = [], zs = [];
