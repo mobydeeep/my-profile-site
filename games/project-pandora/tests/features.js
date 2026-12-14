@@ -22,7 +22,7 @@ for (const k of ['smite', 'storm', 'plague', 'discord', 'meteor', 'golden']) {
 }
 ok(P.allEvents().length > before, 'miracles leave events');
 W.miracle = {}; W.grace = 100;
-if (P.miracleCan('wisdom', null, at)) { const n = v.tech.length; P.miracle('wisdom', null, at); ok(v.tech.length === n + 1, 'wisdom teaches one thing'); }
+if (P.miracleCan('wisdom', null, at)) { const sum = () => vs().reduce((t, x) => t + x.tech.length, 0), n = sum(); P.miracle('wisdom', null, at); ok(sum() === n + 1, 'wisdom teaches one thing'); }   // whichever town is nearest learns it
 // raising the dead: kill one, bring them back
 { const p = P.members(v).find(q => P.ageOf(q) > 20); if (p) { p.health = -1; years(0.05); if (!p.alive) { W.miracle = {}; W.grace = 100; ok(P.reviveWho(p.id) === p, 'the fallen can be found'); ok(P.miracle('revive', p.id, null) === true && p.alive, 'revive brings them back'); } } }
 years(1.2);

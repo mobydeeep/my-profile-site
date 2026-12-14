@@ -1586,10 +1586,27 @@ const LIFE_EVENTS = [
   [2, 5, 8, 70, (p) => !p.dog && R() < .15, (p) => { p.dog = true; TR(p, 'kind', .04); emote(p, '♥', 40); return eraIdx(vilOf(p)) >= 4 ? '유기견 보호소에서 강아지를 입양했다' : '떠돌이 강아지를 데려다 키우기 시작했다'; }],
   [4, 5, 25, 55, (p) => p.traits.diligent > .65, (p) => { TR(p, 'diligent', -.1); p.energy = 10; return '일에 치여 번아웃이 왔다. 한동안 아무것도 할 수 없었다'; }],
   [4, 5, 20, 60, (p) => !p.marathon && p.health > 70 && R() < .3, (p) => { p.marathon = true; p.health = Math.min(100, p.health + 10); TR(p, 'brave', .04); return '처음으로 마라톤을 완주했다'; }],
+  // more of modern life, so a city year is not the same three stories
+  [4, 5, 16, 30, () => R() < .5, (p) => { TR(p, 'curious', .05); return pick(['밤새 공부해 자격증 시험에 붙었다', '야간 대학에 들어가 새 공부를 시작했다']); }],
+  [4, 5, 20, 70, () => R() < .4, (p) => { TR(p, 'kind', .05); return '주말마다 무료 급식소에서 봉사를 하기 시작했다'; }],
+  [4, 5, 18, 60, () => R() < .35, (p) => { emote(p, '♪', 40); return pick(['동네 밴드에 들어가 처음으로 무대에 섰다', '노래방에서 밤새 노래를 불렀다']); }],
+  [4, 5, 25, 70, (p) => p.home != null, (p) => '§집을 손수 고쳐 칠했다. 이웃들이 몰라보게 달라졌다고 했다'],
+  [4, 5, 10, 40, () => R() < .3, (p) => { TR(p, 'ambitious', .04); return '찍은 영상이 뜻밖에 널리 퍼져 잠깐 유명해졌다'; }],
+  [4, 5, 30, 80, () => R() < .3, (p) => { TR(p, 'diligent', .04); return '옥상에 작은 텃밭을 일구기 시작했다'; }],
+  [4, 5, 20, 70, () => R() < .25, (p) => { p.health = Math.max(20, p.health - 15); return '독감에 걸려 일주일을 앓아누웠다'; }],
+  [4, 5, 40, 90, () => R() < .3, (p) => { remember(p, '옛 사진첩을 정리했다', 1); return '옛 사진첩을 정리하다 한참을 울고 웃었다'; }],
+  [4, 5, 18, 50, () => R() < .25, (p) => { TR(p, 'brave', .06); return '처음으로 혼자 먼 나라 여행을 떠났다'; }],
+  [4, 5, 25, 75, () => R() < .2, (p) => { emote(p, '!', 30); return '오래 연락이 끊겼던 친구에게서 편지가 왔다'; }],
   // the age to come
-  [5, 5, 18, 90, () => true, (p) => { p.health = Math.min(100, p.health + 20); return '유전자 치료를 받고 몸이 한결 가벼워졌다'; }],
+  [5, 5, 18, 90, () => R() < .15, (p) => { p.health = Math.min(100, p.health + 20); return '유전자 치료를 받고 몸이 한결 가벼워졌다'; }],
   [5, 5, 20, 60, () => R() < .2, (p, v) => { TR(p, 'curious', .1); return '궤도 이주 추첨에 뽑혔지만, 끝내 고향에 남기로 했다'; }],
-  [5, 5, 14, 90, () => true, (p) => { remember(p, '기억을 백업했다. 잃어버리고 싶지 않은 날들이 많았다', 2); return '기억을 백업 장치에 남겼다'; }],
+  [5, 5, 14, 90, () => R() < .15, (p) => { remember(p, '기억을 백업했다. 잃어버리고 싶지 않은 날들이 많았다', 2); return '기억을 백업 장치에 남겼다'; }],
+  [5, 5, 16, 70, () => R() < .4, (p) => { TR(p, 'curious', .06); return '가상 세계에서 한 달을 살아 보고 돌아왔다'; }],
+  [5, 5, 20, 80, () => R() < .35, (p) => { TR(p, 'kind', .04); return '집안일 로봇에게 이름을 붙여 주고 가족처럼 대했다'; }],
+  [5, 5, 18, 60, () => R() < .25, (p) => { TR(p, 'brave', .05); return '달 궤도 관광선을 타고 지구를 내려다보았다'; }],
+  [5, 5, 30, 90, () => R() < .3, (p) => { remember(p, '먼 조상의 기록을 찾아 읽었다', 2); return '기록 보관소에서 먼 조상의 일기를 찾아 읽었다'; }],
+  [5, 5, 14, 40, () => R() < .3, (p) => { TR(p, 'ambitious', .05); return '인공지능 선생과 내기를 해서 처음으로 이겼다'; }],
+  [5, 5, 25, 80, () => R() < .3, (p) => { emote(p, '♥', 40); return '옛날식으로 손편지를 써서 누군가에게 부쳤다'; }],
   // any age
   [0, 5, 16, 80, (p) => Object.keys(p.rel).length > 0, (p) => {
     const fid = Object.keys(p.rel).sort((a, b) => p.rel[b] - p.rel[a])[0], q = byId(+fid); if (!q || !q.alive) return null;
@@ -1599,9 +1616,14 @@ const LIFE_EVENTS = [
 function personalDay(p) {
   const v = vilOf(p); if (!v) return;
   const e = eraIdx(v), a = ageOf(p);
-  const opts = LIFE_EVENTS.filter(([e0, e1, a0, a1, ok]) => e >= e0 && e <= e1 && a >= a0 && a <= a1 && ok(p, v));
+  const had = p.lev || (p.lev = []), y = yearOf(day());
+  if (W.levY !== y) { W.levY = y; const n = W.levN || (W.levN = {}); for (const k in n) { n[k] *= .5; if (n[k] < .2) delete n[k]; } }   // the world's memory of what just happened, halved each year
+  const opts = []; LIFE_EVENTS.forEach(([e0, e1, a0, a1, ok], i) => { if (e >= e0 && e <= e1 && a >= a0 && a <= a1 && !had.includes(i) && ok(p, v)) opts.push(i); });   // nobody lives the same story twice
   if (!opts.length) return;
-  const ev = pick(opts), text = ev[5](p, v); if (!text) return;
+  const wt = opts.map(i => 1 / (1 + (W.levN[i] || 0) / 4)), tot = wt.reduce((a, b) => a + b, 0);   // what everyone just did is less likely next
+  let roll = R() * tot, idx = opts[opts.length - 1]; for (let j = 0; j < opts.length; j++) { roll -= wt[j]; if (roll <= 0) { idx = opts[j]; break; } }
+  const ev = LIFE_EVENTS[idx], text = ev[5](p, v); if (!text) return;
+  had.push(idx); W.levN[idx] = (W.levN[idx] || 0) + 1;
   const own = text[0] === '§', t = own ? text.slice(1) : text;   // '§' marks a sentence about their things: "X의 집에…"
   life(p, t); remember(p, t, 2);
   addEvent('life', `${own ? p.name + '의' : 이가(p.name)} ${t.replace(/다$/, '다.')}`, { imp: 1, who: [p.id], v: v.id, x: p.x, y: p.y });
@@ -2990,6 +3012,7 @@ function writeDiary(p) {
   } else return;
   if (p.hunger < 20 && R() < .6) t += voice === 'terse' ? ' 배고픔.' : ' 배가 고프다.';
   if (p.sick > 0 && R() < .6) t += voice === 'terse' ? ' 기침.' : ' 몸이 뜨겁고 기침이 난다.';
+  if (p.diary.slice(-3).some(x => x.t === t)) return;   // the same line again so soon says nothing new
   p.diary.push({ d: d - 1, t }); while (p.diary.length > 14) p.diary.shift();
   p.dl = {};
 }
@@ -3072,7 +3095,7 @@ function ritesDay(v) {
   if (m.length < 4 || v.fest) return;
   if (s === 2 && sd === 4 && perCap(v) >= 2 && has(v, 'fire')) {
     const [x, y] = fireSpot(v); startFest(v, 'harvest', x, y, 18, 22.5);
-    addEvent('fest', `${v.name} 사람들이 모닥불 둘레에서 추수 잔치를 열었다.${W.active.bounty ? ' 올해는 유난히 풍성했다.' : ''}`, { imp: !v.festN++ || W.active.bounty ? 2 : 1, v: v.id, x, y });
+    addEvent('fest', `${v.name} 사람들이 ${['모닥불 둘레에서 추수 잔치를 열었다', '모닥불 둘레에서 추수 잔치를 열었다', '장터에 모여 추수 축제를 열었다', '광장에 악단을 불러 추수 축제를 열었다', '거리를 막고 가을 축제를 열었다. 밤하늘에 불꽃이 터졌다', '빛의 축제를 열었다. 도시 위로 빛 그림이 떠올랐다'][Math.min(5, eraIdx(v))]}.${W.active.bounty ? ' 올해는 유난히 풍성했다.' : ''}`, { imp: !v.festN++ || W.active.bounty ? 2 : 1, v: v.id, x, y });
   } else if (s === 0 && sd === 0 && m.length >= 6 && !v.famine) {
     const [x, y] = fireSpot(v); startFest(v, 'spring', x, y, 10, 13);
     if (R() < .5) addEvent('fest', `${v.name}에 봄맞이 잔치가 열렸다. 아이들이 들꽃을 꺾어 왔다.`, { imp: 1, v: v.id, x, y });
