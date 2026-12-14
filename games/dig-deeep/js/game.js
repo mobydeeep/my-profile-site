@@ -775,7 +775,7 @@
     };
     requestAnimationFrame(tick);
     // 자동 검증용 훅(헤드리스 테스트에서 상태를 읽고 장면을 만들 때 사용)
-    DD.debug = { get S() { return S; }, site: () => site, newSite: createSiteHere, openSheet, closeSheet, setCut, render, sync: syncNow,
+    DD.debug = { get S() { return S; }, site: () => site, dig: digTap, newSite: createSiteHere, openSheet, closeSheet, setCut, render, sync: syncNow,
       setV(v) { if (!site) return; site.V = v; site.D = DfromV(v); site.maxD = Math.max(site.maxD, site.D); drawPit(); DD.World.snapPit(); render(); },
       addSpoil(v) { if (!site) return; site.spoil.mix += v; site.mix.push({ k: 'fill', v }); drawPit(); DD.World.snapPit(); render(); } };
     DD.Net.init().then(k => { if (DD.Net.error) toast(DD.Net.error, '', 'warn'); syncNow(); });

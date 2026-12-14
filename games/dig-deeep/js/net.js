@@ -100,8 +100,8 @@
     async listings() { return sb.req('/rest/v1/listings?select=*&order=at.desc&limit=200&or=(status.eq.open,seller.eq.' + sess.uid + ')'); },
     async history(item) { return sb.req('/rest/v1/trades?select=item,price,qty,at&item=eq.' + encodeURIComponent(item) + '&order=at.desc&limit=60').then(a => a.reverse()); },
     async list(item, qty, price) { const err = check(item, qty, price); if (err) return { ok: false, err }; return sb.rpc('market_list', { p_item: item, p_qty: qty, p_price: price }); },
-    async buy(id) { return sb.rpc('market_buy', { p_id: id }); },
-    async cancel(id) { return sb.rpc('market_cancel', { p_id: id }); }
+    async buy(id) { return sb.rpc('market_buy', { p_id: Number(id) }); },
+    async cancel(id) { return sb.rpc('market_cancel', { p_id: Number(id) }); }
   };
 
   let impl = mock;
