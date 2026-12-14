@@ -215,7 +215,7 @@ function findPath(sx, sy, tx, ty, maxN = Math.max(3500, MAP_W * MAP_H * .35)) {
   if (sx === tx && sy === ty) return [];
   const N = MAP_W * MAP_H, start = idx(sx, sy), goal = idx(tx, ty);
   // the same trips are made again and again (home to work, home to the pub): remember today's answers
-  if (PC.day !== day() || PC.map.size > 4000) { PC.day = day(); PC.map.clear(); }
+  if (PC.day + 3 <= day() || PC.day > day() || PC.map.size > 16000) { PC.day = day(); PC.map.clear(); }   // a few days of answers: the town does not change that fast
   if (maxN !== Math.max(3500, N * .35)) return findPathRaw(sx, sy, tx, ty, start, goal, N, maxN);   // only ordinary searches are remembered
   const ck = start * N + goal, hit = PC.map.get(ck);
   if (hit !== undefined) return hit === null ? null : hit.slice();
@@ -340,7 +340,8 @@ function makeVillage(x, y, o = {}) {
 const has = (v, t) => v && v.tech.includes(t);
 function eraOf(v) { if (!v) return 'stone'; for (const [t, e] of ERA_TECH) if (v.tech.includes(t)) return e; return 'stone'; }
 const eraIdx = (v) => ERAS.indexOf(eraOf(v));
-const perCap = (v) => { const m = members(v); return m.length ? (v.stock.food + m.reduce((s, p) => s + p.inv.food, 0)) / m.length : 0; };
+const PCAP = { t: -1, map: new Map() };
+const perCap = (v) => { if (PCAP.t !== W.tick) { PCAP.t = W.tick; PCAP.map.clear(); } let c = PCAP.map.get(v.id); if (c === undefined) { const m = members(v); c = m.length ? (v.stock.food + m.reduce((s, p) => s + p.inv.food, 0)) / m.length : 0; PCAP.map.set(v.id, c); } return c; };   // once per town per tick
 function placeBuilding(type, x, y, v) {
   const b = { id: ++W.bid, type, x, y, vil: v.id, d: day() };
   W.blds.push(b); W.bld[idx(x, y)] = b.id; ephemeral.dirty.push(idx(x, y));
@@ -370,7 +371,7 @@ function freeSpot(v, rMin, rMax, ok = () => true) {
 // ---------- world creation ----------
 // opts: size small | normal | large, shape continent | islands | desert | frozen, start few | normal | many
 const MAP_SIZES = { small: [120, 76], normal: [180, 114], large: [240, 150] };
-function create(seed, teller = 'classic', opts = {}) { graceMemo.d = -1;
+function create(seed, teller = 'classic', opts = {}) { graceMemo.d = -1;VB.day = -1; PCAP.t = -1;
   [MAP_W, MAP_H] = MAP_SIZES[opts.size] || MAP_SIZES.normal; idN = -1; aliveC = null; memC.clear(); cacheTick = -1;
   W = {
     v: 1, clans: [], cid: 0, mw: MAP_W, mh: MAP_H, seed: seed >>> 0, rs: (seed ^ 0x5bd1e995) | 0, tick: 6 * 6, teller, branch: 1,
@@ -536,7 +537,7 @@ function actFarm(p, v) {
 }
 function actSocial(p, v) {
   let best = null, bs = -1e9;
-  for (const q of W.people) {
+  for (const q of members(v && v.id === p.vil ? v : vilOf(p) || { id: p.vil })) {   // only townsfolk can be met: no need to walk the whole register, the dead included
     if (!q.alive || q === p || q.vil !== p.vil || (q.act && q.act.type === 'sleep' && q.act.at)) continue;
     const d = dist(p.x, p.y, q.x, q.y); if (d > 26) continue;
     const s = aff(p, q) + R() * 30 - d * 1.5 + (q.partner === p.id ? 20 : 0); if (s > bs) { bs = s; best = q; }
@@ -643,9 +644,18 @@ function goWork(p, v) {
   p.hunger = Math.max(p.hunger, 70); p.energy = Math.max(p.energy, 70); p.social = Math.max(p.social || 0, 70);   // nothing else pressing
   choose(p); return !!p.act;
 }
+// the first building of a kind in a town, remembered for the day (the whole building list is long in a big world)
+const VB = { day: -1, n: -1, map: new Map() };
+function vilBldOf(v, t) {
+  if (VB.day !== day() || VB.n !== W.blds.length) { VB.day = day(); VB.n = W.blds.length; VB.map.clear(); }
+  const k = v.id * 64 + (BT_IDX[t] ?? (BT_IDX[t] = Object.keys(BT_IDX).length)); let b = VB.map.get(k);
+  if (b === undefined || (b && (b.vil !== v.id || b.type !== t || bldById(b.id) !== b))) { b = W.blds.find(x => x.vil === v.id && x.type === t) || null; VB.map.set(k, b); }
+  return b;
+}
+const BT_IDX = {};
 function actWork(p, v) {
   let b = p.work != null ? bldById(p.work) : null; if (b && b.vil !== v.id) b = null;
-  if (!b)   for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? vilInsts(v).find(x => x.kind === t.slice(5)) : W.blds.find(x => x.vil === v.id && x.type === t); if (b) break; }
+  if (!b)   for (const t of WORKPLACE[p.job]) { b = t.startsWith('inst:') ? vilInsts(v).find(x => x.kind === t.slice(5)) : vilBldOf(v, t); if (b) break; }
   if (!b) return false;
   return setAct(p, 'work', b.x, b.y, RI(14, 24), { b: b.id });
 }
@@ -3697,7 +3707,7 @@ let graceMemo = { d: -1, t: null };
 function graceCosts() {
   if (graceMemo.d === day() && graceMemo.t) return graceMemo.t;
   const n = alive().length, m = 1 + Math.min(1.5, Math.max(0, n - 150) / 500), t = {};
-  for (const k in GRACE_BASE) t[k] = Math.round(GRACE_BASE[k] * m);
+  for (const k in GRACE_BASE) t[k] = Math.min(Math.round(GRACE_BASE[k] * m), Math.max(GRACE_BASE[k], GRACE_MAX - 10));   // never beyond what heaven can hold
   graceMemo = { d: day(), t }; return t;
 }
 const graceOf = () => W.scenario && W.scenario.k === 'faithless' ? 0 : W.grace == null ? (W.grace = 50) : W.grace;
@@ -4784,7 +4794,7 @@ function tick() {
 // fractions are kept to three places when saved: traits, skills, feelings and positions never need more, and it trims the file by a lot
 const keep3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
 function serialize() { return JSON.stringify(W, keep3); }
-function load(json) { graceMemo.d = -1; W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
+function load(json) { graceMemo.d = -1; gridTick = -1; VB.day = -1; PCAP.t = -1; W = typeof json === 'string' ? JSON.parse(json) : json; MAP_W = W.mw || 72; MAP_H = W.mh || 48; idN = -1; bump(); upgrade(); reshape(); reserved.clear(); ephemeral.dirty.push(-1); ephemeral.feed.length = 0; return W; }
 function upgrade() {
   const n = MAP_W * MAP_H;
   for (const [k, v] of Object.entries({ rumors: [], myths: [], places: [], ruins: [], later: [], pacts: [], wars: [], routes: [], prophecies: [], feuds: [], cool: {}, ai: {}, caves: [] })) if (!W[k]) W[k] = v;

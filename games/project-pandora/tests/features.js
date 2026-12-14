@@ -12,6 +12,7 @@ ok(vs().length > 0 && P.alive().length > 20, 'world grew');
 ok(P.alive().every(p => P.actText(p)), 'everyone has a line for what they are doing');
 ok(P.GRACE_COST.rain >= 10 && P.GRACE_COST.rain <= 25, 'grace costs scale with the world, within bounds');
 ok(Object.keys(P.ENDING_GOALS).length >= 3, 'ending goals listed');
+ok(Object.values(P.GRACE_COST).every(c => c <= P.GRACE_MAX), 'every power stays affordable at full grace');
 
 // ---- titles: every town's ruler has a proper title, never the bare word
 for (const v of vs()) ok(P.leaderTitle(v) && P.leaderTitle(v) !== '지도자', `title of ${v.name}`);

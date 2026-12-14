@@ -24,7 +24,8 @@ function dreamText(p) {
   const D = P.DREAMS[d.k]; if (!D) return '';
   const tgt = d.k === 'revenge' && typeof d.target === 'number' ? (P.byId(d.target)?.name || P.W.vils.find(v => v.id === d.target)?.name || '') : '';
   const txt = d.k === 'revenge' ? `${tgt ? tgt + '에게 ' : ''}원수를 갚는 것${d.why ? ` (${d.why})` : ''}` : D.text;
-  return `${esc(txt)} — ${d.st === 'done' ? '<span class="good">이룸</span>' : d.st === 'lost' ? '<span class="dim">접음</span>' : d.st === 'unmet' ? '<span class="bad">이루지 못함</span>' : '<span class="dim">꿈꾸는 중</span>'}`;
+  const tag = d.st === 'done' ? '<span class="good">✔ 이룬 꿈</span>' : d.st === 'lost' ? '<span class="dim">접어 둔 꿈</span>' : d.st === 'unmet' ? '<span class="bad">끝내 이루지 못한 꿈</span>' : '';
+  return tag ? `${tag} · ${esc(txt)}` : esc(txt);   // a dream still alive needs no label
 }
 let peopleQ = '';
 document.addEventListener('input', (e) => {
@@ -122,7 +123,7 @@ function foldSections(html, kind) {
     const end = part.indexOf('</h4>'); if (end < 0) { out += '<h4>' + part; continue; }
     const head = part.slice(0, end), body = part.slice(end + 5), key = kind + ':' + head.replace(/<[^>]+>/g, '').replace(/[0-9/·\s]+$/, '').trim();
     if (body.replace(/<[^>]+>/g, '').trim().length < 70 && !/<(ul|canvas|div class="(jobs|choices|cmds)")/.test(body)) { out += `<h4>${head}</h4>${body}`; continue; }   // a line or two: nothing to gain by folding it
-    const open = folded[key] ?? FOLD[kind].some(t => head.includes(t));
+    const open = folded[key] ?? (FOLD[kind].some(t => head.includes(t)) || (kind === 'hand' && innerHeight >= 760 && innerWidth >= 720 && head.includes('모든 손길')));   // room to spare: show every power
     if (open) anyOpen = true; else if (firstAt < 0 && folded[key] === undefined) firstAt = out.length;
     out += `<details class="fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary>${head}</summary>${body}</details>`;
   }
