@@ -12,6 +12,8 @@
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     startBgm(); startAmbience();
   };
+  // 진동: 설정의 세기(0~1)만큼 길이를 줄임
+  DD.vib = p => { if (!navigator.vibrate || A.vib === false) return; const k = A.vibK === undefined ? 0.7 : A.vibK; if (k <= 0) return; try { navigator.vibrate(Array.isArray(p) ? p.map((v, i) => i % 2 ? v : Math.max(1, Math.round(v * k * 1.4))) : Math.max(1, Math.round(p * k * 1.4))); } catch (e) { } };
   A.set = function (o) { Object.assign(A, o); if (!ctx) return; master.gain.value = A.vol; sfxBus.gain.value = A.sfx ? 1 : 0; bgmBus.gain.value = A.bgm ? 0.22 : 0; ambBus.gain.value = A.bgm ? 0.5 : 0; };
   function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
   function noise(t, dur, f0, f1, q, peak, bus, type) {
@@ -27,7 +29,7 @@
     if (!ctx) return; const t = ctx.currentTime;
     if (rock) { tone(t, 1800 + Math.random() * 600, 0.12, 'triangle', 0.25); tone(t, 2900, 0.08, 'sine', 0.12); noise(t, 0.12, 3000, 1500, 2, 0.3); }
     else { noise(t, hand ? 0.22 : 0.35, 900, 220, 0.9, hand ? 0.55 : 0.8); tone(t, hand ? 110 : 70, 0.18, 'sine', 0.4, sfxBus, 50); noise(t + 0.12, 0.25, 2400, 800, 1.2, 0.18); }
-    if (navigator.vibrate && A.vib !== false) try { navigator.vibrate(hand ? 8 : 15); } catch (e) { }
+    DD.vib(hand ? 8 : 15);
   };
   A.collapse = function () { if (!ctx) return; const t = ctx.currentTime; noise(t, 1.4, 400, 90, 0.7, 0.9); tone(t, 55, 1.2, 'sine', 0.5, sfxBus, 30); for (let i = 0; i < 6; i++) noise(t + 0.1 + i * 0.15, 0.12, 1800, 700, 1.5, 0.2); };
   A.hit = function () { if (!ctx) return; const t = ctx.currentTime; noise(t, 0.05, 2600, 1800, 3, 0.18); tone(t, 900 + Math.random() * 300, 0.05, 'square', 0.04); };

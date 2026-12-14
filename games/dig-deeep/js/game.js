@@ -24,7 +24,7 @@
 
   // ── 저장 ──────────────────────────────────────────
   function newSave() {
-    return { v: 2, money: DD.START_MONEY, inv: {}, tools: ['shovel'], tool: 'shovel', gear: {}, fuel: 0, dur: {}, cons: { shoring: 1, gloves: 1 }, chiselV: 0, gloveUse: 0, sync: { rev: 0, base: null }, sites: {}, cur: null, dex: {}, quests: [], questDay: '', npcDay: '', npcBought: [], savedAt: 0, loc: null, tut: 0, onboarded: false, settings: { sfx: true, bgm: true, vib: true, quality: 'mid', time: 'real', autoQ: true } };
+    return { v: 2, money: DD.START_MONEY, inv: {}, tools: ['shovel'], tool: 'shovel', gear: {}, fuel: 0, dur: {}, cons: { shoring: 1, gloves: 1 }, chiselV: 0, gloveUse: 0, sync: { rev: 0, base: null }, sites: {}, cur: null, dex: {}, quests: [], questDay: '', npcDay: '', npcBought: [], savedAt: 0, loc: null, tut: 0, onboarded: false, settings: { sfx: true, bgm: true, vib: true, quality: 'mid', time: 'real', autoQ: true, weather: true, vibK: 0.7, shakeK: 1 } };
   }
   function loadLocal() { try { const t = localStorage.getItem(KEY); if (t) return JSON.parse(t); } catch (e) { } return null; }
   // 자동 저장: 바뀌면 표시만 해 두고 15초마다 기기에 저장, 30초마다 서버와 동기화(버전 비교·병합)
@@ -182,7 +182,7 @@
     const back = Math.min(3, site.V * 0.03), t = DD.TOOL[S.tool];
     site.V = Math.max(0, site.V - back); site.D = DfromV(site.V); S.dur[t.id] = Math.max(0, durOf(t) - t.dur * 0.08);
     if (sum) { sum.__collapse = (sum.__collapse || 0) + 1; return; }
-    DD.World.shake(0.6); DD.Audio.collapse && DD.Audio.collapse(); if (navigator.vibrate && S.settings.vib) try { navigator.vibrate([60, 40, 120]); } catch (e) { }
+    DD.World.shake(0.6); DD.Audio.collapse && DD.Audio.collapse(); DD.vib([60, 40, 120]);
     modal('사면 붕괴!', '<p>' + esc(def.name) + ' 사면이 무너져 흙 ' + f1(back) + '㎥가 다시 쏟아졌어요. 장비도 조금 상했어요.</p><p class="mute">무른 흙·모래층(특히 지하수위 아래)은 잘 무너져요. 상점이나 작업장에서 흙막이 버팀목을 갖춰 두면 막을 수 있어요.</p>', [{ t: '확인', pri: true }]);
   }
   function rollItems(key, vol, sum) {
@@ -433,8 +433,10 @@
       return h;
     },
     set() {
+      const rng = (id, v, label) => '<label class="field range"><span>' + label + ' <b id="' + id + 'V">' + Math.round(v * 100) + '%</b></span><input type="range" id="' + id + '" min="0" max="100" step="10" value="' + Math.round(v * 100) + '"></label>';
       const st = S.settings, sw = (id, on, label) => '<label class="sw"><span>' + label + '</span><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label>';
-      return sw('stSfx', st.sfx, '효과음') + sw('stBgm', st.bgm, '배경음악·주변음') + sw('stVib', st.vib, '진동') + sw('stAutoQ', st.autoQ !== false, '자동 품질(30fps 안 되면 낮춤)') +
+      return sw('stSfx', st.sfx, '효과음') + sw('stBgm', st.bgm, '배경음악·주변음') + sw('stVib', st.vib, '진동') + sw('stAutoQ', st.autoQ !== false, '자동 품질(30fps 안 되면 낮춤)') + sw('stWx', st.weather !== false, '날씨 효과(가끔 비·눈·안개)') +
+        rng('stVibK', st.vibK, '진동 세기') + rng('stShakeK', st.shakeK, '화면 흔들림 세기') +
         '<label class="field">그래픽 품질<select id="stQ"><option value="low">낮음 (배터리 절약)</option><option value="mid">중간</option><option value="high">높음 (틸트시프트 포함)</option></select></label>' +
         '<label class="field">하늘 시간<select id="stTime"><option value="real">실제 시간</option><option value="day">낮</option><option value="gold">노을</option><option value="night">밤</option></select></label>' +
         '<button data-act="tutReset" class="wide">튜토리얼 다시 보기</button><p class="note">DIG DEEEP · 지층 자료는 국토부 시추 데이터 분류와 한국 지질 분포를 참고했고, 가격과 속도는 게임 밸런스 값이에요.</p>';
@@ -442,8 +444,9 @@
   };
   function bindSettings() {
     $('stQ').value = S.settings.quality; $('stTime').value = S.settings.time;
-    const ap = () => { const st = S.settings; st.sfx = $('stSfx').checked; st.bgm = $('stBgm').checked; st.vib = $('stVib').checked; st.quality = $('stQ').value; st.time = $('stTime').value; st.autoQ = $('stAutoQ').checked; DD.World.setAutoQuality(st.autoQ); DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib }); DD.World.setQuality(st.quality); DD.World.setTimeMode(st.time); save(true); };
-    ['stSfx', 'stBgm', 'stVib', 'stQ', 'stTime', 'stAutoQ'].forEach(id => $(id).onchange = ap);
+    const ap = () => { const st = S.settings; st.sfx = $('stSfx').checked; st.bgm = $('stBgm').checked; st.vib = $('stVib').checked; st.quality = $('stQ').value; st.time = $('stTime').value; st.autoQ = $('stAutoQ').checked; st.weather = $('stWx').checked; st.vibK = $('stVibK').value / 100; st.shakeK = $('stShakeK').value / 100; applyFeel(); DD.World.setAutoQuality(st.autoQ); DD.World.setQuality(st.quality); DD.World.setTimeMode(st.time); save(true); };
+    ['stSfx', 'stBgm', 'stVib', 'stQ', 'stTime', 'stAutoQ', 'stWx', 'stVibK', 'stShakeK'].forEach(id => $(id).onchange = ap);
+    ['stVibK', 'stShakeK'].forEach(id => $(id).oninput = () => { $(id + 'V').textContent = $(id).value + '%'; if (id === 'stVibK') { S.settings.vibK = $(id).value / 100; applyFeel(); DD.vib(20); } else { S.settings.shakeK = $(id).value / 100; applyFeel(); DD.World.shake(0.25); } });
   }
   function bindLoc() {
     const b = $('goLL'); if (!b) return;
@@ -742,12 +745,14 @@
   document.addEventListener('pointerdown', () => DD.Audio.unlock(), { once: true });
 
   // ── 시작 화면·온보딩 ─────────────────────────────
+  function applyFeel() { const st = S.settings; DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib, vibK: st.vibK }); DD.World.setShake(st.shakeK); DD.World.setWeatherOn(st.weather !== false); }
   let worldReady = false, titleGone = false;
   function hideLoading() { if (titleGone) $('title').classList.add('gone'); $('loadMsg').textContent = '준비됐어요'; }
   function start() {
     S = Object.assign(newSave(), loadLocal() || {}); S.settings = Object.assign(newSave().settings, S.settings || {});
-    DD.Audio.set({ sfx: S.settings.sfx, bgm: S.settings.bgm, vib: S.settings.vib });
-    DD.World.init($('view'), { quality: S.settings.quality }); DD.World.setTimeMode(S.settings.time);
+    DD.World.init($('view'), { quality: S.settings.quality }); DD.World.setTimeMode(S.settings.time); applyFeel();
+    const WXN = { rain: ['비가 와요', '빗방울이 구덩이에 고여요 · 굴착 속도는 그대로예요'], snow: ['눈이 내려요', '현장이 하얗게 덮여요 · 미끄럼 조심'], fog: ['안개가 꼈어요', '멀리 있는 건물이 흐릿해요'] };
+    DD.World.onWeather = k => { if (WXN[k] && titleGone) toast(WXN[k][0], WXN[k][1], 'info'); };
     DD.World.setAutoQuality(S.settings.autoQ !== false);
     DD.World.onAutoQuality = (q, fps) => { S.settings.quality = q; save(true); toast('화면이 느려서 그래픽 품질을 낮췄어요', Math.round(fps) + 'fps → ' + (q === 'low' ? '낮음' : '중간') + ' · 설정에서 바꿀 수 있어요', 'info'); };
     DD.Cut.init($('cut')); sndLabel();

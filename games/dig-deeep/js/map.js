@@ -13,7 +13,7 @@
 
   // OpenStreetMap: 여러 서버를 차례로 시도하고, 받은 데이터는 지역별로 기기에 저장해 다시 쓴다
   const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-  const CKEY = (lat, lon) => 'dd.osm2.' + lat.toFixed(3) + ',' + lon.toFixed(3);
+  const CKEY = (lat, lon) => 'dd.osm3.' + lat.toFixed(3) + ',' + lon.toFixed(3);
   async function fetchRaw(lat, lon) {
     const q = '[out:json][timeout:25];(' +
       'way["building"](around:380,' + lat + ',' + lon + ');' +
@@ -22,6 +22,7 @@
       'way["waterway"](around:600,' + lat + ',' + lon + ');' +
       'way["leisure"~"park|pitch|playground"](around:380,' + lat + ',' + lon + ');' +
       'way["landuse"~"grass|forest|recreation_ground"](around:380,' + lat + ',' + lon + ');' +
+      'way["amenity"="parking"](around:380,' + lat + ',' + lon + ');' +
       ');out geom;';
     let lastErr;
     for (const url of MIRRORS) {
@@ -36,7 +37,7 @@
         for (const el of js.elements || []) {
           if (!el.geometry) continue; const t = el.tags || {};
           const flat = []; el.geometry.forEach(g => { flat.push(+g.lat.toFixed(6), +g.lon.toFixed(6)); });
-          const tag = { b: t.building, h: t.height, l: t['building:levels'], hw: t.highway, n: t.natural, ww: t.waterway, le: t.leisure, lu: t.landuse };
+          const tag = { b: t.building, h: t.height, l: t['building:levels'], hw: t.highway, n: t.natural, ww: t.waterway, le: t.leisure, lu: t.landuse, am: t.amenity };
           Object.keys(tag).forEach(k => tag[k] === undefined && delete tag[k]);
           out.push([tag, flat]);
         }
@@ -53,7 +54,7 @@
       try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: raw })); } catch (e) { try { Object.keys(localStorage).filter(x => x.startsWith('dd.osm')).forEach(x => localStorage.removeItem(x)); localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: raw })); } catch (e2) { } }
     }
     const L = toLocal(lat, lon);
-    const map = { buildings: [], roads: [], water: [], parks: [], crossings: [], source: 'osm', nearWater: false, lat, lon };
+    const map = { buildings: [], roads: [], water: [], parks: [], parking: [], crossings: [], source: 'osm', nearWater: false, lat, lon };
     for (const [t, flat] of raw) {
       const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push(L(flat[i], flat[i + 1]));
       if (t.b) {
@@ -63,6 +64,7 @@
         map.buildings.push({ pts: pts.slice(0, -1), h: Math.min(h, 250), kind: t.b });
       } else if (t.hw) map.roads.push({ pts, w: ROAD_W[t.hw] || 6, type: t.hw });
       else if (t.n === 'water' || t.ww) { if (t.ww && t.ww !== 'riverbank') map.roads.push({ pts, w: t.ww === 'river' ? 40 : 6, type: 'water' }); else map.water.push(pts); map.nearWater = true; }
+      else if (t.am === 'parking') map.parking.push(pts);
       else if (t.le || t.lu) map.parks.push(pts);
     }
     if (map.buildings.length + map.roads.length < 3) throw new Error('osm empty');
@@ -120,7 +122,7 @@
   // 위치 시드로 만드는 도시 블록 (OSM을 못 불러올 때 사용)
   DD.genMap = function (lat, lon) {
     const R = DD.rng(DD.hash('map' + lat.toFixed(3) + ',' + lon.toFixed(3)));
-    const map = { buildings: [], roads: [], water: [], parks: [], crossings: [], source: 'gen', nearWater: false, lat, lon };
+    const map = { buildings: [], roads: [], water: [], parks: [], parking: [], crossings: [], source: 'gen', nearWater: false, lat, lon };
     const lx = 112 + R() * 40, lz = 112 + R() * 40;
     const ox = -lx / 2 + (R() - 0.5) * 8, oz = -lz / 2 + (R() - 0.5) * 8;
     const xs = [], zs = [];
@@ -128,7 +130,7 @@
     const wOf = k => (Math.abs(k) % 3 === 0 ? 20 : 9);
     xs.forEach((x, i) => map.roads.push({ pts: [[x, -260], [x, 260]], w: wOf(i - 3), type: wOf(i - 3) > 12 ? 'primary' : 'residential' }));
     zs.forEach((z, i) => map.roads.push({ pts: [[-260, z], [260, z]], w: wOf(i - 2), type: wOf(i - 2) > 12 ? 'primary' : 'residential' }));
-    xs.forEach((x, i) => zs.forEach((z, j) => { const wx = wOf(i - 3), wz = wOf(j - 2); [-1, 1].forEach(sd => { map.crossings.push({ x, z: z + sd * (wz / 2 + 2.2), dir: true }); map.crossings.push({ x: x + sd * (wx / 2 + 2.2), z, dir: false }); }); }));
+    xs.forEach((x, i) => zs.forEach((z, j) => { const wx = wOf(i - 3), wz = wOf(j - 2); [-1, 1].forEach(sd => { map.crossings.push({ x, z: z + sd * (wz / 2 + 3), dir: true, w: wx }); map.crossings.push({ x: x + sd * (wx / 2 + 3), z, dir: false, w: wz }); }); }));
     if (R() < 0.35) {
       const wz = 150 + R() * 60; map.water.push([[-300, wz], [300, wz], [300, wz + 90], [-300, wz + 90]]); map.nearWater = true;
     }
@@ -147,13 +149,19 @@
         }
       } else if (kind < 0.42) {
         map.parks.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+      } else if (kind < 0.5 && !hitsLot([[x0, z0], [x1, z1]])) { // 노상 주차장 + 작은 관리동
+        map.parking.push([[x0, z0], [x1, z0], [x1, z1 - 8], [x0, z1 - 8]]);
+        add(x0, z1 - 6, Math.min(x1, x0 + 10), z1, 3.4, 'retail');
+      } else if (kind < 0.58) { // 업무용 빌딩
+        const w = Math.min(36, x1 - x0 - 10), d = Math.min(30, z1 - z0 - 10), bx = (x0 + x1) / 2, bz = (z0 + z1) / 2;
+        add(bx - w / 2, bz - d / 2, bx + w / 2, bz + d / 2, 3.6 * (10 + Math.floor(R() * 16)), 'office');
       } else { // 저층 상가·주택
         let cx = x0;
         while (cx < x1 - 8) {
           const w = 9 + R() * 14; let cz = z0;
           while (cz < z1 - 8) {
             const d = 9 + R() * 12;
-            if (R() < 0.85) add(cx, cz, Math.min(cx + w, x1), Math.min(cz + d, z1), 3.2 * (1 + Math.floor(R() * 5)), R() < 0.5 ? 'commercial' : 'house');
+            if (R() < 0.85) add(cx, cz, Math.min(cx + w, x1), Math.min(cz + d, z1), 3.2 * (1 + Math.floor(R() * 5)), R() < 0.5 ? 'commercial' : R() < 0.6 ? 'house' : 'retail');
             cz += d + 2 + R() * 3;
           }
           cx += w + 2 + R() * 3;

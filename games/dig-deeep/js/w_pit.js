@@ -16,6 +16,35 @@
     _.moteTex = _.canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.3, 'rgba(255,240,200,.6)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
     _.dustTex = _.canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
     _.pitMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: _.groundTex || null });
+    // 부지 바닥: 흙·자갈·젖은 얼룩·타이어 자국을 셰이더로 그리고, 가장자리는 잡음으로 잔디와 섞음
+    _.pitMat.onBeforeCompile = sh => {
+      sh.uniforms.uWet = _.groundFx.uWet; sh.uniforms.uSnow = _.groundFx.uSnow;
+      sh.vertexShader = 'attribute vec3 aLot; varying vec3 vLot; varying vec2 vLP; varying vec2 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLot = aLot; vLP = position.xz; vGW = (modelMatrix * vec4(position, 1.0)).xz;');
+      sh.fragmentShader = 'uniform float uWet; uniform float uSnow; varying vec3 vLot; varying vec2 vLP; varying vec2 vGW;\n' + _.GLSL_NOISE + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ float lotW = 0.0;
+ if (vLot.x > 0.001) {
+  vec2 p = vLP; float n1 = gn(p*0.35), n2 = gn(p*1.7), n3 = gn(p*6.0);
+  vec3 dirt = mix(vec3(0.53,0.44,0.33), vec3(0.63,0.55,0.42), n1);
+  dirt = mix(dirt, vec3(0.45,0.38,0.29), smoothstep(0.6,0.9,n2)*0.4);
+  vec2 gcell = floor(p*4.0), gf = fract(p*4.0) - 0.5 - (vec2(gh(gcell+1.7), gh(gcell+4.3)) - 0.5)*0.5;
+  float gv = smoothstep(0.26, 0.16, length(gf * vec2(1.0, 1.3))) * step(0.55, gh(gcell)) * smoothstep(0.25,0.75,n1+0.15);
+  dirt = mix(dirt, mix(vec3(0.72,0.70,0.65), vec3(0.52,0.50,0.47), gh(gcell+3.1)) * (0.9 + 0.2*(0.5 - gf.y)), gv*0.65);
+  vec2 d = vec2(cos(vLot.y), sin(vLot.y)); float t = dot(p,d), s = dot(p, vec2(-d.y,d.x));
+  float rut = smoothstep(0.26,0.1,abs(abs(s)-0.95)) * smoothstep(vLot.z+1.0, vLot.z+2.0, t);
+  float rr = length(p), ad = abs(mod(atan(p.y,p.x) - vLot.y + 3.14159, 6.28318) - 3.14159);
+  float ring = smoothstep(0.26,0.1,abs(abs(rr-(vLot.z+3.2))-0.95)) * smoothstep(2.0,1.3,ad);
+  float tread = 0.82 + 0.18*step(0.5, fract((t+rr)*3.0));
+  dirt = mix(dirt, vec3(0.40,0.33,0.26)*tread, max(rut, ring)*0.55*(0.6+0.4*n3));
+  lotW = smoothstep(0.25, 0.75, vLot.x + (n2-0.5)*0.7 + (n3-0.5)*0.25);
+  vec3 tuft = mix(diffuseColor.rgb, vec3(0.42,0.58,0.30), 0.5);
+  diffuseColor.rgb = mix(mix(diffuseColor.rgb, tuft, smoothstep(0.2,0.5,lotW)*(1.0-lotW)*step(0.6,n3)), dirt, lotW);
+ }
+ { float dn = gn(vGW*0.9)*0.6 + gn(vGW*3.7)*0.4; diffuseColor.rgb *= 0.93 + dn*0.14;
+   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.72,0.75,0.8), uWet*0.85);
+   float sn = smoothstep(0.45, 0.7, gn(vGW*0.45)*0.55 + gn(vGW*2.1)*0.45 + uSnow - 0.5);
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85,0.87,0.9), sn*min(1.0,uSnow*1.3)*(vLot.x > 0.001 ? 0.6 : 0.0)); }`);
+    };
+    _.pitMat.customProgramCacheKey = () => 'ddpit2';
     siteG = new THREE.Group(); sc.add(siteG); _.siteG = siteG; // 활성 부지 높이(지형)를 따르는 묶음
     xray = new THREE.Group(); xray.visible = false; siteG.add(xray);
     ch = _.Character(); sc.add(ch.root); _.player = ch.root;
@@ -35,7 +64,7 @@
     return p;
   }
   const noise2 = (a, r) => Math.sin(a * 5 + r * 0.7) * 0.5 + Math.sin(a * 11 - r * 1.3) * 0.3 + Math.sin(a * 23 + r * 2.1) * 0.2;
-  const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
+  const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
   function buildPit(p) {
     const t = p.tgt, D = p.disp.D, rb = t.rb, n = Math.max(2, Math.min(180, Math.ceil(D / 0.08))), prof = [];
     for (let i = 0; i <= n; i++) { const z = D * i / n; prof.push({ z, r: t.radius(z, D) }); }
@@ -50,20 +79,21 @@
     const isActive = p === active, NR = isActive ? 110 : 48, NS = isActive ? 104 : 56;
     if (!p.mesh || p.NR !== NR || p.Rd !== Rd) {
       if (p.mesh) { _.scene.remove(p.mesh); p.mesh.geometry.dispose(); }
-      const pos = new Float32Array((NR + 1) * NS * 3), col = new Float32Array((NR + 1) * NS * 3), uv = new Float32Array((NR + 1) * NS * 2), idx = [];
+      const pos = new Float32Array((NR + 1) * NS * 3), col = new Float32Array((NR + 1) * NS * 3), uv = new Float32Array((NR + 1) * NS * 2), lot = new Float32Array((NR + 1) * NS * 3), idx = [];
       for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const a = i * NS + j, b = i * NS + (j + 1) % NS, c = (i + 1) * NS + j, d = (i + 1) * NS + (j + 1) % NS; idx.push(a, b, c, b, d, c); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aLot', new THREE.BufferAttribute(lot, 3)); geo.setIndex(idx);
       p.mesh = new THREE.Mesh(geo, _.pitMat); p.mesh.receiveShadow = true; p.mesh.castShadow = true; p.mesh.position.set(p.x, p.y, p.z); _.scene.add(p.mesh);
       p.NR = NR; p.NS = NS;
       if (p.Rd !== Rd) { p.Rd = Rd; circlesChanged(); }
     }
-    const g = p.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, uvs = g.attributes.uv.array;
+    const g = p.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, uvs = g.attributes.uv.array, lot = g.attributes.aLot.array;
+    if (p.trackA === undefined && _.roadPts && _.roadPts.length) { let bd = 1e9; p.trackA = 1.2; _.roadPts.forEach(q => { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d > 8 && d < bd) { bd = d; p.trackA = Math.atan2(q[1] - p.z, q[0] - p.x); } }); }
     const spoil = new THREE.Color(t.spoilColor || '#9C7B57'), rimC = new THREE.Color('#8E6E50'), gw = t.geo.gw, water = t.water || 0, wu = _.whiteUV || [0, 1], HALF = _.HALF, SIZE = _.SIZE;
     for (let i = 0; i <= NR; i++) {
       const r = Rd * Math.pow(i / NR, 1.3);
       for (let j = 0; j < NS; j++) {
         const a = j / NS * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
-        let y = 0, c = null; const dz = depthAt(r);
+        let y = 0, c = null, lw = 0; const dz = depthAt(r);
         if (dz > 0.02) {
           y = -dz; const L = DD.layerAt(t.geo, dz + 0.02), def = DD.LAYERS[L.key];
           c = tmpC.set(dz > gw && def.wet ? def.wet : def.color).offsetHSL(0, 0.04, noise2(a * 2, dz * 4) * 0.04 - Math.min(0.2, dz * 0.012));
@@ -71,17 +101,19 @@
           if (water && dz > D - water) { tmpC.set('#5D7C86'); y = -(D - water); }
         } else {
           const mh = moundH(x, z);
-          if (mh > 0.03) { y = mh * (1 + 0.06 * noise2(a * 3, r)); c = tmpC2.copy(spoil).offsetHSL(0, 0, noise2(a * 5, r * 2) * 0.05 + mh * 0.012); }
+          if (mh > 0.03) { y = mh * (1 + 0.06 * noise2(a * 3, r)); c = tmpC2.copy(spoil).offsetHSL(0, 0, noise2(a * 5, r * 2) * 0.05 + mh * 0.012); lw = Math.max(0, 1 - mh / 0.45); }
           else if (D > 0.05 && r < rim + 1.2) c = tmpC2.copy(rimC).offsetHSL(0, 0, noise2(a * 4, r) * 0.04);
-          else if (r < Rd - 1.5) { const f = Math.min(1, (r - rim) / 4); c = tmpC2.set('#8A7558').lerp(tmpC.set('#9A8C70'), f).offsetHSL(0, 0, noise2(a * 3, r) * 0.03); }
+          else if (r < Rd - 0.2) lw = r < Rd - 2.4 ? 1 : (Rd - 0.2 - r) / 2.2;
         }
         const k = (i * NS + j), k3 = k * 3, k2 = k * 2;
         pos[k3] = x; pos[k3 + 1] = y; pos[k3 + 2] = z;
+        lot[k3] = lw; lot[k3 + 1] = p.trackA || 1.2; lot[k3 + 2] = rim;
+        if (!c && r < Rd - 3.6) c = WHITE;
         if (c) { col[k3] = c.r; col[k3 + 1] = c.g; col[k3 + 2] = c.b; uvs[k2] = wu[0]; uvs[k2 + 1] = wu[1]; }
         else { col[k3] = col[k3 + 1] = col[k3 + 2] = 1; uvs[k2] = (p.x + x + HALF) / SIZE; uvs[k2 + 1] = 1 - (p.z + z + HALF) / SIZE; }
       }
     }
-    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.attributes.uv.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.attributes.uv.needsUpdate = true; g.attributes.aLot.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
     Object.assign(p, { D, rb, rimR: rim, mounds, depthAt, geo: t.geo, heightAt: (lx, lz) => { const r = Math.hypot(lx, lz), dz = depthAt(r); return dz > 0.02 ? -dz : moundH(lx, lz); } });
     buildFence(p); buildLadder(p); p.fence.position.y = p.y; p.ladder.position.y = p.y;
     if (p === active) { _.pit = activeView(); buildXray(); placeActive(); if (cutOn) { const n = performance.now(); if (n - (p.faceT || 0) > 200) { p.faceT = n; refreshFace(); } else p.needBuild = true; } }
@@ -127,7 +159,7 @@
   W.setActive = function (key) {
     const p = key ? pits.get(key) : null; if (p === active) return;
     const prev = active; active = p; siteG.position.y = oy(); if (prev) buildPit(prev); if (p) buildPit(p);
-    _.pit = activeView(); if (!p) winch.visible = false; buildXray(); if (exc) exc.root.visible = !!p;
+    _.pit = activeView(); if (!p) winch.visible = false; buildXray(); if (exc) exc.root.visible = !!p; W.placeGroundBirds && W.placeGroundBirds();
   };
   W.activeKey = () => active ? active.key : null;
   W.siteNear = function (x, z, extra) { let best = null; for (const p of pits.values()) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.rimR + (extra === undefined ? 4 : extra) && (!best || d < best.d)) best = { key: p.key, d }; } return best; };
@@ -263,6 +295,7 @@
   W.dig = function (layerColor, rockish, onImpact) {
     const P = active; if (!P) { onImpact && onImpact(); return; }
     const hand = toolId === 'shovel' || toolId === 'pick';
+    W.startle && W.startle(P.x, P.z, hand ? 22 : 40);
     const impact = () => {
       onImpact && onImpact();
       const p = cutOn ? new THREE.Vector3(P.x - 0.9, P.y - P.D + 0.1, P.z + 0.45) : new THREE.Vector3(P.x, P.y - P.D + 0.1, P.z);

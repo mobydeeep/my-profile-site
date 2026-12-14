@@ -29,7 +29,7 @@
     Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 340 });
     sun.shadow.bias = -0.0006;
     scene.add(sun); scene.add(sun.target);
-    buildSky();
+    buildSky(); buildPrecip();
     _.cityGroup = new THREE.Group(); scene.add(_.cityGroup);
     lampMat = new THREE.MeshBasicMaterial({ color: '#FFF4D6' });
     _.lampMat = lampMat;
@@ -89,18 +89,32 @@
       fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sunDir; uniform float night; varying vec3 vP; float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(hor, mid, smoothstep(0.0,0.16,h)); c = mix(c, top, smoothstep(0.16,0.7,h)); float s = max(dot(vP, sunDir),0.0); c += vec3(1.0,0.94,0.82)*pow(s,28.0)*0.5*(1.0-night) + vec3(1.0,0.97,0.9)*pow(s,5.0)*0.1*(1.0-night) + vec3(0.9,0.95,1.0)*pow(s,400.0)*night; vec2 st = floor(vP.xz/(vP.y+0.3)*180.0); float star = step(0.995, h21(st))*smoothstep(0.1,0.5,h)*night; c += vec3(star); if(vP.y<0.0) c = mix(hor, vec3(0.16,0.13,0.1), smoothstep(0.0,0.06,-vP.y)); gl_FragColor = vec4(c,1.0); }'
     });
     sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), m); scene.add(sky);
-    const tex = _.canvasTex(4096, 512, (g, w, h) => {
-      const R = DD.rng(77);
-      const ridge = (base, amp, col, seed) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) { const y = base - amp * (0.55 * Math.sin(x * 0.0021 + seed) + 0.3 * Math.sin(x * 0.0057 + seed * 2) + 0.15 * Math.sin(x * 0.013 + seed * 3)); g.lineTo(x, y); } g.lineTo(w, h); g.closePath(); g.fill(); };
-      ridge(250, 90, '#8DB7B0', 1); ridge(300, 80, '#5F9A76', 4); ridge(345, 40, '#4E8A62', 9);
-      g.fillStyle = '#E8EEF0'; g.fillRect(1180, 150, 6, 70); g.fillRect(1172, 175, 22, 10);
-      for (let i = 0; i < 260; i++) { const x = R() * w, bw = 14 + R() * 34, bh = 30 + R() * 110, y = 420 - bh; g.fillStyle = R() < 0.7 ? '#F0F3F4' : '#D9E2E6'; g.fillRect(x, y, bw, bh + 30); g.fillStyle = 'rgba(120,150,170,.35)'; for (let yy = y + 6; yy < 430; yy += 8) g.fillRect(x + 3, yy, bw - 6, 2); }
-      for (let x = 0; x < w; x += 7) { g.fillStyle = R() < 0.5 ? '#4F9358' : '#62A866'; g.beginPath(); g.arc(x, 430 + R() * 8, 6 + R() * 6, 0, 7); g.fill(); }
-      g.globalCompositeOperation = 'destination-in'; const a = g.createLinearGradient(0, 0, 0, 512); a.addColorStop(0, '#000'); a.addColorStop(0.92, '#000'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, w, h);
+    // 원경: 두 겹 고리(먼 산 능선 / 가까운 스카이라인). 무늬는 한 바퀴에 맞춰 이어지도록 주기 함수로 그리고,
+    // 고리는 카메라를 따라다녀 어느 방향으로 돌려도 같은 거리감을 준다.
+    const TAU = Math.PI * 2;
+    const ridgeTex = _.canvasTex(4096, 512, (g, w, h) => {
+      const ridge = (base, amp, col, s, ks) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) { const u = x / w * TAU; let y = 0; ks.forEach(([k, a], i) => { y += a * Math.sin(u * k + s * (i + 1)); }); g.lineTo(x, base - amp * y); } g.lineTo(w, h); g.closePath(); g.fill(); };
+      ridge(250, 95, '#A9BFBD', 1, [[3, 0.55], [7, 0.3], [17, 0.12], [41, 0.05]]);
+      ridge(300, 80, '#87A795', 4, [[2, 0.5], [9, 0.3], [23, 0.14], [53, 0.06]]);
+      ridge(350, 45, '#6B9478', 9, [[5, 0.5], [13, 0.3], [31, 0.15], [71, 0.06]]);
+      const hz = g.createLinearGradient(0, 200, 0, 512); hz.addColorStop(0, 'rgba(226,235,236,0)'); hz.addColorStop(1, 'rgba(226,235,236,.55)'); g.fillStyle = hz; g.fillRect(0, 200, w, 312);
+      g.globalCompositeOperation = 'destination-in'; const a = g.createLinearGradient(0, 0, 0, 512); a.addColorStop(0, '#000'); a.addColorStop(0.9, '#000'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, w, h);
     });
-    tex.wrapS = THREE.RepeatWrapping;
-    skyRing = new THREE.Mesh(new THREE.CylinderGeometry(1100, 1100, 260, 64, 1, true), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, color: '#ffffff' }));
-    skyRing.position.y = 95; scene.add(skyRing);
+    const cityTex = _.canvasTex(4096, 512, (g, w, h) => {
+      const R = DD.rng(77), dens = x => { const u = x / w * TAU; return Math.max(0, Math.sin(u * 2 + 1)) ** 2 * 0.8 + Math.max(0, Math.sin(u * 5 + 2.4)) ** 3 * 0.5 + 0.12; };
+      const box = (x, bw, bh, col) => { for (const ox of [0, -w, w]) { const xx = x + ox; if (xx + bw < 0 || xx > w) continue; const y = 440 - bh; g.fillStyle = col; g.fillRect(xx, y, bw, bh + 40); g.fillStyle = 'rgba(110,135,150,.28)'; for (let yy = y + 6; yy < 440; yy += 7) g.fillRect(xx + 3, yy, bw - 6, 2); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(xx, y, 3, bh); } };
+      for (let i = 0; i < 900; i++) { const x = R() * w, d = dens(x); if (R() > d) continue; const tall = R() < d * 0.5; box(x, 12 + R() * 30, (tall ? 70 : 20) + R() * (tall ? 120 : 50) * d, ['#DCE3E5', '#CBD5D9', '#BCC8CD', '#E6E2DA'][Math.floor(R() * 4)]); }
+      // 송신탑 하나(가상의 산 위 전망탑 실루엣)
+      for (const ox of [0]) { g.fillStyle = '#D5DCDE'; g.fillRect(1180 + ox, 300, 6, 90); g.fillRect(1171 + ox, 322, 24, 10); }
+      for (let x = 0; x < w; x += 6) { g.fillStyle = R() < 0.5 ? '#5C8F62' : '#6E9F6C'; g.beginPath(); g.arc(x, 446 + R() * 8, 6 + R() * 6, 0, 7); g.fill(); }
+      g.globalCompositeOperation = 'destination-in'; const a = g.createLinearGradient(0, 0, 0, 512); a.addColorStop(0, '#000'); a.addColorStop(0.9, '#000'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, w, h);
+    });
+    ridgeTex.wrapS = cityTex.wrapS = THREE.RepeatWrapping;
+    const ringMat = t => new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, color: '#ffffff' });
+    skyRing = new THREE.Group();
+    const far = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1500, 360, 96, 1, true), ringMat(ridgeTex)); far.position.y = 130; far.renderOrder = -2;
+    const near = new THREE.Mesh(new THREE.CylinderGeometry(1050, 1050, 250, 96, 1, true), ringMat(cityTex)); near.position.y = 85; near.renderOrder = -1;
+    skyRing.add(far); skyRing.add(near); skyRing.userData.mats = [far.material, near.material]; scene.add(skyRing);
     const cloudTex = [0, 1, 2].map(v => _.canvasTex(512, 256, g => { const R = DD.rng(31 + v * 7); for (let i = 0; i < 40; i++) { const x = 80 + R() * 352, y = 140 - Math.sin((x - 80) / 352 * Math.PI) * 50 + (R() - 0.5) * 40, r = 26 + R() * 44; const gr = g.createRadialGradient(x, y - r * 0.3, r * 0.1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.65, 'rgba(250,252,255,.9)'); gr.addColorStop(1, 'rgba(230,240,248,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }));
     const R = DD.rng(5); _.clouds = [];
     for (let i = 0; i < 22; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false })); const a = R() * Math.PI * 2, r = 700 + R() * 500, w = 160 + R() * 220; sp.position.set(Math.cos(a) * r, 200 + R() * 260, Math.sin(a) * r); sp.scale.set(w, w * 0.45, 1); sp.userData = { a, r, sp: 0.004 + R() * 0.006 }; scene.add(sp); _.clouds.push(sp); }
@@ -122,13 +136,65 @@
     const az = (hr / 24) * Math.PI * 2 + 1.2, el = Math.max(0.12, Math.sin(((hr - 6) / 12) * Math.PI)) * (s.night > 0.9 ? 0.6 : 1);
     return { s, dir: new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize(), hr };
   }
+  // ── 날씨: 실제 날짜·시간(3시간 단위)과 계절로 가끔 비·눈·안개. 설정에서 끌 수 있음 ──
+  const WX = _.wx = { on: true, kind: 'clear', force: null, rain: null, snow: null, rel: null, srel: null };
+  _.groundFx = { uWet: { value: 0 }, uSnow: { value: 0 } };
+  function autoWeather() {
+    const d = new Date(), m = d.getMonth() + 1, r = DD.rng(DD.hash('wx' + d.getFullYear() + '-' + m + '-' + d.getDate() + '-' + Math.floor(d.getHours() / 3)))();
+    const P = (m === 12 || m <= 2) ? { snow: 0.14, fog: 0.08, rain: 0.03 } : (m >= 6 && m <= 8) ? { rain: m === 7 ? 0.32 : 0.2, fog: 0.05 } : { rain: 0.11, fog: 0.09 };
+    let acc = 0; for (const k in P) { acc += P[k]; if (r < acc) return k; } return 'clear';
+  }
+  W.setWeatherOn = on => { WX.on = on; lastSky = 0; };
+  W.setWeather = k => { WX.force = k; lastSky = 0; }; // null이면 자동
+  W.weather = () => WX.kind;
+  const WXFX = {
+    clear: { l: 1, n: 180, f: 620, gray: 0, fc: null, wet: 0, snow: 0, cl: 1 },
+    rain: { l: 0.6, n: 55, f: 340, gray: 0.6, fc: '#97A3AB', wet: 1, snow: 0, cl: 0.72 },
+    snow: { l: 0.72, n: 70, f: 420, gray: 0.45, fc: '#CDD5DA', wet: 0.15, snow: 0.5, cl: 0.88 },
+    fog: { l: 0.78, n: 18, f: 190, gray: 0.5, fc: '#D6DBDC', wet: 0.25, snow: 0, cl: 0.95 }
+  };
+  function buildPrecip() {
+    const N = 1400, M = 1500, BX = 70;
+    WX.rel = new Float32Array(N * 3); WX.srel = new Float32Array(M * 4);
+    for (let i = 0; i < N; i++) { WX.rel[i * 3] = (Math.random() - 0.5) * BX; WX.rel[i * 3 + 1] = Math.random() * BX; WX.rel[i * 3 + 2] = (Math.random() - 0.5) * BX; }
+    for (let i = 0; i < M; i++) { WX.srel[i * 4] = (Math.random() - 0.5) * BX; WX.srel[i * 4 + 1] = Math.random() * BX; WX.srel[i * 4 + 2] = (Math.random() - 0.5) * BX; WX.srel[i * 4 + 3] = Math.random() * 6.28; }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+    WX.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#D3DEE6', transparent: true, opacity: 0.5, depthWrite: false }));
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(M * 3), 3));
+    const dot = _.canvasTex(32, 32, g => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+    WX.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.42, map: dot, transparent: true, depthWrite: false }));
+    [WX.rain, WX.snow].forEach(o => { o.frustumCulled = false; o.visible = false; scene.add(o); });
+    const ctr = new THREE.Vector3();
+    _.updaters.push((dt, t) => {
+      const show = cam.mode !== 'cut' && !cam.fly;
+      WX.rain.visible = show && WX.kind === 'rain'; WX.snow.visible = show && WX.kind === 'snow';
+      if (!WX.rain.visible && !WX.snow.visible) return;
+      ctr.lerpVectors(cam.target, camera.position, 0.4);
+      const H = BX / 2;
+      if (WX.rain.visible) {
+        const a = WX.rain.geometry.attributes.position.array, r = WX.rel;
+        for (let i = 0; i < N; i++) { let y = r[i * 3 + 1] - 30 * dt; if (y < 0) y += BX; r[i * 3 + 1] = y; const x = ctr.x + r[i * 3], yy = ctr.y - H + y, z = ctr.z + r[i * 3 + 2], o = i * 6; a[o] = x; a[o + 1] = yy; a[o + 2] = z; a[o + 3] = x + 0.12; a[o + 4] = yy + 0.9; a[o + 5] = z + 0.06; }
+        WX.rain.geometry.attributes.position.needsUpdate = true;
+      }
+      if (WX.snow.visible) {
+        const a = WX.snow.geometry.attributes.position.array, r = WX.srel;
+        for (let i = 0; i < M; i++) { let y = r[i * 4 + 1] - 1.4 * dt; if (y < 0) y += BX; r[i * 4 + 1] = y; const ph = r[i * 4 + 3]; a[i * 3] = ctr.x + r[i * 4] + Math.sin(t * 0.7 + ph) * 0.8; a[i * 3 + 1] = ctr.y - H + y; a[i * 3 + 2] = ctr.z + r[i * 4 + 2] + Math.cos(t * 0.5 + ph) * 0.8; }
+        WX.snow.geometry.attributes.position.needsUpdate = true;
+      }
+    });
+  }
   function applySky(force) {
     const now = performance.now(); if (!force && now - lastSky < 20000) return; lastSky = now;
-    const { s, dir } = skyState(), c = v => v instanceof THREE.Color ? v : new THREE.Color(v);
-    const u = sky.material.uniforms; u.top.value.copy(c(s.top)); u.mid.value.copy(c(s.mid)); u.hor.value.copy(c(s.hor)); u.sunDir.value.copy(dir); u.night.value = s.night;
-    sun.color.copy(c(s.sun)); sun.intensity = s.si; hemi.color.copy(c(s.hs)); hemi.intensity = s.hi; scene.fog.color.copy(c(s.fog));
-    skyRing.material.color.setScalar(1 - s.night * 0.65);
-    _.clouds.forEach(cl => cl.material.color.setScalar(1 - s.night * 0.6));
+    const { s, dir } = skyState(), c = v => (v instanceof THREE.Color ? v : new THREE.Color(v)).clone();
+    const kind = WX.on ? (WX.force || autoWeather()) : 'clear'; if (kind !== WX.kind) { WX.kind = kind; W.onWeather && W.onWeather(kind); }
+    const e = WXFX[kind], gr = col => { const l = col.r * 0.3 + col.g * 0.55 + col.b * 0.15; return col.lerp(new THREE.Color(l, l, l * 1.03), e.gray); };
+    const u = sky.material.uniforms; u.top.value.copy(gr(c(s.top))); u.mid.value.copy(gr(c(s.mid))); u.hor.value.copy(gr(c(s.hor))); u.sunDir.value.copy(dir); u.night.value = s.night;
+    sun.color.copy(gr(c(s.sun))); sun.intensity = s.si * e.l; hemi.color.copy(c(s.hs)); hemi.intensity = s.hi * (0.55 + 0.45 * e.l);
+    const fc = gr(c(s.fog)); if (e.fc) fc.lerp(new THREE.Color(e.fc).multiplyScalar(1 - s.night * 0.65), 0.7); scene.fog.color.copy(fc); scene.fog.near = e.n; scene.fog.far = e.f;
+    _.groundFx.uWet.value = e.wet; _.groundFx.uSnow.value = e.snow;
+    _.skyNow = { top: u.top.value.clone(), mid: u.mid.value.clone(), hor: u.hor.value.clone(), dir: dir.clone(), night: s.night };
+    skyRing.userData.mats.forEach(m => { m.color.setScalar(1 - s.night * 0.65); if (e.gray) m.color.lerp(fc, e.gray * (kind === 'fog' ? 1.2 : 0.8)); });
+    _.clouds.forEach(cl => cl.material.color.setScalar((1 - s.night * 0.6) * e.cl));
     _.night = s.night;
     lampMat.color.set(s.night > 0.3 ? '#FFE3A0' : '#EDEDE6');
     winMats.forEach(m => { m.emissiveIntensity = s.night * 0.9; });
@@ -157,7 +223,8 @@
   function zoom(f) { cam.dist = Math.min(220, Math.max(8, cam.dist * f)); }
   W.zoom = zoom;
   W.focus = function () { cam.yaw = -0.8; cam.pitch = 0.82; cam.dist = Math.max(66, (_.pit ? _.pit.rimR : 4) * 2.6 + 44); };
-  W.shake = a => { cam.shake = Math.max(cam.shake, a); };
+  _.shakeK = 1; W.setShake = k => { _.shakeK = k; };
+  W.shake = a => { cam.shake = Math.max(cam.shake, a * _.shakeK); };
   W.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); const c = renderer.domElement; return [(v.x + 1) / 2 * c.clientWidth, (1 - v.y) / 2 * c.clientHeight]; };
 
   // ── 루프 ─────────────────────────────────────────
@@ -190,6 +257,7 @@
       camera.lookAt(t);
     }
     if (cam.shake > 0.001) { camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake; cam.shake *= Math.pow(0.02, rdt); }
+    skyRing.position.x = camera.position.x; skyRing.position.z = camera.position.z;
     // 그림자 카메라를 시점 따라
     const sd = sky.material.uniforms.sunDir.value; sun.target.position.copy(cam.mode === 'cut' ? new THREE.Vector3(0, 0, 0) : cam.target); sun.position.copy(sun.target.position).addScaledVector(sd, 160);
     _.clouds.forEach(c => { c.userData.a += c.userData.sp * dt * 0.02; c.position.x = Math.cos(c.userData.a) * c.userData.r; c.position.z = Math.sin(c.userData.a) * c.userData.r; });
