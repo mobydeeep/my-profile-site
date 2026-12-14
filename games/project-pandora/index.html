@@ -109,6 +109,7 @@ body.aiming #view{box-shadow:inset 0 0 0 4px rgba(255,229,138,.85)}
 .tbar{display:inline-block;width:70px;height:6px;background:#2a2238;border:1px solid #555;vertical-align:middle;margin:0 4px}.tbar span{display:block;height:100%;background:#ffe58a}
 @media (max-width:720px){#d-spot,#d-time{display:none!important}}
 .vlist{list-style:none;margin:4px 0;padding:0}.vlist li{padding:5px 2px;border-bottom:1px solid rgba(154,166,232,.15);font-size:13px}.vlist i{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:middle}
+details.more summary{cursor:pointer;margin:2px 0;font-size:13px}
 .lifecard{border:2px solid #ffe58a;background:rgba(255,229,138,.07);padding:8px 10px;margin:6px 0}.lifecard ul{margin:4px 0 4px 16px}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;margin:6px 0}.board div{background:rgba(255,255,255,.05);border:1px solid #3a3a6a;padding:4px 6px}.board small{display:block;color:#9aa6e8;font-size:11px}.board b{font-weight:400;font-size:13px}
 .jump{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.jump .chip{font-size:11px;padding:2px 6px;border:1px solid #5a5a9a;border-radius:10px;background:rgba(255,255,255,.04);color:#cfd6ff}
@@ -6804,11 +6805,11 @@ function voiceOf(p) {
 // windows that grew long fold their later sections; the first few stay open, and the viewer's choices are remembered
 // the god's powers, in four kinds
 const HAND_GROUPS = [['은혜', ['rain', 'heal', 'bless', 'calm', 'wanderer', 'golden', 'wisdom', 'revive']], ['계시', ['dream', 'prophecy']], ['벌', ['smite', 'plague', 'storm', 'discord']], ['땅', ['land', 'bridge', 'meteor']]];
-const FOLD = { hand: ['추천', '세계의 걸음'], person: ['생애 연표', '지금까지의 이야기', '인연', '신의 손'], vil: ['이웃과의 관계', '주민', '마을에 내리는 뜻', '다스림'], clan: ['족보', '이름난 사람'], faith: [] };
+const FOLD = { hand: ['추천', '세계의 걸음'], person: ['생애', '속마음', '인연', '신의 손'], vil: ['이웃과의 관계', '주민', '마을에 내리는 뜻', '다스림'], clan: ['족보', '이름난 사람'], faith: [] };
 const folded = {};
 // long windows are split into a few tabs; a section goes to the tab whose words its heading starts with, else the first
 const TABS = {
-  person: [['이야기', ['삶', '생각', '일기', '생애 연표', '지금까지의 이야기', '생애 기록', '한 사람의 생애']], ['사람들', ['가족', '인연', '가까운 사람들']], ['신의 손', ['신의 손']]],
+  person: [['이야기', ['삶', '속마음', '생애', '한 사람의 생애']], ['사람들', ['가족', '인연', '가까운 사람들']], ['신의 손', ['신의 손']]],
   opts: [['기본', ['보는 방법', '흐름', '읽기 편하게']], ['세계', ['이야기꾼', '새 세계']], ['더 보기', ['AI 이야기꾼', '소리 크기']], ['도움말', ['조작법']]],
   vil: [['사람과 시설', ['살림과 사람 수', '주민', '시설', '오가는 길', '이 고장의 영웅']], ['다스림과 이웃', ['다스림', '이웃과의 관계', '최근의 큰 일', '최근의 해들', '전해 내려오는 이야기', '이 신앙']], ['신의 뜻', ['마을에 내리는 뜻']]],
 };
@@ -6894,7 +6895,6 @@ function renderPanel(first) {
         if (p.jail > P.day()) out.push(`<dt>처지</dt><dd class="bad">감옥에 갇힘 (${Math.ceil((p.jail - P.day()) / P.DPY * 4)}철 남음)</dd>`);
         return out.join(''); })()}<dt>목표</dt><dd>${esc(p.goal)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}${p.habit ? `<dt>습관</dt><dd>${esc(P.HABITS[p.habit.k].desc.replace(/(거닐|있|세|쉬|주)$/, m => ({ 거닐: '거닌다', 있: '있다', 세: '센다', 쉬: '쉰다', 주: '준다' })[m]))}</dd>` : ''}</dl>`;
       if (nearHtml) html += nearHtml;
-      if (p.thoughts.length) html += `<h4>생각</h4><ul class="thoughts">${p.thoughts.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>`;
       html += `<h4>신의 손 <small>이 사람을 움직입니다</small></h4><div class="cmds">
         <button class="btn" data-cmd="go">🎯 보낼 곳 고르기 (G)</button><button class="btn" data-cmd="work">일하러 보내기</button><button class="btn" data-cmd="rest">쉬게 하기</button>
         <button class="btn" data-cmd="meet">가장 아끼는 이를 만나게 하기</button><button class="btn" data-miracle="bless" ${((W.miracle || {}).bless != null && P.day() - W.miracle.bless < P.MIRACLES.bless.cd) || P.graceOf() < P.GRACE_COST.bless ? 'disabled' : ''}>축복하기 ✦${P.GRACE_COST.bless}</button><button class="btn" data-miracle="smite" data-on="1" ${((W.miracle || {}).smite != null && P.day() - W.miracle.smite < P.MIRACLES.smite.cd) || P.graceOf() < P.GRACE_COST.smite ? 'disabled' : ''}>벼락 내리기 ✦${P.GRACE_COST.smite}</button>${P.ageOf(p) >= 16 ? '<button class="btn" data-cmd="found">🎯 새 마을 세울 곳 고르기</button>' : ''}
@@ -6909,12 +6909,13 @@ function renderPanel(first) {
       html += `<dl><dt>떠난 날</dt><dd>${P.dateStr(p.died)} · ${esc(p.cause)}</dd>${p.dream ? `<dt>꿈</dt><dd>${dreamText(p)}</dd>` : ''}</dl>`;
       html += `<h4>한 사람의 생애</h4><p class="story">${esc(W.ai && W.ai['life' + p.id] || p.story || P.lifeStory(p))}</p>${aiButton('life', p.id, W.ai && W.ai['life' + p.id] ? 'AI로 다시 쓰기' : 'AI로 생애 이야기 쓰기')}`;
     }
-    if (p.diary && p.diary.length) html += `<h4>일기</h4><ol class="diary">${p.diary.slice(-8).reverse().map(d => `<li><time>${P.dateStr(d.d)}</time>${esc(d.t)}</li>`).join('')}</ol>`;
+    { const th = p.alive ? p.thoughts : [], di = (p.diary || []).slice(-8).reverse();   // thoughts and diary are one inner voice
+      const li = d => `<li><time>${P.dateStr(d.d)}</time>${esc(d.t)}</li>`;
+      if (th.length || di.length) html += `<h4>속마음</h4>${th.length ? `<ul class="thoughts">${th.map(t => `<li>“${esc(t)}”</li>`).join('')}</ul>` : ''}${di.length ? `<ol class="diary">${di.slice(0, 3).map(li).join('')}</ol>${di.length > 3 ? `<details class="more"><summary class="dim">일기 ${di.length - 3}개 더</summary><ol class="diary">${di.slice(3).map(li).join('')}</ol></details>` : ''}` : ''}`; }
     html += `<h4>가족</h4><dl><dt>부모</dt><dd>${parents}</dd><dt>배우자</dt><dd>${partner}</dd><dt>자녀</dt><dd>${kids}</dd></dl><button class="btn sm" data-tree="${p.id}">가계도 보기</button>`;
     if (relHtml) html += `<h4>인연</h4><ul class="rels">${relHtml}</ul>`;
-    html += `<h4>생애 연표</h4>${lifeLine(p)}`;
-    if (p.alive && P.ageOf(p) >= 16 && p.life.length >= 3) html += `<h4>지금까지의 이야기</h4><p class="story">${esc(P.lifeStory(p).replace('꿈꿨지만, 이루지 못한 채 눈을 감았다', '꿈꾸지만 아직 이루지 못했다'))}</p>`;
-    html += `<h4>생애 기록</h4><ol class="life">${p.life.map(l => `<li><time>${P.dateStr(l.d)}</time>${esc(l.text)}</li>`).join('')}</ol>`;
+    { const recs = p.life.slice().reverse(), li = l => `<li><time>${P.dateStr(l.d)}</time>${esc(l.text)}</li>`;   // one 'life' section: the line, the story so far, the record
+      html += `<h4>생애</h4>${lifeLine(p)}${p.alive && P.ageOf(p) >= 16 && p.life.length >= 3 ? `<p class="story">${esc(P.lifeStory(p).replace('꿈꿨지만, 이루지 못한 채 눈을 감았다', '꿈꾸지만 아직 이루지 못했다'))}</p>` : ''}<ol class="life">${recs.slice(0, 5).map(li).join('')}</ol>${recs.length > 5 ? `<details class="more"><summary class="dim">기록 ${recs.length - 5}개 더</summary><ol class="life">${recs.slice(5).map(li).join('')}</ol></details>` : ''}`; }
   } else if (panel === 'tree') {
     const p = P.byId(panelArg); if (!p) return closePanel();
     title = '가계도';
