@@ -117,13 +117,16 @@ function tabSections(html, kind) {
 }
 function foldSections(html, kind) {
   const parts = html.split('<h4>'); if (parts.length < 3) return html;
-  let out = parts[0];
+  let out = parts[0], anyOpen = false, firstAt = -1;
   for (const part of parts.slice(1)) {
     const end = part.indexOf('</h4>'); if (end < 0) { out += '<h4>' + part; continue; }
     const head = part.slice(0, end), body = part.slice(end + 5), key = kind + ':' + head.replace(/<[^>]+>/g, '').replace(/[0-9/·\s]+$/, '').trim();
+    if (body.replace(/<[^>]+>/g, '').trim().length < 70 && !/<(ul|canvas|div class="(jobs|choices|cmds)")/.test(body)) { out += `<h4>${head}</h4>${body}`; continue; }   // a line or two: nothing to gain by folding it
     const open = folded[key] ?? FOLD[kind].some(t => head.includes(t));
+    if (open) anyOpen = true; else if (firstAt < 0 && folded[key] === undefined) firstAt = out.length;
     out += `<details class="fold" data-fold="${esc(key)}"${open ? ' open' : ''}><summary>${head}</summary>${body}</details>`;
   }
+  if (!anyOpen && firstAt >= 0) out = out.slice(0, firstAt) + out.slice(firstAt).replace('<details class="fold"', '<details open class="fold"');   // never a wall of closed lids: open the first
   return out;
 }
 document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('fold')) folded[d.dataset.fold] = d.open; }, true);
