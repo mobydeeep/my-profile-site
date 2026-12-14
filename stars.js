@@ -165,4 +165,5 @@
     }
 
     if (K.q('stars')) setTimeout(() => game(), 900);
+    (window.MDPGames ||= {}).stars = (x, y) => game(x, y);
 })();

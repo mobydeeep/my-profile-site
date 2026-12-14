@@ -443,6 +443,7 @@
     }
     function gameOver() {
         state = 'over';
+        if (g.m >= 1000) setTimeout(() => window.MDPGems?.give('D'), 600);     // the D gem: reach the midnight zone
         const best = store.get(), isNew = g.m > best;
         if (isNew) store.set(Math.floor(g.m));
         $('.deep-final b').textContent = fmt(g.m);
@@ -570,4 +571,5 @@
     });
 
     console.log('%c🐋 GO DEEEP.', 'font:600 14px Montserrat,sans-serif;letter-spacing:.3em;color:#2f6fc4', '\n꼬리를 세 번 두드려 보세요.');
+    (window.MDPGames ||= {}).dive = () => open();
 })();

@@ -236,4 +236,5 @@
     }
 
     if (K.q('ink')) setTimeout(game, 900);
+    (window.MDPGames ||= {}).ink = (x, y) => game(x, y);
 })();

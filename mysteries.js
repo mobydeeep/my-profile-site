@@ -1,7 +1,9 @@
 /* MOBYDEEEP mysteries — the deeper layer of secrets.
- *  · Shards  — four glass shards hide on the site (L·I·V·E). Put them in order to open the last secret.
- *      I : a faint glint on the QR code           V : a faint glint after "LIFE" in the hero corner
- *      E : in the dark below the footer (abyss)   L : the dream notebook at 03:33
+ *  · Gems    — nine gems spell M·O·B·Y·D·E·E·E·P. Put them in order to open the last secret.
+ *      M : 52Hz (hold the logo)        O : the mirror sea          B : in the dark below the footer (abyss)
+ *      Y : the dream notebook at 03:33 D : the dive game, reach 1,000 m
+ *      E : a glint on the QR code      E : a glint after "LIFE"    E : rewind the tape (secrets.js)
+ *      P : pearl rolling, clear level 10 (pearl.js)
  *  · 03:33   — for that one minute (visitor's local time) a page of the dream notebook drifts in.  Preview: ?t=333
  *  · Abyss   — the page stops at the footer. Keep pushing and the dark below is dragged up, until it gives way:
  *              total darkness, your finger or cursor is the only light.
@@ -40,25 +42,39 @@
     // =====================================================================
     // Shards
     // =====================================================================
-    const SHARDS = { L: 1, I: 2, V: 3, E: 4 };
-    const WORD = 'LIVE';
-    const SHARD_KEY = 'mobydeeep.shards', DONE_KEY = 'mobydeeep.abyss.done';
-    let found = store.get(SHARD_KEY, []).filter(c => SHARDS[c]);
-    const shardSVG = (c, size = 54) => `
-        <svg viewBox="0 0 60 72" width="${size}" height="${size * 1.2}" aria-hidden="true">
-            <defs><linearGradient id="sg-${c}-${size}" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".55" stop-color="#8dbcf0" stop-opacity=".7"/><stop offset="1" stop-color="#2f6fc4" stop-opacity=".55"/></linearGradient></defs>
-            <path d="M30 2 L52 18 L46 50 L24 58 L8 40 L12 14 Z" fill="url(#sg-${c}-${size})" stroke="#e6efff" stroke-width="1.2"/>
-            <path d="M30 2 L26 30 L46 50 M26 30 L8 40" stroke="#ffffff" stroke-opacity=".45" stroke-width=".8" fill="none"/>
-            <text x="30" y="38" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="600" font-size="17" fill="#0b1d3a" letter-spacing="1">${c}</text>
-            ${Array.from({ length: SHARDS[c] }, (_, i) => `<circle cx="${30 - (SHARDS[c] - 1) * 4 + i * 8}" cy="67" r="2" fill="#dce8ff"/>`).join('')}
-        </svg>`;
+    // nine gems, one per letter of MOBYDEEEP — some lie on the page, some are earned in games and secrets
+    //   M 52Hz (hold the logo) · O mirror sea · B the abyss · Y the 03:33 dream · D the dive (reach 1,000 m)
+    //   E the QR glint · E the glint after LIFE · E rewind · P pearl rolling (clear level 10)
+    const GEMS = ['M', 'O', 'B', 'Y', 'D', 'E1', 'E2', 'E3', 'P'];
+    const WORD = 'MOBYDEEEP';
+    const SHARD_KEY = 'mobydeeep.gems', DONE_KEY = 'mobydeeep.gems.done', OLD_KEY = 'mobydeeep.shards';
+    const letter = (id) => id[0];
+    let found = store.get(SHARD_KEY, null);
+    if (!found) {                                              // carry over glass shards found before the change
+        const map = { I: 'E1', V: 'E2', E: 'B', L: 'Y' };
+        found = store.get(OLD_KEY, []).map(c => map[c]).filter(Boolean);
+        store.set(SHARD_KEY, found);
+    }
+    found = found.filter(id => GEMS.includes(id));
+    document.head.insertAdjacentHTML('beforeend', `<style>
+        .shard-panel { width: min(92vw, 420px); }
+        .shard-slots { flex-wrap: wrap; gap: 4px; justify-content: center; }
+        .shard-tray { gap: 3px; } .shard-tray i { width: 6px; height: 6px; }
+    </style>`);
+    const shardSVG = (id, size = 54) => { const c = letter(id); return `
+        <svg viewBox="0 0 60 64" width="${size}" height="${size * 1.07}" aria-hidden="true">
+            <defs><linearGradient id="sg-${id}-${size}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".55" stop-color="#8dbcf0" stop-opacity=".78"/><stop offset="1" stop-color="#2f6fc4" stop-opacity=".65"/></linearGradient></defs>
+            <path d="M14 4 H46 L58 20 L30 60 L2 20 Z" fill="url(#sg-${id}-${size})" stroke="#e6efff" stroke-width="1.2"/>
+            <path d="M2 20 H58 M14 4 L22 20 L30 60 L38 20 L46 4 M22 20 L30 4 L38 20" stroke="#ffffff" stroke-opacity=".45" stroke-width=".8" fill="none"/>
+            <text x="30" y="40" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="700" font-size="17" fill="#0b1d3a">${c}</text>
+        </svg>`; };
 
-    // the tray (appears after the first shard)
+    // the tray (appears after the first gem)
     const tray = document.createElement('button');
     tray.type = 'button';
     tray.className = 'shard-tray';
-    tray.setAttribute('aria-label', '모은 조각 보기');
+    tray.setAttribute('aria-label', '모은 보석 보기');
     document.body.appendChild(tray);
     const panel = document.createElement('div');
     panel.className = 'shard-panel';
@@ -67,19 +83,20 @@
     document.body.appendChild(panel);
     function drawTray() {
         tray.hidden = !found.length || store.get(DONE_KEY, false);
-        tray.innerHTML = 'LIVE'.split('').map(c => `<i class="${found.includes(c) ? 'on' : ''}"></i>`).join('');
+        tray.innerHTML = GEMS.map(id => `<i class="${found.includes(id) ? 'on' : ''}"></i>`).join('');
     }
     drawTray();
 
     let picked = [];
+    const blank = () => '_ '.repeat(WORD.length).trim();
     function openPanel() {
-        const all = found.length === 4;
+        const all = found.length === GEMS.length;
         const order = all ? shuffle([...found]) : [...found];
         picked = [];
         panel.querySelector('.shard-slots').innerHTML =
-            order.map(c => `<button type="button" class="shard-pick" data-c="${c}" ${all ? '' : 'disabled'}>${shardSVG(c, 46)}</button>`).join('') +
-            Array.from({ length: 4 - order.length }, () => `<span class="shard-empty"></span>`).join('');
-        panel.querySelector('.shard-word').textContent = all ? '_ _ _ _' : '';
+            order.map(id => `<button type="button" class="shard-pick" data-c="${letter(id)}" ${all ? '' : 'disabled'}>${shardSVG(id, 40)}</button>`).join('') +
+            Array.from({ length: GEMS.length - order.length }, () => `<span class="shard-empty"></span>`).join('');
+        panel.querySelector('.shard-word').textContent = all ? blank() : `${found.length} / ${GEMS.length}`;
         panel.classList.toggle('ready', all);
         panel.hidden = false;
         requestAnimationFrame(() => panel.classList.add('show'));
@@ -87,7 +104,7 @@
     function closePanel() { panel.classList.remove('show'); setTimeout(() => { panel.hidden = true; }, 300); }
     function shuffle(a) {
         for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-        if (a.join('') === WORD) [a[0], a[1]] = [a[1], a[0]];
+        if (a.map(letter).join('') === WORD) [a[0], a[1]] = [a[1], a[0]];
         return a;
     }
     tray.addEventListener('click', (e) => { e.stopPropagation(); panel.hidden ? openPanel() : closePanel(); });
@@ -95,27 +112,27 @@
     panel.addEventListener('click', (e) => {
         const b = e.target.closest('.shard-pick'); if (!b || b.classList.contains('lit')) return;
         b.classList.add('lit'); picked.push(b.dataset.c);
-        panel.querySelector('.shard-word').textContent = (picked.join(' ') + ' ' + '_ '.repeat(4 - picked.length)).trim();
-        if (picked.length < 4) return;
+        panel.querySelector('.shard-word').textContent = (picked.join(' ') + ' ' + '_ '.repeat(WORD.length - picked.length)).trim();
+        if (picked.length < WORD.length) return;
         if (picked.join('') === WORD) {
             panel.classList.add('solved');
             setTimeout(() => { closePanel(); finale(); }, 900);
         } else {
             panel.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 320 });
-            setTimeout(() => { picked = []; panel.querySelectorAll('.shard-pick').forEach(x => x.classList.remove('lit')); panel.querySelector('.shard-word').textContent = '_ _ _ _'; }, 500);
+            setTimeout(() => { picked = []; panel.querySelectorAll('.shard-pick').forEach(x => x.classList.remove('lit')); panel.querySelector('.shard-word').textContent = blank(); }, 500);
         }
     });
 
-    function collect(c, fromEl) {
-        if (found.includes(c)) return;
-        found.push(c); store.set(SHARD_KEY, found);
-        const r = fromEl.getBoundingClientRect();
+    function collect(id, fromEl) {
+        if (found.includes(id) || !GEMS.includes(id)) return false;
+        found.push(id); store.set(SHARD_KEY, found);
+        const r = fromEl && fromEl.isConnected ? fromEl.getBoundingClientRect() : { left: innerWidth / 2 - 20, top: innerHeight / 2 - 20, width: 40, height: 40 };
         const fly = document.createElement('div');
         fly.className = 'shard-fly';
-        fly.innerHTML = shardSVG(c, 54);
+        fly.innerHTML = shardSVG(id, 54);
         fly.style.left = (r.left + r.width / 2) + 'px'; fly.style.top = (r.top + r.height / 2) + 'px';
         document.body.appendChild(fly);
-        fromEl.remove();
+        if (fromEl && fromEl.classList?.contains('mote')) fromEl.remove();
         tray.hidden = false; drawTray();
         const tr = tray.getBoundingClientRect();
         const dx = tr.left + tr.width / 2 - (r.left + r.width / 2), dy = tr.top + tr.height / 2 - (r.top + r.height / 2);
@@ -128,8 +145,14 @@
             { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.2) rotate(20deg)`, opacity: .4 }
         ], { duration: 2200, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = done;
         const n = found.length;
-        whisper(n === 1 ? '유리 조각 하나를 주웠어요.' : n < 4 ? `조각이 하나 더. (${n}/4)` : '네 개의 조각이 모두 모였어요.\n순서를 맞춰 보세요.');
+        whisper(n === 1 ? '반짝이는 보석 하나를 주웠어요.' : n < GEMS.length ? `보석이 하나 더. (${n}/${GEMS.length})` : '아홉 개의 보석이 모두 모였어요.\n순서를 맞춰 보세요.');
+        return true;
     }
+    // other scripts (games, rewind, the dive) hand gems over through here
+    window.MDPGems = {
+        give(id, el) { if (store.get(DONE_KEY, false)) return false; return collect(id, el); },
+        has: (id) => found.includes(id), list: () => [...found], all: GEMS, word: WORD, done: () => !!store.get(DONE_KEY, false)
+    };
 
     // a mote: a faint glint that only sparkles now and then
     function mote(parent, c, cls) {
@@ -141,8 +164,8 @@
         parent.appendChild(m);
         return m;
     }
-    mote($('.corner.bl'), 'V', 'mote-corner');
-    mote($('.qr'), 'I', 'mote-qr');
+    mote($('.corner.bl'), 'E2', 'mote-corner');
+    mote($('.qr'), 'E1', 'mote-qr');
 
     // =====================================================================
     // Finale — the last secret
@@ -171,11 +194,11 @@
         raf = requestAnimationFrame(loop);
         requestAnimationFrame(() => f.classList.add('show'));
         const box = f.querySelector('.finale-lines');
-        const lines = ['같은 바다,', '조금 더 깊이.', '여기까지 내려온 사람은\n많지 않아요.', '당신이 찾은 단어는', 'LIVE', '지금, 이 삶을 사세요.', '— MOBYDEEEP'];
+        const lines = ['같은 바다,', '조금 더 깊이.', '여기까지 내려온 사람은\n많지 않아요.', '아홉 개의 보석이 가리킨 이름은', 'MOBYDEEEP', '끝까지, 더 깊이 들어가는 사람.', '— GO DEEEP.'];
         await sleep(reduce ? 300 : 2400);
         for (const l of lines) {
             const p = document.createElement('p'); p.textContent = l;
-            if (l === 'LIVE') p.className = 'word';
+            if (l === 'MOBYDEEEP') p.className = 'word';
             box.appendChild(p);
             await sleep(reduce ? 200 : 1700);
         }
@@ -189,7 +212,7 @@
     function markDone() {
         if (!store.get(DONE_KEY, false)) return;
         const em = $('.foot-brand em');
-        if (em && !em.querySelector('.live-mark')) em.insertAdjacentHTML('beforeend', '<span class="live-mark" title="LIVE">✦</span>');
+        if (em && !em.querySelector('.live-mark')) em.insertAdjacentHTML('beforeend', '<span class="live-mark" title="MOBYDEEEP">✦</span>');
     }
     markDone();
 
@@ -211,10 +234,10 @@
             <p class="dream-foot">03:33</p>
         </div>`;
         const page = dream.querySelector('.dream-page');
-        if (!found.includes('L') && !store.get(DONE_KEY, false)) {
+        if (!found.includes('Y') && !store.get(DONE_KEY, false)) {
             const slot = document.createElement('span'); slot.className = 'dream-shard'; page.appendChild(slot);
-            const m = mote(slot, 'L', 'mote-dream');
-            if (m) m.innerHTML = shardSVG('L', 34);
+            const m = mote(slot, 'Y', 'mote-dream');
+            if (m) m.innerHTML = shardSVG('Y', 34);
         }
         dream.hidden = false;
         requestAnimationFrame(() => dream.classList.add('show'));
@@ -250,8 +273,8 @@
         const floor = a.querySelector('.abyss-floor');
         const content = a.querySelector('.abyss-content');
         const shardSpot = document.createElement('span'); shardSpot.className = 'abyss-shard'; content.appendChild(shardSpot);
-        const m = mote(shardSpot, 'E', 'mote-abyss');
-        if (m) m.innerHTML = shardSVG('E', 40);
+        const m = mote(shardSpot, 'B', 'mote-abyss');
+        if (m) m.innerHTML = shardSVG('B', 40);
 
         let lx = 0.5, ly = 0.5, active = 0, raf = 0, visible = false;
         const set = (x, y) => { floor.style.setProperty('--lx', x + 'px'); floor.style.setProperty('--ly', y + 'px'); };
@@ -365,6 +388,7 @@
             waves(logo);
             await whisper(['52Hz', '다른 고래들이 듣지 못하는 주파수로\n노래하는 고래가 있대요.', '아무도 대답하지 않아도,\n그 고래는 오늘도 노래한대요.'], 2300);
             singing = false;
+            window.MDPGems?.give('M', logo);
         }
         function playCall() {
             const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -483,6 +507,7 @@
             await sleep(reduce ? 0 : 900);
             if (sub) sub.textContent = '반대편의 나도, 같은 바다를 봅니다.';
             const done = whisper(['수면 아래, 반대편의 세계.', '거기서도 누군가\n이 바다를 보고 있어요.'], 2400);
+            setTimeout(() => window.MDPGems?.give('O'), 5200);
             let back;
             const leave = new Promise(r => { back = r; });
             const tapBack = () => back();
