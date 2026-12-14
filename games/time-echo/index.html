@@ -346,6 +346,7 @@ h1 strong{color:var(--red);font-weight:inherit}
  .mg-chip .lv{color:var(--red)}
  .mg-chip small{font-size:11px;color:#777;font-weight:800;max-width:120px;overflow:hidden;text-overflow:ellipsis}
  .mg-chip.hearts-chip{color:var(--red);letter-spacing:1px}
+ .mg-chip .gem{font-style:normal;font-size:10px;color:#8a8a8a;letter-spacing:0;margin-left:3px;font-weight:850}
  .mg-chip.warn{color:var(--red);border-color:#f3b9bd}
  .mg-status{width:132px;justify-content:center;font-size:11px;color:#8a8a8a;background:linear-gradient(90deg,rgba(232,50,65,.16) var(--fill,0%),rgba(255,255,255,.88) var(--fill,0%))}
  .mg-status.sync{color:var(--red)}
@@ -408,7 +409,7 @@ html.mg-on.hud-rail .mg-btn{width:100%;border-radius:14px}
    <div class="hud-item"><span class="hud-label">LEVEL</span><b class="hud-value" id="levelNumber">01 / 30</b></div>
    <div class="hud-item"><span class="hud-label">SCORE</span><b class="hud-value" id="scoreValue">00000</b><div class="hud-sub">BEST <span id="bestValue">00000</span></div></div>
    <div class="hud-item"><span class="hud-label">TIME</span><b class="hud-value" id="timeValue">95s</b></div>
-   <div class="hud-item"><span class="hud-label">LIVES</span><b class="hud-value hearts" id="livesValue">♥ ♥ ♥</b></div>
+   <div class="hud-item"><span class="hud-label">LIVES</span><b class="hud-value hearts" id="livesValue">♥ ♥ ♥</b><div class="hud-sub" title="다이아 6개를 모으면 생명 +1">◆ <span id="gemValue">0/6</span> → ♥</div></div>
    <div class="hud-item"><span class="hud-label">GATE</span><b class="hud-value sm" id="gateValue">LOCKED</b></div>
   </div>
   <div class="stage-progress" id="stageProgress" aria-label="30단계 진행도"></div>
@@ -424,7 +425,7 @@ html.mg-on.hud-rail .mg-btn{width:100%;border-radius:14px}
  <footer class="footer"><span>TIME ECHO © CHRONO LAB · MAZE EDITION</span><span>OFFLINE · NO ACCOUNT · LOCAL SAVE</span></footer>
 </main>
 <div class="mg-hud" id="mgHud">
- <div class="mg-group"><span class="mg-chip"><span class="lv" id="mgLevel">01</span><small id="mgName"></small></span><span class="mg-chip hearts-chip" id="mgLives" aria-label="남은 생명">♥♥♥</span><span class="mg-chip" id="mgKeys" hidden><span style="color:var(--red)">◆</span><span id="mgKeysTxt">0/0</span></span></div>
+ <div class="mg-group"><span class="mg-chip"><span class="lv" id="mgLevel">01</span><small id="mgName"></small></span><span class="mg-chip hearts-chip" id="mgLives" aria-label="남은 생명">♥♥♥</span><span class="mg-chip" id="mgKeys" hidden title="이 단계 필수 시간 조각"><span aria-hidden="true">🔑</span><span id="mgKeysTxt">0/0</span></span></div>
  <span class="mg-chip mg-status" id="mgStatus">잔상 준비 0%</span>
  <div class="mg-group"><span class="mg-chip" id="mgTimeChip">⏱ <span id="mgTime">0</span></span><span class="mg-chip">★ <span id="mgScore">00000</span></span><button class="mg-btn" id="mgHint" type="button" aria-label="8초 길찾기 힌트">💡</button><button class="mg-btn dark" id="mgPause" type="button" aria-label="일시정지">Ⅱ</button></div>
 </div>
@@ -435,7 +436,8 @@ html.mg-on.hud-rail .mg-btn{width:100%;border-radius:14px}
 <script>
 
 (()=>{'use strict';
-const W=1000,H=600,DELAY=5,MAX_LIVES=3;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));const lerp=(a,b,t)=>a+(b-a)*t;
+const W=1000,H=600,DELAY=5,LONG_DELAY=8,MAX_LIVES=3,GEMS_PER_HEART=6;
 const RED='#e83241',INK='#171717',OFF='#fbfaf7';
 const $=id=>document.getElementById(id),arena=$('arena'),canvas=$('gameCanvas'),ctx=canvas.getContext('2d');
 const overlay=$('overlay'),modal=$('modalContent'),toast=$('toast');
@@ -557,6 +559,65 @@ function makeSafeShards(shards,maze,a,b){
  return taken;
 }
 
+// ── 아이템 (14단계부터) ──
+const ITEM_TYPES={
+ shrink:{name:'축소',color:'#0f9d9a',dur:9,desc:'9초 동안 커서가 작아져요! 좁은 틈과 위험물을 피하기 쉬워져요'},
+ echo:{name:'시간차 확대',color:'#7048e8',dur:20,desc:'20초 동안 과거의 내가 8초 전으로! A→B로 갈 시간이 넉넉해져요'},
+ freeze:{name:'시간 정지',color:'#1c7ed6',dur:5,desc:'5초 동안 모든 위험물이 멈춰요 (닿으면 여전히 아파요)'},
+ shield:{name:'보호막',color:'#2b8a3e',dur:0,desc:'보호막! 이번 단계에서 충돌을 한 번 막아줘요'},
+ time:{name:'시간 추가',color:'#e8890c',dur:0,desc:'제한시간 +15초!'}
+};
+// 단계별 아이템 — 그 단계 방해물에 맞춰 고름 (번호는 0부터: 13 = 14단계)
+//  축소: 회전 레이저·평행 빔처럼 틈이 좁은 곳 / 정지: 움직이는 방해물이 여럿일 때
+//  시간차: A·B가 멀거나 사이에 방해물이 많을 때 / 보호막: 피하기 어려운 조합 / 시간: 긴 동선
+const STAGE_ITEMS={
+ 13:['shrink'],                    // 회전 레이저 + 가로 빔: 첫 아이템은 쉬운 축소
+ 14:['freeze'],                    // 원형 둘 + 역회전 레이저
+ 15:['echo'],                      // 첫 충격파, A·B가 가로로 멀다
+ 16:['shield'],                    // 충격파 + 원형
+ 17:['shrink','time'],             // 충격파 + 세로 스캐너
+ 18:['freeze','echo'],             // 충격파 + 회전 레이저
+ 19:['echo','shield'],             // 충격파 + 원형 둘, 챕터 마지막
+ 20:['shrink','time'],             // 출구 앞방 시작 + 스캐너 + 원형 둘
+ 21:['freeze','echo'],             // 역회전 + 충격파 + 원형
+ 22:['shrink','freeze'],           // 평행 빔 둘 + 충격파
+ 23:['freeze','shield'],           // 회전 레이저 둘 + 원형
+ 24:['echo','shrink','time'],      // 회전 + 스캐너 + 충격파
+ 25:['shield','freeze','shrink'],  // 충격파 + 원형 둘 + 스캐너
+ 26:['echo','freeze','shield'],    // 회전 레이저 둘 + 충격파
+ 27:['shrink','freeze','shield','time'],  // 방해물 5개
+ 28:['echo','freeze','shrink','shield'],  // 방해물 4개, 임계점
+ 29:['freeze','shield','echo','time','freeze'] // 최후의 역설: 방해물 6개
+};
+// 종류마다 놓고 싶은 자리(동선 기준)를 정하고, 벽·패드·조각·다른 아이템·방해물 축을 피해 가장 가까운 빈 곳으로 옮긴다.
+function itemAnchor(type,k,a,b){
+ const up=a[1]<300;
+ if(type==='shield')return [175,up?410:190];                 // 출발 근처, A 반대편으로 살짝 돌아가기
+ if(type==='echo')return [a[0]-70,a[1]];                     // A 바로 앞: 먹고 나서 동기화
+ if(type==='shrink')return [lerp(a[0],b[0],.3),lerp(a[1],b[1],.3)]; // A→B 길목
+ if(type==='freeze')return k?[600,300]:[500,up?440:165];     // 방해물 한가운데 가장자리
+ return [655,up?470:132];                                    // 시간: 멀리 돌아가야 하는 구석
+}
+function placeItems(types,maze,a,b,shards,hazards){
+ const taken=[],hubs=hazards.filter(h=>h.type==='rotor'||h.type==='wave').map(h=>[h.cx,h.cy]);
+ return types.map((type,k)=>{
+  const p=itemAnchor(type,types.slice(0,k).filter(t=>t===type).length,a,b);
+  let best=null,bestScore=1e9;
+  for(let ix=-8;ix<=8;ix++)for(let iy=-9;iy<=9;iy++){
+   const x=Math.max(100,Math.min(760,p[0]+ix*16)),y=Math.max(112,Math.min(488,p[1]+iy*16));
+   if(maze.walls.some(w=>wallHitsCircle(x,y,32,w)))continue;
+   if(Math.hypot(x-a[0],y-a[1])<72||Math.hypot(x-b[0],y-b[1])<72)continue;
+   if(Math.hypot(x-121,y-303)<60)continue;
+   if(shards.some(t=>Math.hypot(x-t[0],y-t[1])<62)||taken.some(t=>Math.hypot(x-t.x,y-t.y)<70))continue;
+   if(hubs.some(c=>Math.hypot(x-c[0],y-c[1])<38))continue;
+   const cost=Math.hypot(x-p[0],y-p[1]);
+   if(cost<bestScore){best={type,x,y};bestScore=cost}
+  }
+  best=best||{type,x:p[0],y:p[1]};
+  best.labelUp=maze.walls.some(w=>wallHitsCircle(best.x,best.y+36,16,w))||best.y>470; // 이름표 아래가 막히면 위로
+  taken.push(best);return best;
+ });
+}
 const stages=LEVEL_NAMES.map((name,i)=>{
  const chapter=Math.floor(i/5),levelInChapter=i%5;
  const [a,b]=LAYOUTS[i];
@@ -577,11 +638,12 @@ const stages=LEVEL_NAMES.map((name,i)=>{
  '좁아진 방과 긴 동선을 통과해 마지막 역설을 돌파하세요.'
  ];
  const maze=buildMaze(i);
+ const hazards=DANGERS[i];
  const rawShards=i===0?[[427,308],[556,222]]:[[391+(i*13)%50,164+(i*37)%255],[545+(i*7)%45,142+(i*31)%295],[654,239+(i*23)%128]];
  return {name,chapter,desc:descriptions[chapter],tip:tips[chapter],a,b,maze,gate:809,exit:[923,307],spawn:[121,303],
  limit:Math.max(87,119-5*chapter-levelInChapter*1.5),door:Math.max(10.4,14.3-0.13*i),sync:Math.min(1.8,.78+0.035*i),keys:[0,1,1,2,2,3][chapter],
- shards:makeSafeShards(rawShards,maze,a,b),hazards:DANGERS[i]};
-});
+ shards:makeSafeShards(rawShards,maze,a,b),hazards};
+}).map(st=>Object.assign(st,{items:placeItems(STAGE_ITEMS[LEVEL_NAMES.indexOf(st.name)]||[],st.maze,st.a,st.b,st.shards,st.hazards)}));
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 // 화면 크기 구분 (터치 기기만, PC는 기존 화면)
 //  · 폰(짧은 변 ≤600px): 가로=게임 모드, 세로="가로로 돌려주세요" (원하면 기존 세로 화면)
@@ -619,10 +681,14 @@ let pickupFlags=[],lastFrame=0,invulnerable=0,chargePulse=0,boardFlash=0,gateOpe
 let fadeToastTimer=0,startGuidanceShown=false,soundOn=settings.sound,audioCtx=null,echoReadyShown=false,hintUntil=0,wallBump=0,lastWallNotice=-100,hintCache=null;
 let highScore=0,uiTick=0,lastStageProgress=-1,lastDraw=0,gridCache=null,checkpointIndex=0,advanceTimer=0;
 try{highScore=Number(localStorage.getItem('time_echo_highscore')||0)||0;const saved=Number(localStorage.getItem('time_echo_checkpoint')||0);checkpointIndex=Number.isFinite(saved)?Math.min(25,Math.max(0,Math.floor(saved/5)*5)):0}catch(e){}
-const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));const lerp=(a,b,t)=>a+(b-a)*t;
+
 function level(){return stages[levelIndex]}
 // ── 별 평가 · 단계 잠금 (★ 클리어 / ★ 무피격 / ★ 제한시간 절반 이상 남김) ──
 let stars=new Array(30).fill(0),stageHits=0;
+// 다이아(시간 조각) 누적 · 아이템 효과 상태
+let gems=0,itemFlags=[],shrinkLeft=0,echoLeft=0,freezeLeft=0,shield=false,hazardClock=0;
+const echoDelay=()=>echoLeft>0?LONG_DELAY:DELAY;
+const playerRadius=()=>shrinkLeft>0?5:PLAYER_RADIUS;
 try{const sv=JSON.parse(localStorage.getItem('time_echo_stars')||'[]');if(Array.isArray(sv))sv.slice(0,30).forEach((v,i)=>{stars[i]=clamp(Math.floor(Number(v)||0),0,3)})}catch(e){}
 function saveStars(){try{localStorage.setItem('time_echo_stars',JSON.stringify(stars))}catch(e){}}
 function isUnlocked(i){return i===0||stars[i-1]>0||i<=checkpointIndex}
@@ -665,7 +731,7 @@ function paddingScore(n){return Math.round(n).toString().padStart(5,'0')}
 function setBest(){if(score>highScore){highScore=score;try{localStorage.setItem('time_echo_highscore',String(highScore))}catch(e){}}}
 function beep(type){if(!soundOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;const notes=type==='win'?[460,690,920]:type==='fail'?[220,170]:type==='gate'?[420,620]:type==='hit'?[180,120]:[720];notes.forEach((f,i)=>{let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type==='fail'||type==='hit'?'sawtooth':'sine';o.frequency.setValueAtTime(f,now+i*.09);g.gain.setValueAtTime(.001,now+i*.09);g.gain.exponentialRampToValueAtTime(.075,now+i*.09+.017);g.gain.exponentialRampToValueAtTime(.001,now+i*.09+.17);o.connect(g).connect(audioCtx.destination);o.start(now+i*.09);o.stop(now+i*.09+.18)})}catch(e){}}
 function soundToggle(){soundOn=!soundOn;settings.sound=soundOn;saveSettings();syncBgm();$('soundButton').textContent=soundOn?'♫ 소리 ON':'♪ 소리 OFF';$('soundButton').setAttribute('aria-label',soundOn?'사운드 끄기':'사운드 켜기');if(soundOn)beep('coin')}
-function notice(text,color='dark'){toast.textContent=text;toast.classList.remove('show','red');if(color==='red')toast.classList.add('red');void toast.offsetWidth;toast.classList.add('show');ROOT.classList.add('toasting');clearTimeout(fadeToastTimer);fadeToastTimer=setTimeout(()=>{toast.classList.remove('show');ROOT.classList.remove('toasting')},1900)}
+function notice(text,color='dark',ms=1900){toast.textContent=text;toast.classList.remove('show','red');if(color==='red')toast.classList.add('red');void toast.offsetWidth;toast.classList.add('show');ROOT.classList.add('toasting');clearTimeout(fadeToastTimer);fadeToastTimer=setTimeout(()=>{toast.classList.remove('show');ROOT.classList.remove('toasting')},ms)}
 function updatePanel(){
  syncBgm();
  const s=level(),ready=clamp(elapsed/DELAY,0,1),collected=pickupFlags.filter(Boolean).length,keysLeft=Math.max(0,s.keys-collected);
@@ -678,6 +744,7 @@ function updatePanel(){
  $('timeValue').textContent=`${Math.ceil(stageTime)}s`;
  $('timeValue').style.color=stageTime<15?RED:INK;
  $('livesValue').textContent='♥ '.repeat(lives)+'♡ '.repeat(MAX_LIVES-lives);
+ $('gemValue').textContent=`${gems}/${GEMS_PER_HEART}`;
  $('gateValue').textContent=gateTimer>0?'OPEN':'LOCKED';
  $('gateValue').style.color=gateTimer>0?RED:INK;
  $('gateSub').textContent=gateTimer>0?`문이 열려 있습니다 · ${gateTimer.toFixed(1)}초 남음`:keysLeft>0?`시간 조각 ${collected}/${s.keys}개 · 먼저 필수 조각을 모으세요`:`동기화 ${Math.round(charge*100)}% · 두 스위치를 동시에 눌러 시간문 개방`;
@@ -692,7 +759,7 @@ function updatePanel(){
  else $('hintText').textContent=s.tip;
  if(MG){
   $('mgLevel').textContent=String(levelIndex+1).padStart(2,'0');$('mgName').textContent=s.name;
-  $('mgLives').textContent='♥'.repeat(lives)+'♡'.repeat(MAX_LIVES-lives);
+  $('mgLives').innerHTML='♥'.repeat(lives)+'♡'.repeat(MAX_LIVES-lives)+`<em class="gem">◆${gems}/${GEMS_PER_HEART}</em>`;
   $('mgTime').textContent=Math.ceil(stageTime);$('mgTimeChip').classList.toggle('warn',stageTime<15);
   $('mgScore').textContent=paddingScore(score);
   $('mgKeys').hidden=!s.keys;$('mgKeysTxt').textContent=`${collected}/${s.keys}`;$('mgKeys').classList.toggle('warn',keysLeft>0);
@@ -725,13 +792,16 @@ function restartStage(){
  const s=level();elapsed=0;stageTime=s.limit;gateTimer=0;charge=0;gateArmed=true;
  player={x:s.spawn[0],y:s.spawn[1],inside:false};ghost={x:0,y:0,inside:false};pointerTarget={x:player.x,y:player.y,inside:false};hintUntil=0;hintCache=null;wallBump=0;
  history=[];particles=[];popups=[];pickupFlags=s.shards.map(()=>false);
+ itemFlags=s.items.map(()=>false);shrinkLeft=0;echoLeft=0;freezeLeft=0;shield=false;hazardClock=0;
  invulnerable=0;chargePulse=0;boardFlash=0;echoReadyShown=false;stageHits=0;startGuidanceShown=false;gateOpenPrev=false;
  phase='playing';arena.classList.add('playing');overlay.hidden=true;
- lastFrame=performance.now();updatePanel();notice(s.keys?`시간 조각 ${s.keys}개를 모으고 미로를 탈출하세요.`:'검정 벽을 피해 열린 통로로 이동하세요.','red');
+ lastFrame=performance.now();updatePanel();
+ if(levelIndex===13)notice('NEW! 이제부터 아이템이 나와요. 먹으면 잠깐 특별한 힘이 생겨요','red',3200);
+ else notice(s.keys?`시간 조각 ${s.keys}개를 모으고 미로를 탈출하세요.`:'검정 벽을 피해 열린 통로로 이동하세요.','red');
  if(MG){const bn=$('stageBanner');bn.querySelector('b').textContent=`STAGE ${String(levelIndex+1).padStart(2,'0')}`;bn.querySelector('span').textContent=s.name;bn.classList.remove('show');void bn.offsetWidth;bn.classList.add('show');canvas.classList.remove('enter','shake');void canvas.offsetWidth;canvas.classList.add('enter')}
  keepAwake();if(MG)fitGame();
 }
-function startFrom(startIndex=0){score=0;lives=MAX_LIVES;levelIndex=clamp(Math.floor(startIndex),0,stages.length-1);runTime=0;restartStage();setBest();}
+function startFrom(startIndex=0){score=0;lives=MAX_LIVES;gems=0;levelIndex=clamp(Math.floor(startIndex),0,stages.length-1);runTime=0;restartStage();setBest();}
 function newRun(){startFrom(0)}
 function goToNextLevel(){clearTimeout(advanceTimer);if(phase!=='clear')return;setBest();if(levelIndex<stages.length-1){levelIndex++;restartStage()}else showResult('victory')}
 function artwork(kind){
@@ -879,7 +949,7 @@ function showCheckpoints(){
 }
 
 const PLAYER_RADIUS=9;
-function blocked(x,y,r=PLAYER_RADIUS,ignoreGate=false){
+function blocked(x,y,r=playerRadius(),ignoreGate=false){
  if(x<59+r||x>942-r||y<80+r||y>522-r)return true;
  const s=level();
  if(s.maze.walls.some(w=>wallHitsCircle(x,y,r,w)))return true;
@@ -983,7 +1053,7 @@ function routeTarget(){
  if(Math.hypot(player.x-s.a[0],player.y-s.a[1])>45)return s.a;
  return s.b;
 }
-function updateGhost(){let target=elapsed-DELAY;if(target<0||history.length<2){ghost.inside=false;return}let hi=0;while(hi<history.length-1&&history[hi].t<target)hi++;const a=history[Math.max(0,hi-1)],b=history[Math.min(hi,history.length-1)];if(!a||!b||a.t>target+.1){ghost.inside=false;return}let r=b.t>a.t?clamp((target-a.t)/(b.t-a.t),0,1):0;ghost.x=lerp(a.x,b.x,r);ghost.y=lerp(a.y,b.y,r);ghost.inside=a.inside&&b.inside}
+function updateGhost(){let target=elapsed-echoDelay();if(target<0||history.length<2){ghost.inside=false;return}let hi=0;while(hi<history.length-1&&history[hi].t<target)hi++;const a=history[Math.max(0,hi-1)],b=history[Math.min(hi,history.length-1)];if(!a||!b||a.t>target+.1){ghost.inside=false;return}let r=b.t>a.t?clamp((target-a.t)/(b.t-a.t),0,1):0;ghost.x=lerp(a.x,b.x,r);ghost.y=lerp(a.y,b.y,r);ghost.inside=a.inside&&b.inside}
 function padInside(pos,p){return p.inside&&Math.hypot(pos[0]-p.x,pos[1]-p.y)<37}
 function hazardPos(h,t){
  if(h.type==='orb')return {x:h.cx+Math.sin(t*h.rate+h.phase)*h.rx,y:h.cy+Math.cos(t*h.rate*.87+h.phase)*h.ry};
@@ -995,20 +1065,46 @@ function hazardPos(h,t){
 }
 function pointToSegment(x,y,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,lenSq=dx*dx+dy*dy;const t=lenSq>0?clamp(((x-x1)*dx+(y-y1)*dy)/lenSq,0,1):0;return Math.hypot(x-x1-t*dx,y-y1-t*dy)}
 function burst(x,y,count=12,color=RED){for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,spd=60+Math.random()*160;particles.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:2+Math.random()*4,life:.35+Math.random()*.5,total:1,color})}if(particles.length>240)particles.splice(0,particles.length-240)}
-function popup(x,y,value){popups.push({x,y,value,life:.95})}
+function popup(x,y,value,color=RED,size=22){popups.push({x,y,value,life:.95,color,size})}
+// 다이아 6개마다 생명 +1 (가득하면 보너스 점수)
+function gainGem(p){
+ gems++;if(gems<GEMS_PER_HEART){updatePanel();return}
+ gems=0;
+ if(lives<MAX_LIVES){lives++;popup(p[0],p[1]-30,'+♥');notice(`다이아 ${GEMS_PER_HEART}개! 생명 +1 ♥`,'red');beep('gate');buzz([25,40,25])}
+ else{score+=200;popup(p[0],p[1]-30,'+200');notice(`다이아 ${GEMS_PER_HEART}개! 생명이 가득해서 보너스 +200`,'red')}
+ updatePanel();
+}
+function useItem(it){
+ const T=ITEM_TYPES[it.type];score+=30;burst(it.x,it.y,20,T.color);beep('coin');buzz([15,25,15]);
+ const add=v=>Math.min(v+T.dur,T.dur*2); // 효과 중에 또 먹으면 남은 시간에 더함 (최대 2배)
+ if(it.type==='shrink')shrinkLeft=add(shrinkLeft);
+ else if(it.type==='echo')echoLeft=add(echoLeft);
+ else if(it.type==='freeze')freezeLeft=add(freezeLeft);
+ else if(it.type==='shield')shield=true;
+ else if(it.type==='time'){stageTime+=15;popup(it.x,it.y,'+15s',T.color)}
+ if(it.type!=='time')popup(it.x,it.y-6,T.name,T.color,15);
+ notice(T.desc,'red',2800);updatePanel();
+}
+function tickEffects(dt){
+ if(shrinkLeft>0){shrinkLeft=Math.max(0,shrinkLeft-dt);if(!shrinkLeft)notice('축소 효과가 끝났어요.')}
+ if(freezeLeft>0){freezeLeft=Math.max(0,freezeLeft-dt);if(!freezeLeft)notice('위험물이 다시 움직여요!','red')}
+ if(echoLeft>0){echoLeft=Math.max(0,echoLeft-dt);if(!echoLeft&&charge>0)echoLeft=.05; // 동기화 중엔 끊지 않음
+  else if(!echoLeft)notice('과거의 내가 다시 5초 전으로 돌아왔어요.')}
+}
 function collision(){
  if(invulnerable>0||!player.inside)return;
  let hit=false;
  for(const h of level().hazards){
-   const q=hazardPos(h,elapsed);
-   if(h.type==='orb'&&Math.hypot(player.x-q.x,player.y-q.y)<h.r+8)hit=true;
-   else if(h.type==='beam'&&player.x>=q.from&&player.x<=q.to&&Math.abs(player.y-q.y)<9)hit=true;
-   else if(h.type==='vbeam'&&player.y>=q.fromY&&player.y<=q.toY&&Math.abs(player.x-q.x)<9)hit=true;
-   else if(h.type==='rotor'&&pointToSegment(player.x,player.y,q.x1,q.y1,q.x2,q.y2)<9)hit=true;
-   else if(h.type==='wave'&&Math.abs(Math.hypot(player.x-q.cx,player.y-q.cy)-q.r)<9)hit=true;
+   const q=hazardPos(h,hazardClock),m=shrinkLeft>0?4.5:9; // 축소 중엔 맞는 범위도 절반
+   if(h.type==='orb'&&Math.hypot(player.x-q.x,player.y-q.y)<h.r+m-1)hit=true;
+   else if(h.type==='beam'&&player.x>=q.from&&player.x<=q.to&&Math.abs(player.y-q.y)<m)hit=true;
+   else if(h.type==='vbeam'&&player.y>=q.fromY&&player.y<=q.toY&&Math.abs(player.x-q.x)<m)hit=true;
+   else if(h.type==='rotor'&&pointToSegment(player.x,player.y,q.x1,q.y1,q.x2,q.y2)<m)hit=true;
+   else if(h.type==='wave'&&Math.abs(Math.hypot(player.x-q.cx,player.y-q.cy)-q.r)<m)hit=true;
    if(hit)break;
  }
  if(!hit)return;
+ if(shield){shield=false;invulnerable=1.4;burst(player.x,player.y,22,ITEM_TYPES.shield.color);beep('gate');buzz([20,30,20]);notice('보호막이 충돌을 막았어요!','red');return}
  invulnerable=2.1;boardFlash=.66;charge=0;lives--;stageHits++;score=Math.max(0,score-65);
  burst(player.x,player.y,24,'#171717');beep('hit');buzz([45,35,65]);shake();
  if(lives<=0){showResult('gameover');return}
@@ -1017,10 +1113,11 @@ function collision(){
 function update(dt){if(phase!=='playing')return;
  const s=level(),wasStarted=elapsed>0; // 시간을 흐르게 하려면 플레이어가 한 번은 보드에 들어와야 합니다.
  if(!startGuidanceShown)return;
- elapsed+=dt;runTime+=dt;stageTime=Math.max(0,stageTime-dt);invulnerable=Math.max(0,invulnerable-dt);boardFlash=Math.max(0,boardFlash-dt);wallBump=Math.max(0,wallBump-dt);chargePulse+=dt;
- history.push({t:elapsed,x:player.x,y:player.y,inside:player.inside});while(history.length>2&&history[1].t<elapsed-DELAY-.8)history.shift();updateGhost();
+ elapsed+=dt;runTime+=dt;hazardClock+=freezeLeft>0?0:dt;tickEffects(dt);stageTime=Math.max(0,stageTime-dt);invulnerable=Math.max(0,invulnerable-dt);boardFlash=Math.max(0,boardFlash-dt);wallBump=Math.max(0,wallBump-dt);chargePulse+=dt;
+ history.push({t:elapsed,x:player.x,y:player.y,inside:player.inside});while(history.length>2&&history[1].t<elapsed-LONG_DELAY-.8)history.shift();updateGhost();
  if(elapsed>=DELAY&&!echoReadyShown){echoReadyShown=true;notice('5초 전의 내가 돌아왔어요!','red');beep('coin');buzz(12)}
- for(let i=0;i<s.shards.length;i++){let p=s.shards[i];if(!pickupFlags[i]&&player.inside&&Math.hypot(player.x-p[0],player.y-p[1])<23){pickupFlags[i]=true;score+=70;burst(p[0],p[1],14,'#e83241');popup(p[0],p[1],'+70');beep('coin');buzz(18)}}
+ for(let i=0;i<s.shards.length;i++){let p=s.shards[i];if(!pickupFlags[i]&&player.inside&&Math.hypot(player.x-p[0],player.y-p[1])<23){pickupFlags[i]=true;score+=70;burst(p[0],p[1],14,'#e83241');popup(p[0],p[1],'+70');beep('coin');buzz(18);gainGem(p)}}
+ for(let i=0;i<s.items.length;i++){const it=s.items[i];if(!itemFlags[i]&&player.inside&&Math.hypot(player.x-it.x,player.y-it.y)<25){itemFlags[i]=true;useItem(it)}}
  const enoughKeys=pickupFlags.filter(Boolean).length>=s.keys;
  const synced=enoughKeys&&((padInside(s.a,player)&&padInside(s.b,ghost))||(padInside(s.b,player)&&padInside(s.a,ghost)));
  if(gateTimer<=0){if(synced){charge=clamp(charge+dt/s.sync,0,1);if(charge>=1&&gateArmed){gateTimer=s.door;gateArmed=false;charge=0;score+=240;burst(s.gate,290,32,RED);popup(s.gate-70,190,'+240');notice('시간 동기화 성공! EXIT로 달리세요!','red');beep('gate');buzz([30,45,30]);shake()}}else charge=Math.max(0,charge-dt*1.1)}
@@ -1104,10 +1201,26 @@ function drawGate(s,t){const x=s.gate,open=gateTimer>0;ctx.save();rect(x-19,78,3
  const [ex,ey]=s.exit;const attention=open?.5+.5*Math.sin(t*5):.23;ctx.save();circle(ex,ey,38,open?'#fff1f2':'#f2f1ef',open?RED:'#d1cbc7',3);circle(ex,ey,27,null,open?`rgba(232,50,65,${.5+attention*.5})`:'#bcb9b6',2);ctx.save();ctx.translate(ex,ey);ctx.rotate(Math.PI/4);rect(-10,-10,20,20,2,open?RED:'#bdb7b3');ctx.restore();label('EXIT',ex,ey+60,12,open?RED:'#a6a09c',950,'center');ctx.restore();
  if(open){rect(x-55,92,110,29,9,'#fff',RED,1);label(`OPEN ${gateTimer.toFixed(1)}s`,x,107,12,RED,950,'center')}
 }
+// 아이템: 색 동그라미 + 그림 + 이름
+function drawItem(it,t){
+ const T=ITEM_TYPES[it.type],bob=Math.sin(t*3+it.x*.05)*2.5,x=it.x,y=it.y+bob;
+ ctx.save();
+ circle(x,y,24+Math.sin(t*4+it.y)*1.5,T.color+'22');
+ ctx.shadowBlur=12;ctx.shadowColor=T.color+'70';circle(x,y,16,T.color,'white',2.5);ctx.shadowBlur=0;
+ ctx.fillStyle='white';ctx.strokeStyle='white';ctx.lineWidth=2.2;ctx.lineCap='round';
+ if(it.type==='shrink'){pointerShape(x+1,y-1,.34,'white',T.color,1,false);ctx.beginPath();ctx.moveTo(x-11,y-11);ctx.lineTo(x-7,y-7);ctx.moveTo(x+11,y+11);ctx.lineTo(x+7,y+7);ctx.stroke()}
+ else if(it.type==='echo')label('+3s',x,y+.5,11,'white',950,'center');
+ else if(it.type==='freeze'){ctx.fillRect(x-6,y-7,4,14);ctx.fillRect(x+2,y-7,4,14)}
+ else if(it.type==='shield'){ctx.beginPath();ctx.moveTo(x,y-9);ctx.lineTo(x+8,y-5);ctx.quadraticCurveTo(x+7,y+6,x,y+10);ctx.quadraticCurveTo(x-7,y+6,x-8,y-5);ctx.closePath();ctx.stroke()}
+ else label('+15',x,y+.5,11,'white',950,'center');
+ label(T.name,x,it.labelUp?y-29:y+30,10,T.color,950,'center');
+ ctx.restore();
+}
 function drawShard(x,y,t){ctx.save();ctx.translate(x,y);ctx.rotate(t*.7);const rr=12+Math.sin(t*3+x)*2;ctx.shadowBlur=15;ctx.shadowColor='#e8324140';ctx.fillStyle='#e83241';ctx.beginPath();ctx.moveTo(0,-rr);ctx.lineTo(rr*.63,0);ctx.lineTo(0,rr);ctx.lineTo(-rr*.63,0);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='white';ctx.lineWidth=1.5;ctx.stroke();ctx.restore()}
 function drawHazards(t){
+ const frozen=freezeLeft>0;
  for(const h of level().hazards){
-  const p=hazardPos(h,t);ctx.save();
+  const p=hazardPos(h,t);ctx.save();if(frozen)ctx.globalAlpha=.42;
   if(h.type==='orb'){
    circle(p.x,p.y,h.r+11,'rgba(232,50,65,.095)');circle(p.x,p.y,h.r,RED,'white',2);circle(p.x,p.y,5,'white');
    ctx.strokeStyle='rgba(232,50,65,.17)';ctx.lineWidth=1;ctx.setLineDash([3,8]);
@@ -1135,13 +1248,23 @@ function drawHazards(t){
  }
 }
 function drawHistory(){const low=elapsed-.9;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';let prev=null;for(const h of history){if(h.t<low||!h.inside){prev=null;continue}if(prev){ctx.strokeStyle=`rgba(232,50,65,${clamp((h.t-low)/.9,0,.6)})`;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(h.x,h.y);ctx.stroke()}prev=h}ctx.restore()}
-function drawActors(t){const cs=TOUCH?settings.cursor:1;if(ghost.inside){circle(ghost.x+2,ghost.y+3,14*cs,'rgba(20,20,20,.045)');circle(ghost.x,ghost.y,(23+Math.sin(t*2.8)*2)*cs,null,'rgba(32,32,32,.24)',1.4);ctx.save();ctx.setLineDash([4,6]);circle(ghost.x,ghost.y,30*cs,null,'rgba(32,32,32,.23)',1.2);ctx.restore();pointerShape(ghost.x,ghost.y,.62*cs,'rgba(255,255,255,.88)',INK,.82,true);label('T−5s',ghost.x+11*cs,ghost.y-24*cs,10*Math.min(cs,1.3),INK,950,'left')}
- if(player.inside&&phase==='playing'){if(invulnerable>0&&Math.sin(t*22)>0)return;circle(player.x,player.y,(23+Math.sin(t*5)*2)*cs,null,'rgba(232,50,65,.28)',1.5);circle(player.x,player.y,17*cs,'rgba(232,50,65,.045)');pointerShape(player.x,player.y,.65*cs,RED,'white',1,false);label('NOW',player.x+11*cs,player.y-24*cs,10*Math.min(cs,1.3),RED,950,'left')}
+function drawActors(t){const cs=(TOUCH?settings.cursor:1)*(shrinkLeft>0?.55:1);if(ghost.inside){circle(ghost.x+2,ghost.y+3,14*cs,'rgba(20,20,20,.045)');circle(ghost.x,ghost.y,(23+Math.sin(t*2.8)*2)*cs,null,'rgba(32,32,32,.24)',1.4);ctx.save();ctx.setLineDash([4,6]);circle(ghost.x,ghost.y,30*cs,null,'rgba(32,32,32,.23)',1.2);ctx.restore();pointerShape(ghost.x,ghost.y,.62*cs,'rgba(255,255,255,.88)',INK,.82,true);label(`T−${echoDelay()}s`,ghost.x+11*cs,ghost.y-24*cs,10*Math.min(cs,1.3),INK,950,'left')}
+ if(player.inside&&phase==='playing'){if(invulnerable>0&&Math.sin(t*22)>0)return;circle(player.x,player.y,(23+Math.sin(t*5)*2)*cs,null,'rgba(232,50,65,.28)',1.5);circle(player.x,player.y,17*cs,'rgba(232,50,65,.045)');pointerShape(player.x,player.y,.65*cs,RED,'white',1,false);label('NOW',player.x+11*Math.max(cs,.8),player.y-24*Math.max(cs,.8),10*Math.min(Math.max(cs,.8),1.3),RED,950,'left');drawEffects(t)}
+}
+// 커서 둘레: 켜진 아이템 효과의 남은 시간(호)과 보호막
+function drawEffects(t){
+ const fx=[['shrink',shrinkLeft],['echo',echoLeft],['freeze',freezeLeft]].filter(e=>e[1]>0);
+ let r=31;ctx.save();ctx.lineCap='round';
+ for(const [type,left] of fx){const T=ITEM_TYPES[type],f=clamp(left/T.dur,0,1);
+  ctx.strokeStyle=T.color+'30';ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(player.x,player.y,r,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle=T.color;ctx.beginPath();ctx.arc(player.x,player.y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.stroke();r+=6}
+ if(shield){ctx.strokeStyle=ITEM_TYPES.shield.color;ctx.globalAlpha=.55+.25*Math.sin(t*5);ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(player.x,player.y,r+2,t,t+Math.PI*2);ctx.stroke()}
+ ctx.restore();
 }
 function drawSync(){if(charge<=0||mgOn())return;const s=level();const x=(s.a[0]+s.b[0])/2,y=65;rect(x-123,y-11,246,22,11,'white','#f0d4d6',1);rect(x-119,y-7,238*charge,14,6,RED);label(`SYNC ${Math.floor(charge*100)}%`,x,65,11,charge>.62?'white':RED,950,'center')}
-function drawParticles(dt){for(const p of particles){ctx.save();ctx.globalAlpha=clamp(p.life/.7,0,1);circle(p.x,p.y,p.r,p.color);ctx.restore()}for(const p of popups){ctx.save();ctx.globalAlpha=clamp(p.life,0,1);label(p.value,p.x,p.y,22,RED,950,'center');ctx.restore()}}
+function drawParticles(dt){for(const p of particles){ctx.save();ctx.globalAlpha=clamp(p.life/.7,0,1);circle(p.x,p.y,p.r,p.color);ctx.restore()}for(const p of popups){ctx.save();ctx.globalAlpha=clamp(p.life,0,1);label(p.value,p.x,p.y,p.size||22,p.color||RED,950,'center');ctx.restore()}}
 function drawIdleMessage(t){if(phase!=='playing'||startGuidanceShown)return;rect(266,423,469,48,14,INK);label(TOUCH?(mgOn()?'✦  화면 아무 곳이나 드래그해 시작하세요':'✦  미로나 아래 패드를 드래그해 시작하세요'):'✦  게임 영역 안으로 커서를 움직여 시작하세요',500,447,15,'white',900,'center')}
-function draw(t){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.clearRect(0,0,W,H);drawGrid(t);const s=level();drawConnection(s,t);drawHazards(elapsed);drawMaze(s,t);drawGate(s,t);for(let i=0;i<s.shards.length;i++)if(!pickupFlags[i])drawShard(...s.shards[i],t);drawPad(s.a,'A',padInside(s.a,player)||padInside(s.a,ghost),true,t);drawPad(s.b,'B',padInside(s.b,player)||padInside(s.b,ghost),false,t);drawPathAssist(t);drawHistory();drawActors(t);drawMouseTarget();drawSync();drawParticles();drawIdleMessage(t);if(boardFlash>0){ctx.fillStyle=`rgba(232,50,65,${.2*boardFlash})`;ctx.fillRect(0,0,W,H)}}
+function draw(t){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.clearRect(0,0,W,H);drawGrid(t);const s=level();drawConnection(s,t);drawHazards(hazardClock);drawMaze(s,t);drawGate(s,t);for(let i=0;i<s.shards.length;i++)if(!pickupFlags[i])drawShard(...s.shards[i],t);for(let i=0;i<s.items.length;i++)if(!itemFlags[i])drawItem(s.items[i],t);drawPad(s.a,'A',padInside(s.a,player)||padInside(s.a,ghost),true,t);drawPad(s.b,'B',padInside(s.b,player)||padInside(s.b,ghost),false,t);drawPathAssist(t);drawHistory();drawActors(t);drawMouseTarget();drawSync();drawParticles();drawIdleMessage(t);if(boardFlash>0){ctx.fillStyle=`rgba(232,50,65,${.2*boardFlash})`;ctx.fillRect(0,0,W,H)}}
 function frame(now){let dt=lastFrame?clamp((now-lastFrame)/1000,0,.05):0;lastFrame=now;update(dt);if(now-lastDraw>=24){draw(now/1000);lastDraw=now}requestAnimationFrame(frame)}
 // ── 크기 맞춤: 화면을 재서 미로 크기·위치, 정보 칩 배치(위 한 줄 / 좌우 세로줄), 창 배율을 정한다 ──
 const MAZE_TOP=76/600,MAZE_BOTTOM=74/600; // 캔버스 위·아래 빈 띠 (칩·안내문이 올라가도 미로를 안 가리는 곳)
