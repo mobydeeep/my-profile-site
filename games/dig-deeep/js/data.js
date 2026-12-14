@@ -81,7 +81,11 @@ window.DD = window.DD || {};
     { id: 'crystal', name: '석영 결정 (수정)', layer: ['srock', 'hrock'], rate: 0.05, value: 15000, cat: '광물', note: '암석 틈 공동에서 자란 결정' },
     { id: 'gblock', name: '화강암 석재', layer: ['srock', 'hrock'], rate: 0.15, value: 25000, cat: '석재', rock: 'granite', note: '조경·건축용으로 팔림' },
     { id: 'nblock', name: '편마암 석재', layer: ['srock', 'hrock'], rate: 0.15, value: 18000, cat: '석재', rock: 'gneiss', note: '' },
-    { id: 'goldq', name: '금 함유 석영', layer: ['srock', 'hrock'], rate: 0.004, value: 150000, cat: '귀금속', note: '경기 지역 옛 금광과 같은 석영맥' }
+    { id: 'goldq', name: '금 함유 석영', layer: ['srock', 'hrock'], rate: 0.004, value: 150000, cat: '귀금속', note: '경기 지역 옛 금광과 같은 석영맥' },
+    { id: 'briquette', name: '연탄재', layer: ['fill'], rate: 1.2, value: 8, cat: '잡동사니', note: '1960~80년대 서울 골목에 버려 메운 연탄재' },
+    { id: 'marble', name: '유리구슬', layer: ['fill'], rate: 0.1, value: 1800, cat: '수집품', note: '골목 놀이에 쓰던 유리구슬' },
+    { id: 'graphite', name: '흑연 편', layer: ['wrock', 'srock'], rate: 0.12, value: 1500, cat: '광물', rock: 'gneiss', note: '경기 편마암 지대에 흔한 흑연 박편' },
+    { id: 'tourmaline', name: '흑전기석', layer: ['srock', 'hrock'], rate: 0.05, value: 6000, cat: '광물', rock: 'granite', note: '화강암 페그마타이트의 검은 기둥 결정' }
   ];
   DD.ITEM = {}; DD.ITEMS.forEach(it => DD.ITEM[it.id] = it);
 
@@ -90,16 +94,45 @@ window.DD = window.DD || {};
   // f: 지층 등급별 효율(0 = 해당 장비로 굴착 불가)
   // auto: 자동 굴착(인부·기사 고용) 시간당 부피, hire: 시간당 인건비, fuel: 시간당 경유(L)
   DD.TOOLS = [
-    { id: 'shovel', name: '삽', price: 0, tap: 0.007, f: { soil: 1, wsoil: 0.7, wrock: 0, srock: 0, hrock: 0 }, auto: 0.35, hire: 8000, fuel: 0, desc: '인력 굴착. 토사와 풍화토까지' },
-    { id: 'pick', name: '곡괭이 + 삽', price: 20000, tap: 0.008, f: { soil: 1, wsoil: 1, wrock: 0.25, srock: 0, hrock: 0 }, auto: 0.45, hire: 8000, fuel: 0, desc: '풍화암을 조금씩 깰 수 있음' },
-    { id: 'mini', name: '미니굴착기 (0.1㎥)', price: 900000, tap: 0.08, f: { soil: 1, wsoil: 0.8, wrock: 0.3, srock: 0, hrock: 0 }, auto: 5, hire: 12000, fuel: 3, desc: '좁은 부지용 소형 굴착기' },
-    { id: 'breaker', name: '굴착기 + 유압브레이커', price: 4500000, tap: 0.4, f: { soil: 1, wsoil: 0.9, wrock: 0.6, srock: 0.25, hrock: 0.1 }, auto: 14, hire: 15000, fuel: 12, desc: '연암·경암을 깨며 팔 수 있음' }
+    { id: 'shovel', name: '삽', price: 0, tap: 0.007, f: { soil: 1, wsoil: 0.7, wrock: 0, srock: 0, hrock: 0 }, auto: 0.35, hire: 8000, fuel: 0, dur: 120, desc: '인력 굴착(한 번 약 7L). 토사와 풍화토까지' },
+    { id: 'pick', name: '곡괭이 + 삽', price: 20000, tap: 0.008, f: { soil: 1, wsoil: 1, wrock: 0.25, srock: 0, hrock: 0 }, auto: 0.45, hire: 8000, fuel: 0, dur: 160, desc: '풍화암을 조금씩 깰 수 있음' },
+    { id: 'mini', name: '미니굴착기 (0.08㎥)', price: 900000, tap: 0.08, f: { soil: 1, wsoil: 0.8, wrock: 0.3, srock: 0, hrock: 0 }, auto: 5, hire: 12000, fuel: 3, dur: 400, desc: '좁은 부지용 소형 굴착기(버킷 0.08㎥)' },
+    { id: 'breaker', name: '굴착기 0.4㎥ + 유압브레이커', price: 4500000, tap: 0.4, f: { soil: 1, wsoil: 0.9, wrock: 0.6, srock: 0.25, hrock: 0.1 }, auto: 14, hire: 15000, fuel: 12, dur: 600, chisel: true, desc: '연암·경암은 브레이커 치즐을 소모하며 깸' }
   ];
   DD.TOOL = {}; DD.TOOLS.forEach(t => DD.TOOL[t.id] = t);
   DD.GEAR = [
     { id: 'pump', name: '수중펌프', price: 120000, desc: '지하수위 아래에서 물을 퍼내야 제대로 팔 수 있음' },
     { id: 'lamp', name: '작업등', price: 30000, desc: '깊은 곳 탐색 시 발견 확률 +10%' }
   ];
+  // 내구도: 지층이 단단할수록 빨리 닳음(1회 굴착당 마모)
+  DD.WEAR = { soil: 0.5, wsoil: 0.8, wrock: 1.6, srock: 2.4, hrock: 3.2 };
+  // 소모품: 상점에서 사거나 작업장에서 만듦
+  DD.CONS = [
+    { id: 'shoring', name: '흙막이 버팀목', price: 15000, desc: '무른 지층에서 사면이 무너질 때 1개를 써서 막아 줌' },
+    { id: 'chisel', name: '브레이커 치즐', price: 40000, desc: '연암·경암을 브레이커로 깰 때 소모(1개로 암반 약 3㎥)' },
+    { id: 'gloves', name: '작업 장갑', price: 5000, desc: '손 굴착량 +15% · 200회 쓰면 해짐' }
+  ];
+  DD.CON = {}; DD.CONS.forEach(c => DD.CON[c.id] = c);
+  // 작업장 제작: 파낸 물건을 재료로 씀
+  DD.RECIPES = [
+    { id: 'r_shoring', out: { cons: 'shoring', n: 2 }, need: { wood: 1, rebar: 2 }, name: '흙막이 버팀목 ×2', desc: '매몰목과 철근으로 엮은 버팀목' },
+    { id: 'r_chisel', out: { cons: 'chisel', n: 1 }, need: { rebar: 4, wire: 2 }, name: '재생 브레이커 치즐', desc: '고철을 녹여 다시 벼린 치즐' },
+    { id: 'r_gloves', out: { cons: 'gloves', n: 1 }, need: { cap: 6, briquette: 4 }, name: '작업 장갑', desc: '고물을 팔아 마련한 장갑(재료 교환)' },
+    { id: 'r_fix', out: { repair: 'hand', n: 1 }, need: { rebar: 2, conc: 5 }, name: '삽·곡괭이 수리 키트', desc: '손 장비 내구도를 가득 채움' },
+    { id: 'r_maint', out: { repair: 'machine', n: 0.5 }, need: { wire: 3, rebar: 3 }, name: '굴착기 정비 키트', desc: '기계 장비 내구도 50% 회복' },
+    { id: 'r_pick', out: { tool: 'pick' }, need: { rebar: 6, wood: 1 }, name: '곡괭이 제작', desc: '철근을 두들겨 만든 곡괭이(상점가 ₩20,000)' },
+    { id: 'r_lamp', out: { gear: 'lamp' }, need: { wire: 4, bottle: 1 }, name: '작업등 제작', desc: '구리 전선과 유리병으로 만든 작업등' }
+  ];
+  // 세트: 도감에서 세트를 모두 찾으면 영구 보너스
+  DD.SETS = [
+    { id: 'modern', name: '근대 생활사', items: ['coin10', 'bottle', 'sagi', 'coinold', 'marble'], bonus: '모든 판매가 +10%', eff: { sell: 1.1 } },
+    { id: 'river', name: '옛 하천 바닥', items: ['gravel', 'qpebble', 'shell', 'wood', 'gold'], bonus: '발견 확률 +10%', eff: { find: 1.1 } },
+    { id: 'masa', name: '마사토 광물', items: ['qgrain', 'mica', 'feld'], bonus: '손 굴착량 +10%', eff: { hand: 1.1 } },
+    { id: 'scrap', name: '고물 수집가', items: ['conc', 'cap', 'brick', 'rebar', 'wire', 'briquette'], bonus: '사토 반출 비용 -20%', eff: { haul: 0.8 } },
+    { id: 'bedrock', name: '기반암 결정', items: ['qvein', 'biotite', 'pyrite', 'crystal'], bonus: '장비 마모 -25%', eff: { wear: 0.75 } },
+    { id: 'heritage', name: '땅속의 역사', items: ['tile', 'baekja', 'togi'], bonus: '매장유산 보상 +30%', eff: { heritage: 1.3 } }
+  ];
+  DD.FEE = 0.05; // 거래소 판매 수수료
   DD.FUEL_PRICE = 1600;
   // 사토 반출: 15톤 덤프트럭 1회 ≈ 12㎥(흐트러진 부피)
   DD.TRUCK = { cap: 12, cost: 60000 };
