@@ -175,6 +175,7 @@
   _.groundY = groundHeight;
 
   // ── 길찾기: 1m 격자 A*(8방향, 모서리 끼어가기 금지) + 시야 직선화. 건물·물·구덩이를 돌아감 ──
+  W.blockedAt = (x, z) => blockedAt(x, z);
   function blockedAt(x, z) {
     const o = _.obs; if (o) { const i = Math.floor(x + _.HALF), j = Math.floor(z + _.HALF); if (i < 0 || j < 0 || i >= o.N || j >= o.N || o.data[j * o.N + i]) return true; }
     for (const p of pits.values()) if (Math.hypot(x - p.x, z - p.z) < p.rimR + 0.9) return true;

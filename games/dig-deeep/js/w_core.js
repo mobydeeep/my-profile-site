@@ -70,7 +70,7 @@
     if (!X.EffectComposer) return;
     composer = new X.EffectComposer(renderer);
     composer.addPass(new X.RenderPass(scene, camera));
-    passes.bloom = new X.UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.6, 0.82); composer.addPass(passes.bloom);
+    passes.bloom = new X.UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.6, 0.9); composer.addPass(passes.bloom);
     passes.h = new X.ShaderPass(X.HorizontalTiltShiftShader); passes.h.uniforms.r.value = 0.5; composer.addPass(passes.h);
     passes.v = new X.ShaderPass(X.VerticalTiltShiftShader); passes.v.uniforms.r.value = 0.5; composer.addPass(passes.v);
     passes.vig = new X.ShaderPass(X.VignetteShader); passes.vig.uniforms.offset.value = 0.95; passes.vig.uniforms.darkness.value = 0.9; composer.addPass(passes.vig);

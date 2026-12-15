@@ -46,15 +46,20 @@
     }
     if (!satDrawn) {
       const map = s.map;
-      g.fillStyle = '#8FBF6E'; g.fillRect(0, 0, w, h);
+      g.fillStyle = map && map.source === 'osm' ? '#D8D2C4' : '#8FBF6E'; g.fillRect(0, 0, w, h);
       const poly = (pts, fill, stroke) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.closePath(); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); } };
       const line = (pts, wd, col) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.lineWidth = Math.max(1, wd / v.mpp); g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
       if (map) {
-        map.parks.forEach(p => poly(p, '#7DB65E')); map.water.forEach(p => poly(p, '#5BAAD0'));
+        const GC = { forest: '#5E9A55', park: '#86BF66', grass: '#93C673', garden: '#8CC46A', scrub: '#7FA65C', pitch: '#79B866', sand: '#E3D6AE' };
+        (map.plazas || []).forEach(p => poly(p, '#E8E1D2', 'rgba(150,135,110,.35)'));
+        if (map.greens && map.greens.length) map.greens.forEach(gr => poly(gr.pts, GC[gr.kind] || GC.grass)); else map.parks.forEach(p => poly(p, '#7DB65E'));
+        (map.parking || []).forEach(p => poly(p, '#B9BDC0')); map.water.forEach(p => poly(p, '#5BAAD0'));
+        (map.rails || []).forEach(r => line(r.pts, 2.5, '#8A8580'));
         map.roads.filter(r => r.type === 'water').forEach(r => line(r.pts, r.w, '#5BAAD0'));
         map.roads.filter(r => r.type !== 'water').forEach(r => line(r.pts, r.w + 3, '#D9D3C7'));
         map.roads.filter(r => r.type !== 'water').forEach(r => line(r.pts, r.w, '#6A7076'));
-        map.buildings.forEach(b => poly(b.pts, '#F2F2EE', 'rgba(0,0,0,.18)'));
+        map.buildings.forEach(b => { if (b.part) return; poly(b.pts, b.hist ? '#C9B38E' : b.mh > 2.5 ? 'rgba(242,242,238,.55)' : '#F2F2EE', 'rgba(0,0,0,.18)'); });
+        (map.barriers || []).forEach(b => { if (/wall/.test(b.kind)) line(b.pts, 1.2, b.hist ? '#7A6A55' : '#9A948A'); });
       }
     }
     // 이동 가능 범위

@@ -96,7 +96,7 @@
     activate(near ? near.key : null);
   }
   DD.World._.isBlocked = (x, z) => inBuilding(x, z);
-  function inBuilding(x, z) { return mapInfo && mapInfo.buildings.some(b => DD.World._.inPoly(x, z, b.pts)); }
+  function inBuilding(x, z) { return mapInfo && mapInfo.buildings.some(b => !(b.mh > 2.5) && DD.World._.inPoly(x, z, b.pts)); }
   function onRoad(x, z) {
     if (!mapInfo) return false;
     return mapInfo.roads.some(r => { if (r.type === 'water' || r.w < 5) return false; for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r.w / 2 + 0.5) return true; } return false; });
@@ -479,7 +479,7 @@
     set() {
       const rng = (id, v, label) => '<label class="field range"><span>' + label + ' <b id="' + id + 'V">' + Math.round(v * 100) + '%</b></span><input type="range" id="' + id + '" min="0" max="100" step="10" value="' + Math.round(v * 100) + '"></label>';
       const st = S.settings, sw = (id, on, label) => '<label class="sw"><span>' + label + '</span><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label>';
-      return sw('stSfx', st.sfx, '효과음') + sw('stBgm', st.bgm, '배경음악·주변음') + sw('stVib', st.vib, '진동') + sw('stAutoQ', st.autoQ !== false, '자동 품질(30fps 안 되면 낮춤)') + sw('stWx', st.weather !== false, '날씨 효과(가끔 비·눈·안개)') +
+      return sw('stSfx', st.sfx, '효과음') + sw('stBgm', st.bgm, '배경음악·주변음') + sw('stVib', st.vib, '진동') + sw('stAutoQ', st.autoQ !== false, '자동 품질(30fps 안 되면 낮춤)') + sw('stWx', st.weather !== false, '날씨 효과(가끔 비·눈·안개)') + sw('stLbl', st.labels !== false, '건물·길 이름표') +
         rng('stVibK', st.vibK, '진동 세기') + rng('stShakeK', st.shakeK, '화면 흔들림 세기') +
         '<label class="field">그래픽 품질<select id="stQ"><option value="low">낮음 (배터리 절약)</option><option value="mid">중간</option><option value="high">높음 (틸트시프트 포함)</option></select></label>' +
         '<label class="field">하늘 시간<select id="stTime"><option value="real">실제 시간</option><option value="day">낮</option><option value="gold">노을</option><option value="night">밤</option></select></label>' +
@@ -488,7 +488,7 @@
   };
   function bindSettings() {
     $('stQ').value = S.settings.quality; $('stTime').value = S.settings.time;
-    const ap = () => { const st = S.settings; st.sfx = $('stSfx').checked; st.bgm = $('stBgm').checked; st.vib = $('stVib').checked; st.quality = $('stQ').value; st.time = $('stTime').value; st.autoQ = $('stAutoQ').checked; st.weather = $('stWx').checked; st.vibK = $('stVibK').value / 100; st.shakeK = $('stShakeK').value / 100; applyFeel(); DD.World.setAutoQuality(st.autoQ); DD.World.setQuality(st.quality); DD.World.setTimeMode(st.time); save(true); };
+    const ap = () => { const st = S.settings; st.sfx = $('stSfx').checked; st.bgm = $('stBgm').checked; st.vib = $('stVib').checked; st.quality = $('stQ').value; st.time = $('stTime').value; st.autoQ = $('stAutoQ').checked; st.weather = $('stWx').checked; st.labels = $('stLbl').checked; st.vibK = $('stVibK').value / 100; st.shakeK = $('stShakeK').value / 100; applyFeel(); DD.World.setAutoQuality(st.autoQ); DD.World.setQuality(st.quality); DD.World.setTimeMode(st.time); save(true); };
     ['stSfx', 'stBgm', 'stVib', 'stQ', 'stTime', 'stAutoQ', 'stWx', 'stVibK', 'stShakeK'].forEach(id => $(id).onchange = ap);
     ['stVibK', 'stShakeK'].forEach(id => $(id).oninput = () => { $(id + 'V').textContent = $(id).value + '%'; if (id === 'stVibK') { S.settings.vibK = $(id).value / 100; applyFeel(); DD.vib(20); } else { S.settings.shakeK = $(id).value / 100; applyFeel(); DD.World.shake(0.25); } });
   }
@@ -731,7 +731,8 @@
     S.loc = { lat, lon, how };
     $('locName').textContent = '현재 위치'; $('locSub').textContent = '지도 불러오는 중';
     window.DDLoad && !worldReady && DDLoad(0.62, '지도와 지형을 불러오는 중…');
-    const [map, ter] = await Promise.all([DD.fetchOSM(lat, lon).catch(() => DD.genMap(lat, lon)), DD.fetchTerrain(lat, lon).catch(() => null)]);
+    const [map, ter, sat] = await Promise.all([DD.fetchOSM(lat, lon).catch(() => DD.genMap(lat, lon)), DD.fetchTerrain(lat, lon).catch(() => null), DD.fetchSatCover(lat, lon).catch(() => null)]);
+    map.sat = map.source === 'osm' ? sat : null;
     if (tk !== locToken) return;
     window.DDLoad && !worldReady && DDLoad(0.84, '도시를 짓는 중…');
     await new Promise(r => setTimeout(r, 30));
@@ -745,6 +746,8 @@
     let px = 0, pz = 0;
     if (S.player) { const [x, z] = toLocal(S.player.lat, S.player.lon); if (Math.hypot(x, z) < WALK_R) { px = x; pz = z; } }
     DD.World.pitCircles().forEach(p => { const d = Math.hypot(px - p.x, pz - p.z); if (d < p.rim + 2) { const a = d > 0.01 ? Math.atan2(pz - p.z, px - p.x) : -0.35; px = p.x + Math.cos(a) * (p.rim + 2.2); pz = p.z + Math.sin(a) * (p.rim + 2.2); } });
+    // GPS 지점이 건물·물 안이면(예: 시청 안) 가장 가까운 바깥 땅으로
+    if (inBuilding(px, pz) || DD.World.blockedAt(px, pz)) { let done = false; for (let r = 2; r < 60 && !done; r += 1.5) for (let a = 0; a < 24 && !done; a++) { const x = px + Math.cos(a / 24 * 6.283) * r, z = pz + Math.sin(a / 24 * 6.283) * r; if (!inBuilding(x, z) && !DD.World.blockedAt(x, z)) { px = x; pz = z; done = true; } } }
     DD.World.setPlayer(px, pz); updateActive(); DD.World.focus();
     $('locSub').textContent = how + (S.alt !== null && S.alt !== undefined ? ' · 해발 ' + S.alt + 'm' : '');
     ensureQuests(); render(); save(true);
@@ -804,7 +807,7 @@
   document.addEventListener('pointerdown', () => DD.Audio.unlock(), { once: true });
 
   // ── 시작 화면·온보딩 ─────────────────────────────
-  function applyFeel() { const st = S.settings; DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib, vibK: st.vibK }); DD.World.setShake(st.shakeK); DD.World.setWeatherOn(st.weather !== false); }
+  function applyFeel() { const st = S.settings; DD.Audio.set({ sfx: st.sfx, bgm: st.bgm, vib: st.vib, vibK: st.vibK }); DD.World.setShake(st.shakeK); DD.World.setWeatherOn(st.weather !== false); DD.World.setLabels && DD.World.setLabels(st.labels !== false); }
   let worldReady = false, titleGone = false;
   function hideLoading() { if (titleGone) $('title').classList.add('gone'); window.DDLoad && DDLoad(1, '준비됐어요'); }
   function start() {
@@ -838,7 +841,7 @@
     };
     requestAnimationFrame(tick);
     // 자동 검증용 훅(헤드리스 테스트에서 상태를 읽고 장면을 만들 때 사용)
-    DD.debug = { get S() { return S; }, site: () => site, dig: digTap, newSite: createSiteHere, openSheet, closeSheet, setCut, render, sync: syncNow,
+    DD.debug = { get S() { return S; }, site: () => site, dig: digTap, newSite: createSiteHere, openSheet, closeSheet, setCut, render, sync: syncNow, map: () => mapInfo,
       setV(v) { if (!site) return; site.V = v; site.D = DfromV(v); site.maxD = Math.max(site.maxD, site.D); drawPit(); DD.World.snapPit(); render(); },
       addSpoil(v) { if (!site) return; site.spoil.mix += v; site.mix.push({ k: 'fill', v }); drawPit(); DD.World.snapPit(); render(); } };
     DD.Net.init().then(k => { if (DD.Net.error) toast(DD.Net.error, '', 'warn'); syncNow(); });
