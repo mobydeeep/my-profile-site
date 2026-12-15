@@ -57,9 +57,15 @@
       let H = 1, wetN = 0; const w0 = items[i0].r.w;
       for (let s = 0; s <= L; s += 4) { const p = at(s); if (!p) continue; if (wet(p[0], p[1])) wetN++; if (ground.some(r => r !== items[i0].r && r.pts.some((q, k) => k && segD(p[0], p[1], r.pts[k - 1], q) < (r.w || 4) / 2 + w0 / 2 + 0.5))) H = Math.max(H, 5.6); }
       if (wetN) H = Math.max(H, L > 150 ? 14 : 3);
-      const p0 = at(0), p1 = at(L), g0 = _.T(p0[0], p0[1]), g1 = _.T(p1[0], p1[1]), Lr = Math.min(L / 2.4, Math.max(8, H * 4.5));
+      // 땅 위로 길게 이어지는 고가(지하철 2호선 성수·신림 구간, 내부순환로 같은 도시고속도로): 8.5m. 지도 끝에 닿은 쪽은 계속 이어지므로 내려오지 않음
+      // 끝이 다른 다리 구간과 이어지면(역 구간에서 갈라지는 고가 등) 그쪽도 내려오지 않음
+      const p0 = at(0), p1 = at(L), edge = p => Math.abs(p[0]) > _.HALF - 25 || Math.abs(p[1]) > _.HALF - 25 || (ends.get(key(p)) || []).length > 1, e0 = edge(p0), e1 = edge(p1);
+      const ly = Math.max(...chain.map(c => items[c.i].r.ly || 0));
+      if (!wetN && ly >= 2) H = Math.max(H, 4 + 2.2 * Math.min(ly, 4));
+      else if (!wetN && (L > 180 || (e0 || e1) && L > 90) && (it0.rail || /motorway|trunk|primary/.test(items[i0].r.type || ''))) H = Math.max(H, 8.5);
+      const g0 = _.T(p0[0], p0[1]), g1 = _.T(p1[0], p1[1]), Lr = Math.min(L / 2.4, Math.max(8, H * 4.5));
       const sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-      const yAt = s => { const p = at(Math.max(0, Math.min(L, s))) || p0; const base = g0 + (g1 - g0) * s / L + H * sm(s / Lr) * sm((L - s) / Lr); return Math.max(base, _.T(p[0], p[1]) + 0.25); };
+      const yAt = s => { const p = at(Math.max(0, Math.min(L, s))) || p0; const base = g0 + (g1 - g0) * s / L + H * (e0 ? 1 : sm(s / Lr)) * (e1 ? 1 : sm((L - s) / Lr)); return Math.max(base, _.T(p[0], p[1]) + 0.25); };
       const deck = { segs, L, H, yAt, rail: it0.rail };
       _.decks.push(deck);
       segs.forEach(g => { g.r.deck = deck; g.r.sv = g.sv; g.r.deckY = (k, t, Lseg) => yAt(g.sv[k - 1] + (g.sv[k] - g.sv[k - 1]) * t / Lseg); });

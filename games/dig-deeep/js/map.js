@@ -150,7 +150,7 @@
         const veh = !/footway|path|cycleway|steps|pedestrian|bridleway|track/.test(t.hw);
         if (veh && lanes > 0) w = Math.max(w * 0.5, lanes * LANE_W + 0.6); if (wd > 0 && wd < 60) w = wd;
         if (t.sv === 'parking_aisle' || t.sv === 'driveway') w = Math.min(w, 4.5);
-        const r = { pts, w, type: t.hw, lanes: lanes || 0, oneway: t.ow === 'yes' || t.ow === '1' ? 1 : t.ow === '-1' ? -1 : 0, bridge: !!t.br && t.br !== 'no', name: t.nm || '', fw: t.fw || '', sf: t.sf || '' };
+        const r = { pts, w, type: t.hw, lanes: lanes || 0, oneway: t.ow === 'yes' || t.ow === '1' ? 1 : t.ow === '-1' ? -1 : 0, bridge: !!t.br && t.br !== 'no', ly: num(t.ly) || 0, name: t.nm || '', fw: t.fw || '', sf: t.sf || '' };
         if (t.hw === 'footway' && t.fw === 'crossing' || t.hw === 'cycleway' && t.cr) { if (t.cr !== 'unmarked' && t.cw !== 'no') map.crossWays.push(pts); continue; }
         map.roads.push(r); continue;
       }
@@ -162,7 +162,7 @@
       }
       if (t.n === 'tree_row' && pts) { for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], d = Math.hypot(x1 - x0, z1 - z0); for (let s = 0; s < d; s += 7) map.pois.trees.push({ x: x0 + (x1 - x0) * s / d, z: z0 + (z1 - z0) * s / d, sp: 'round', h: 0, row: true }); } continue; }
       if (t.ba && pts && !under(t)) { map.barriers.push({ pts, kind: t.ba, hist: !!t.hi }); continue; }
-      if (t.rw && pts) { if (!under(t) && !/subway/.test(t.rw) || (t.rw === 'subway' && !under(t) && (num(t.ly) > 0 || t.br))) map.rails.push({ pts, kind: t.rw, bridge: !!t.br }); continue; }
+      if (t.rw && pts) { if (!under(t) && !/subway/.test(t.rw) || (t.rw === 'subway' && !under(t) && (num(t.ly) > 0 || t.br))) map.rails.push({ pts, kind: t.rw, bridge: !!t.br && t.br !== 'no', ly: num(t.ly) || 0 }); continue; }
       if (t.mm && areas.length) { if (t.mm !== 'bridge') areas.forEach(a => map.plazas.push(a.pts)); continue; }
       if (!areas.length) continue;
       if (t.am === 'parking') { if (!/underground|multi-storey/.test(t.pk || '')) areas.forEach(a => map.parking.push(a.pts)); continue; }
