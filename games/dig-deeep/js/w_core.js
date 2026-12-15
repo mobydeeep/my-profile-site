@@ -113,11 +113,13 @@
       g.globalCompositeOperation = 'destination-in'; const a = g.createLinearGradient(0, 0, 0, 512); a.addColorStop(0, '#000'); a.addColorStop(0.9, '#000'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, w, h);
     });
     ridgeTex.wrapS = cityTex.wrapS = THREE.RepeatWrapping;
+    skyTex = { ridgeTex, cityTex };
     const ringMat = t => new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, color: '#ffffff' });
     skyRing = new THREE.Group();
     const far = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1500, 360, 96, 1, true), ringMat(ridgeTex)); far.position.y = 130; far.renderOrder = -2;
     const near = new THREE.Mesh(new THREE.CylinderGeometry(1050, 1050, 250, 96, 1, true), ringMat(cityTex)); near.position.y = 85; near.renderOrder = -1;
     skyRing.add(far); skyRing.add(near); skyRing.userData.mats = [far.material, near.material]; scene.add(skyRing);
+    if (pendingSky) W.setSkyline(pendingSky[0], pendingSky[1]);
     const cloudTex = [0, 1, 2].map(v => _.canvasTex(512, 256, g => { const R = DD.rng(31 + v * 7); for (let i = 0; i < 40; i++) { const x = 80 + R() * 352, y = 140 - Math.sin((x - 80) / 352 * Math.PI) * 50 + (R() - 0.5) * 40, r = 26 + R() * 44; const gr = g.createRadialGradient(x, y - r * 0.3, r * 0.1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.65, 'rgba(250,252,255,.9)'); gr.addColorStop(1, 'rgba(230,240,248,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }));
     const R = DD.rng(5); _.clouds = [];
     for (let i = 0; i < 22; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false })); const a = R() * Math.PI * 2, r = 700 + R() * 500, w = 160 + R() * 220; sp.position.set(Math.cos(a) * r, 200 + R() * 260, Math.sin(a) * r); sp.scale.set(w, w * 0.45, 1); sp.userData = { a, r, sp: 0.004 + R() * 0.006 }; scene.add(sp); _.clouds.push(sp); }
@@ -125,6 +127,77 @@
   // 시간대: 'real' | 'day' | 'gold' | 'night'
   let timeMode = 'real', lastSky = 0;
   W.setTimeMode = m => { timeMode = m; lastSky = 0; };
+  // ── 실제 원경: 지금 위치에서 본 서울의 산(실제 봉우리 좌표·높이)과 랜드마크를 실제 방위·올려본 각도대로 원경 고리에 그린다
+  // 고리 텍스처의 가로 = 방위(CylinderGeometry: θ = atan2(동, 남)), 세로 = 올려본 각의 tan × 반지름(두 고리 모두 약 2140px/단위)
+  let skyTex = null, pendingSky = null;
+  const PEAKS = [ // 위도, 경도, 해발 m, 산자락 반경 m
+    [37.6588, 126.9779, 836, 3600], [37.6987, 127.0155, 740, 3000], [37.6976, 127.0817, 638, 2400], [37.6584, 127.0994, 508, 1700],
+    [37.5930, 126.9727, 342, 1100], [37.5847, 126.9580, 338, 950], [37.5742, 126.9446, 296, 900], [37.5509, 126.9882, 262, 1150],
+    [37.5735, 127.0895, 348, 1500], [37.4446, 126.9638, 629, 3100], [37.4300, 127.0560, 618, 2800], [37.4712, 127.0128, 293, 1300],
+    [37.4769, 127.0786, 293, 1200], [37.4800, 127.1830, 497, 3000], [37.5440, 126.7110, 395, 1800], [37.5240, 127.2210, 657, 2600],
+    [37.5520, 127.2500, 683, 2600], [37.6190, 126.9380, 280, 900], [37.4930, 126.8480, 230, 1400], [37.6330, 127.0010, 250, 800]
+  ];
+  // 랜드마크: 위도, 경도, 바닥 해발, 높이, 폭, 모양
+  const MARKS = [
+    [37.5512, 126.9882, 243, 236, 14, 'needle'], [37.5126, 127.1025, 20, 555, 80, 'taper'], [37.5198, 126.9402, 12, 249, 55, 'gold'],
+    [37.5262, 126.9282, 12, 333, 50, 'twin'], [37.5114, 127.0588, 15, 228, 50, 'box'], [37.5704, 126.9786, 30, 105, 40, 'box']
+  ];
+  W.setSkyline = function (lat0, lon0) {
+    if (!skyTex) { pendingSky = [lat0, lon0]; return; }
+    const TAU = Math.PI * 2, kx = 111320 * Math.cos(lat0 * Math.PI / 180), kz = 110540;
+    const loc = (la, lo) => { const dx = (lo - lon0) * kx, dz = -(la - lat0) * kz; let th = Math.atan2(dx, dz); if (th < 0) th += TAU; return { th, d: Math.hypot(dx, dz) }; };
+    const W0 = 4096, PX = 2140, base0 = 20; // 시점 해발(대략)
+    const angD = (a, b) => { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
+    const peaks = PEAKS.map(([la, lo, h, rb]) => Object.assign(loc(la, lo), { h, rb })).filter(p => p.d > 900 && p.d < 30000).sort((a, b) => b.d - a.d);
+    const ridge = (g, horizon, list, col, seed) => {
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, 512);
+      for (let x = 0; x <= W0; x += 4) {
+        const th = x / W0 * TAU; let y = 0;
+        list.forEach(p => { const hw = Math.atan(p.rb / p.d), t = angD(th, p.th) / hw; if (Math.abs(t) >= 1) return; const n = 1 + 0.07 * Math.sin(th * 97 + seed) + 0.045 * Math.sin(th * 211 + p.h) + 0.014 * Math.sin(th * 523 + p.rb) + 0.005 * Math.sin(th * 1301 + seed * 3); const e = Math.atan((p.h - base0) / p.d) * Math.pow(1 - t * t, 1.4) * n; y = Math.max(y, Math.tan(e) * PX); });
+        g.lineTo(x, horizon - Math.min(y, horizon - 30));
+      }
+      g.lineTo(W0, 512); g.closePath(); g.fill();
+    };
+    const fade = (g, w, h) => { g.globalCompositeOperation = 'destination-in'; const a = g.createLinearGradient(0, 0, 0, 512); a.addColorStop(0, '#000'); a.addColorStop(0.9, '#000'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, w, h); };
+    const ridgeTex = _.canvasTex(W0, 512, (g, w, h) => {
+      // 아주 먼 낮은 능선(경기 외곽)을 깔고, 먼 산 → 가까운 산 순서로 짙어지게
+      g.fillStyle = '#B9CAC6'; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) { const u = x / w * TAU; g.lineTo(x, 418 - 14 * (Math.sin(u * 3 + 1) * 0.5 + Math.sin(u * 11 + 2) * 0.3 + Math.sin(u * 29) * 0.2)); } g.lineTo(w, h); g.closePath(); g.fill();
+      const far = peaks.filter(p => p.d > 7000), mid = peaks.filter(p => p.d <= 7000 && p.d > 3000), nr = peaks.filter(p => p.d <= 3000);
+      ridge(g, 441, far, '#A7BDBA', 1); ridge(g, 441, mid, '#8EAA99', 2); ridge(g, 441, nr, '#729A7E', 3);
+      const hz = g.createLinearGradient(0, 200, 0, 512); hz.addColorStop(0, 'rgba(226,235,236,0)'); hz.addColorStop(1, 'rgba(226,235,236,.5)'); g.fillStyle = hz; g.fillRect(0, 200, w, 312);
+      fade(g, w, h);
+    });
+    const marks = MARKS.map(([la, lo, b, h, wd, k]) => Object.assign(loc(la, lo), { b, h, wd, k })).filter(m => m.d > 450 && m.d < 25000).sort((a, b) => b.d - a.d);
+    const cityTex = _.canvasTex(W0, 512, (g, w, h) => {
+      const R = DD.rng(DD.hash('sky' + lat0.toFixed(2) + lon0.toFixed(2)));
+      // 산자락 방향엔 도시가 낮고 드물게(실제 산 아래는 주택가·숲)
+      const hill = th => { let v = 0; peaks.forEach(p => { if (p.d > 6000) return; const t = angD(th, p.th) / Math.atan(p.rb / p.d); if (Math.abs(t) < 1) v = Math.max(v, 1 - t * t); }); return v; };
+      const dens = x => { const u = x / w * TAU; return (Math.max(0, Math.sin(u * 2 + 1)) ** 2 * 0.8 + Math.max(0, Math.sin(u * 5 + 2.4)) ** 3 * 0.5 + 0.18) * (1 - hill(u) * 0.7); };
+      const box = (x, bw, bh, col) => { for (const ox of [0, -w, w]) { const xx = x + ox; if (xx + bw < 0 || xx > w) continue; const y = 440 - bh; g.fillStyle = col; g.fillRect(xx, y, bw, bh + 40); g.fillStyle = 'rgba(110,135,150,.28)'; for (let yy = y + 6; yy < 440; yy += 7) g.fillRect(xx + 3, yy, bw - 6, 2); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(xx, y, 3, bh); } };
+      // 가까운 산(6km 안)은 이 고리에도 그려 도시 실루엣 뒤에 산자락이 이어 보이게(남산 위 N서울타워 등)
+      ridge(g, 430, peaks.filter(p => p.d <= 6000 && p.d > 3000), '#86A491', 5); ridge(g, 430, peaks.filter(p => p.d <= 3000), '#6E957A', 6);
+      for (let i = 0; i < 900; i++) { const x = R() * w, d = dens(x); if (R() > d) continue; const tall = R() < d * 0.45; box(x, 12 + R() * 30, ((tall ? 60 : 18) + R() * (tall ? 100 : 45) * d) * (1 - hill(x / w * TAU) * 0.55), ['#DCE3E5', '#CBD5D9', '#BCC8CD', '#E6E2DA'][Math.floor(R() * 4)]); }
+      for (let x = 0; x < w; x += 6) { g.fillStyle = R() < 0.5 ? '#5C8F62' : '#6E9F6C'; g.beginPath(); g.arc(x, 446 + R() * 8, 6 + R() * 6, 0, 7); g.fill(); }
+      // 랜드마크(먼 것부터): 실루엣 + 한쪽 밝은 면
+      marks.forEach(m => {
+        const cx = m.th / TAU * w, sc = PX / m.d, yb = 430 - Math.tan(Math.atan((m.b - base0) / m.d)) * PX, ht = m.h * sc, wd = Math.max(3, m.wd * sc), top = Math.max(20, yb - ht);
+        const far = Math.min(1, m.d / 12000), col = (c1, c2) => { const a = new THREE.Color(c1).lerp(new THREE.Color('#D3DDE0'), far * 0.7); return '#' + a.getHexString(); };
+        for (const ox of [0, -w, w]) {
+          const x = cx + ox; if (x < -200 || x > w + 200) continue;
+          g.save();
+          if (m.k === 'needle') { g.fillStyle = col('#E4E6E3'); g.fillRect(x - wd * 0.22, top + ht * 0.18, wd * 0.44, yb - top - ht * 0.18); g.fillStyle = col('#C9CDCB'); g.fillRect(x - wd * 0.7, top + ht * 0.3, wd * 1.4, Math.max(3, ht * 0.1)); g.fillStyle = col('#8C2F2A'); g.fillRect(x - 1, top, 2, ht * 0.2); }
+          else if (m.k === 'taper') { g.fillStyle = col('#C5CFD4'); g.beginPath(); g.moveTo(x - wd / 2, yb); g.quadraticCurveTo(x - wd * 0.42, top + ht * 0.3, x - wd * 0.06, top); g.lineTo(x + wd * 0.06, top); g.quadraticCurveTo(x + wd * 0.42, top + ht * 0.3, x + wd / 2, yb); g.closePath(); g.fill(); g.fillStyle = col('#E6ECEE'); g.beginPath(); g.moveTo(x - wd * 0.05, yb); g.lineTo(x - wd * 0.02, top + 2); g.lineTo(x + wd * 0.04, top + 2); g.lineTo(x + wd * 0.08, yb); g.fill(); }
+          else if (m.k === 'gold') { g.fillStyle = col('#C7AE72'); g.beginPath(); g.moveTo(x - wd / 2, yb); g.lineTo(x - wd * 0.3, top); g.lineTo(x + wd * 0.3, top); g.lineTo(x + wd / 2, yb); g.closePath(); g.fill(); g.fillStyle = col('#E3D2A0'); g.fillRect(x - wd * 0.05, top, wd * 0.1, yb - top); }
+          else if (m.k === 'twin') { [-0.3, 0.3].forEach((o, i) => { const t2 = top + (i ? ht * 0.08 : 0); g.fillStyle = col('#B9C4C9'); g.fillRect(x + o * wd * 2 - wd / 2, t2, wd, yb - t2); g.fillStyle = col('#9A5047'); g.fillRect(x + o * wd * 2 - wd / 2, t2, Math.max(1.5, wd * 0.12), yb - t2); }); }
+          else { g.fillStyle = col('#B7C3C8'); g.fillRect(x - wd / 2, top, wd, yb - top); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x - wd / 2, top, Math.max(1.5, wd * 0.2), yb - top); }
+          g.restore();
+        }
+      });
+      fade(g, w, h);
+    });
+    ridgeTex.wrapS = cityTex.wrapS = THREE.RepeatWrapping;
+    const [mf, mn] = skyRing.userData.mats; [mf.map, mn.map].forEach(t => t && t.dispose()); mf.map = ridgeTex; mn.map = cityTex; mf.needsUpdate = mn.needsUpdate = true;
+  };
   function skyState() {
     let hr;
     if (timeMode === 'day') hr = 13; else if (timeMode === 'gold') hr = 18.2; else if (timeMode === 'night') hr = 22; else { const d = new Date(); hr = d.getHours() + d.getMinutes() / 60; }
