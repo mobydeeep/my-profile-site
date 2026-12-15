@@ -222,9 +222,11 @@
     (map.rails || []).filter(r => !r.deck).forEach(r => { line(r.pts, 3.4, '#9A938A'); line(r.pts, 2.6, 'rgba(110,90,70,.55)', [0.25 * S, 0.45 * S]); [-0.72, 0.72].forEach(o => line(offsetLine(r.pts, o), 0.12, '#5E6266')); });
     // 도로: 인도(보도블록) → 연석 → 차도. 좁은 길은 보행로, 자전거길은 적갈색
     const roads = map.roads.filter(r => r.type !== 'water' && !r.deck), veh = roads.filter(isVeh), foot = roads.filter(r => !isVeh(r)), big = veh.filter(r => r.w >= 6);
+    // 보행자 전용 거리(명동길·홍대 걷고싶은거리 등): 큰 화강석 판석(회색·분홍빛 섞임)
+    const granite = pattern(24, (c, n) => { const r2 = DD.rng(17); for (let y = 0; y < n; y += 6) for (let x = 0; x < n; x += 12) { const o = (y / 6 % 2) * 6; c.fillStyle = ['#B9B2A8', '#C4B8AE', '#ABA59C', '#BFB9AF'][Math.floor(r2() * 4)]; c.fillRect((x + o) % n, y, 12, 6); } c.fillStyle = 'rgba(90,84,76,.35)'; for (let y = 0; y < n; y += 6) c.fillRect(0, y, n, 1); for (let y = 0; y < n; y += 6) for (let x = (y / 6 % 2) * 6; x < n; x += 12) c.fillRect(x, y, 1, 6); });
     const pave = pattern(8, (c, n) => { c.fillStyle = '#C2BAA8'; c.fillRect(0, 0, n, n); c.fillStyle = 'rgba(120,110,95,.22)'; c.fillRect(0, 0, n, 1); c.fillRect(0, 0, 1, n); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(1, 1, 3, 3); });
     big.forEach(r => line(r.pts, r.w + (map.source === 'osm' ? 6.5 : 7.5), pave));
-    foot.forEach(r => { if (r.type === 'cycleway') { line(r.pts, r.w + 0.5, '#E2DCCF'); line(r.pts, r.w, '#9C5E4F'); } else if (r.type === 'steps') { line(r.pts, r.w + 0.4, '#B8AE9C'); line(r.pts, r.w, '#D9D2C3'); line(r.pts, r.w, 'rgba(120,108,90,.5)', [0.12 * S, 0.3 * S]); } else { line(r.pts, r.w + 0.6, '#BDB4A2'); line(r.pts, r.w, pave); } });
+    foot.forEach(r => { if (r.type === 'cycleway') { line(r.pts, r.w + 0.5, '#E2DCCF'); line(r.pts, r.w, '#9C5E4F'); } else if (r.type === 'steps') { line(r.pts, r.w + 0.4, '#B8AE9C'); line(r.pts, r.w, '#D9D2C3'); line(r.pts, r.w, 'rgba(120,108,90,.5)', [0.12 * S, 0.3 * S]); } else if (r.type === 'pedestrian') { line(r.pts, r.w + 0.6, '#A79F92'); line(r.pts, r.w, granite); } else { line(r.pts, r.w + 0.6, '#BDB4A2'); line(r.pts, r.w, pave); } });
     veh.forEach(r => line(r.pts, r.w + 1.0, '#ECE8DE'));
     const asph = pattern(16, (c, n) => { c.fillStyle = '#5D6368'; c.fillRect(0, 0, n, n); const r2 = DD.rng(3); for (let i = 0; i < 40; i++) { c.fillStyle = r2() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.07)'; c.fillRect(r2() * n, r2() * n, 1, 1); } });
     veh.forEach(r => line(r.pts, r.w, r.w >= 6 ? asph : '#6C7276'));
@@ -429,6 +431,7 @@
     apt: { walls: [['#EEEAE1', '#7F99A8'], ['#E6E4DD', '#86A0AE'], ['#EFE9DD', '#8AA1A9']], pat: 'balcony', roofs: ['#6FAE8C', '#7AB595', '#9AA5A6'], rim: '#F3F1EA' },
     office: { walls: [['#93A6AF', '#56788C'], ['#A8B3B5', '#4F7286'], ['#7F939D', '#4A687B'], ['#C9C6BE', '#5D7A8A']], pat: 'curtain', roofs: ['#9AA2A4', '#8C9496'], rim: '#7F8B91' },
     com: { walls: [['#E4DCCD', '#7D98A6'], ['#D5CEC1', '#7A93A0'], ['#C7C1B4', '#6F8A98'], ['#B07255', '#6C8594'], ['#E9E5DA', '#7F97A3']], pat: 'grid', roofs: ['#A0A8AA', '#B9B6AD', '#8DB69A', '#C4BFB4', '#7BB394'], rim: '#ECE9E1' },
+    villa: { walls: [['#A0634B', '#6F8C9A'], ['#B27A5E', '#6A8593'], ['#D8CDB6', '#6F8C9A'], ['#E3DED3', '#6A8593'], ['#9A5A46', '#5F7A88'], ['#C9B9A0', '#6F8C9A']], pat: 'punched', roofs: ['#6E9C7E', '#A7A9A4', '#BDBAB2', '#76A386'], rim: '#E4DED2' },
     house: { walls: [['#B06A4E', '#5F7A88'], ['#ECE2CD', '#6F8C9A'], ['#CDBDA3', '#6A8593'], ['#9F5C45', '#5D7684']], pat: 'punched', roofs: ['#5D5552', '#7A4B3E', '#4F5B63', '#86574A'], rim: '#E4DED2' }
   };
   function styleOf(b) {
@@ -543,12 +546,17 @@
     const toLL = isFinite(map.lat) ? DD.toLatLon(map.lat, map.lon) : null;
     const isHanok = b => { if (!toLL || b.part || b.roof || !/^(house|yes|detached|residential|semidetached_house)$/.test(b.kind || 'yes') || b.h > 9 || (b.levels || 0) > 1) return false; let A = 0, cx = 0, cz = 0; for (let i = 0, j = b.pts.length - 1; i < b.pts.length; j = i++) A += b.pts[j][0] * b.pts[i][1] - b.pts[i][0] * b.pts[j][1]; if (Math.abs(A / 2) > 520) return false; b.pts.forEach(p => { cx += p[0]; cz += p[1]; }); const [la, lo] = toLL(cx / b.pts.length, cz / b.pts.length); return HANOK_AREAS.some(a => la > a[0] && la < a[1] && lo > a[2] && lo < a[3]); };
     const hanokHouseM = new THREE.MeshLambertMaterial({ map: hanokHouseTex() });
+    const resZ = (map.zones || []).filter(z => z.kind === 'residential' && !z.apt).map(z => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; z.pts.forEach(p => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }); return { pts: z.pts, a, b, c, d }; });
+    const inRes = b => { let x = 0, z = 0; b.pts.forEach(p => { x += p[0]; z += p[1]; }); x /= b.pts.length; z /= b.pts.length; return resZ.some(q => x > q.a && x < q.b && z > q.c && z < q.d && inPoly(x, z, q.pts)); };
     const hanokM = new THREE.MeshLambertMaterial({ map: hanokTex() }), stoneM = new THREE.MeshLambertMaterial({ color: '#BDB6A8' }), pillarM = '#8E959A';
     const AWN = ['#9C4A3E', '#3F6F58', '#3E5678', '#B48A3A', '#6B5A4E'];
     let reliefN = 0; const RELIEF_MAX = 14000;
     map.buildings.forEach(b => {
       if (b.shell || b.gen) return; // 파트가 대신 그림 / 채운 건물은 아래에서 묶어 그림
-      const hanok = !b.hist && isHanok(b), hist = b.hist || hanok, st = hist ? 'house' : styleOf(b), S = STY[st];
+      const hanok = !b.hist && isHanok(b), hist = b.hist || hanok; let st = hist ? 'house' : styleOf(b);
+      // 주거 지역 안의 3~6층 일반 건물(building=yes 등)은 다세대·다가구(빌라): 벽돌·베이지 외벽, 작은 창(거리 사진의 주택가)
+      if (st === 'com' && !b.bc && !b.part && b.h <= 20 && /^(yes|residential|apartments|house|detached)$/.test(b.kind || 'yes') && inRes(b)) st = 'villa';
+      const S = STY[st];
       // 경사지: 가장 낮은 모서리를 기초로 박고 지붕은 가장 높은 모서리 + 건물 높이. 띄운 부분(min_height)은 그 높이부터
       let lo = 1e9, hi = -1e9; b.pts.forEach(p => { const t = _.T(p[0], p[1]); lo = Math.min(lo, t); hi = Math.max(hi, t); });
       const floating = b.mh > 0.5, base = floating ? hi + b.mh : lo - 0.4, top = hi + (hanok ? Math.min(b.h, 5.8) : b.h);
@@ -661,9 +669,15 @@
           } else if (st === 'office') {
             for (let t = -L / 2 + 1.6; t < L / 2; t += 3.2) { const [qx, qz] = at(t, 0.2); parts.push(boxAt(0.16, H - 1.2, 0.4, qx, base + H / 2 - 0.2, qz, ry, '#A9B3B7')); }
             const [qx, qz] = at(0, 0.04); parts.push(boxAt(L, 0.9, 0.06, qx, top - 0.75, qz, ry, '#4F5B62'));
+          } else if (st === 'villa') {
+            // 빌라: 층 띠 대신 벽걸이 실외기·방범창 느낌의 짙은 창틀 몇 개
+            for (let f = 1; f < nF; f++) if (R() < 0.4) { const [ax, az] = at((R() - 0.5) * (L - 2), 0.22); parts.push(boxAt(0.8, 0.55, 0.36, ax, base + f * 3 + 0.5, az, ry, '#D9DAD5')); }
           } else {
+            const front = roadGap(mx + nx * 2, mz + nz * 2) < 14;
+            // 상가 간판: 차도 쪽 2~5층 창 아래마다 가로 간판(명동·홍대 거리 사진), 차분한 색
+            if (front && L >= 4) for (let f = 1; f < Math.min(nF, 5); f++) if (R() < 0.6) { const SGN = ['#2F4A5C', '#7A2E2A', '#E9E4D8', '#B48A3A', '#2E5B4A', '#3E4E7A', '#C9C3B6', '#8A3F38'], w2 = Math.min(L * (0.45 + R() * 0.4), 11), [sx, sz] = at((R() - 0.5) * (L - w2), 0.14); parts.push(boxAt(w2, 0.8, 0.1, sx, base + f * 3 + 0.55, sz, ry, SGN[Math.floor(R() * SGN.length)])); }
             for (let f = 2; f < nF; f++) { const [qx, qz] = at(0, 0.12); parts.push(boxAt(L + 0.1, 0.18, 0.26, qx, base + f * 3, qz, ry, '#EEEBE4')); }
-            const [cx2, cz2] = at(0, 0.45); if (roadGap(mx + nx * 2, mz + nz * 2) < 14) parts.push(boxAt(L + 0.2, 0.42, 0.95, cx2, base + 4.1, cz2, ry, '#8B9599'));
+            const [cx2, cz2] = at(0, 0.45); if (front) parts.push(boxAt(L + 0.2, 0.42, 0.95, cx2, base + 4.1, cz2, ry, '#8B9599'));
             const [qx, qz] = at(0, 0.04); parts.push(boxAt(L, 0.6, 0.06, qx, top - 0.5, qz, ry, '#6B757A'));
           }
         }
@@ -676,6 +690,7 @@
         const room = Math.max(2.5, Math.min(best * 1.3, fw * 0.45));
         if (st === 'apt') { parts.push(boxAt(Math.min(6, room), 3, Math.min(3.2, room), ix, top + 1.5, iz, rotY, '#E7E4DC')); parts.push(boxAt(Math.min(6, room) + 0.3, 0.25, Math.min(3.2, room) + 0.3, ix, top + 3.1, iz, rotY, '#9AA3A6')); }
         else if (st === 'office') { parts.push(boxAt(room, 3.4, room * 0.8, ix, top + 1.7, iz, rotY, '#B7BEC1')); for (let k = 0; k < 4 + Math.floor(R() * 4); k++) { const px = ix + (R() - 0.5) * (x1 - x0) * 0.5, pz = iz + (R() - 0.5) * (z1 - z0) * 0.5; if (inPoly(px, pz, b.pts)) parts.push(boxAt(1.1, 0.8, 1.1, px, top + 0.4, pz, rotY, '#D3D6D3')); } }
+        else if (st === 'villa') { parts.push(boxAt(Math.min(3, room), 2.4, Math.min(2.6, room), ix, top + 1.2, iz, rotY, '#DCD6CA')); if (R() < 0.6) parts.push(cylAt(0.7, 1.3, ix + (R() - 0.5) * 3, top + 0.65, iz + (R() - 0.5) * 3, R() < 0.5 ? '#3F7FA6' : '#C9B26A')); }
         else if (st === 'com' && b.h > 5) { for (let k = 0; k < 2 + Math.floor(R() * 4); k++) { const px = ix + (R() - 0.5) * (x1 - x0) * 0.5, pz = iz + (R() - 0.5) * (z1 - z0) * 0.5; if (inPoly(px, pz, b.pts)) parts.push(boxAt(1.0, 0.75, 0.9, px, top + 0.38, pz, R() * 3, '#D6D8D4')); } if (R() < 0.55) parts.push(cylAt(0.9, 1.6, ix, top + 0.8, iz, '#6E93A6')); }
         // 고층(33m 넘음): 옥탑 + 안테나, 80m 넘으면 꼭대기 항공 장애등(붉은 색)
         if (H > 33) { const ph = Math.min(room * 0.8, 7); parts.push(boxAt(ph, 4.5, ph * 0.8, ix, top + 2.25 + (st === 'office' ? 3.4 : 3), iz, rotY, st === 'office' ? '#9EA9AE' : '#DAD6CC')); const ah = 6 + R() * 8; parts.push(cylAt(0.12, ah, ix + ph * 0.3, top + 7 + ah / 2, iz, '#7E878B')); if (H > 80) parts.push(boxAt(0.5, 0.5, 0.5, ix + ph * 0.3, top + 7.3 + ah, iz, 0, '#C2463A')); }
@@ -907,6 +922,21 @@
       }
     });
     if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#34393E' })); ln.userData.prop = true; _.cityGroup.add(ln); }
+    // 넓은 양방향 도로(14m 넘음)의 중앙분리 펜스: 교차점(도로 마디가 겹치는 점) 16m 안은 비움
+    { const jn = new Map(), jk = p => Math.round(p[0]) + ',' + Math.round(p[1]); map.roads.filter(r => isVeh(r) && !r.deck).forEach(r => r.pts.forEach((p, i) => { const k = jk(p); jn.set(k, (jn.get(k) || 0) + ((i === 0 || i === r.pts.length - 1) ? 1 : 2)); }));
+      const J = []; jn.forEach((v, k) => { if (v >= 3) J.push(k.split(',').map(Number)); });
+      const nearJ = (x, z) => J.some(q => Math.abs(q[0] - x) < 16 && Math.abs(q[1] - z) < 16);
+      let nPost = 0;
+      map.roads.filter(r => isVeh(r) && !r.deck && !r.oneway && r.w >= 14).forEach(r => { for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 10) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, ry = -Math.atan2(uz, ux); let run = null;
+        const flush = () => { if (!run || run[1] - run[0] < 6) { run = null; return; } const t0 = run[0], t1 = run[1], tm = (t0 + t1) / 2, x = a[0] + ux * tm, z = a[1] + uz * tm, y = _.T(x, z); rotBox(t1 - t0, 0.07, 0.05, x, y + 0.95, z, ry, '#E4E0D6'); rotBox(t1 - t0, 0.05, 0.04, x, y + 0.5, z, ry, '#E4E0D6'); for (let t = t0; t <= t1 && nPost < 4000; t += 2.5, nPost++) { const px = a[0] + ux * t, pz = a[1] + uz * t; rotBox(0.07, 1.0, 0.07, px, _.T(px, pz) + 0.5, pz, ry, (Math.round(t / 2.5) % 2) ? '#E4E0D6' : '#C9A84A'); } run = null; };
+        for (let t = 1; t < L; t += 2) { const x = a[0] + ux * t, z = a[1] + uz * t; if (!ok(x, z) || nearJ(x, z)) flush(); else run = run ? [run[0], t] : [t, t]; } flush(); } });
+      // 상·하행이 따로 그려진 큰길(강남대로 등 일방 두 줄): 두 길 사이 가운데에 분리대(낮은 화단 턱 + 펜스)
+      const ows = map.roads.filter(r => isVeh(r) && !r.deck && r.oneway && r.w >= 7).map((r, id) => ({ r, id })), segs = [];
+      ows.forEach(o => { for (let i = 1; i < o.r.pts.length; i++) { const a = o.r.pts[i - 1], b = o.r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 1) segs.push({ id: o.id, a, b, ux: (b[0] - a[0]) / L, uz: (b[1] - a[1]) / L, w: o.r.w }); } });
+      const pairAt = (x, z, sg) => { let best = null; for (const q of segs) { if (q.id <= sg.id || q.ux * sg.ux + q.uz * sg.uz > -0.85) continue; const d = segD(x, z, q.a, q.b); if (d < (sg.w + q.w) / 2 + 7 && (!best || d < best.d)) { const dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], t = Math.max(0, Math.min(1, ((x - q.a[0]) * dx + (z - q.a[1]) * dz) / (dx * dx + dz * dz))); best = { d, x: q.a[0] + dx * t, z: q.a[1] + dz * t }; } } return best; };
+      segs.forEach(sg => { const L = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]); let run = [];
+        const flush = () => { if (run.length >= 4) { for (let k = 1; k < run.length; k++) { const p0 = run[k - 1], p1 = run[k], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ry = -Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, y = _.T(mx, mz), gw = Math.max(0.6, Math.min(2.2, p0[2] - 0.4)); rotBox(l + 0.05, 0.25, gw, mx, y + 0.12, mz, ry, '#BEB8AC'); if (gw > 1) rotBox(l + 0.05, 0.1, gw - 0.3, mx, y + 0.27, mz, ry, '#5E8A4E'); rotBox(l + 0.05, 0.06, 0.05, mx, y + 1.0, mz, ry, '#E4E0D6'); if (nPost < 4000 && k % 1 === 0) { nPost++; rotBox(0.07, 0.8, 0.07, p0[0], _.T(p0[0], p0[1]) + 0.6, p0[1], ry, (k % 2) ? '#E4E0D6' : '#C9A84A'); } } } run = []; };
+        for (let t = 1; t < L; t += 2.5) { const x = sg.a[0] + sg.ux * t, z = sg.a[1] + sg.uz * t, pr = pairAt(x, z, sg); if (!pr || !ok(x, z) || nearJ(x, z)) { flush(); continue; } run.push([(x + pr.x) / 2, (z + pr.z) / 2, pr.d - (sg.w) / 2 - 0.2]); } flush(); }); }
     const add = (list, mat) => { if (!list.length) return; const m = new THREE.Mesh(merge(list), mat); m.castShadow = mat !== glowMat; m.receiveShadow = true; m.userData.prop = true; _.cityGroup.add(m); };
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     add(parts, new THREE.MeshLambertMaterial({ vertexColors: true })); add(glow, glowMat); add(glass, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
