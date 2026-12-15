@@ -244,6 +244,9 @@
       const dirs = r.oneway ? [r.oneway] : (r.w >= 9 ? [1, -1] : []);
       dirs.forEach(dsg => { for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 30) continue; const ux = (b[0] - a[0]) / L * dsg, uz = (b[1] - a[1]) / L * dsg, rx = -uz, rz = ux; for (let t = 18; t < L - 12; t += 45) for (let k = 0; k < per; k++) { const off = r.oneway ? -r.w / 2 + (k + 0.5) * lw : (k + 0.5) * lw, x = a[0] + (b[0] - a[0]) * t / L + rx * off * (r.oneway ? dsg : 1), z = a[1] + (b[1] - a[1]) * t / L + rz * off * (r.oneway ? dsg : 1); arrow(x, z, ux, uz); } } });
     });
+    // 교차로 안은 차선·중앙선·화살표를 그리지 않는다(실제 도로): 차도가 3갈래 이상 만나는 점 둘레를 아스팔트로 다시 덮음(차도 모양 안에서만)
+    { const jm = new Map(), jk = p => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2); veh.forEach(r => r.pts.forEach((p, i) => { const k = jk(p); let e = jm.get(k); if (!e) jm.set(k, e = { x: p[0], z: p[1], n: 0, w: 0 }); e.n += (i === 0 || i === r.pts.length - 1) ? 1 : 2; e.w = Math.max(e.w, r.w); }));
+      jm.forEach(e => { if (e.n < 3 || e.w < 6) return; const q = P(e.x, e.z); g.save(); g.beginPath(); g.arc(q[0], q[1], (e.w / 2 + 1.5) * S, 0, 7); g.clip(); veh.forEach(r => { if (r.pts.some(p => Math.abs(p[0] - e.x) < 80 && Math.abs(p[1] - e.z) < 80)) line(r.pts, r.w, r.w >= 6 ? asph : '#6C7276'); }); g.restore(); }); }
     function arrow(x, z, ux, uz) { const q = P(x, z); g.save(); g.translate(q[0], q[1]); g.rotate(Math.atan2(uz, ux)); g.fillStyle = 'rgba(244,242,236,.85)'; g.fillRect(-2.6 * S, -0.1 * S, 3.2 * S, 0.2 * S); g.beginPath(); g.moveTo(1.6 * S, 0); g.lineTo(0.5 * S, -0.5 * S); g.lineTo(0.5 * S, 0.5 * S); g.closePath(); g.fill(); g.restore(); }
     // 횡단보도: 흰 막대(폭 0.45m, 간격 0.45m) + 정지선(진입 차로 쪽, 3m 앞)
     // stop: 0 없음, 2 양방향(각 진입 차로 절반), ±1 일방통행(u 방향 기준 진행 방향, 전체 폭)
@@ -256,6 +259,8 @@
       else if (stop === 1) g.fillRect(back, -hw * S, 0.45 * S, 2 * hw * S);
       else if (stop === -1) g.fillRect(front, -hw * S, 0.45 * S, 2 * hw * S);
       else if (stop === 3) g.fillRect(back, 0, 0.45 * S, hw * S);
+      // 횡단보도 양끝 보도에 노란 점자블록(점형) 띠
+      if (w >= 6) { g.fillStyle = '#D6AE3C'; [1, -1].forEach(sd => g.fillRect(-len / 2 * S, (sd > 0 ? w / 2 + 0.35 : -w / 2 - 0.95) * S, len * S, 0.6 * S)); g.fillStyle = 'rgba(120,90,20,.35)'; [1, -1].forEach(sd => { const y0 = sd > 0 ? w / 2 + 0.35 : -w / 2 - 0.95; for (let a = -len / 2 + 0.15; a < len / 2; a += 0.3) for (let b = 0.15; b < 0.6; b += 0.3) g.fillRect(a * S, (y0 + b) * S, Math.max(1, 0.1 * S), Math.max(1, 0.1 * S)); }); }
       g.restore();
     };
     const zebra = (x, z, ux, uz, w) => bars(x, z, -ux, -uz, w, 3, 3); // u는 교차로에서 멀어지는 방향: 들어오는 차(-u 진행)의 차로 절반에만 정지선
