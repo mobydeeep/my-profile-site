@@ -733,6 +733,7 @@
     window.DDLoad && !worldReady && DDLoad(0.62, '지도와 지형을 불러오는 중…');
     const [map, ter, sat] = await Promise.all([DD.fetchOSM(lat, lon).catch(() => DD.genMap(lat, lon)), DD.fetchTerrain(lat, lon).catch(() => null), DD.fetchSatCover(lat, lon).catch(() => null)]);
     map.sat = map.source === 'osm' ? sat : null;
+    try { DD.infill(map); } catch (e) { console.warn('infill', e); }
     if (tk !== locToken) return;
     window.DDLoad && !worldReady && DDLoad(0.84, '도시를 짓는 중…');
     await new Promise(r => setTimeout(r, 30));
