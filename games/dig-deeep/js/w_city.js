@@ -446,7 +446,7 @@
     com: { walls: [['#E4DCCD', '#7D98A6'], ['#D5CEC1', '#7A93A0'], ['#C7C1B4', '#6F8A98'], ['#B07255', '#6C8594'], ['#E9E5DA', '#7F97A3']], pat: 'grid', roofs: ['#A0A8AA', '#B9B6AD', '#8DB69A', '#C4BFB4', '#7BB394'], rim: '#ECE9E1' },
     brick: { walls: [['#9C5845', '#6A8593'], ['#A8644C', '#6F8C9A'], ['#8E4F3E', '#5F7A88'], ['#B07255', '#6A8593']], pat: 'grid', roofs: ['#9EA3A3', '#8C9192', '#A9A8A2'], rim: '#D9D4CA' },
     villa: { walls: [['#A0634B', '#6F8C9A'], ['#B27A5E', '#6A8593'], ['#D8CDB6', '#6F8C9A'], ['#E3DED3', '#6A8593'], ['#9A5A46', '#5F7A88'], ['#C9B9A0', '#6F8C9A']], pat: 'punched', roofs: ['#6E9C7E', '#A7A9A4', '#BDBAB2', '#76A386'], rim: '#E4DED2' },
-    house: { walls: [['#B06A4E', '#5F7A88'], ['#ECE2CD', '#6F8C9A'], ['#CDBDA3', '#6A8593'], ['#9F5C45', '#5D7684']], pat: 'punched', roofs: ['#5D5552', '#7A4B3E', '#4F5B63', '#86574A', '#56728C', '#4E7A80', '#5E7F9C'], rim: '#E4DED2' }
+    house: { walls: [['#B06A4E', '#5F7A88'], ['#ECE2CD', '#6F8C9A'], ['#CDBDA3', '#6A8593'], ['#9F5C45', '#5D7684']], pat: 'punched', roofs: ['#5D5552', '#7A4B3E', '#4F5B63', '#86574A', '#56728C', '#4E7A80', '#6B6E70'], rim: '#E4DED2' }
   };
   function styleOf(b) {
     const k = b.kind || 'yes';
@@ -588,7 +588,7 @@
       let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; b.pts.forEach(p => { const a = p[0] * ux + p[1] * uz, c = -p[0] * uz + p[1] * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, c); b1 = Math.max(b1, c); });
       const obb = (a1 - a0) * (b1 - b0), rectish = area > obb * 0.82, ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, ocx = ca * ux - cb * uz, ocz = ca * uz + cb * ux, rotY = -Math.atan2(uz, ux);
       // 지붕 모양·높이
-      let rs = (b.rs || '').toLowerCase(); if (hist) rs = rectish ? 'giwa' : 'giwaRing'; else if (!rs && st === 'house' && b.pts.length <= 6 && rectish && obb < 600 && !b.part) rs = 'hipped';
+      let rs = (b.rs || '').toLowerCase(); if (hist) rs = rectish ? 'giwa' : 'giwaRing'; else if (!rs && st === 'house' && b.pts.length <= 6 && rectish && obb < 600 && !b.part && R() < 0.38) rs = 'hipped'; // 서울 단독·다가구는 대부분 방수 칠한 평지붕(위성), 일부만 경사 지붕
       if (rs === 'flat' || rs === 'skillion') rs = '';
       if (/gabled|hipped|half-hipped|gambrel|saltbox|side_hipped/.test(rs) && !rectish) rs = 'pyramidal';
       const span = Math.min(a1 - a0, b1 - b0);
@@ -615,7 +615,8 @@
         const pat = /glass/.test(mat) ? 'curtain' : /brick|stone|granite|sandstone|marble/.test(mat) ? 'punched' : S.pat === 'balcony' ? 'balcony' : st === 'office' ? 'curtain' : 'grid';
         wm = wallFor(pat, wall, pat === 'curtain' ? soften(bc || '#5E8396', 0.3, 0.3, 0.55) : '#6F8C9A');
         rm = roofFor(rc ? soften(rc, 0.35, 0.3, 0.75) : glassy ? '#8FA8B1' : STY[st].roofs[0]);
-      } else { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = rc ? roofFor(soften(rc, 0.35, 0.3, 0.82)) : glassy ? roofFor('#8FA8B1') : roofM[st][Math.floor(R() * roofM[st].length)]; }
+      } else if (st === 'house' && !rs) { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = roofFor(rc ? soften(rc, 0.35, 0.3, 0.82) : ['#6E9C7E', '#76A386', '#A7A9A4', '#BDBAB2', '#6A9579', '#56728C'][Math.floor(R() * 6)]); }
+      else { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = rc ? roofFor(soften(rc, 0.35, 0.3, 0.82)) : glassy ? roofFor('#8FA8B1') : roofM[st][Math.floor(R() * roofM[st].length)]; }
       // 유리 지붕(시청 신청사 등): 지붕 면에도 유리 격자 질감
       if (glassy && !hist && !b.roof && /glass/.test(b.rm || b.bm || '')) rm = glassRoof || (glassRoof = new THREE.MeshLambertMaterial({ map: facadeTex('curtain', '#9FB3BA', '#6F8E9C', false, 5), color: '#A7B7BC' }));
       const m = new THREE.Mesh(geo, [rm, wm]); m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
