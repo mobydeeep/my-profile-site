@@ -41,7 +41,7 @@
  }
  { float dn = gn(vGW*0.9)*0.6 + gn(vGW*3.7)*0.4; diffuseColor.rgb *= 0.93 + dn*0.14;
    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.72,0.75,0.8), uWet*0.85);
-   float sn = smoothstep(0.45, 0.7, gn(vGW*0.45)*0.55 + gn(vGW*2.1)*0.45 + uSnow - 0.5);
+   float sn = smoothstep(0.38, 0.72, gfbm(vGW*0.22) + uSnow - 0.5);
    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85,0.87,0.9), sn*min(1.0,uSnow*1.3)*(vLot.x > 0.001 ? 0.6 : 0.0)); }`);
     };
     _.pitMat.customProgramCacheKey = () => 'ddpit2';
@@ -187,7 +187,9 @@
     const i0 = Math.max(0, Math.min(ci(x0), ci(x1)) - pad), i1 = Math.min(_.SIZE - 1, Math.max(ci(x0), ci(x1)) + pad), j0 = Math.max(0, Math.min(ci(z0), ci(z1)) - pad), j1 = Math.min(_.SIZE - 1, Math.max(ci(z0), ci(z1)) + pad);
     const W_ = i1 - i0 + 1, Hh = j1 - j0 + 1, n = W_ * Hh, g = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), closed = new Uint8Array(n), blk = new Uint8Array(n);
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W_; i++) blk[j * W_ + i] = blockedAt(i0 + i - H + 0.5, j0 + j - H + 0.5) ? 1 : 0;
-    const s = (ci(z0) - j0) * W_ + (ci(x0) - i0), e = (ci(z1) - j0) * W_ + (ci(x1) - i0); blk[s] = 0; if (blk[e]) return null;
+    const s = (ci(z0) - j0) * W_ + (ci(x0) - i0), e = (ci(z1) - j0) * W_ + (ci(x1) - i0); if (blk[e]) return null;
+    // 막힌 곳(갓 만든 부지 한가운데 등)에 서 있으면 그 막힌 덩어리를 풀어 걸어 나올 수 있게
+    if (blk[s]) { const st = [s]; blk[s] = 0; let c = 0; while (st.length && c++ < 6000) { const k = st.pop(), ki = k % W_, kj = (k / W_) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = ki + di, nj = kj + dj; if (ni < 0 || nj < 0 || ni >= W_ || nj >= Hh) continue; const nk = nj * W_ + ni; if (blk[nk]) { blk[nk] = 0; st.push(nk); } } } }
     const heap = [], hx = k => { const dx = Math.abs(k % W_ - e % W_), dz = Math.abs(((k / W_) | 0) - ((e / W_) | 0)); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
     const push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c > 0) { const pa = (c - 1) >> 1; if (heap[pa][0] <= heap[c][0]) break; [heap[pa], heap[c]] = [heap[c], heap[pa]]; c = pa; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (; ;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };

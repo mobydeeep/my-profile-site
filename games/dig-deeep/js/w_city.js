@@ -104,8 +104,8 @@
   // 지면: 지형 높이를 따르는 격자. 부지 자리는 셰이더에서 원형으로 뚫는다(구덩이 지형이 그 자리를 채움)
   // 가까이서 보면 흐려지지 않도록 월드 좌표 잡음으로 잔결을 더하고, 비(젖음)·눈(덮임)을 섞는다
   const pitU = { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 0, -1)) }, pitN = { value: 0 };
-  _.GLSL_NOISE = 'float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gh(i),gh(i+vec2(1.0,0.0)),f.x),mix(gh(i+vec2(0.0,1.0)),gh(i+vec2(1.0,1.0)),f.x),f.y);}\n';
-  _.GLSL_GROUNDFX = ' { float dn = gn(vGW*0.9)*0.6 + gn(vGW*3.7)*0.4; diffuseColor.rgb *= 0.92 + dn*0.16;\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.74,0.77,0.82), uWet*0.85);\n float sn = smoothstep(0.45, 0.7, gn(vGW*0.45)*0.55 + gn(vGW*2.1)*0.45 + uSnow - 0.5);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85,0.87,0.9), sn*min(1.0,uSnow*1.3)*0.85); }\n';
+  _.GLSL_NOISE = 'float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gh(i),gh(i+vec2(1.0,0.0)),f.x),mix(gh(i+vec2(0.0,1.0)),gh(i+vec2(1.0,1.0)),f.x),f.y);}\nfloat gfbm(vec2 p){p+=vec2(gn(p*0.6+3.1),gn(p*0.6+7.7))*1.6;float a=gn(p)*0.5;p=mat2(0.8,0.6,-0.6,0.8)*p*2.03+11.3;a+=gn(p)*0.3;p=mat2(0.8,0.6,-0.6,0.8)*p*2.01+4.7;return a+gn(p)*0.2;}\n';
+  _.GLSL_GROUNDFX = ' { float dn = gn(vGW*0.9)*0.6 + gn(vGW*3.7)*0.4; diffuseColor.rgb *= 0.92 + dn*0.16;\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.74,0.77,0.82), uWet*0.85);\n float sn = smoothstep(0.38, 0.72, gfbm(vGW*0.22) + uSnow - 0.5);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85,0.87,0.9), sn*min(1.0,uSnow*1.3)*0.85); }\n';
   function holeShader(m) {
     m.onBeforeCompile = sh => {
       sh.uniforms.uPits = pitU; sh.uniforms.uPitN = pitN; sh.uniforms.uWet = _.groundFx.uWet; sh.uniforms.uSnow = _.groundFx.uSnow;
