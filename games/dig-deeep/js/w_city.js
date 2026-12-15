@@ -232,6 +232,8 @@
     const granite = pattern(24, (c, n) => { const r2 = DD.rng(17); for (let y = 0; y < n; y += 6) for (let x = 0; x < n; x += 12) { const o = (y / 6 % 2) * 6; c.fillStyle = ['#B9B2A8', '#C4B8AE', '#ABA59C', '#BFB9AF'][Math.floor(r2() * 4)]; c.fillRect((x + o) % n, y, 12, 6); } c.fillStyle = 'rgba(90,84,76,.35)'; for (let y = 0; y < n; y += 6) c.fillRect(0, y, n, 1); for (let y = 0; y < n; y += 6) for (let x = (y / 6 % 2) * 6; x < n; x += 12) c.fillRect(x, y, 1, 6); });
     const pave = pattern(8, (c, n) => { c.fillStyle = '#C2BAA8'; c.fillRect(0, 0, n, n); c.fillStyle = 'rgba(120,110,95,.22)'; c.fillRect(0, 0, n, 1); c.fillRect(0, 0, 1, n); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(1, 1, 3, 3); });
     big.forEach(r => line(r.pts, r.w + (map.source === 'osm' ? 6.5 : 7.5), pave));
+    // 큰길 보도 가운데를 따라 이어지는 노란 선형 점자블록(이태원·종로 보도 사진)
+    big.filter(r => r.w >= 10).forEach(r => [1, -1].forEach(sd => line(offsetLine(r.pts, sd * (r.w / 2 + 1.9)), 0.3, '#CFA73E')));
     foot.forEach(r => { if (r.type === 'cycleway') { line(r.pts, r.w + 0.5, '#E2DCCF'); line(r.pts, r.w, '#9C5E4F'); } else if (r.type === 'steps') { line(r.pts, r.w + 0.4, '#B8AE9C'); line(r.pts, r.w, '#D9D2C3'); line(r.pts, r.w, 'rgba(120,108,90,.5)', [0.12 * S, 0.3 * S]); } else if (r.type === 'pedestrian') { line(r.pts, r.w + 0.6, '#A79F92'); line(r.pts, r.w, granite); } else { line(r.pts, r.w + 0.6, '#BDB4A2'); line(r.pts, r.w, pave); } });
     veh.forEach(r => line(r.pts, r.w + 1.0, '#ECE8DE'));
     const asph = pattern(16, (c, n) => { c.fillStyle = '#5D6368'; c.fillRect(0, 0, n, n); const r2 = DD.rng(3); for (let i = 0; i < 40; i++) { c.fillStyle = r2() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.07)'; c.fillRect(r2() * n, r2() * n, 1, 1); } });
@@ -442,8 +444,9 @@
     apt: { walls: [['#EEEAE1', '#7F99A8'], ['#E6E4DD', '#86A0AE'], ['#EFE9DD', '#8AA1A9']], pat: 'balcony', roofs: ['#6FAE8C', '#7AB595', '#9AA5A6'], rim: '#F3F1EA' },
     office: { walls: [['#93A6AF', '#56788C'], ['#A8B3B5', '#4F7286'], ['#7F939D', '#4A687B'], ['#C9C6BE', '#5D7A8A']], pat: 'curtain', roofs: ['#9AA2A4', '#8C9496'], rim: '#7F8B91' },
     com: { walls: [['#E4DCCD', '#7D98A6'], ['#D5CEC1', '#7A93A0'], ['#C7C1B4', '#6F8A98'], ['#B07255', '#6C8594'], ['#E9E5DA', '#7F97A3']], pat: 'grid', roofs: ['#A0A8AA', '#B9B6AD', '#8DB69A', '#C4BFB4', '#7BB394'], rim: '#ECE9E1' },
+    brick: { walls: [['#9C5845', '#6A8593'], ['#A8644C', '#6F8C9A'], ['#8E4F3E', '#5F7A88'], ['#B07255', '#6A8593']], pat: 'grid', roofs: ['#9EA3A3', '#8C9192', '#A9A8A2'], rim: '#D9D4CA' },
     villa: { walls: [['#A0634B', '#6F8C9A'], ['#B27A5E', '#6A8593'], ['#D8CDB6', '#6F8C9A'], ['#E3DED3', '#6A8593'], ['#9A5A46', '#5F7A88'], ['#C9B9A0', '#6F8C9A']], pat: 'punched', roofs: ['#6E9C7E', '#A7A9A4', '#BDBAB2', '#76A386'], rim: '#E4DED2' },
-    house: { walls: [['#B06A4E', '#5F7A88'], ['#ECE2CD', '#6F8C9A'], ['#CDBDA3', '#6A8593'], ['#9F5C45', '#5D7684']], pat: 'punched', roofs: ['#5D5552', '#7A4B3E', '#4F5B63', '#86574A'], rim: '#E4DED2' }
+    house: { walls: [['#B06A4E', '#5F7A88'], ['#ECE2CD', '#6F8C9A'], ['#CDBDA3', '#6A8593'], ['#9F5C45', '#5D7684']], pat: 'punched', roofs: ['#5D5552', '#7A4B3E', '#4F5B63', '#86574A', '#56728C', '#4E7A80', '#5E7F9C'], rim: '#E4DED2' }
   };
   function styleOf(b) {
     const k = b.kind || 'yes';
@@ -557,6 +560,9 @@
     const toLL = isFinite(map.lat) ? DD.toLatLon(map.lat, map.lon) : null;
     const isHanok = b => { if (!toLL || b.part || b.roof || !/^(house|yes|detached|residential|semidetached_house)$/.test(b.kind || 'yes') || b.h > 9 || (b.levels || 0) > 1) return false; let A = 0, cx = 0, cz = 0; for (let i = 0, j = b.pts.length - 1; i < b.pts.length; j = i++) A += b.pts[j][0] * b.pts[i][1] - b.pts[i][0] * b.pts[j][1]; if (Math.abs(A / 2) > 520) return false; b.pts.forEach(p => { cx += p[0]; cz += p[1]; }); const [la, lo] = toLL(cx / b.pts.length, cz / b.pts.length); return HANOK_AREAS.some(a => la > a[0] && la < a[1] && lo > a[2] && lo < a[3]); };
     const hanokHouseM = new THREE.MeshLambertMaterial({ map: hanokHouseTex() });
+    const zoneBox = z => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; z.pts.forEach(p => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }); return { pts: z.pts, a, b, c, d }; };
+    const indZ = (map.zones || []).filter(z => z.kind === 'industrial').map(zoneBox);
+    const inInd = b => { let x = 0, z = 0; b.pts.forEach(p => { x += p[0]; z += p[1]; }); x /= b.pts.length; z /= b.pts.length; return indZ.some(q => x > q.a && x < q.b && z > q.c && z < q.d && inPoly(x, z, q.pts)); };
     const resZ = (map.zones || []).filter(z => z.kind === 'residential' && !z.apt).map(z => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; z.pts.forEach(p => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }); return { pts: z.pts, a, b, c, d }; });
     const inRes = b => { let x = 0, z = 0; b.pts.forEach(p => { x += p[0]; z += p[1]; }); x /= b.pts.length; z /= b.pts.length; return resZ.some(q => x > q.a && x < q.b && z > q.c && z < q.d && inPoly(x, z, q.pts)); };
     const hanokM = new THREE.MeshLambertMaterial({ map: hanokTex() }), stoneM = new THREE.MeshLambertMaterial({ color: '#BDB6A8' }), pillarM = '#8E959A';
@@ -567,6 +573,8 @@
       const hanok = !b.hist && isHanok(b), hist = b.hist || hanok; let st = hist ? 'house' : styleOf(b);
       // 주거 지역 안의 3~6층 일반 건물(building=yes 등)은 다세대·다가구(빌라): 벽돌·베이지 외벽, 작은 창(거리 사진의 주택가)
       if (st === 'com' && !b.bc && !b.part && b.h <= 20 && /^(yes|residential|apartments|house|detached)$/.test(b.kind || 'yes') && inRes(b)) st = 'villa';
+      // 준공업지역(성수·문래 등) 저층 건물: 붉은 벽돌 공장·창고(콘크리트 띠, 큰 창)
+      else if ((st === 'com' || st === 'house') && !b.bc && !b.part && b.h <= 18 && inInd(b)) st = 'brick';
       const S = STY[st];
       // 경사지: 가장 낮은 모서리를 기초로 박고 지붕은 가장 높은 모서리 + 건물 높이. 띄운 부분(min_height)은 그 높이부터
       let lo = 1e9, hi = -1e9; b.pts.forEach(p => { const t = _.T(p[0], p[1]); lo = Math.min(lo, t); hi = Math.max(hi, t); });
@@ -727,7 +735,7 @@
       let lo = 1e9, hi = -1e9; b.pts.forEach(p => { const t = _.T(p[0], p[1]); lo = Math.min(lo, t); hi = Math.max(hi, t); });
       const base = lo - 0.4, top = hi + b.h, tk = tileOf(cx, cz), tl = T(tk);
       const pil = villa && b.levels >= 4 && RG() < 0.45, wb = pil ? lo + 2.7 : base; // 필로티(1층 주차장)
-      const pat = apt ? 'balcony' : villa ? 'punched' : 'grid', wall = apt ? '#EEEAE1' : villa ? VILLA[Math.floor(RG() * VILLA.length)] : SHOPW[Math.floor(RG() * SHOPW.length)];
+      const pat = apt ? 'balcony' : villa ? 'punched' : 'grid', ind = !apt && inInd(b), wall = apt ? '#EEEAE1' : ind ? ['#9C5845', '#A8644C', '#8E4F3E', '#B07255', '#C9C3B6'][Math.floor(RG() * 5)] : villa ? VILLA[Math.floor(RG() * VILLA.length)] : SHOPW[Math.floor(RG() * SHOPW.length)];
       const wm0 = wallFor(pat, wall, apt ? '#7F99A8' : '#6F8C9A'); if (!seeC.has(wm0)) { const c = seeThrough(wm0.clone()); _.registerWindowMat(c); seeC.set(wm0, c); } const wm = seeC.get(wm0), key = wm.uuid + '|' + tk;
       if (!bins.has(key)) bins.set(key, { m: wm, pos: [], nor: [], uv: [] });
       const W = bins.get(key), P = b.pts; let u = 0;
