@@ -15,7 +15,7 @@
 
   // OpenStreetMap: 여러 서버를 차례로 시도하고, 받은 데이터는 지역별로 기기에 저장해 다시 쓴다
   const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-  const CKEY = (lat, lon) => 'dd.osm6.' + lat.toFixed(3) + ',' + lon.toFixed(3);
+  const CKEY = (lat, lon) => 'dd.osm7.' + lat.toFixed(3) + ',' + lon.toFixed(3);
   // 저장할 태그(짧은 이름 ← OSM 키)
   // 서울 중앙버스전용차로가 있는 큰길(서울시 중앙버스전용차로 노선: 도봉·미아로, 수색·성산로, 강남대로, 천호대로, 망우로, 왕산로, 경인·마포로, 시흥·한강대로, 송파대로, 통일로, 공항대로, 동작대로, 양화로, 종로, 세종대로 등)
   const BUS_C = /^(도봉로|동소문로|수색로|성산로|강남대로|천호대로|망우로|왕산로|경인로|마포대로|시흥대로|한강대로|송파대로|통일로|공항대로|동작대로|양화로|종로|세종대로)$/;
@@ -36,7 +36,7 @@
       'way["amenity"~"^(parking|fountain)$"]' + A(400) + ';relation["amenity"="parking"]' + A(400) + ';' +
       'way["place"="square"]' + A(400) + ';relation["place"="square"]' + A(400) + ';' +
       'way["barrier"~"^(wall|retaining_wall|fence|hedge|city_wall|guard_rail)$"]' + A(380) + ';' +
-      'way["railway"~"^(rail|subway|light_rail|tram|narrow_gauge)$"]' + A(420) + ';' +
+      'way["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|platform)$"]' + A(420) + ';' +
       'way["man_made"~"^(bridge|pier)$"]' + A(420) + ';' +
       'node["natural"="tree"]' + A(380) + ';' +
       'node["highway"~"^(crossing|traffic_signals|bus_stop|street_lamp)$"]' + A(400) + ';' +
@@ -173,6 +173,8 @@
       }
       if (t.n === 'tree_row' && pts) { for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], d = Math.hypot(x1 - x0, z1 - z0); for (let s = 0; s < d; s += 7) map.pois.trees.push({ x: x0 + (x1 - x0) * s / d, z: z0 + (z1 - z0) * s / d, sp: 'round', h: 0, row: true }); } continue; }
       if (t.ba && pts && !under(t)) { map.barriers.push({ pts, kind: t.ba, hist: !!t.hi }); continue; }
+      // 승강장(지상 역: 창동·노량진 거리 사진): 지상 선로 옆인 것만 그리므로 여기서는 모아 두기만
+      if (t.rw === 'platform' && pts) { if (!under(t)) (map.platforms = map.platforms || []).push(pts); continue; }
       if (t.rw && pts) { if (!under(t) && !/subway/.test(t.rw) || (t.rw === 'subway' && !under(t) && (num(t.ly) > 0 || t.br))) map.rails.push({ pts, kind: t.rw, bridge: !!t.br && t.br !== 'no', ly: num(t.ly) || 0 }); continue; }
       if (t.mm && areas.length) { if (t.mm !== 'bridge') areas.forEach(a => map.plazas.push(a.pts)); continue; }
       if (!areas.length) continue;
@@ -332,7 +334,7 @@
     // 도시고속도로(서울은 올림픽대로·강변북로 등이 trunk로 태그됨)와 진출입로 양쪽 25m(비탈·녹지대·방음벽 자리)는 막는다
     map.roads.forEach(r => strokeL(r.pts, r.type === 'water' ? r.w + 8 : /^(motorway|motorway_link|trunk|trunk_link)$/.test(r.type) ? r.w + 50 : veh(r) ? r.w + (r.w >= 10 ? 7 : 2.4) : r.w + 1.6));
     map.water.forEach(fillP); map.greens.forEach(q => fillP(q.pts)); map.plazas.forEach(fillP); map.parking.forEach(fillP);
-    (map.rails || []).forEach(r => strokeL(r.pts, 9)); (map.railAreas || []).forEach(fillP);
+    (map.rails || []).forEach(r => strokeL(r.pts, 9)); (map.railAreas || []).forEach(fillP); (map.platforms || []).forEach(p => strokeL(p, 8));
     // 학교·공사장 등은 막고, 아파트 단지(이름·태그 또는 지도에 아파트 동이 이미 있는 구역)도 단지 안 빈터(주차장·조경)로 보고 막는다
     const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
     map.zones.forEach(z => {

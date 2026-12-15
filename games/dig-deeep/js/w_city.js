@@ -639,7 +639,7 @@
       // 큰 판(역사·백화점·마트·공장): 위성사진처럼 회색 콘크리트·방수 시트 지붕(초록 우레탄은 작은 건물에 흔함)
       if (!rc && !glassy && !rs && !hist && (x1 - x0) * (z1 - z0) > 2500) rm = roofFor(['#A0A8AA', '#B9B6AD', '#C4BFB4', '#9C9F9C'][Math.floor(R() * 4)]);
       // 비정형 곡면 건물(꼭짓점이 많고 넓은 자유 곡선: DDP 같은 알루미늄 패널 외장): 은회색 패널 벽·지붕
-      if (!rc && !bc && !hist && !rs && b.pts.length >= 50 && (x1 - x0) * (z1 - z0) > 4000) { wm = wallFor('curtain', '#C4C9CB', '#8E9CA3'); rm = roofFor('#9EA6AA'); }
+      if (!rc && !bc && !hist && !rs && b.pts.length >= 50 && (x1 - x0) * (z1 - z0) > 4000) { wm = roofFor('#8F979B'); rm = roofFor('#9EA6AA'); } // 창 격자 없는 매끈한 패널(DDP 사진)
       // 유리 지붕(시청 신청사 등): 지붕 면에도 유리 격자 질감
       if (glassy && !hist && !b.roof && /glass/.test(b.rm || b.bm || '')) rm = glassRoof || (glassRoof = new THREE.MeshLambertMaterial({ map: facadeTex('curtain', '#9FB3BA', '#6F8E9C', false, 5), color: '#A7B7BC' }));
       const m = new THREE.Mesh(geo, [rm, wm]); m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
@@ -973,6 +973,24 @@
         acc = ((acc - L) % 30 + 30) % 30;
       }
     });
+    // 지상 역 승강장(창동역 사진): 높이 1.1m 승강장 판 + 기둥 위 긴 지붕(청회색). 지상 선로 12m 안에 있는 것만(지하 역 승강장 제외)
+    { const surf = (map.rails || []).filter(r => !r.deck);
+      const nearRail = (x, z) => surf.some(r => r.pts.some((q, k) => k && segD(x, z, r.pts[k - 1], q) < 12));
+      (map.platforms || []).forEach(pp => {
+        const pts = pp.length > 3 && Math.hypot(pp[0][0] - pp[pp.length - 1][0], pp[0][1] - pp[pp.length - 1][1]) < 0.01 ? pp.slice(0, -1) : pp, closed = pts !== pp;
+        let mx = 0, mz = 0; pts.forEach(p => { mx += p[0]; mz += p[1]; }); mx /= pts.length; mz /= pts.length;
+        if (!nearRail(mx, mz) || Math.hypot(mx, mz) > _.HALF - 10) return;
+        // 주축(PCA)으로 길쭉한 판으로 근사
+        let sxx = 0, szz = 0, sxz = 0; pts.forEach(p => { const dx = p[0] - mx, dz = p[1] - mz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; });
+        const an = 0.5 * Math.atan2(2 * sxz, sxx - szz), ux = Math.cos(an), uz = Math.sin(an);
+        let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; pts.forEach(p => { const dx = p[0] - mx, dz = p[1] - mz, a = dx * ux + dz * uz, b = -dx * uz + dz * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); });
+        const L = a1 - a0, W = closed ? Math.max(3, Math.min(14, b1 - b0)) : 6; if (L < 15 || L > 420) return;
+        const cx = mx + ux * (a0 + a1) / 2 - uz * (closed ? (b0 + b1) / 2 : 0), cz = mz + uz * (a0 + a1) / 2 + ux * (closed ? (b0 + b1) / 2 : 0), ry = -Math.atan2(uz, ux), y = _.T(cx, cz);
+        rotBox(L, 1.1, W, cx, y + 0.55, cz, ry, '#B9B4AA');
+        [1, -1].forEach(sd => rotBox(L, 0.04, 0.5, cx - uz * sd * (W / 2 - 0.25), y + 1.12, cz + ux * sd * (W / 2 - 0.25), ry, '#D6AE3C'));
+        const cl = Math.min(L * 0.75, 160); rotBox(cl, 0.18, W - 0.4, cx, y + 4.6, cz, ry, '#5E7A80');
+        for (let t = -cl / 2 + 3; t <= cl / 2 - 3; t += 9) rotBox(0.22, 3.5, 0.22, cx + ux * t, y + 2.85, cz + uz * t, ry, '#7E8A8E');
+      }); }
     // 지상 철도 전차선(노량진·영등포·용산 거리 사진): 약 50m마다 철 기둥 + 선로 위로 뻗은 가동 브래킷, 선로 위 5.6m 전차선. 나란한 선로는 기둥을 나눠 씀
     { const masts = [];
       (map.rails || []).filter(r => !r.deck && /rail|subway|light_rail/.test(r.kind || 'rail')).forEach(r => {
