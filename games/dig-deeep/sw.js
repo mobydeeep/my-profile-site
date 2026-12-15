@@ -1,5 +1,5 @@
 // DIG DEEEP 서비스 워커: 게임 파일은 네트워크 우선(업데이트가 바로 보이게), 끊기면 캐시로 열림. 라이브러리·위성 타일은 캐시 우선.
-const V = 'dd-v12', FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'js/config.js', 'js/data.js', 'js/net.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/minimap.js', 'js/game.js'];
+const V = 'dd-v13', FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'js/config.js', 'js/data.js', 'js/net.js', 'js/map.js', 'js/w_core.js', 'js/w_city.js', 'js/w_actors.js', 'js/w_pit.js', 'js/cutaway.js', 'js/audio.js', 'js/minimap.js', 'js/game.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

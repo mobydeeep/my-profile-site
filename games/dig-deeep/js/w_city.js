@@ -470,6 +470,8 @@
     if (/apartments|residential|dormitory/.test(k) && b.h >= 18) return 'apt';
     if (/house|detached|semidetached|garage|shed|hut|cabin|bungalow|terrace/.test(k) || b.h <= 7) return 'house';
     if (k === 'office' || b.h >= 40) return 'office';
+    // 넓은 필지의 중층(25m+, 1500㎡+) 비주거 건물: 마곡·강남·구로·가산 거리 사진처럼 대부분 유리 커튼월 업무 빌딩
+    if (b.h >= 25 && !/retail|hospital|school|university|church|train_station|parking/.test(k)) { let a = 0; const p = b.pts; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; if (Math.abs(a / 2) >= 1500) return 'office'; }
     return 'com';
   }
   // 외벽 텍스처: 256² 한 장에 4×4칸(한 칸 = 폭 3.2m × 층고 3m). 밤 불빛은 칸마다 다르게 켜짐
@@ -636,6 +638,8 @@
       else { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = rc ? roofFor(soften(rc, 0.35, 0.3, 0.82)) : glassy ? roofFor('#8FA8B1') : roofM[st][Math.floor(R() * roofM[st].length)]; }
       // 큰 판(역사·백화점·마트·공장): 위성사진처럼 회색 콘크리트·방수 시트 지붕(초록 우레탄은 작은 건물에 흔함)
       if (!rc && !glassy && !rs && !hist && (x1 - x0) * (z1 - z0) > 2500) rm = roofFor(['#A0A8AA', '#B9B6AD', '#C4BFB4', '#9C9F9C'][Math.floor(R() * 4)]);
+      // 비정형 곡면 건물(꼭짓점이 많고 넓은 자유 곡선: DDP 같은 알루미늄 패널 외장): 은회색 패널 벽·지붕
+      if (!rc && !bc && !hist && !rs && b.pts.length >= 50 && (x1 - x0) * (z1 - z0) > 4000) { wm = wallFor('curtain', '#C4C9CB', '#8E9CA3'); rm = roofFor('#9EA6AA'); }
       // 유리 지붕(시청 신청사 등): 지붕 면에도 유리 격자 질감
       if (glassy && !hist && !b.roof && /glass/.test(b.rm || b.bm || '')) rm = glassRoof || (glassRoof = new THREE.MeshLambertMaterial({ map: facadeTex('curtain', '#9FB3BA', '#6F8E9C', false, 5), color: '#A7B7BC' }));
       const m = new THREE.Mesh(geo, [rm, wm]); m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
@@ -969,6 +973,25 @@
         acc = ((acc - L) % 30 + 30) % 30;
       }
     });
+    // 지상 철도 전차선(노량진·영등포·용산 거리 사진): 약 50m마다 철 기둥 + 선로 위로 뻗은 가동 브래킷, 선로 위 5.6m 전차선. 나란한 선로는 기둥을 나눠 씀
+    { const masts = [];
+      (map.rails || []).filter(r => !r.deck && /rail|subway|light_rail/.test(r.kind || 'rail')).forEach(r => {
+        let acc = 20 + R() * 20, prevW = null;
+        for (let i = 1; i < r.pts.length; i++) {
+          const [x0, z0] = r.pts[i - 1], [x1, z1] = r.pts[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue;
+          const ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = -Math.atan2(uz, ux);
+          for (let t = 0; t <= L; t += 6) { const x = x0 + ux * t, z = z0 + uz * t, w = [x, _.T(x, z) + 5.6, z]; if (prevW) wires.push(prevW[0], prevW[1], prevW[2], w[0], w[1], w[2]); prevW = w; }
+          for (let t = acc; t < L; t += 50) {
+            const cx = x0 + ux * t, cz = z0 + uz * t, mx = cx - uz * 2.7, mz = cz + ux * 2.7;
+            if (!ok(cx, cz) || masts.some(m => Math.hypot(m[0] - cx, m[1] - cz) < 7)) continue;
+            masts.push([cx, cz]); const y = _.T(mx, mz);
+            rotBox(0.3, 7.6, 0.3, mx, y + 3.8, mz, ry, '#7D8488');
+            const ax = (mx + cx) / 2 + uz * 0.4, az = (mz + cz) / 2 - ux * 0.4; parts.push(boxAt(0.1, 0.1, 3.6, ax, y + 6.6, az, ry, '#8E959A'));
+            parts.push(boxAt(0.08, 0.9, 0.08, cx, y + 6.1, cz, ry, '#8E959A'));
+          }
+          acc = ((acc - L) % 50 + 50) % 50;
+        }
+      }); }
     if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#34393E' })); ln.userData.prop = true; _.cityGroup.add(ln); }
     // 넓은 양방향 도로(14m 넘음)의 중앙분리 펜스: 교차점(도로 마디가 겹치는 점) 16m 안은 비움
     { const jn = new Map(), jk = p => Math.round(p[0]) + ',' + Math.round(p[1]); map.roads.filter(r => isVeh(r) && !r.deck).forEach(r => r.pts.forEach((p, i) => { const k = jk(p); jn.set(k, (jn.get(k) || 0) + ((i === 0 || i === r.pts.length - 1) ? 1 : 2)); }));
