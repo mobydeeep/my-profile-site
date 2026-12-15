@@ -754,6 +754,25 @@
     ensureQuests(); render(); save(true);
     if (firstFallback && !gpsOK) toast('기기 위치를 쓸 수 없어 기본 위치에서 시작해요', '왼쪽 위 위치를 눌러 바꿀 수 있어요', 'info');
     worldReady = true; hideLoading(); tutShow();
+    if (map.source === 'osm' && !sat) retrySat(tk, map, lat, lon, 0);
+  }
+  // 위성 타일을 처음에 못 받으면(느린 망·일시 오류) 잠시 뒤 다시 받아 빈 땅을 채우고 도시를 다시 짓는다.
+  // 캐릭터·구덩이 자리와 겹치는 채운 건물은 빼서 갇히지 않게 한다.
+  function retrySat(tk, map, lat, lon, n) {
+    if (n >= 3) return;
+    setTimeout(async () => {
+      if (tk !== locToken || map.sat) return;
+      let s = null; try { s = await DD.fetchSatCover(lat, lon); } catch (e) { }
+      if (tk !== locToken) return;
+      if (!s) { retrySat(tk, map, lat, lon, n + 1); return; }
+      map.sat = s; const b0 = map.buildings.length; let added = 0;
+      try { added = DD.infill(map); } catch (e) { console.warn('infill', e); }
+      if (!added) return;
+      const [px, pz] = DD.World.playerXZ(), keep = DD.World.pitCircles().map(p => [p.x, p.z, p.rim + 3]).concat([[px, pz, 4]]);
+      const inP = DD.World._.inPoly;
+      map.buildings = map.buildings.filter((b, i) => i < b0 || !b.gen || !keep.some(([x, z, r]) => inP(x, z, b.pts) || b.pts.some(q => Math.hypot(q[0] - x, q[1] - z) < r)));
+      DD.World.setMap(map); DD.World.setTool(S.tool); DD.World.setPlayer(px, pz); ctxCache.clear(); refreshSites();
+    }, [6000, 15000, 40000][n]);
   }
   const WALK_R = 60;
   // GPS가 움직이면: 가까우면 이동 범위만 옮기고, 멀어지면 지도를 다시 불러옴

@@ -345,8 +345,10 @@
     const c = _.camera.position, p = _.player.position, cut = _.cam.mode === 'cut';
     buildingMeshes.forEach(b => {
       let hit = false;
-      if (!cut && b.m.visible !== false) for (let i = 1; i < 24 && !hit; i++) { const t = i / 24, x = c.x + (p.x - c.x) * t, z = c.z + (p.z - c.z) * t, y = c.y + (p.y + 1 - c.y) * t; if (x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5 && y < b.h + 1 && y > (b.y0 || -1e9) - 1) hit = true; }
-      if (hit !== !!b.faded) { b.faded = hit; b.m.material = hit ? [fadeRoof, fadeWall] : b.mat; b.m.castShadow = !hit; b.extra.forEach(e => { e.userData.hideOcc = hit; if (e.visible || hit === false) e.visible = !hit && b.m.visible; }); }
+      if (!cut && b.m.visible !== false) for (let i = 1; i < 24 && !hit; i++) { const t = i / 24, x = c.x + (p.x - c.x) * t, z = c.z + (p.z - c.z) * t, y = c.y + (p.y + 1 - c.y) * t; if (x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5 && y < b.h + 1 && y > (b.y0 || -1e9) - 1 && (!b.pts || inPoly(x, z, b.pts))) hit = true; }
+      // 큰 건물(역사·백화점·DDP)은 통째로 지우지 않고 캐릭터 쪽 시선만 점묘로 뚫는다
+      if (hit && b.big && !b.see) { b.see = b.mat.map(m => { const c = seeThrough(m.clone()); m.emissiveMap && _.registerWindowMat && _.registerWindowMat(c); return c; }); }
+      if (hit !== !!b.faded) { b.faded = hit; b.m.material = hit ? (b.big ? b.see : [fadeRoof, fadeWall]) : b.mat; if (b.big) return; b.m.castShadow = !hit; b.extra.forEach(e => { e.userData.hideOcc = hit; if (e.visible || hit === false) e.visible = !hit && b.m.visible; }); }
     });
   });
   let genBuild = null;
@@ -441,9 +443,9 @@
 
   // ── 건물: 용도·높이별 외장(아파트·업무·상가·주택), 옥상 설비, 1층 상가 차양 ─────────────
   const STY = {
-    apt: { walls: [['#EEEAE1', '#7F99A8'], ['#E6E4DD', '#86A0AE'], ['#EFE9DD', '#8AA1A9']], pat: 'balcony', roofs: ['#6FAE8C', '#7AB595', '#9AA5A6'], rim: '#F3F1EA' },
+    apt: { walls: [['#EEEAE1', '#7F99A8'], ['#E6E4DD', '#86A0AE'], ['#EFE9DD', '#8AA1A9']], pat: 'balcony', roofs: ['#5E9A7A', '#6AA285', '#9AA5A6'], rim: '#F3F1EA' },
     office: { walls: [['#93A6AF', '#56788C'], ['#A8B3B5', '#4F7286'], ['#7F939D', '#4A687B'], ['#C9C6BE', '#5D7A8A']], pat: 'curtain', roofs: ['#9AA2A4', '#8C9496'], rim: '#7F8B91' },
-    com: { walls: [['#E4DCCD', '#7D98A6'], ['#D5CEC1', '#7A93A0'], ['#C7C1B4', '#6F8A98'], ['#B07255', '#6C8594'], ['#E9E5DA', '#7F97A3']], pat: 'grid', roofs: ['#A0A8AA', '#B9B6AD', '#8DB69A', '#C4BFB4', '#7BB394'], rim: '#ECE9E1' },
+    com: { walls: [['#E4DCCD', '#7D98A6'], ['#D5CEC1', '#7A93A0'], ['#C7C1B4', '#6F8A98'], ['#B07255', '#6C8594'], ['#E9E5DA', '#7F97A3']], pat: 'grid', roofs: ['#A0A8AA', '#B9B6AD', '#6E9C80', '#C4BFB4', '#669A7C'], rim: '#ECE9E1' },
     brick: { walls: [['#9C5845', '#6A8593'], ['#A8644C', '#6F8C9A'], ['#8E4F3E', '#5F7A88'], ['#B07255', '#6A8593']], pat: 'grid', roofs: ['#9EA3A3', '#8C9192', '#A9A8A2'], rim: '#D9D4CA' },
     villa: { walls: [['#A0634B', '#6F8C9A'], ['#B27A5E', '#6A8593'], ['#D8CDB6', '#6F8C9A'], ['#E3DED3', '#6A8593'], ['#9A5A46', '#5F7A88'], ['#C9B9A0', '#6F8C9A']], pat: 'punched', roofs: ['#6E9C7E', '#A7A9A4', '#BDBAB2', '#76A386'], rim: '#E4DED2' },
     house: { walls: [['#B06A4E', '#5F7A88'], ['#ECE2CD', '#6F8C9A'], ['#CDBDA3', '#6A8593'], ['#9F5C45', '#5D7684']], pat: 'punched', roofs: ['#5D5552', '#7A4B3E', '#4F5B63', '#86574A', '#56728C', '#4E7A80', '#6B6E70'], rim: '#E4DED2' }
@@ -617,10 +619,12 @@
         rm = roofFor(rc ? soften(rc, 0.35, 0.3, 0.75) : glassy ? '#8FA8B1' : STY[st].roofs[0]);
       } else if (st === 'house' && !rs) { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = roofFor(rc ? soften(rc, 0.35, 0.3, 0.82) : ['#6E9C7E', '#76A386', '#A7A9A4', '#BDBAB2', '#6A9579', '#56728C'][Math.floor(R() * 6)]); }
       else { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = rc ? roofFor(soften(rc, 0.35, 0.3, 0.82)) : glassy ? roofFor('#8FA8B1') : roofM[st][Math.floor(R() * roofM[st].length)]; }
+      // 큰 판(역사·백화점·마트·공장): 위성사진처럼 회색 콘크리트·방수 시트 지붕(초록 우레탄은 작은 건물에 흔함)
+      if (!rc && !glassy && !rs && !hist && (x1 - x0) * (z1 - z0) > 2500) rm = roofFor(['#A0A8AA', '#B9B6AD', '#C4BFB4', '#9C9F9C'][Math.floor(R() * 4)]);
       // 유리 지붕(시청 신청사 등): 지붕 면에도 유리 격자 질감
       if (glassy && !hist && !b.roof && /glass/.test(b.rm || b.bm || '')) rm = glassRoof || (glassRoof = new THREE.MeshLambertMaterial({ map: facadeTex('curtain', '#9FB3BA', '#6F8E9C', false, 5), color: '#A7B7BC' }));
       const m = new THREE.Mesh(geo, [rm, wm]); m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
-      const rec = { m, x0, x1, z0, z1, y0: base, h: top, mat: m.material, extra: [] }; buildingMeshes.push(rec);
+      const rec = { m, x0, x1, z0, z1, y0: base, h: top, mat: m.material, extra: [], pts: b.pts, big: (x1 - x0) * (z1 - z0) > 3000 }; buildingMeshes.push(rec);
       const parts = [], store = [], roofs = [], rcol = rm.color.getStyle();
       // 지붕
       if (rs === 'giwa') {
@@ -725,7 +729,7 @@
     const gens = map.buildings.filter(b => b.gen && !(_.pitCircles || []).some(p => Math.hypot(b.gc[0] - p.x, b.gc[1] - p.z) < p.r + Math.max(b.ga, b.gb) * 0.6)); if (!gens.length) return;
     const bins = new Map(), tiles = new Map(), RG = DD.rng(4242);
     const VILLA = ['#A0634B', '#9A5A46', '#B27A5E', '#D8CDB6', '#CFC7B6', '#E3DED3', '#BDB5A6', '#C9B9A0'], SHOPW = ['#E4DCCD', '#D5CEC1', '#C7C1B4', '#E9E5DA', '#B8B2A6'];
-    const ROOFG = ['#6E9C7E', '#76A386', '#6A9579'], SG = ['#2F4A5C', '#6B3A33', '#2E5B4A', '#7A5A2E', '#4B4A63', '#E9E4D8', '#8A3F38'];
+    const ROOFG = ['#5F9174', '#6A9A7C', '#5A8A70'], SG = ['#2F4A5C', '#6B3A33', '#2E5B4A', '#7A5A2E', '#4B4A63', '#E9E4D8', '#8A3F38'];
     const seeC = new Map(), genExtra = seeThrough(new THREE.MeshLambertMaterial({ vertexColors: true })), genStore = storeM.map(m => { const c = seeThrough(m.clone()); _.registerWindowMat(c); return c; });
     const tileOf = (x, z) => Math.floor((x + 360) / 180) + ',' + Math.floor((z + 360) / 180);
     const T = k => { if (!tiles.has(k)) tiles.set(k, { parts: [], store: [] }); return tiles.get(k); };

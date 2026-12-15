@@ -338,7 +338,7 @@
     const rectPts = (cx, cz, ux, uz, a, b) => [[cx - ux * a / 2 + uz * b / 2, cz - uz * a / 2 - ux * b / 2], [cx + ux * a / 2 + uz * b / 2, cz + uz * a / 2 - ux * b / 2], [cx + ux * a / 2 - uz * b / 2, cz + uz * a / 2 + ux * b / 2], [cx - ux * a / 2 - uz * b / 2, cz - uz * a / 2 + ux * b / 2]];
     const free = (cx, cz, ux, uz, a, b) => { for (let s = -a / 2; s <= a / 2 + 0.01; s += 1) for (let t = -b / 2; t <= b / 2 + 0.01; t += 1) { const x = Math.round(cx + ux * s - uz * t + H), z = Math.round(cz + uz * s + ux * t + H); if (x < 0 || z < 0 || x >= N || z >= N || occ[z * N + x]) return false; } return okSat(cx, cz); };
     const mark = (cx, cz, ux, uz, a, b) => { for (let s = -a / 2 - 1; s <= a / 2 + 1.01; s += 0.7) for (let t = -b / 2 - 1; t <= b / 2 + 1.01; t += 0.7) { const x = Math.round(cx + ux * s - uz * t + H), z = Math.round(cz + uz * s + ux * t + H); if (x >= 0 && z >= 0 && x < N && z < N) occ[z * N + x] = 1; } };
-    const R = DD.rng(DD.hash('infill' + map.lat.toFixed(4) + ',' + map.lon.toFixed(4))), out = [], MAX = 650;
+    const R = DD.rng(DD.hash('infill' + map.lat.toFixed(4) + ',' + map.lon.toFixed(4))), out = [], MAX = 1500;
     const add = (cx, cz, ux, uz, a, b, kind, floors, fl, gf) => { mark(cx, cz, ux, uz, a, b); out.push({ gf, pts: rectPts(cx, cz, ux, uz, a, b), holes: [], h: floors * fl + (kind === 'apartments' ? 2 : 1.1), mh: 0, kind, part: false, roof: false, levels: floors, gen: true, gu: [ux, uz], ga: a, gb: b, gc: [cx, cz] }); };
     // 4) 아파트 단지(이름에 '아파트' 또는 residential=apartments) 안: 남향 판상형 동을 줄지어
     map.zones.filter(z => z.apt).forEach(zn => {
@@ -347,7 +347,10 @@
     });
     // 5) 길을 따라 필지: 큰길은 상가, 골목은 다세대
     const roads = map.roads.filter(r => r.type !== 'water' && !r.bridge && !/motorway|trunk|steps|cycleway/.test(r.type)).sort((p, q) => q.w - p.w);
-    for (const r of roads) for (let k = 1; k < r.pts.length && out.length < MAX; k++) {
+    // 가운데(플레이어 주변)부터 채우도록 구간을 중심 거리순으로(큰길은 조금 앞당김)
+    const rsegs = []; roads.forEach(r => { for (let k = 1; k < r.pts.length; k++) { const [x0, z0] = r.pts[k - 1], [x1, z1] = r.pts[k]; rsegs.push({ r, k, d: Math.hypot((x0 + x1) / 2, (z0 + z1) / 2) - (veh(r) && r.w >= 10 ? 40 : 0) }); } });
+    rsegs.sort((p, q) => p.d - q.d);
+    for (const { r, k } of rsegs) { if (out.length >= MAX) break;
       const [x0, z0] = r.pts[k - 1], [x1, z1] = r.pts[k], L = Math.hypot(x1 - x0, z1 - z0); if (L < 9) continue;
       const ux = (x1 - x0) / L, uz = (z1 - z0) / L, big = veh(r) && r.w >= 10;
       for (const sd of [1, -1]) {
@@ -365,7 +368,9 @@
     }
     // 6) 블록 안쪽: 가까운 길 방향에 맞춰 작은 필지로 메움
     const segs = []; roads.forEach(r => { for (let k = 1; k < r.pts.length; k++) segs.push([r.pts[k - 1], r.pts[k]]); });
-    for (let z = -H + 8; z < H - 8; z += 6) for (let x = -H + 8; x < H - 8; x += 6) {
+    const cells = []; for (let z = -H + 8; z < H - 8; z += 6) for (let x = -H + 8; x < H - 8; x += 6) cells.push([x, z]);
+    cells.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+    for (const [x, z] of cells) {
       if (out.length >= MAX) break; if (occ[Math.round(z + H) * N + Math.round(x + H)] || !okSat(x, z)) continue;
       let best = 1e9, ux = 1, uz = 0; for (const [p, q] of segs) { const dx = q[0] - p[0], dz = q[1] - p[1], L2 = dx * dx + dz * dz || 1, tt = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / L2)), d = Math.hypot(x - p[0] - dx * tt, z - p[1] - dz * tt); if (d < best) { best = d; const L = Math.sqrt(L2); ux = dx / L; uz = dz / L; } }
       if (best > 80) continue;
