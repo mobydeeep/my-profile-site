@@ -623,6 +623,14 @@
       const shape = new THREE.Shape(b.pts.map(p => new THREE.Vector2(p[0], -p[1])));
       (b.holes || []).forEach(h => shape.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], -p[1])))));
       const geo = new THREE.ExtrudeGeometry(shape, bevel ? { depth: Math.max(0.3, wallTop - base - rh), bevelEnabled: true, bevelThickness: rh, bevelSize: Math.min(rh, span * 0.2), bevelOffset: -Math.min(rh, span * 0.2), bevelSegments: 4 } : { depth: Math.max(0.3, wallTop - base), bevelEnabled: false }); geo.rotateX(-Math.PI / 2); geo.translate(0, base + (bevel ? rh : 0), 0);
+      // 비정형 곡면 건물(DDP 사진: 벽이 위로 갈수록 바깥으로 부풀다 지붕으로 말려 들어감): 높이 방향 5칸으로 나눠 바깥으로 밀어냄
+      const curvy = !b.rc && !b.bc && !hist && !rs && !b.part && !(b.holes || []).length && b.pts.length >= 50 && (x1 - x0) * (z1 - z0) > 4000 && top - base > 8;
+      if (curvy) {
+        geo.dispose(); const g2 = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.3, wallTop - base), steps: 6, bevelEnabled: false }); g2.rotateX(-Math.PI / 2); g2.translate(0, base, 0);
+        const P = g2.attributes.position, Hh = Math.max(1, wallTop - base), bulge = Math.min(4, Hh * 0.14);
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz) || 1, f = (y - base) / Hh, o = bulge * Math.sin(Math.PI * Math.min(1, f) * 0.8); P.setXYZ(i, x + dx / d * o, y, z + dz / d * o); }
+        g2.computeVertexNormals(); geo.copy(g2); g2.dispose();
+      }
       // 외벽·지붕 재질: 실제 색·재질 → 용도별 기본
       const bc = hex(b.bc), rc = hex(b.rc), glassy = /glass/.test(b.bm || '') || /glass/.test(b.rm || '');
       let wm, rm;
