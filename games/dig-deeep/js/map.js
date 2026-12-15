@@ -14,7 +14,7 @@
   const SKIP_HW = /^(corridor|elevator|proposed|construction|platform|bus_stop|raceway|abandoned|razed|no|services|rest_area)$/;
 
   // OpenStreetMap: 여러 서버를 차례로 시도하고, 받은 데이터는 지역별로 기기에 저장해 다시 쓴다
-  const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
   const CKEY = (lat, lon) => 'dd.osm4.' + lat.toFixed(3) + ',' + lon.toFixed(3);
   // 저장할 태그(짧은 이름 ← OSM 키)
   const TAGS = { b: 'building', bp: 'building:part', h: 'height', l: 'building:levels', mh: 'min_height', ml: 'building:min_level', rs: 'roof:shape', rh: 'roof:height', rl: 'roof:levels', rc: 'roof:colour', bc: 'building:colour', bm: 'building:material', rm: 'roof:material', ar: 'building:architecture', hi: 'historic', am: 'amenity', hw: 'highway', a: 'area', ln: 'lanes', ow: 'oneway', tn: 'tunnel', ly: 'layer', br: 'bridge', sf: 'surface', fw: 'footway', sv: 'service', n: 'natural', ww: 'waterway', le: 'leisure', lu: 'landuse', ba: 'barrier', rw: 'railway', pl: 'place', nm: 'name', ge: 'genus', sp: 'species', lo: 'location', in: 'indoor', cr: 'crossing', tr: 'tourism', mm: 'man_made', lt: 'leaf_type', ty: 'type', wd: 'width', cw: 'crossing:markings', ts: 'traffic_signals', sh: 'shelter', co: 'colour', pk: 'parking', pt: 'public_transport' };
@@ -58,7 +58,7 @@
     const q = query(lat, lon);
     let lastErr;
     for (const url of MIRRORS) {
-      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 14000);
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12000);
       try {
         const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctrl.signal });
         clearTimeout(timer);

@@ -390,7 +390,7 @@
   // 원색을 그림체에 맞게 부드럽게(채도·명도 범위 제한)
   const soften = (c, sMax, lMin, lMax) => { const h = {}; tmpCol.set(c).getHSL(h); return tmpCol.setHSL(h.h, Math.min(h.s, sMax), Math.max(lMin, Math.min(lMax, h.l))).getStyle(); };
   function buildBuildings(map) {
-    const R = DD.rng(99), mats = {}, cache = new Map();
+    const R = DD.rng(99), mats = {}, cache = new Map(); let glassRoof = null;
     const extraMat = new THREE.MeshLambertMaterial({ vertexColors: true }), roofV = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
     Object.keys(STY).forEach(k => { mats[k] = STY[k].walls.map((w, i) => { const m = new THREE.MeshLambertMaterial({ map: facadeTex(STY[k].pat, w[0], w[1], false, 11 + i * 7 + k.length), emissiveMap: facadeTex(STY[k].pat, w[0], w[1], true, 211 + i * 13 + k.length), emissive: new THREE.Color('#FFC873'), emissiveIntensity: 0 }); _.registerWindowMat(m); return m; }); });
     // 실제 외장 색·재질이 있으면 그 색으로 외벽을 새로 만든다(색은 16단계로 묶어 재사용)
@@ -439,6 +439,8 @@
         wm = wallFor(pat, wall, pat === 'curtain' ? soften(bc || '#5E8396', 0.3, 0.3, 0.55) : '#6F8C9A');
         rm = roofFor(rc ? soften(rc, 0.35, 0.3, 0.75) : glassy ? '#8FA8B1' : STY[st].roofs[0]);
       } else { wm = mats[st][Math.floor(R() * mats[st].length)]; rm = rc ? roofFor(soften(rc, 0.35, 0.3, 0.82)) : glassy ? roofFor('#8FA8B1') : roofM[st][Math.floor(R() * roofM[st].length)]; }
+      // 유리 지붕(시청 신청사 등): 지붕 면에도 유리 격자 질감
+      if (glassy && !hist && !b.roof && /glass/.test(b.rm || b.bm || '')) rm = glassRoof || (glassRoof = new THREE.MeshLambertMaterial({ map: facadeTex('curtain', '#9FB3BA', '#6F8E9C', false, 5), color: '#A7B7BC' }));
       const m = new THREE.Mesh(geo, [rm, wm]); m.castShadow = true; m.receiveShadow = true; _.cityGroup.add(m);
       const rec = { m, x0, x1, z0, z1, y0: base, h: top, mat: m.material, extra: [] }; buildingMeshes.push(rec);
       const parts = [], store = [], roofs = [], rcol = rm.color.getStyle();
