@@ -15,9 +15,11 @@
 
   // OpenStreetMap: 여러 서버를 차례로 시도하고, 받은 데이터는 지역별로 기기에 저장해 다시 쓴다
   const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-  const CKEY = (lat, lon) => 'dd.osm5.' + lat.toFixed(3) + ',' + lon.toFixed(3);
+  const CKEY = (lat, lon) => 'dd.osm6.' + lat.toFixed(3) + ',' + lon.toFixed(3);
   // 저장할 태그(짧은 이름 ← OSM 키)
-  const TAGS = { b: 'building', bp: 'building:part', h: 'height', l: 'building:levels', mh: 'min_height', ml: 'building:min_level', rs: 'roof:shape', rh: 'roof:height', rl: 'roof:levels', rc: 'roof:colour', bc: 'building:colour', bm: 'building:material', rm: 'roof:material', ar: 'building:architecture', hi: 'historic', am: 'amenity', hw: 'highway', a: 'area', ln: 'lanes', ow: 'oneway', tn: 'tunnel', ly: 'layer', br: 'bridge', sf: 'surface', fw: 'footway', sv: 'service', n: 'natural', ww: 'waterway', le: 'leisure', lu: 'landuse', ba: 'barrier', rw: 'railway', pl: 'place', nm: 'name', ge: 'genus', sp: 'species', lo: 'location', in: 'indoor', cr: 'crossing', tr: 'tourism', mm: 'man_made', lt: 'leaf_type', ty: 'type', wd: 'width', cw: 'crossing:markings', ts: 'traffic_signals', sh: 'shelter', co: 'colour', pk: 'parking', pt: 'public_transport', rd: 'residential' };
+  // 서울 중앙버스전용차로가 있는 큰길(서울시 중앙버스전용차로 노선: 도봉·미아로, 수색·성산로, 강남대로, 천호대로, 망우로, 왕산로, 경인·마포로, 시흥·한강대로, 송파대로, 통일로, 공항대로, 동작대로, 양화로, 종로, 세종대로 등)
+  const BUS_C = /^(도봉로|동소문로|수색로|성산로|강남대로|천호대로|망우로|왕산로|경인로|마포대로|시흥대로|한강대로|송파대로|통일로|공항대로|동작대로|양화로|종로|세종대로)$/;
+  const TAGS = { b: 'building', bp: 'building:part', h: 'height', l: 'building:levels', mh: 'min_height', ml: 'building:min_level', rs: 'roof:shape', rh: 'roof:height', rl: 'roof:levels', rc: 'roof:colour', bc: 'building:colour', bm: 'building:material', rm: 'roof:material', ar: 'building:architecture', hi: 'historic', am: 'amenity', hw: 'highway', a: 'area', ln: 'lanes', ow: 'oneway', tn: 'tunnel', ly: 'layer', br: 'bridge', sf: 'surface', fw: 'footway', sv: 'service', n: 'natural', ww: 'waterway', le: 'leisure', lu: 'landuse', ba: 'barrier', rw: 'railway', pl: 'place', nm: 'name', ge: 'genus', sp: 'species', lo: 'location', in: 'indoor', cr: 'crossing', tr: 'tourism', mm: 'man_made', lt: 'leaf_type', ty: 'type', wd: 'width', cw: 'crossing:markings', ts: 'traffic_signals', sh: 'shelter', co: 'colour', pk: 'parking', pt: 'public_transport', rd: 'residential', bw: 'busway', bl: 'bus:lanes', blf: 'bus:lanes:forward', blb: 'bus:lanes:backward' };
   function query(lat, lon) {
     const A = (r) => '(around:' + r + ',' + lat + ',' + lon + ')';
     return '[out:json][timeout:30];(' +
@@ -122,7 +124,12 @@
         continue;
       }
       // 길(w)은 고리 하나, 관계(r)는 외곽 고리 여러 개 + 구멍
-      const polys = kind === 'r' ? g[0].map(f => ({ pts: P(f).slice(0, -1), holes: g[1].map(h => P(h).slice(0, -1)).filter(h => h.length >= 3 && inPolyM(h[0][0], h[0][1], P(f))) })) : null;
+      // 구멍 안의 구멍(중정 안 섬 건물: 마곡 원그로브 등)은 구멍이 아니라 따로 선 건물로
+      const polys = kind === 'r' ? [].concat(...g[0].map(f => {
+        const hs = g[1].map(h => P(h).slice(0, -1)).filter(h => h.length >= 3 && inPolyM(h[0][0], h[0][1], P(f)));
+        const isl = hs.filter((h, i) => hs.some((o, j) => j !== i && o.length > h.length && inPolyM(h[0][0], h[0][1], o)));
+        return [{ pts: P(f).slice(0, -1), holes: hs.filter(h => !isl.includes(h)) }].concat(isl.map(h => ({ pts: h, holes: [] })));
+      })) : null;
       const pts = kind === 'w' ? P(g) : null, closed = pts && pts.length > 3 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.01;
       const areas = polys || (closed ? [{ pts: pts.slice(0, -1), holes: [] }] : []);
       if (t.b || t.bp) {
@@ -151,6 +158,10 @@
         if (veh && lanes > 0) w = Math.max(w * 0.5, lanes * LANE_W + 0.6); if (wd > 0 && wd < 60) w = wd;
         if (t.sv === 'parking_aisle' || t.sv === 'driveway') w = Math.min(w, 4.5);
         const r = { pts, w, type: t.hw, lanes: lanes || 0, oneway: t.ow === 'yes' || t.ow === '1' ? 1 : t.ow === '-1' ? -1 : 0, bridge: !!t.br && t.br !== 'no', ly: num(t.ly) || 0, name: t.nm || '', fw: t.fw || '', sf: t.sf || '' };
+        // 버스전용차로: OSM 태그(bus:lanes 맨 왼쪽 designated → 중앙, 맨 오른쪽 또는 busway=lane → 가로변) + 태그가 드문 서울 중앙버스전용차로 축은 길 이름으로
+        if (veh) { const bl = t.bl || t.blf || t.blb || '', parts = bl.split('|');
+          if (parts.length > 1 && parts[0] === 'designated') r.bus = 'c'; else if (parts.length > 1 && parts[parts.length - 1] === 'designated' || /lane/.test(t.bw || '')) r.bus = 's';
+          else if (BUS_C.test(r.name) && /^(trunk|primary|secondary)$/.test(t.hw) && lat > 37.42 && lat < 37.71 && lon > 126.76 && lon < 127.19 && (r.oneway ? w >= 7 : w >= 13)) r.bus = 'c'; }
         if (t.hw === 'footway' && t.fw === 'crossing' || t.hw === 'cycleway' && t.cr) { if (t.cr !== 'unmarked' && t.cw !== 'no') map.crossWays.push(pts); continue; }
         map.roads.push(r); continue;
       }
@@ -172,7 +183,7 @@
       if ((t.hi || /^(attraction|museum|zoo|theme_park)$/.test(t.tr || '')) && !t.le && !t.lu && !t.n && !t.am) { areas.forEach(a => map.zones.push({ pts: a.pts, kind: 'historic' })); continue; }
       if (/^(residential|commercial|retail|industrial|construction|education|religious|military|brownfield)$/.test(t.lu || '') || /^(school|university|college|kindergarten|hospital)$/.test(t.am || '')) { areas.forEach(a => map.zones.push({ pts: a.pts, kind: t.am || t.lu, apt: t.rd === 'apartments' || /아파트|apt/i.test(t.nm || '') })); continue; }
       const gk = t.n === 'wood' || t.lu === 'forest' || t.lu === 'orchard' ? 'forest' : t.n === 'scrub' || t.n === 'heath' ? 'scrub' : t.n === 'sand' || t.n === 'beach' || t.n === 'bare_rock' ? 'sand' : t.le === 'garden' || t.lu === 'flowerbed' || t.lu === 'plant_nursery' ? 'garden' : t.le === 'pitch' || t.le === 'track' || t.le === 'stadium' || t.le === 'sports_centre' ? 'pitch' : t.lu === 'railway' ? 'rail' : t.le === 'park' || t.le === 'playground' || t.lu === 'recreation_ground' ? 'park' : 'grass';
-      if (gk === 'rail') continue;
+      if (gk === 'rail') { areas.forEach(a => (map.railAreas = map.railAreas || []).push(a.pts)); continue; }
       areas.forEach(a => {
         map.greens.push({ pts: a.pts, kind: gk });
         if (gk === 'park' || gk === 'grass' || gk === 'forest' || gk === 'garden') map.parks.push(a.pts);
@@ -309,6 +320,11 @@
     g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff';
     map.buildings.forEach(b => { if (!b.part && b.mh < 2.5) fillP(b.pts); });
     const bd = g.getImageData(0, 0, N, N).data;
+    // 큰 판 건물(3000㎡ 이상)만: 계획 신도시·업무지구(마곡·상암·판교 같은 슈퍼블록)는 작은 필지로 채우지 않는다
+    const area0 = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
+    g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff';
+    map.buildings.forEach(b => { if (!b.part && b.mh < 2.5 && area0(b.pts) > 3000) fillP(b.pts); });
+    const bgd = g.getImageData(0, 0, N, N).data;
     // 2) 막힌 땅(건물+여유, 길+인도, 물, 녹지, 광장, 주차장, 철도, 학교 등)
     g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
     map.buildings.forEach(b => { if (b.mh < 2.5) { fillP(b.pts); g.lineWidth = 3; path(b.pts); g.closePath(); g.stroke(); } });
@@ -316,7 +332,7 @@
     // 도시고속도로(서울은 올림픽대로·강변북로 등이 trunk로 태그됨)와 진출입로 양쪽 25m(비탈·녹지대·방음벽 자리)는 막는다
     map.roads.forEach(r => strokeL(r.pts, r.type === 'water' ? r.w + 8 : /^(motorway|motorway_link|trunk|trunk_link)$/.test(r.type) ? r.w + 50 : veh(r) ? r.w + (r.w >= 10 ? 7 : 2.4) : r.w + 1.6));
     map.water.forEach(fillP); map.greens.forEach(q => fillP(q.pts)); map.plazas.forEach(fillP); map.parking.forEach(fillP);
-    (map.rails || []).forEach(r => strokeL(r.pts, 9));
+    (map.rails || []).forEach(r => strokeL(r.pts, 9)); (map.railAreas || []).forEach(fillP);
     // 학교·공사장 등은 막고, 아파트 단지(이름·태그 또는 지도에 아파트 동이 이미 있는 구역)도 단지 안 빈터(주차장·조경)로 보고 막는다
     const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
     map.zones.forEach(z => {
@@ -328,11 +344,11 @@
     });
     const od = g.getImageData(0, 0, N, N).data, occ = new Uint8Array(N * N); for (let i = 0; i < occ.length; i++) occ[i] = od[i * 4] > 100 ? 1 : 0;
     // 3) 4m 칸: 위성 식생, OSM 건물 비율(반경 약 50m)
-    const S = map.sat, SN = S.N, C = S.cell, bfr = new Float32Array(SN * SN), fre = new Float32Array(SN * SN);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = Math.floor(j / C) * SN + Math.floor(i / C); if (bd[(j * N + i) * 4] > 100) bfr[k] += 1 / (C * C); else if (!occ[j * N + i]) fre[k] += 1 / (C * C); }
+    const S = map.sat, SN = S.N, C = S.cell, bfr = new Float32Array(SN * SN), fre = new Float32Array(SN * SN), bbg = new Float32Array(SN * SN);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = Math.floor(j / C) * SN + Math.floor(i / C); if (bgd[(j * N + i) * 4] > 100) bbg[k] += 1 / (C * C); if (bd[(j * N + i) * 4] > 100) bfr[k] += 1 / (C * C); else if (!occ[j * N + i]) fre[k] += 1 / (C * C); }
     const blur = (a, r) => { const t = new Float32Array(a.length), o = new Float32Array(a.length); for (let j = 0; j < SN; j++) for (let i = 0; i < SN; i++) { let s2 = 0, n = 0; for (let d = -r; d <= r; d++) { const ii = i + d; if (ii >= 0 && ii < SN) { s2 += a[j * SN + ii]; n++; } } t[j * SN + i] = s2 / n; } for (let j = 0; j < SN; j++) for (let i = 0; i < SN; i++) { let s2 = 0, n = 0; for (let d = -r; d <= r; d++) { const jj = j + d; if (jj >= 0 && jj < SN) { s2 += t[jj * SN + i]; n++; } } o[j * SN + i] = s2 / n; } return o; };
-    const Bb = blur(bfr, 12), Fb = blur(fre, 12);
-    const okSat = (x, z) => { const i = Math.floor((x + H) / C), j = Math.floor((z + H) / C); if (i < 0 || j < 0 || i >= SN || j >= SN) return false; const k = j * SN + i; return S.green[k] * S.known[k] < 0.3 && Bb[k] / (Bb[k] + Fb[k] + 1e-6) < 0.24 && Fb[k] > 0.12; };
+    const Bb = blur(bfr, 12), Fb = blur(fre, 12), Gb = blur(bbg, 30);
+    const okSat = (x, z) => { const i = Math.floor((x + H) / C), j = Math.floor((z + H) / C); if (i < 0 || j < 0 || i >= SN || j >= SN) return false; const k = j * SN + i; return S.green[k] * S.known[k] < 0.3 && Bb[k] / (Bb[k] + Fb[k] + 1e-6) < 0.24 && Fb[k] > 0.12 && !(Gb[k] > 0.2); };
     const zoneAt = (x, z) => { for (const zn of map.zones) if (/^(residential|commercial|retail)$/.test(zn.kind) && inPolyM(x, z, zn.pts)) return zn; return null; };
     // 사각형(중심, 방향 u, 폭 a(길 방향), 깊이 b)이 비었는지 1m 간격으로 검사
     const rectPts = (cx, cz, ux, uz, a, b) => [[cx - ux * a / 2 + uz * b / 2, cz - uz * a / 2 - ux * b / 2], [cx + ux * a / 2 + uz * b / 2, cz + uz * a / 2 - ux * b / 2], [cx + ux * a / 2 - uz * b / 2, cz + uz * a / 2 + ux * b / 2], [cx - ux * a / 2 - uz * b / 2, cz - uz * a / 2 + ux * b / 2]];

@@ -225,6 +225,9 @@
     map.water.forEach(p => { if (pArea(p) <= 30000) { ring(p, 10, '#A49C7E'); ring(p, 5, '#8E9474'); } }); wl.forEach(r => { line(r.pts, r.w + 10, '#A49C7E'); line(r.pts, r.w + 5, '#8E9474'); });
     map.water.forEach(p => poly(p, '#3C6F86')); wl.forEach(r => line(r.pts, r.w, '#3C6F86'));
     // 지상 철도: 자갈 도상 + 침목 + 레일 두 줄
+    // 철도 부지(landuse=railway: 영등포·용산·청량리 역 구내): 자갈 바탕(위성에서 회갈색)
+    const ballast = pattern(8, (c, n) => { c.fillStyle = '#9E978B'; c.fillRect(0, 0, n, n); const r2 = DD.rng(5); for (let i = 0; i < 26; i++) { c.fillStyle = r2() < 0.5 ? 'rgba(70,62,54,.25)' : 'rgba(230,225,215,.2)'; c.fillRect(r2() * n, r2() * n, 1, 1); } });
+    (map.railAreas || []).forEach(p => poly(p, ballast));
     (map.rails || []).filter(r => !r.deck).forEach(r => { line(r.pts, 3.4, '#9A938A'); line(r.pts, 2.6, 'rgba(110,90,70,.55)', [0.25 * S, 0.45 * S]); [-0.72, 0.72].forEach(o => line(offsetLine(r.pts, o), 0.12, '#5E6266')); });
     // 도로: 인도(보도블록) → 연석 → 차도. 좁은 길은 보행로, 자전거길은 적갈색
     const roads = map.roads.filter(r => r.type !== 'water' && !r.deck), veh = roads.filter(isVeh), foot = roads.filter(r => !isVeh(r)), big = veh.filter(r => r.w >= 6);
@@ -246,7 +249,19 @@
       const lanes = r.lanes || Math.max(1, Math.round((r.w - 0.6) / 3.25)), two = !r.oneway;
       if (two && r.w >= 6.5) { if (lanes >= 4 || r.w >= 13) { line(offsetLine(r.pts, 0.22), 0.15, YEL); line(offsetLine(r.pts, -0.22), 0.15, YEL); } else line(r.pts, 0.15, YEL); }
       const per = two ? Math.max(1, Math.round(lanes / 2)) : lanes, lw = (two ? r.w / 2 : r.w) / per;
-      for (let k = 1; k < per; k++) { if (two) { line(offsetLine(r.pts, k * lw), 0.13, WHT, [3 * S, 5 * S]); line(offsetLine(r.pts, -k * lw), 0.13, WHT, [3 * S, 5 * S]); } else line(offsetLine(r.pts, -r.w / 2 + k * lw), 0.13, WHT, [3 * S, 5 * S]); }
+      for (let k = 1; k < per; k++) { if (two) { if (!(r.bus === 'c' && k === 1)) { line(offsetLine(r.pts, k * lw), 0.13, WHT, [3 * S, 5 * S]); line(offsetLine(r.pts, -k * lw), 0.13, WHT, [3 * S, 5 * S]); } } else if (!(r.bus && per > 1 && k === (r.bus === 'c' ? (r.oneway > 0 ? 1 : per - 1) : (r.oneway > 0 ? per - 1 : 1)))) line(offsetLine(r.pts, -r.w / 2 + k * lw), 0.13, WHT, [3 * S, 5 * S]); }
+      // 버스전용차로(서울 중앙차로·가로변 차로): 일반 차로와의 경계는 청색 실선, 차로 안에 '버스전용' 글씨
+      if (r.bus && per > 1) {
+        const BLU = '#2F6FB8', lanesAt = []; // [경계 오프셋, 차로 가운데 오프셋, 진행 방향]
+        if (two) { if (r.bus === 'c') lanesAt.push([lw, lw / 2, 1], [-lw, -lw / 2, -1]); else lanesAt.push([r.w / 2 - lw, r.w / 2 - lw / 2, 1], [-r.w / 2 + lw, -r.w / 2 + lw / 2, -1]); }
+        else { const left = r.bus === 'c'; const sd = (left ? -1 : 1) * r.oneway; lanesAt.push([sd * (r.w / 2 - lw), sd * (r.w / 2 - lw / 2), r.oneway]); }
+        lanesAt.forEach(([bo, co, dsg]) => {
+          line(offsetLine(r.pts, bo), 0.32, BLU);
+          const cl = offsetLine(r.pts, co);
+          for (let i = 1; i < cl.length; i++) { const a = cl[i - 1], b = cl[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 24) continue; const ux = (b[0] - a[0]) / L * dsg, uz = (b[1] - a[1]) / L * dsg;
+            for (let t = 14; t < L - 10; t += 60) { const q = P(a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L); g.save(); g.translate(q[0], q[1]); g.rotate(Math.atan2(uz, ux) + Math.PI / 2); g.fillStyle = 'rgba(244,242,236,.85)'; g.font = 'bold ' + Math.max(4, 1.5 * S) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('버스', 0, 0.95 * S); g.fillText('전용', 0, -0.95 * S); g.restore(); } }
+        });
+      }
       if (r.w >= 12) { line(offsetLine(r.pts, r.w / 2 - 0.5), 0.13, WHT); line(offsetLine(r.pts, -r.w / 2 + 0.5), 0.13, WHT); }
       // 진행 방향 화살표(차로마다, 약 45m 간격). 우측통행: 진행 방향의 오른쪽 차로
       const dirs = r.oneway ? [r.oneway] : (r.w >= 9 ? [1, -1] : []);
@@ -762,7 +777,16 @@
       // 필로티: 어두운 안쪽 + 모서리 기둥
       if (pil) { parts.push(boxAt(A - 1.4, wb - lo, B - 1.4, cx, (wb + lo) / 2, cz, ry, '#4A4D52')); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([p, q]) => parts.push(boxAt(0.45, wb - lo + 0.4, 0.45, cx + ux * p * (A / 2 - 0.25) - uz * q * (B / 2 - 0.25), (wb + lo) / 2, cz + uz * p * (A / 2 - 0.25) + ux * q * (B / 2 - 0.25), ry, wall))); }
       // 골목 빌라: 길 쪽에 붉은 벽돌 담장(가운데 대문 자리 비움)
-      if (villa && b.gf && !pil && RG() < 0.7) { const fx = b.gf[0], fz = b.gf[1], wx = cx + fx * (B / 2 + 0.7), wz = cz + fz * (B / 2 + 0.7), seg = (A - 2.2) / 2; [-1, 1].forEach(k => { parts.push(boxAt(seg, 1.6, 0.22, wx + ux * k * (seg / 2 + 1.1), lo + 0.8, wz + uz * k * (seg / 2 + 1.1), ry, '#9C5A45')); parts.push(boxAt(seg + 0.06, 0.08, 0.3, wx + ux * k * (seg / 2 + 1.1), lo + 1.64, wz + uz * k * (seg / 2 + 1.1), ry, '#C9C2B4')); }); }
+      // 골목 1층 근린상가(편의점·카페·세탁소: 건대·신림 거리 사진): 진열창 + 가로 간판 띠 + 차양
+      const shop1 = villa && b.gf && !pil && RG() < 0.3;
+      if (shop1) {
+        const fx = b.gf[0], fz = b.gf[1], fcx = cx + fx * (B / 2 + 0.06), fcz = cz + fz * (B / 2 + 0.06), L = A - 0.8;
+        const g = new THREE.PlaneGeometry(L, 2.9); const uvA = g.attributes.uv; for (let k = 0; k < uvA.count; k++) uvA.setX(k, uvA.getX(k) * L / 8);
+        tmpM.compose(tmpP.set(fcx, lo + 1.45, fcz), tmpQ.setFromEuler(tmpE.set(0, Math.atan2(fx, fz), 0)), tmpS.set(1, 1, 1)); g.applyMatrix4(tmpM); tl.store.push({ g });
+        parts.push(boxAt(L, 0.7, 0.18, fcx + fx * 0.1, lo + 3.3, fcz + fz * 0.1, ry, SG[Math.floor(RG() * SG.length)]));
+        if (RG() < 0.6) parts.push(boxAt(L * 0.9, 0.07, 1.1, fcx + fx * 0.55, lo + 2.85, fcz + fz * 0.55, ry, AWN[Math.floor(RG() * AWN.length)]));
+      }
+      if (villa && b.gf && !pil && !shop1 && RG() < 0.7) { const fx = b.gf[0], fz = b.gf[1], wx = cx + fx * (B / 2 + 0.7), wz = cz + fz * (B / 2 + 0.7), seg = (A - 2.2) / 2; [-1, 1].forEach(k => { parts.push(boxAt(seg, 1.6, 0.22, wx + ux * k * (seg / 2 + 1.1), lo + 0.8, wz + uz * k * (seg / 2 + 1.1), ry, '#9C5A45')); parts.push(boxAt(seg + 0.06, 0.08, 0.3, wx + ux * k * (seg / 2 + 1.1), lo + 1.64, wz + uz * k * (seg / 2 + 1.1), ry, '#C9C2B4')); }); }
       // 큰길 상가: 길 쪽 1층 진열창 + 층마다 가로 간판(차분한 색)
       if (b.kind === 'commercial' && b.gf) {
         const fx = b.gf[0], fz = b.gf[1], fcx = cx + fx * (B / 2 + 0.06), fcz = cz + fz * (B / 2 + 0.06), L = A - 0.6;
@@ -956,10 +980,10 @@
         for (let t = 1; t < L; t += 2) { const x = a[0] + ux * t, z = a[1] + uz * t; if (!ok(x, z) || nearJ(x, z)) flush(); else run = run ? [run[0], t] : [t, t]; } flush(); } });
       // 상·하행이 따로 그려진 큰길(강남대로 등 일방 두 줄): 두 길 사이 가운데에 분리대(낮은 화단 턱 + 펜스)
       const ows = map.roads.filter(r => isVeh(r) && !r.deck && r.oneway && r.w >= 7).map((r, id) => ({ r, id })), segs = [];
-      ows.forEach(o => { for (let i = 1; i < o.r.pts.length; i++) { const a = o.r.pts[i - 1], b = o.r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 1) segs.push({ id: o.id, a, b, ux: (b[0] - a[0]) / L, uz: (b[1] - a[1]) / L, w: o.r.w }); } });
+      ows.forEach(o => { for (let i = 1; i < o.r.pts.length; i++) { const a = o.r.pts[i - 1], b = o.r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 1) segs.push({ id: o.id, a, b, ux: (b[0] - a[0]) / L, uz: (b[1] - a[1]) / L, w: o.r.w, bus: o.r.bus === 'c' }); } });
       const pairAt = (x, z, sg) => { let best = null; for (const q of segs) { if (q.id <= sg.id || q.ux * sg.ux + q.uz * sg.uz > -0.85) continue; const d = segD(x, z, q.a, q.b); if (d < (sg.w + q.w) / 2 + 7 && (!best || d < best.d)) { const dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], t = Math.max(0, Math.min(1, ((x - q.a[0]) * dx + (z - q.a[1]) * dz) / (dx * dx + dz * dz))); best = { d, x: q.a[0] + dx * t, z: q.a[1] + dz * t }; } } return best; };
       segs.forEach(sg => { const L = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]); let run = [];
-        const flush = () => { if (run.length >= 4) { for (let k = 1; k < run.length; k++) { const p0 = run[k - 1], p1 = run[k], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ry = -Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, y = _.T(mx, mz), gw = Math.max(0.6, Math.min(2.2, p0[2] - 0.4)); rotBox(l + 0.05, 0.25, gw, mx, y + 0.12, mz, ry, '#BEB8AC'); if (gw > 1) rotBox(l + 0.05, 0.1, gw - 0.3, mx, y + 0.27, mz, ry, '#5E8A4E'); rotBox(l + 0.05, 0.06, 0.05, mx, y + 1.0, mz, ry, '#E4E0D6'); if (nPost < 4000 && k % 1 === 0) { nPost++; rotBox(0.07, 0.8, 0.07, p0[0], _.T(p0[0], p0[1]) + 0.6, p0[1], ry, (k % 2) ? '#E4E0D6' : '#C9A84A'); } } } run = []; };
+        const flush = () => { if (run.length >= 4) { for (let k = 1; k < run.length; k++) { const p0 = run[k - 1], p1 = run[k], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ry = -Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, y = _.T(mx, mz), gw = Math.max(0.6, Math.min(2.2, p0[2] - 0.4)); rotBox(l + 0.05, 0.25, gw, mx, y + 0.12, mz, ry, '#BEB8AC'); if (gw > 1) rotBox(l + 0.05, 0.1, gw - 0.3, mx, y + 0.27, mz, ry, sg.bus ? '#B3AEA4' : '#5E8A4E'); rotBox(l + 0.05, 0.06, 0.05, mx, y + 1.0, mz, ry, '#E4E0D6'); if (nPost < 4000 && k % 1 === 0) { nPost++; rotBox(0.07, 0.8, 0.07, p0[0], _.T(p0[0], p0[1]) + 0.6, p0[1], ry, (k % 2) ? '#E4E0D6' : '#C9A84A'); } } } run = []; };
         for (let t = 1; t < L; t += 2.5) { const x = sg.a[0] + sg.ux * t, z = sg.a[1] + sg.uz * t, pr = pairAt(x, z, sg); if (!pr || !ok(x, z) || nearJ(x, z)) { flush(); continue; } run.push([(x + pr.x) / 2, (z + pr.z) / 2, pr.d - (sg.w) / 2 - 0.2]); } flush(); }); }
     const add = (list, mat) => { if (!list.length) return; const m = new THREE.Mesh(merge(list), mat); m.castShadow = mat !== glowMat; m.receiveShadow = true; m.userData.prop = true; _.cityGroup.add(m); };
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
