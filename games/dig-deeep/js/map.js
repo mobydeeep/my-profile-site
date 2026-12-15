@@ -271,10 +271,10 @@
   // 사진을 바닥에 쓰지 않고, 잔디·포장 판정에만 쓴다(그림은 일러스트 팔레트로). 그늘(어두운 곳)은 판정에서 뺀다.
   const SAT_N = 180, SAT_CELL = 4;
   DD.fetchSatCover = async function (lat, lon) {
-    const k = 'dd.sat1.' + lat.toFixed(4) + ',' + lon.toFixed(4);
-    const unpack = s => { const b = atob(s), g = new Float32Array(SAT_N * SAT_N), kn = new Float32Array(SAT_N * SAT_N); for (let i = 0; i < g.length; i++) { const v = b.charCodeAt(i); g[i] = (v & 15) / 15; kn[i] = (v >> 4) / 15; } return { g, kn }; };
+    const k = 'dd.sat2.' + lat.toFixed(4) + ',' + lon.toFixed(4);
+    const unpack = (s, s2) => { const b = atob(s), b2 = s2 ? atob(s2) : '', g = new Float32Array(SAT_N * SAT_N), kn = new Float32Array(SAT_N * SAT_N), bare = new Float32Array(SAT_N * SAT_N); for (let i = 0; i < g.length; i++) { const v = b.charCodeAt(i); g[i] = (v & 15) / 15; kn[i] = (v >> 4) / 15; if (b2) bare[i] = ((b2.charCodeAt(i >> 1) >> ((i & 1) * 4)) & 15) / 15; } return { g, kn, bare }; };
     let grid = null;
-    try { const c = JSON.parse(localStorage.getItem(k)); if (c && Date.now() - c.t < 60 * 864e5) grid = unpack(c.d); } catch (e) { }
+    try { const c = JSON.parse(localStorage.getItem(k)); if (c && Date.now() - c.t < 60 * 864e5) grid = unpack(c.d, c.e); } catch (e) { }
     if (!grid) {
       const z = 16, n = Math.pow(2, z) * 256, LL = DD.toLatLon(lat, lon);
       const px = (la, lo) => { const s = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
@@ -288,7 +288,7 @@
         if (!res.ok) throw new Error('sat ' + res.status); g.drawImage(await createImageBitmap(await res.blob()), (tx - tx0) * 256, (ty - ty0) * 256);
       })());
       await Promise.all(jobs);
-      const d = g.getImageData(0, 0, W, Hh).data, gs = new Float32Array(SAT_N * SAT_N), ks = new Float32Array(SAT_N * SAT_N), cnt = new Float32Array(SAT_N * SAT_N);
+      const d = g.getImageData(0, 0, W, Hh).data, gs = new Float32Array(SAT_N * SAT_N), ks = new Float32Array(SAT_N * SAT_N), cnt = new Float32Array(SAT_N * SAT_N), bs = new Float32Array(SAT_N * SAT_N);
       const sx = (bx - ax) / (SAT_N * SAT_CELL), sy = (by - ay) / (SAT_N * SAT_CELL);
       for (let y = Math.floor(ay - ty0 * 256); y < Math.ceil(by - ty0 * 256); y++) for (let x = Math.floor(ax - tx0 * 256); x < Math.ceil(bx - tx0 * 256); x++) {
         const ci = Math.floor((x + tx0 * 256 - ax) / sx / SAT_CELL), cj = Math.floor((y + ty0 * 256 - ay) / sy / SAT_CELL);
@@ -297,14 +297,15 @@
         let h = mx === r ? ((gg - b) / dl) % 6 : mx === gg ? (b - r) / dl + 2 : (r - gg) / dl + 4; h = (h < 0 ? h + 6 : h) * 60;
         const i = cj * SAT_N + ci; cnt[i]++;
         if (mx < 52) continue; // 그늘
-        ks[i]++; if (h > 58 && h < 140 && s > 0.14 && 2 * gg - r - b > 10) gs[i]++;
+        ks[i]++; if (h > 58 && h < 140 && s > 0.14 && 2 * gg - r - b > 10) gs[i]++; else if (h > 22 && h < 56 && s > 0.09 && s < 0.6 && mx > 90 && mx < 235 && r - b > 14) bs[i]++; // 맨흙(공터·공사장): 황갈색
       }
-      grid = { g: new Float32Array(SAT_N * SAT_N), kn: new Float32Array(SAT_N * SAT_N) };
+      grid = { g: new Float32Array(SAT_N * SAT_N), kn: new Float32Array(SAT_N * SAT_N), bare: new Float32Array(SAT_N * SAT_N) };
       let pack = ''; for (let i = 0; i < gs.length; i++) { const gv = ks[i] ? gs[i] / ks[i] : 0, kv = cnt[i] ? ks[i] / cnt[i] : 0; const a = Math.round(gv * 15), bq = Math.round(kv * 15); grid.g[i] = a / 15; grid.kn[i] = bq / 15; pack += String.fromCharCode(a | bq << 4); }
-      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: btoa(pack) })); } catch (e) { }
+      let pack2 = ''; for (let i = 0; i < gs.length; i += 2) { const q = j => { const v = ks[j] ? Math.round(bs[j] / ks[j] * 15) : 0; grid.bare[j] = v / 15; return v; }; pack2 += String.fromCharCode(q(i) | (i + 1 < gs.length ? q(i + 1) : 0) << 4); }
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: btoa(pack), e: btoa(pack2) })); } catch (e) { }
     }
     // 그늘 칸은 주변 판정으로 메우기 위해 (식생×확실도, 확실도)를 같이 돌려준다
-    return { N: SAT_N, cell: SAT_CELL, green: grid.g, known: grid.kn };
+    return { N: SAT_N, cell: SAT_CELL, green: grid.g, known: grid.kn, bare: grid.bare };
   };
 
   // ── 빈 땅 채우기: OSM에 건물이 덜 그려진 동네(위성사진엔 집이 빽빽한데 지도엔 비어 있는 곳)를 실제 길을 따라 필지로 채운다.
@@ -349,8 +350,8 @@
     const S = map.sat, SN = S.N, C = S.cell, bfr = new Float32Array(SN * SN), fre = new Float32Array(SN * SN), bbg = new Float32Array(SN * SN);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = Math.floor(j / C) * SN + Math.floor(i / C); if (bgd[(j * N + i) * 4] > 100) bbg[k] += 1 / (C * C); if (bd[(j * N + i) * 4] > 100) bfr[k] += 1 / (C * C); else if (!occ[j * N + i]) fre[k] += 1 / (C * C); }
     const blur = (a, r) => { const t = new Float32Array(a.length), o = new Float32Array(a.length); for (let j = 0; j < SN; j++) for (let i = 0; i < SN; i++) { let s2 = 0, n = 0; for (let d = -r; d <= r; d++) { const ii = i + d; if (ii >= 0 && ii < SN) { s2 += a[j * SN + ii]; n++; } } t[j * SN + i] = s2 / n; } for (let j = 0; j < SN; j++) for (let i = 0; i < SN; i++) { let s2 = 0, n = 0; for (let d = -r; d <= r; d++) { const jj = j + d; if (jj >= 0 && jj < SN) { s2 += t[jj * SN + i]; n++; } } o[j * SN + i] = s2 / n; } return o; };
-    const Bb = blur(bfr, 12), Fb = blur(fre, 12), Gb = blur(bbg, 30);
-    const okSat = (x, z) => { const i = Math.floor((x + H) / C), j = Math.floor((z + H) / C); if (i < 0 || j < 0 || i >= SN || j >= SN) return false; const k = j * SN + i; return S.green[k] * S.known[k] < 0.3 && Bb[k] / (Bb[k] + Fb[k] + 1e-6) < 0.24 && Fb[k] > 0.12 && !(Gb[k] > 0.2); };
+    const Bb = blur(bfr, 12), Fb = blur(fre, 12), Gb = blur(bbg, 30), Ab = S.bare ? blur(S.bare, 3) : null; // Ab: 넓게 이어진 맨흙(공터) 비율
+    const okSat = (x, z) => { const i = Math.floor((x + H) / C), j = Math.floor((z + H) / C); if (i < 0 || j < 0 || i >= SN || j >= SN) return false; const k = j * SN + i; return S.green[k] * S.known[k] < 0.3 && Bb[k] / (Bb[k] + Fb[k] + 1e-6) < 0.24 && Fb[k] > 0.12 && !(Gb[k] > 0.2) && !(Ab && Ab[k] > 0.42); };
     const zoneAt = (x, z) => { for (const zn of map.zones) if (/^(residential|commercial|retail)$/.test(zn.kind) && inPolyM(x, z, zn.pts)) return zn; return null; };
     // 사각형(중심, 방향 u, 폭 a(길 방향), 깊이 b)이 비었는지 1m 간격으로 검사
     const rectPts = (cx, cz, ux, uz, a, b) => [[cx - ux * a / 2 + uz * b / 2, cz - uz * a / 2 - ux * b / 2], [cx + ux * a / 2 + uz * b / 2, cz + uz * a / 2 - ux * b / 2], [cx + ux * a / 2 - uz * b / 2, cz + uz * a / 2 + ux * b / 2], [cx - ux * a / 2 - uz * b / 2, cz - uz * a / 2 + ux * b / 2]];
