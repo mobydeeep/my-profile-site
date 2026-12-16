@@ -26,7 +26,7 @@
     buildObstacles(map); groundMesh = null; W.rebuildGround();
     // 트럭이 드나들 도로 지점
     _.roadPts = []; map.roads.filter(r => r.type !== 'water' && r.w >= 5).forEach(r => r.pts.forEach((p, i) => { if (i) { const q = r.pts[i - 1]; for (let t = 0; t < 1; t += 0.2) _.roadPts.push([q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t]); } }));
-    buildWater(map); buildBuildings(map); buildBridges(); buildTrees(map); buildProps(map); buildStreetFurniture(map); buildLabels(map); buildPeds(map); buildBirds();
+    buildWater(map); buildBuildings(map); buildBridges(); buildTrees(map); buildProps(map); buildStreetFurniture(map); buildScreens(map); buildLabels(map); buildPeds(map); buildBirds();
     if (W.setSkyline && isFinite(map.lat) && isFinite(map.lon)) W.setSkyline(map.lat, map.lon);
     _.applySky(true);
   };
@@ -374,7 +374,7 @@
     });
   });
   let genBuild = null;
-  W.refreshCityNearPits = function () { if (!lastMap) return; genBuild && genBuild(); _.cityGroup.children.filter(o => o.userData.tree || o.userData.prop).forEach(o => { _.cityGroup.remove(o); o.geometry && o.geometry.dispose(); }); buildTrees(lastMap); buildStreetFurniture(lastMap); };
+  W.refreshCityNearPits = function () { if (!lastMap) return; genBuild && genBuild(); _.cityGroup.children.filter(o => o.userData.tree || o.userData.prop).forEach(o => { _.cityGroup.remove(o); o.geometry && o.geometry.dispose(); }); buildTrees(lastMap); buildStreetFurniture(lastMap); buildScreens(lastMap); };
 
   // ── 이름표: 이름 있는 건물·광장·공원·큰길. 가까운 것만 몇 개 보이고 멀면 흐려짐(로드맵 표기 참고) ──
   let labels = [], labelsOn = true;
@@ -901,6 +901,32 @@
   // 가장 가까운 차도 구간: 방향·폭·중심점
   function nearRoad(x, z, maxD) { let best = null; for (const s of vehSegs) { const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L2)), cx = s[0] + dx * t, cz = s[1] + dz * t, d = Math.hypot(x - cx, z - cz); if (d < maxD && (!best || d < best.d)) { const L = Math.sqrt(L2); best = { d, ux: dx / L, uz: dz / L, w: s[4], cx, cz }; } } return best; }
   // 거리 시설물(실제 위치): 신호등·버스정류장·지하철 입구·벤치·따릉이·분수·휴지통·우체통·담장. 정점 색 한 덩어리로 합침
+  // 큰길 교차로 쪽 높은 상업·업무 건물 벽의 대형 전광판(코엑스·강남·명동 거리 사진). 네온 대신 은은한 일러스트 광고 화면, 지도당 최대 10개
+  function buildScreens(map) {
+    const cands = [];
+    map.buildings.forEach(b => {
+      if (b.part || b.hist || b.h < 25 || b.pts.length < 4) return; const st = styleOf(b); if (!/office|com/.test(st)) return;
+      let cx = 0, cz = 0; b.pts.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.pts.length; cz /= b.pts.length;
+      if (Math.abs(cx) > _.HALF - 30 || Math.abs(cz) > _.HALF - 30) return;
+      const nr = nearRoad(cx, cz, 70); if (!nr || nr.w < 16) return;
+      let best = null; for (let i = 0; i < b.pts.length; i++) { const p0 = b.pts[i], p1 = b.pts[(i + 1) % b.pts.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 12) continue; const mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, r = nearRoad(mx, mz, 40); if (!r || r.w < 16) continue; if (!best || r.d < best.d) best = { d: r.d, p0, p1, L, mx, mz, rx: r.cx, rz: r.cz, w: r.w }; }
+      if (best) cands.push(Object.assign(best, { h: b.h, score: best.w * 2 - best.d + b.h * 0.2 }));
+    });
+    if (!cands.length) return;
+    cands.sort((u, v) => v.score - u.score);
+    const pick = []; cands.forEach(c => { if (pick.length < 10 && !pick.some(q => Math.hypot(q.mx - c.mx, q.mz - c.mz) < 60)) pick.push(c); });
+    const R = DD.rng(303), PAL = [['#F2D7B6', '#D98C6A', '#5E7E8C'], ['#CFE3E6', '#6FA0B4', '#F0E2C4'], ['#E9E1F0', '#8D7FB2', '#F2C46B'], ['#F4E7CF', '#7DA36F', '#D9735E'], ['#DCE8D2', '#4F8C7A', '#F3D27A'], ['#F1D9D9', '#C2676B', '#4F6E8C']];
+    const tex = PAL.map((pl, i) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 144; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 144); gr.addColorStop(0, pl[0]); gr.addColorStop(1, '#FFFFFF'); g.fillStyle = gr; g.fillRect(0, 0, 256, 144);
+      g.fillStyle = pl[1]; if (i % 3 === 0) { g.beginPath(); g.arc(80, 78, 42, 0, 7); g.fill(); g.fillStyle = pl[2]; g.fillRect(150, 40, 80, 12); g.fillRect(150, 62, 60, 8); g.fillRect(150, 78, 70, 8); } else if (i % 3 === 1) { g.fillRect(60, 22, 52, 100); g.fillStyle = pl[2]; g.fillRect(66, 30, 40, 84); g.fillStyle = pl[1]; g.fillRect(140, 50, 90, 14); g.fillRect(140, 74, 70, 8); } else { g.beginPath(); g.moveTo(0, 144); g.lineTo(70, 60); g.lineTo(120, 110); g.lineTo(170, 50); g.lineTo(256, 144); g.fill(); g.fillStyle = pl[2]; g.beginPath(); g.arc(200, 34, 16, 0, 7); g.fill(); }
+      const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, color: '#E4E4E4', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); });
+    const frameM = new THREE.MeshLambertMaterial({ color: '#2E3338' });
+    pick.forEach(c => {
+      const ux = (c.p1[0] - c.p0[0]) / c.L, uz = (c.p1[1] - c.p0[1]) / c.L; let nx = -uz, nz = ux; if ((c.rx - c.mx) * nx + (c.rz - c.mz) * nz < 0) { nx = -nx; nz = -nz; }
+      const W = Math.min(c.L * 0.6, 18), Hh = W * 0.56, base = Math.min(_.T(c.p0[0], c.p0[1]), _.T(c.p1[0], c.p1[1])), y = base + Math.max(Hh / 2 + 6, Math.min(c.h * 0.35, 24)), ry = Math.atan2(nx, nz);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, Hh + 0.6, 1.2), frameM); fr.position.set(c.mx + nx * 0.6, y, c.mz + nz * 0.6); fr.rotation.y = ry; fr.castShadow = true; fr.userData.prop = true; _.cityGroup.add(fr);
+      const sc = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh), tex[Math.floor(R() * tex.length)]); sc.position.set(c.mx + nx * 1.5, y, c.mz + nz * 1.5); sc.rotation.y = ry; sc.userData.prop = true; _.cityGroup.add(sc);
+    });
+  }
   function buildStreetFurniture(map) {
     const P = map.pois || {}, parts = [], glow = [], glass = [], R = DD.rng(77);
     const ok = (x, z) => Math.abs(x) < _.HALF - 6 && Math.abs(z) < _.HALF - 6 && !insideLot(x, z, 1.5);
