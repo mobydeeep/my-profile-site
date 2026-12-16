@@ -214,6 +214,9 @@
       map.buildings.push(b);
       if (b.name && !b.part && area2(b.pts) > 350) { const c = centroid(b.pts); map.labels.push({ x: c[0], z: c[1], name: b.name, kind: 'building', y: b.h + 3 }); }
     });
+    // 녹지 다각형 안에 건물이 빽빽하면(20채 넘고 면적 20% 넘게 덮음) 잘못 그려진 녹지로 보고 뺀다 — 남대문시장 블록 전체가 grass로 칠해지던 문제
+    { const bad = new Set(); map.greens.forEach(g => { if (!/^(grass|park|garden)$/.test(g.kind)) return; const A = area2(g.pts); if (A < 3000) return; let n = 0, ba = 0; map.buildings.forEach(b => { const c = b.pts[0]; if (inPolyM(c[0], c[1], g.pts)) { n++; ba += area2(b.pts); } }); if (n > 20 && ba > A * 0.2) bad.add(g.pts); });
+      if (bad.size) { map.greens = map.greens.filter(g => !bad.has(g.pts)); map.parks = map.parks.filter(p => !bad.has(p)); } }
     // 이름 있는 큰길: 가장 긴 구간 가운데에 이름표 하나
     const byName = new Map(); map.roads.forEach(r => { if (!r.name || r.type === 'water' || r.w < 6) return; for (let i = 1; i < r.pts.length; i++) { const L2 = Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]), cur = byName.get(r.name); if (!cur || L2 > cur.L) byName.set(r.name, { L: L2, x: (r.pts[i][0] + r.pts[i - 1][0]) / 2, z: (r.pts[i][1] + r.pts[i - 1][1]) / 2 }); } });
     byName.forEach((v, name) => { if (v.L > 25) map.labels.push({ x: v.x, z: v.z, name, kind: 'road', y: 0.5 }); });
