@@ -85,6 +85,7 @@
     throw lastErr || new Error('osm');
   }
   const num = v => { const f = parseFloat(String(v || '').replace(',', '.')); return isFinite(f) ? f : NaN; };
+  const MODERN = [[/^(문화역서울284|구서울역사)$/, 'brick', '#5D6B68'], [/^명동(대)?성당( 본당)?$/, 'brick', '#4C5157'], [/중명전|정동제일교회|약현성당|구 ?러시아공사관/, 'brick', '#4E5459'], [/^석조전|화폐박물관|^서울도서관$|구 ?서울시청/, 'stone', '#55605F']];
   const area2 = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); };
   const centroid = p => { let x = 0, z = 0; p.forEach(q => { x += q[0]; z += q[1]; }); return [x / p.length, z / p.length]; };
   const inPolyM = (x, z, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if (((a[1] > z) !== (b[1] > z)) && (x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1] + 1e-9) + a[0])) c = !c; } return c; };
@@ -144,6 +145,8 @@
             rs: t.rs, rh: num(t.rh) || (num(t.rl) ? num(t.rl) * 2.6 : 0), rc: t.rc, bc: t.bc, bm: t.bm, rm: t.rm, name: t.nm, am: t.am,
             hist: /joseon|korean|hanok|traditional|goryeo/.test((t.ar || '') + ' ' + (t.b || '')) || (!t.ar && /^(city_gate|gate|temple|shrine|pagoda)$/.test(t.hi || '')) || /^(temple|shrine|pagoda)$/.test(t.b || '') && !t.ar };
           if (rec.hist && !rec.h) rec.h = /gate/.test(rec.kind + (t.hi || '')) ? 10 : 8;
+          // 재질 태그가 빠진 서울 근대 건축물(거리 사진): 붉은 벽돌·화강석 외벽과 짙은 지붕
+          if (!rec.bm && !rec.bc && t.nm) { const mh2 = MODERN.find(m => m[0].test(t.nm)); if (mh2) { rec.bm = mh2[1]; if (!rec.rc) rec.rc = mh2[2]; } }
           if (rec.roof && !rec.mh) { if (!rec.h) rec.h = 4.5; rec.mh = Math.max(2.6, rec.h - 0.6); }
           (rec.part ? parts : outlines).push(rec);
         }
@@ -194,8 +197,8 @@
     }
     // 물길 선(waterway=river 기본 40m)이 실제 물 면적 안에 있으면 선은 빼고 면적만 쓴다 — 청계천처럼 좁은 하천이 40m 강으로 그려지던 문제
     if (map.water.length) map.roads = map.roads.filter(r => { if (r.type !== 'water' || r.w < 14) return true; let n = 0, inn = 0; for (let i = 1; i < r.pts.length; i++) for (let f = 0.25; f < 1; f += 0.5) { const x = r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * f, z = r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * f; n++; if (map.water.some(w => inPolyM(x, z, w))) inn++; } return !(n && inn / n > 0.6); });
-    // 파트가 있는 건물 외곽선은 그리지 않고(파트가 대신) 충돌·바닥 그림에만 쓴다
-    outlines.forEach(o => { o.shell = parts.some(p => { const c = centroid(p.pts); return inPolyM(c[0], c[1], o.pts); }); });
+    // 파트가 있는 건물 외곽선은 그리지 않고(파트가 대신) 충돌·바닥 그림에만 쓴다. 파트가 외곽선 면적의 절반도 못 덮고 모두 외곽선보다 낮으면(현관 하나만 파트로 그린 문화역서울284 등) 외곽선도 그린다 — 탑만 파트로 그린 주상복합(잠실롯데캐슬골드)은 그대로 파트만
+    outlines.forEach(o => { let pa = 0, ph = 0; parts.forEach(p => { const c = centroid(p.pts); if (inPolyM(c[0], c[1], o.pts)) { pa += area2(p.pts); ph = Math.max(ph, p.h > 0 ? p.h : 1e9); } }); o.shell = pa > 0 && (pa >= area2(o.pts) * 0.5 || !(o.h > 0 && ph < o.h * 0.8)); });
     const all = outlines.concat(parts);
     // 높이가 없는 건물: 반경 90m 안 높이 있는 건물들의 중앙값(6~45m), 없으면 용도별 기본값
     const known = all.filter(b => b.h > 0).map(b => ({ c: centroid(b.pts), h: b.h }));
