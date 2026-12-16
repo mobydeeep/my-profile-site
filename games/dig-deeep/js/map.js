@@ -339,7 +339,7 @@
     // 학교·공사장 등은 막고, 아파트 단지(이름·태그 또는 지도에 아파트 동이 이미 있는 구역)도 단지 안 빈터(주차장·조경)로 보고 막는다
     const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
     map.zones.forEach(z => {
-      if (!/^(residential|commercial|retail)$/.test(z.kind)) { fillP(z.pts); return; }
+      if (!/^(residential|commercial|retail|industrial)$/.test(z.kind)) { fillP(z.pts); return; } // industrial: 문래·성수 같은 소규모 공장·작업장 골목도 채운다
       const inside = map.buildings.filter(b => { const c = b.pts[0]; return inPolyM(c[0], c[1], z.pts); });
       z.mapped = inside.some(b => /apartments/.test(b.kind) || b.h >= 30) || inside.reduce((s2, b) => s2 + area(b.pts), 0) > area(z.pts) * 0.15;
       if (z.mapped && !z.apt) fillP(z.pts);
@@ -354,7 +354,7 @@
     // Nt/Kt: 반경 약 24m 안에서 색이 보이는 칸 중 자연색(녹지+흙) 비율 — 겨울 숲·산비탈(그늘 많고 갈색)은 0.8 이상, 녹색 옥상 다세대 동네는 0.7 미만
     const natc = new Float32Array(SN * SN); if (S.bare) for (let k = 0; k < natc.length; k++) natc[k] = (S.green[k] + S.bare[k]) * S.known[k]; const Nt = S.bare ? blur(natc, 6) : null, Kt = S.bare ? blur(S.known, 6) : null;
     const okSat = (x, z) => { const i = Math.floor((x + H) / C), j = Math.floor((z + H) / C); if (i < 0 || j < 0 || i >= SN || j >= SN) return false; const k = j * SN + i; return S.green[k] * S.known[k] < 0.3 && Bb[k] / (Bb[k] + Fb[k] + 1e-6) < 0.24 && Fb[k] > 0.12 && !(Gb[k] > 0.2) && !(Ab && Ab[k] > 0.42) && !(Nt && Kt[k] > 0.3 && Nt[k] / Kt[k] > 0.75); };
-    const zoneAt = (x, z) => { for (const zn of map.zones) if (/^(residential|commercial|retail)$/.test(zn.kind) && inPolyM(x, z, zn.pts)) return zn; return null; };
+    const zoneAt = (x, z) => { for (const zn of map.zones) if (/^(residential|commercial|retail|industrial)$/.test(zn.kind) && inPolyM(x, z, zn.pts)) return zn; return null; };
     // 사각형(중심, 방향 u, 폭 a(길 방향), 깊이 b)이 비었는지 1m 간격으로 검사
     const rectPts = (cx, cz, ux, uz, a, b) => [[cx - ux * a / 2 + uz * b / 2, cz - uz * a / 2 - ux * b / 2], [cx + ux * a / 2 + uz * b / 2, cz + uz * a / 2 - ux * b / 2], [cx + ux * a / 2 - uz * b / 2, cz + uz * a / 2 + ux * b / 2], [cx - ux * a / 2 - uz * b / 2, cz - uz * a / 2 + ux * b / 2]];
     const free = (cx, cz, ux, uz, a, b) => { for (let s = -a / 2; s <= a / 2 + 0.01; s += 1) for (let t = -b / 2; t <= b / 2 + 0.01; t += 1) { const x = Math.round(cx + ux * s - uz * t + H), z = Math.round(cz + uz * s + ux * t + H); if (x < 0 || z < 0 || x >= N || z >= N || occ[z * N + x]) return false; } return okSat(cx, cz); };
@@ -381,7 +381,7 @@
           for (const b of big ? [14 + R() * 6, 11] : [10 + R() * 4, 8]) {
             const cx = x0 + ux * (t + a / 2) + nx * (off + b / 2), cz = z0 + uz * (t + a / 2) + nz * (off + b / 2);
             if (t + a > L + 1) break;
-            if (free(cx, cz, ux, uz, a, b)) { const zn = zoneAt(cx, cz), com = big || (zn && /commercial|retail/.test(zn.kind)); add(cx, cz, ux, uz, a, b, com ? 'commercial' : 'residential', com ? 4 + Math.floor(R() * 6) : 3 + Math.floor(R() * (R() < 0.15 ? 4 : 3)), com ? 3.4 : 2.9, [-nx, -nz]); placed = true; break; }
+            if (free(cx, cz, ux, uz, a, b)) { const zn = zoneAt(cx, cz), ind = zn && zn.kind === 'industrial' && !big; if (ind) { add(cx, cz, ux, uz, a, b, 'industrial', 1 + Math.floor(R() * 3), 3.6, [-nx, -nz]); placed = true; break; } const com = big || (zn && /commercial|retail/.test(zn.kind)); add(cx, cz, ux, uz, a, b, com ? 'commercial' : 'residential', com ? 4 + Math.floor(R() * 6) : 3 + Math.floor(R() * (R() < 0.15 ? 4 : 3)), com ? 3.4 : 2.9, [-nx, -nz]); placed = true; break; }
           }
           t += placed ? a + 0.9 + R() * 0.8 : 3;
         }
