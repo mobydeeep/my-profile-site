@@ -237,7 +237,10 @@
     big.forEach(r => line(r.pts, r.w + (map.source === 'osm' ? 6.5 : 7.5), pave));
     // 큰길 보도 가운데를 따라 이어지는 노란 선형 점자블록(이태원·종로 보도 사진)
     big.filter(r => r.w >= 10).forEach(r => [1, -1].forEach(sd => line(offsetLine(r.pts, sd * (r.w / 2 + 1.9)), 0.3, '#CFA73E')));
-    foot.forEach(r => { if (r.type === 'cycleway') { line(r.pts, r.w + 0.5, '#E2DCCF'); line(r.pts, r.w, '#9C5E4F'); } else if (r.type === 'steps') { line(r.pts, r.w + 0.4, '#B8AE9C'); line(r.pts, r.w, '#D9D2C3'); line(r.pts, r.w, 'rgba(120,108,90,.5)', [0.12 * S, 0.3 * S]); } else if (r.type === 'pedestrian') { line(r.pts, r.w + 0.6, '#A79F92'); line(r.pts, r.w, granite); } else { line(r.pts, r.w + 0.6, '#BDB4A2'); line(r.pts, r.w, pave); } });
+    // 공원·숲 안 산책로와 path/track은 마사토(누런 흙길) — 서울숲·공원 거리 사진 기준
+    const woodG = (map.greens || []).filter(g => /^(park|forest|garden|scrub)$/.test(g.kind) && g.pts.length > 2);
+    const dirtPath = r => { if (/^(path|track|bridleway)$/.test(r.type)) return true; if (r.type !== 'footway' || r.fw === 'sidewalk' || r.fw === 'crossing') return false; const m = r.pts[Math.floor(r.pts.length / 2)]; return woodG.some(g => inPoly(m[0], m[1], g.pts)); };
+    foot.forEach(r => { if (r.type === 'cycleway') { line(r.pts, r.w + 0.5, '#E2DCCF'); line(r.pts, r.w, '#9C5E4F'); } else if (r.type === 'steps') { line(r.pts, r.w + 0.4, '#B8AE9C'); line(r.pts, r.w, '#D9D2C3'); line(r.pts, r.w, 'rgba(120,108,90,.5)', [0.12 * S, 0.3 * S]); } else if (r.type === 'pedestrian') { line(r.pts, r.w + 0.6, '#A79F92'); line(r.pts, r.w, granite); } else if (dirtPath(r)) { line(r.pts, r.w + 0.5, '#B9A47F'); line(r.pts, r.w, '#D6C39C'); } else { line(r.pts, r.w + 0.6, '#BDB4A2'); line(r.pts, r.w, pave); } });
     veh.forEach(r => line(r.pts, r.w + 1.0, '#ECE8DE'));
     const asph = pattern(16, (c, n) => { c.fillStyle = '#5D6368'; c.fillRect(0, 0, n, n); const r2 = DD.rng(3); for (let i = 0; i < 40; i++) { c.fillStyle = r2() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.07)'; c.fillRect(r2() * n, r2() * n, 1, 1); } });
     veh.forEach(r => line(r.pts, r.w, r.w >= 6 ? asph : '#6C7276'));
