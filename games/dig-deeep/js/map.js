@@ -271,10 +271,10 @@
   // 사진을 바닥에 쓰지 않고, 잔디·포장 판정에만 쓴다(그림은 일러스트 팔레트로). 그늘(어두운 곳)은 판정에서 뺀다.
   const SAT_N = 180, SAT_CELL = 4;
   DD.fetchSatCover = async function (lat, lon) {
-    const k = 'dd.sat2.' + lat.toFixed(4) + ',' + lon.toFixed(4);
+    const k = 'dd.sat3.' + lat.toFixed(4) + ',' + lon.toFixed(4);
     const unpack = (s, s2) => { const b = atob(s), b2 = s2 ? atob(s2) : '', g = new Float32Array(SAT_N * SAT_N), kn = new Float32Array(SAT_N * SAT_N), bare = new Float32Array(SAT_N * SAT_N); for (let i = 0; i < g.length; i++) { const v = b.charCodeAt(i); g[i] = (v & 15) / 15; kn[i] = (v >> 4) / 15; if (b2) bare[i] = ((b2.charCodeAt(i >> 1) >> ((i & 1) * 4)) & 15) / 15; } return { g, kn, bare }; };
     let grid = null;
-    try { const c = JSON.parse(localStorage.getItem(k)); if (c && Date.now() - c.t < 60 * 864e5) grid = unpack(c.d, c.e); } catch (e) { }
+    try { const c = JSON.parse(localStorage.getItem(k)); if (c && Date.now() - c.t < 60 * 864e5) { grid = unpack(c.d, c.e); if (c.r) { const b3 = atob(c.r); grid.lum = new Float32Array(SAT_N * SAT_N); for (let i = 0; i < grid.lum.length; i++) grid.lum[i] = ((b3.charCodeAt(i >> 1) >> ((i & 1) * 4)) & 15) / 15; } } } catch (e) { }
     if (!grid) {
       const z = 16, n = Math.pow(2, z) * 256, LL = DD.toLatLon(lat, lon);
       const px = (la, lo) => { const s = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
@@ -288,24 +288,26 @@
         if (!res.ok) throw new Error('sat ' + res.status); g.drawImage(await createImageBitmap(await res.blob()), (tx - tx0) * 256, (ty - ty0) * 256);
       })());
       await Promise.all(jobs);
-      const d = g.getImageData(0, 0, W, Hh).data, gs = new Float32Array(SAT_N * SAT_N), ks = new Float32Array(SAT_N * SAT_N), cnt = new Float32Array(SAT_N * SAT_N), bs = new Float32Array(SAT_N * SAT_N);
+      const d = g.getImageData(0, 0, W, Hh).data, gs = new Float32Array(SAT_N * SAT_N), ks = new Float32Array(SAT_N * SAT_N), cnt = new Float32Array(SAT_N * SAT_N), bs = new Float32Array(SAT_N * SAT_N), ls = new Float32Array(SAT_N * SAT_N);
       const sx = (bx - ax) / (SAT_N * SAT_CELL), sy = (by - ay) / (SAT_N * SAT_CELL);
       for (let y = Math.floor(ay - ty0 * 256); y < Math.ceil(by - ty0 * 256); y++) for (let x = Math.floor(ax - tx0 * 256); x < Math.ceil(bx - tx0 * 256); x++) {
         const ci = Math.floor((x + tx0 * 256 - ax) / sx / SAT_CELL), cj = Math.floor((y + ty0 * 256 - ay) / sy / SAT_CELL);
         if (ci < 0 || cj < 0 || ci >= SAT_N || cj >= SAT_N || x < 0 || y < 0 || x >= W || y >= Hh) continue;
         const o = (y * W + x) * 4, r = d[o], gg = d[o + 1], b = d[o + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), dl = mx - mn + 1e-6, s = dl / (mx + 1);
         let h = mx === r ? ((gg - b) / dl) % 6 : mx === gg ? (b - r) / dl + 2 : (r - gg) / dl + 4; h = (h < 0 ? h + 6 : h) * 60;
-        const i = cj * SAT_N + ci; cnt[i]++;
+        const i = cj * SAT_N + ci; cnt[i]++; ls[i] += 0.3 * r + 0.59 * gg + 0.11 * b;
         if (mx < 52) continue; // 그늘
         ks[i]++; if (h > 58 && h < 140 && s > 0.14 && 2 * gg - r - b > 10) gs[i]++; else if (h > 22 && h < 56 && s > 0.09 && s < 0.6 && mx > 90 && mx < 235 && r - b > 14) bs[i]++; // 맨흙(공터·공사장): 황갈색
       }
       grid = { g: new Float32Array(SAT_N * SAT_N), kn: new Float32Array(SAT_N * SAT_N), bare: new Float32Array(SAT_N * SAT_N) };
       let pack = ''; for (let i = 0; i < gs.length; i++) { const gv = ks[i] ? gs[i] / ks[i] : 0, kv = cnt[i] ? ks[i] / cnt[i] : 0; const a = Math.round(gv * 15), bq = Math.round(kv * 15); grid.g[i] = a / 15; grid.kn[i] = bq / 15; pack += String.fromCharCode(a | bq << 4); }
       let pack2 = ''; for (let i = 0; i < gs.length; i += 2) { const q = j => { const v = ks[j] ? Math.round(bs[j] / ks[j] * 15) : 0; grid.bare[j] = v / 15; return v; }; pack2 += String.fromCharCode(q(i) | (i + 1 < gs.length ? q(i + 1) : 0) << 4); }
-      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: btoa(pack), e: btoa(pack2) })); } catch (e) { }
+      // lum: 칸 평균 밝기(0~255 → 0~1). 겨울 수관은 그늘이 섞여 어둡고, 마른 잔디·흙 마당은 밝다
+      grid.lum = new Float32Array(SAT_N * SAT_N); let pack3 = ''; for (let i = 0; i < gs.length; i += 2) { const q = j => { const v = cnt[j] ? Math.min(15, Math.round(ls[j] / cnt[j] / 17)) : 0; grid.lum[j] = v / 15; return v; }; pack3 += String.fromCharCode(q(i) | (i + 1 < gs.length ? q(i + 1) : 0) << 4); }
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d: btoa(pack), e: btoa(pack2), r: btoa(pack3) })); } catch (e) { }
     }
     // 그늘 칸은 주변 판정으로 메우기 위해 (식생×확실도, 확실도)를 같이 돌려준다
-    return { N: SAT_N, cell: SAT_CELL, green: grid.g, known: grid.kn, bare: grid.bare };
+    return { N: SAT_N, cell: SAT_CELL, green: grid.g, known: grid.kn, bare: grid.bare, lum: grid.lum };
   };
 
   // ── 빈 땅 채우기: OSM에 건물이 덜 그려진 동네(위성사진엔 집이 빽빽한데 지도엔 비어 있는 곳)를 실제 길을 따라 필지로 채운다.
