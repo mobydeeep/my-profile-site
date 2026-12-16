@@ -192,6 +192,8 @@
         if (t.nm && area2(a.pts) > 1500) { const c = centroid(a.pts); map.labels.push({ x: c[0], z: c[1], name: t.nm, kind: 'park', y: 1 }); }
       });
     }
+    // 물길 선(waterway=river 기본 40m)이 실제 물 면적 안에 있으면 선은 빼고 면적만 쓴다 — 청계천처럼 좁은 하천이 40m 강으로 그려지던 문제
+    if (map.water.length) map.roads = map.roads.filter(r => { if (r.type !== 'water' || r.w < 14) return true; let n = 0, inn = 0; for (let i = 1; i < r.pts.length; i++) for (let f = 0.25; f < 1; f += 0.5) { const x = r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * f, z = r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * f; n++; if (map.water.some(w => inPolyM(x, z, w))) inn++; } return !(n && inn / n > 0.6); });
     // 파트가 있는 건물 외곽선은 그리지 않고(파트가 대신) 충돌·바닥 그림에만 쓴다
     outlines.forEach(o => { o.shell = parts.some(p => { const c = centroid(p.pts); return inPolyM(c[0], c[1], o.pts); }); });
     const all = outlines.concat(parts);
