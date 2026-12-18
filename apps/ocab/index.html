@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ocab · 캐비닛 관리</title>
+<style>
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --surface-2:#EBEFF4; --border:#DAE1E9;
+  --fg:#172334; --muted:#5B6676; --faint:#8893A3;
+  --accent:#1B3A63; --accent-strong:#122A49; --accent-fg:#FFFFFF; --accent-soft:#E6ECF5;
+  --green:#2E9E5B; --danger:#C0392B; --danger-bg:#FBEAE8; --warn:#8A5A00; --warn-bg:#FFF7E6;
+  --radius:12px; --radius-sm:7px;
+  --font:'Noto Sans KR','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(23,35,52,.06),0 4px 16px rgba(23,35,52,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font-family:inherit}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* ---------- 상단 ---------- */
+.topbar{flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;z-index:10}
+.brand{display:flex;align-items:baseline;gap:8px;cursor:default;user-select:none;margin-right:6px}
+.brand .bn-main{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.brand .bn-sub{font-size:12.5px;font-weight:600;color:var(--muted)}
+.brand .bn-sub b{color:var(--green);font-weight:800}
+.brand .site{font-size:12.5px;color:var(--muted);margin-left:6px;padding-left:10px;border-left:1px solid var(--border)}
+.viewnav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--fg);font-size:13.5px;cursor:pointer;white-space:nowrap;transition:.1s}
+.btn:hover{border-color:var(--accent)}
+.btn.active,.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn-primary:hover{filter:brightness(1.12)}
+.btn-danger{color:var(--danger)}
+.btn-danger:hover{border-color:var(--danger);background:var(--danger-bg)}
+.btn-sm{padding:5px 10px;font-size:12.5px}
+.btn-block{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.store-note{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
+.store-note .d{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.store-note.warn .d{background:#E0A100}
+.store-note.warn b{color:var(--warn)}
+.dropdown{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 12px 32px rgba(23,35,52,.16);padding:6px;min-width:240px;display:none;z-index:60}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;color:var(--fg)}
+.menu button:hover{background:var(--surface-2)}
+.menu button[disabled]{opacity:.4;cursor:default;background:none}
+.menu hr{border:0;border-top:1px solid var(--border);margin:5px 0}
+.menu .danger{color:var(--danger)}
+main{flex:1;min-height:0;position:relative}
+.view{display:none;height:100%}
+.view.active{display:flex}
+
+/* ---------- 왼쪽 ---------- */
+aside.left{width:226px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.sec{padding:14px;border-bottom:1px solid var(--border)}
+.sec h3{margin:0 0 10px;font-size:12.5px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px}
+.sec h3 .lbl{white-space:nowrap}
+.sec h3::after{content:"";flex:1;height:1px;background:var(--border)}
+.sec h3 .h-act{order:2}
+.modeswitch{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border-radius:10px;padding:4px;gap:4px}
+.modeswitch button{border:0;background:transparent;border-radius:8px;padding:9px 4px 8px;cursor:pointer;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12.5px;font-weight:600}
+.modeswitch button svg{width:22px;height:22px}
+.modeswitch button small{font-size:10.5px;font-weight:400;color:var(--faint)}
+.modeswitch button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(27,58,99,.3)}
+.modeswitch button.on small{color:#c9d6ea}
+.floor-item{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 6px;border-radius:var(--radius-sm);cursor:pointer;margin-bottom:3px;border:1px solid transparent;position:relative;background:var(--surface)}
+.floor-item:hover{background:var(--surface-2)}
+.floor-item.active{background:var(--accent-soft);border-color:#c3d0e4;color:var(--accent);font-weight:700}
+.floor-item .grip{color:var(--faint);cursor:grab;font-size:12px;letter-spacing:-2px;padding:0 2px}
+.floor-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.floor-item .cnt{font-size:11px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0 7px;font-weight:400}
+.floor-item .acts{display:none;gap:1px}
+.floor-item:hover .acts{display:flex}
+.floor-item:hover .cnt{display:none}
+.floor-item.dragging{opacity:.4}
+.floor-item.drop-before::before,.floor-item.drop-after::after{content:"";position:absolute;left:4px;right:4px;height:3px;border-radius:2px;background:var(--green)}
+.floor-item.drop-before::before{top:-3px}
+.floor-item.drop-after::after{bottom:-3px}
+.mini{border:0;background:transparent;cursor:pointer;color:var(--muted);padding:3px 4px;border-radius:4px;font-size:12px;line-height:1}
+.mini:hover{background:var(--surface);color:var(--accent)}
+.mini.del:hover{color:var(--danger)}
+.floor-item input{width:100%;font:inherit;padding:2px 5px;border:1px solid var(--accent);border-radius:5px;outline:none}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tool{border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:8px 4px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--fg);position:relative}
+.tool svg{width:20px;height:20px}
+.tool:hover{border-color:var(--accent)}
+.tool.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.tool.active kbd{color:#c9d6ea}
+.tool.locked::after{content:'연속';position:absolute;top:3px;right:4px;font-size:9px;background:var(--green);color:#fff;border-radius:4px;padding:0 3px}
+.tool kbd{font-size:10px;color:var(--faint);font-family:inherit}
+.tool.wide{grid-column:span 2;flex-direction:row;justify-content:center;gap:6px;padding:9px}
+.tool.hide,.symsec.hide{display:none}
+.syms{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.sym{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:6px 2px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--fg);line-height:1.15;text-align:center}
+.sym svg{width:26px;height:26px}
+.sym:hover{border-color:var(--accent)}
+.sym.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);font-weight:700}
+.opt{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;cursor:pointer}
+.hint-small{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:8px}
+
+/* ---------- 캔버스 ---------- */
+.canvas-wrap{flex:1;position:relative;overflow:hidden;background:#FAFBFD;min-width:0}
+#svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+svg text{font-family:'Noto Sans KR','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif;pointer-events:none}
+#svg.t-draw{cursor:crosshair}
+#svg.t-hand{cursor:grab}
+#svg.panning{cursor:grabbing}
+#svg .obj{cursor:move}
+#svg.t-draw .obj{cursor:crosshair}
+#svg .handle{fill:#fff;stroke:var(--accent);cursor:pointer}
+#svg [data-handle=nw],#svg [data-handle=se]{cursor:nwse-resize}
+#svg [data-handle=ne],#svg [data-handle=sw]{cursor:nesw-resize}
+#svg [data-handle=n],#svg [data-handle=s]{cursor:ns-resize}
+#svg [data-handle=e],#svg [data-handle=w]{cursor:ew-resize}
+#svg [data-handle=p1],#svg [data-handle=p2]{cursor:crosshair}
+.mode-banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 8px 6px 16px;font-size:12.5px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;white-space:nowrap;z-index:2}
+.mode-banner b{color:var(--accent)}
+.mode-banner .sw2{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font-size:12px;font-weight:600}
+.legend{position:absolute;left:14px;bottom:44px;background:rgba(255,255,255,.96);border:1px solid var(--border);border-radius:10px;padding:8px 12px;display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 230px);font-size:12px;box-shadow:var(--shadow)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.chip-c{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.18);display:inline-block;flex-shrink:0}
+.zoombar{position:absolute;right:14px;bottom:44px;display:flex;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:3px;box-shadow:var(--shadow)}
+.zoombar button{border:0;background:transparent;min-width:30px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;color:var(--fg)}
+.zoombar button:hover{background:var(--surface-2)}
+.zoombar .z{font-size:12px;width:46px;text-align:center;color:var(--muted)}
+.zoombar .fit{padding:0 9px;font-size:12px}
+.statusbar{position:absolute;left:0;right:0;bottom:0;height:30px;background:rgba(255,255,255,.96);border-top:1px solid var(--border);display:flex;align-items:center;gap:18px;padding:0 14px;font-size:12px;color:var(--muted)}
+.statusbar b{color:var(--fg)}
+.empty-hint{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none}
+.empty-hint.show{display:flex}
+.empty-card{pointer-events:auto;background:var(--surface);border:1px dashed #b7c5d8;border-radius:16px;padding:26px 32px;text-align:center;max-width:440px;box-shadow:var(--shadow)}
+.empty-card h4{margin:0 0 8px;font-size:16px}
+.empty-card p{margin:0 0 16px;color:var(--muted);line-height:1.7;font-size:13px}
+
+/* ---------- 오른쪽 ---------- */
+aside.right{width:310px;background:var(--surface);border-left:1px solid var(--border);overflow-y:auto;flex-shrink:0}
+.ph{padding:16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.ph .badge{min-width:40px;height:40px;padding:0 6px;border-radius:10px;display:grid;place-items:center;border:1px solid rgba(0,0,0,.1);font-weight:800;font-size:13px}
+.ph h2{margin:0;font-size:16px;font-weight:700}
+.ph p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.pb{padding:14px 16px}
+.field{margin-bottom:12px}
+.field>label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:700}
+.inp,select.inp,textarea.inp{width:100%;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;font-size:13.5px;color:var(--fg);background:var(--surface);outline:none}
+.inp:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+textarea.inp{resize:vertical;min-height:60px}
+.big-name{font-size:17px!important;font-weight:700;padding:10px 12px!important}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.row4 .inp{padding:6px 7px}
+.row4 small{display:block;font-size:10px;color:var(--faint);margin-bottom:2px}
+.team-pick{display:flex;flex-wrap:wrap;gap:6px}
+.tp{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:5px 11px 5px 7px;cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;color:var(--fg)}
+.tp:hover{border-color:var(--accent)}
+.tp.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.seg{display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{flex:1;border:0;background:var(--surface);padding:7px 4px;cursor:pointer;font-size:12.5px;color:var(--muted);border-right:1px solid var(--border)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap}
+.btnrow .btn{flex:1}
+.divider{border-top:1px solid var(--border);margin:14px 0}
+.note-box{background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px}
+.note-box b{color:var(--fg)}
+.note-box.link{cursor:pointer}
+.loc-chip{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;margin:2px 3px 2px 0;cursor:pointer;border:0}
+.loc-chip:hover{background:var(--accent);color:#fff}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px;color:var(--accent)}
+.stat span{font-size:12px;color:var(--muted)}
+.tlist div{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.tlist div b{margin-left:auto}
+.keys{font-size:12px;color:var(--muted);line-height:1.95}
+.keys kbd{background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:0 5px;font-family:inherit;font-size:11px;color:var(--fg)}
+input[type=color]{width:42px;height:35px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px;background:var(--surface);cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--accent)}
+
+/* ---------- 목록·설정 페이지 ---------- */
+.page{flex:1;overflow-y:auto;padding:20px 24px 60px}
+.page-inner{max-width:1240px;margin:0 auto}
+.page h1{font-size:20px;margin:0 0 4px;font-weight:700}
+.page .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.sum{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;min-width:110px}
+.sum b{display:block;font-size:22px;color:var(--accent)}
+.sum span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.search-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.search-wrap{position:relative;flex:1 1 260px}
+.search-wrap input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);font-size:14px;color:var(--fg)}
+.search-wrap input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint)}
+select.filter{padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--fg);font-size:13.5px}
+select.filter.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+select.filter.on option{background:#fff;color:var(--fg)}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12.5px;cursor:pointer}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.resultbar{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);margin:4px 0 8px}
+.table-wrap{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+table.toc{width:100%;border-collapse:collapse;font-size:13.5px}
+table.toc th{background:var(--accent);color:#fff;text-align:left;padding:10px 12px;font-size:12px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
+table.toc th .ar{opacity:.7;font-size:10px;margin-left:3px}
+table.toc td{padding:9px 12px;border-top:1px solid var(--border);vertical-align:middle}
+table.toc tbody tr{cursor:pointer}
+table.toc tbody tr:hover{background:var(--surface-2)}
+.st{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.st-사용중{background:#E6F4ED;color:#1F7A52}
+.st-공석{background:#E6ECF5;color:#1B3A63}
+.st-고장{background:#FBEAE8;color:#C0392B}
+.teamtag{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-right:6px}
+.memo-cell{color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pname{font-weight:700;font-size:14px}
+.noresult{padding:44px;text-align:center;color:var(--muted)}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:24px}
+.team-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.team-card .top{display:flex;gap:8px;align-items:center}
+.team-card .top .inp{flex:1;font-weight:700}
+.swatches{display:flex;gap:5px;flex-wrap:wrap}
+.sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.12);cursor:pointer}
+.sw:hover{transform:scale(1.12)}
+.team-card .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.add-card{border:1.5px dashed #b7c5d8;background:transparent;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;min-height:130px;cursor:pointer;color:var(--accent);font-weight:700;font-size:14px}
+.add-card:hover{background:var(--surface)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.panel h3{margin:0 0 10px;font-size:14px}
+.checks{display:flex;gap:18px;flex-wrap:wrap}
+
+/* ---------- 모달·토스트·스플래시 ---------- */
+.modal-bg{position:fixed;inset:0;background:rgba(18,42,73,.4);display:none;align-items:center;justify-content:center;z-index:100}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:16px;width:min(460px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(18,42,73,.3);overflow:hidden}
+.modal.wide{width:min(620px,94vw)}
+.modal .mh{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:16px}
+.modal .mb{padding:18px 20px;line-height:1.7;font-size:13.5px;overflow-y:auto}
+.modal .mf{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:var(--bg)}
+.pgrid{display:flex;flex-wrap:wrap;gap:6px}
+.pchk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px;user-select:none}
+.pchk:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.pchk input{margin:0;accent-color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:48px;transform:translateX(-50%) translateY(20px);background:var(--fg);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:80vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#splash{position:fixed;inset:0;z-index:500;background:radial-gradient(circle at 50% 45%,#22477a,#162f52 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;transition:opacity .45s}
+#splash.hide{opacity:0;pointer-events:none}
+#splash .ring{width:76px;height:76px;border-radius:50%;border:6px solid #fff;display:grid;place-items:center}
+#splash .t{font-size:30px;font-weight:800;letter-spacing:-.01em}
+#splash .t b{color:#7BDCA0}
+#splash small{font-size:13px;color:#c9d6ea;letter-spacing:.04em}
+
+/* ---------- 인쇄 ---------- */
+#printRoot{display:none}
+@media print{
+  html,body{height:auto;overflow:visible;background:#fff}
+  body>*:not(#printRoot){display:none!important}
+  #printRoot{display:block}
+  .pp{page-break-after:always;break-after:page;display:flex;flex-direction:column;overflow:hidden}
+  .pp:last-child{page-break-after:auto;break-after:auto}
+  .pp-head{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #1B3A63;padding-bottom:5px;margin-bottom:6px}
+  .pp-head h2{margin:0;font-size:17pt;color:#1B3A63}
+  .pp-head .meta{font-size:9pt;color:#5B6676;text-align:right}
+  .pp-svg{flex:1;min-height:0}
+  .pp-svg svg{width:100%;height:100%}
+  .pp-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:9pt;margin-top:4px}
+  .pp-legend span{display:inline-flex;align-items:center;gap:4px}
+  .pp table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  .pp th{background:#1B3A63!important;color:#fff;padding:5px 7px;text-align:left;font-weight:600}
+  .pp td{border-bottom:1px solid #DAE1E9;padding:4px 7px}
+  .pp tr{break-inside:avoid}
+  .pp-list{display:block;overflow:visible}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="splash"><div class="ring"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#7BDCA0" stroke-width="2.4"><rect x="4" y="3" width="7" height="18" rx="1"/><rect x="13" y="3" width="7" height="18" rx="1"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/></svg></div><div class="t"><b>Ocab</b> System</div><small>Mobydeeep</small></div>
+
+<div class="topbar">
+  <div class="brand"><span class="bn-main">Ocab</span><span class="bn-sub">(<b>O</b>ffice <b>Cab</b>inet)</span><span class="site" id="siteLabel"></span></div>
+  <nav class="viewnav">
+    <button class="btn active" data-view="plan">🗺 도면</button>
+    <button class="btn" data-view="list">📋 전체 목록</button>
+    <button class="btn" data-view="teams">🎨 조·표시 설정</button>
+    <button class="btn btn-sm" id="btnPrint">🖨 출력</button>
+  </nav>
+  <span class="spacer"></span>
+  <span class="store-note" id="saveState" title="저장 상태"><span class="d"></span><span>준비</span></span>
+  <button class="btn btn-primary" id="btnSave" title="Ctrl+S">💾 저장</button>
+  <div class="dropdown">
+    <button class="btn" id="btnMore">더보기 ▾</button>
+    <div class="menu" id="moreMenu">
+      <button data-act="relink">저장할 HTML 파일 다시 연결…</button>
+      <button data-act="saveas">다른 파일로 복사본 저장…</button>
+      <hr>
+      <button data-act="export">백업 파일(JSON) 내보내기</button>
+      <button data-act="import">백업 / 다른 HTML에서 가져오기…</button>
+      <hr>
+      <button data-act="help">저장 방식 안내</button>
+      <button data-act="reset" class="danger">전체 데이터 초기화</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <section class="view active" id="view-plan">
+    <aside class="left">
+      <div class="sec">
+        <h3><span class="lbl">작업 모드</span></h3>
+        <div class="modeswitch" id="modes">
+          <button data-mode="plan" title="단축키 1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3z"/><path d="M3 12h7v9M14 3v6h7"/></svg>도면 편집<small>방·벽·기호</small></button>
+          <button data-mode="cabinet" title="단축키 2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="7" height="18" rx="1"/><rect x="13" y="3" width="7" height="18" rx="1"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/></svg>캐비닛 관리<small>배치·사용자</small></button>
+        </div>
+      </div>
+      <div class="sec">
+        <h3><span class="lbl">층</span><span class="dropdown h-act"><button class="btn btn-sm" id="btnAddFloor">＋ 층 ▾</button>
+          <div class="menu" id="floorMenu" style="min-width:200px">
+            <button data-fm="new">빈 층 추가</button>
+            <button data-fm="paste" id="fmPaste">복사한 층 붙여넣기</button>
+          </div></span></h3>
+        <div id="floorList"></div>
+        <div class="hint-small">층을 끌어서 순서를 바꾸고, ⧉로 복사합니다.</div>
+      </div>
+      <div class="sec">
+        <h3><span class="lbl" id="toolsTitle">도구</span></h3>
+        <div class="tools" id="tools">
+          <button class="tool" data-tool="select" data-modes="plan cabinet" title="선택·이동·크기조절 (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 8-6 2-2 6z"/></svg>선택<kbd>V</kbd></button>
+          <button class="tool" data-tool="hand" data-modes="plan cabinet" title="화면 이동 (H, Space+드래그)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0"/></svg>화면이동<kbd>H</kbd></button>
+          <button class="tool" data-tool="cabinet" data-modes="cabinet" title="캐비닛 그리기 (C) · 더블클릭: 연속"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="1.5"/><line x1="15" y1="10" x2="15" y2="14"/></svg>캐비닛<kbd>C</kbd></button>
+          <button class="tool wide" id="btnBulk" data-modes="cabinet" title="캐비닛 여러 개를 줄지어 한 번에 배치"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="7"/><rect x="10" y="4" width="5" height="7"/><rect x="17" y="4" width="4" height="7"/><rect x="3" y="13" width="5" height="7"/><rect x="10" y="13" width="5" height="7"/><rect x="17" y="13" width="4" height="7"/></svg>캐비닛 일괄 배치</button>
+          <button class="tool" data-tool="room" data-modes="plan" title="방·구역 (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="1"/></svg>방/구역<kbd>R</kbd></button>
+          <button class="tool" data-tool="line" data-modes="plan" title="벽·선 (L) · Shift: 수평/수직"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="4" y1="20" x2="20" y2="4"/></svg>벽/선<kbd>L</kbd></button>
+          <button class="tool" data-tool="text" data-modes="plan" title="글자 (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 7 5 4 19 4 19 7"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="9" y1="20" x2="15" y2="20"/></svg>글자<kbd>T</kbd></button>
+          <button class="tool" data-tool="route" data-modes="plan" title="대피로 화살표 (E)"><svg viewBox="0 0 24 24" fill="none" stroke="#2E9E5B" stroke-width="3"><line x1="4" y1="19" x2="17" y2="6"/><polyline points="9 5 18 5 18 14"/></svg>대피로<kbd>E</kbd></button>
+        </div>
+      </div>
+      <div class="sec symsec" id="symSec">
+        <h3><span class="lbl">도면 기호</span></h3>
+        <div class="syms" id="syms"></div>
+        <div class="hint-small">기호를 고른 뒤 도면을 클릭(기본 크기)하거나 드래그(원하는 크기)하세요.</div>
+      </div>
+      <div class="sec">
+        <h3><span class="lbl">보기</span></h3>
+        <label class="opt"><input type="checkbox" id="optSnap" checked> 격자에 맞추기</label>
+        <label class="opt"><input type="checkbox" id="optGrid" checked> 격자 표시</label>
+        <label class="opt"><input type="checkbox" id="optLegend" checked> 조 범례 표시</label>
+        <div class="hint-small" id="toolHint"></div>
+      </div>
+    </aside>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="mode-banner" id="modeBanner"></div>
+      <div class="empty-hint" id="emptyHint"><div class="empty-card"><h4>이 층은 아직 비어 있어요</h4><p id="emptyText"></p><button class="btn" id="btnSample">예시 도면 넣어보기</button></div></div>
+      <div class="legend" id="legend"></div>
+      <div class="zoombar"><button id="zOut" title="축소">−</button><span class="z" id="zLabel">100%</span><button id="zIn" title="확대">＋</button><button class="fit" id="zFit">전체보기</button></div>
+      <div class="statusbar" id="statusbar"></div>
+    </div>
+    <aside class="right" id="props"></aside>
+  </section>
+
+  <section class="view" id="view-list">
+    <div class="page"><div class="page-inner">
+      <h1>전체 목록</h1>
+      <p class="sub">같은 이름은 한 사람으로 묶어 보여줍니다. 줄을 누르면 도면에서 해당 캐비닛으로 이동합니다.</p>
+      <div class="summary" id="summary"></div>
+      <div class="chiprow" id="listMode"><button class="chip active" data-lm="people">👤 사람별</button><button class="chip" data-lm="cabinets">🗄 캐비닛별</button></div>
+      <div class="search-row">
+        <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="fSearch" type="search" placeholder="이름·번호·호실·연락처·메모 검색" autocomplete="off"></div>
+        <select class="filter" id="fFloor"></select>
+        <select class="filter" id="fTeam"></select>
+        <select class="filter" id="fStatus"><option value="">상태: 전체</option><option>사용중</option><option>공석</option><option>고장</option></select>
+        <button class="btn" id="btnCsv">📊 엑셀(CSV)</button>
+      </div>
+      <div class="resultbar" id="resultbar"></div>
+      <div class="table-wrap"><table class="toc"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    </div></div>
+  </section>
+
+  <section class="view" id="view-teams">
+    <div class="page"><div class="page-inner">
+      <h1>조·표시 설정</h1>
+      <p class="sub">조 이름과 색상을 정하면 도면의 캐비닛이 그 색으로 칠해집니다.</p>
+      <div class="panel"><h3>기관·건물 이름</h3><input class="inp" id="siteName" style="max-width:320px" placeholder="예: 본사 사옥"><div class="hint-small">화면 위쪽과 출력물 제목에 쓰입니다.</div></div>
+      <div class="team-grid" id="teamGrid"></div>
+      <div class="panel"><h3>도면에서 캐비닛 가운데 표시할 내용</h3><div class="checks" id="labelChecks"></div>
+        <div class="hint-small">이름은 캐비닛이 작아도 끝까지 보이도록 글자 크기·줄바꿈·세로쓰기를 자동으로 고릅니다. 공간이 모자라면 번호·조부터 생략됩니다.</div></div>
+    </div></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modalBox"><div class="mh" id="mTitle"></div><div class="mb" id="mBody"></div><div class="mf" id="mFoot"></div></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept=".json,.html,.htm" hidden>
+<datalist id="nameList"></datalist>
+<div id="printRoot"></div>
+
+<script id="cabinet-data" type="application/json">{"app": "obong-cabinet", "version": 2, "docId": "tjqtu3m0d0", "savedAt": 1797572384962, "site": "샘플 사옥", "teams": [{"id": "9uwu23dem6", "name": "1조", "color": "#7cc4fa"}, {"id": "s9267b6jzu", "name": "2조", "color": "#86efac"}, {"id": "bi8cl89o1g", "name": "3조", "color": "#fcd34d"}, {"id": "oxoyq881k9", "name": "4조", "color": "#f9a8d4"}, {"id": "e3xyf40adl", "name": "주간", "color": "#c4b5fd"}], "floors": [{"id": "mlzkruykqh", "name": "1층", "objects": [{"id": "ujzde8gxd6", "type": "room", "x": 0, "y": 0, "w": 1400, "h": 720, "label": "", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "tl"}, {"id": "ncf10epf91", "type": "line", "x1": 560, "y1": 0, "x2": 560, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "dhodzdoc9i", "type": "line", "x1": 0, "y1": 420, "x2": 560, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "s0j8ht9lgm", "type": "line", "x1": 900, "y1": 0, "x2": 900, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "xg9edn581u", "type": "line", "x1": 900, "y1": 420, "x2": 1400, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "33xtplpft7", "type": "line", "x1": 560, "y1": 300, "x2": 900, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "5v2seh60kv", "type": "room", "x": 440, "y": 410, "w": 90, "h": 22, "mask": true}, {"id": "j50ce9uvw5", "type": "room", "x": 1000, "y": 410, "w": 90, "h": 22, "mask": true}, {"id": "3efr4edt2s", "type": "room", "x": 620, "y": 710, "w": 120, "h": 22, "mask": true}, {"id": "9ri19r0wyo", "type": "room", "x": 0, "y": 0, "w": 560, "h": 420, "label": "남자 탈의실", "fill": "none", "fo": 1, "stroke": "none", "sw": 0, "fs": 20, "lpos": "tl"}, {"id": "jfljooa5lq", "type": "room", "x": 900, "y": 0, "w": 500, "h": 420, "label": "여자 탈의실", "fill": "none", "fo": 1, "stroke": "none", "sw": 0, "fs": 20, "lpos": "tl"}, {"id": "saj08xui6d", "type": "sym", "kind": "stairs", "x": 600, "y": 20, "w": 120, "h": 260, "dir": 0}, {"id": "39zzzzg4zd", "type": "sym", "kind": "wc_m", "x": 760, "y": 60, "w": 30, "h": 58, "dir": 0}, {"id": "men2khvdga", "type": "sym", "kind": "wc_f", "x": 830, "y": 60, "w": 32, "h": 58, "dir": 0}, {"id": "j8gxbenyjq", "type": "text", "x": 760, "y": 130, "w": 110, "h": 30, "text": "화장실", "fs": 18, "color": "#172334", "bold": true}, {"id": "wx4hh5344t", "type": "sym", "kind": "door", "x": 440, "y": 364, "w": 56, "h": 56, "dir": 0}, {"id": "fjgvq4k7bn", "type": "sym", "kind": "door", "x": 1000, "y": 364, "w": 56, "h": 56, "dir": 0}, {"id": "7xj8b7tfq7", "type": "sym", "kind": "ext", "x": 20, "y": 640, "w": 60, "h": 46, "dir": 0}, {"id": "xkwo886vom", "type": "sym", "kind": "ext", "x": 1320, "y": 640, "w": 60, "h": 46, "dir": 0}, {"id": "pzom75wbbr", "type": "sym", "kind": "exit", "x": 650, "y": 640, "w": 60, "h": 48, "dir": 0}, {"id": "4qmw2wxfog", "type": "sym", "kind": "bell", "x": 860, "y": 330, "w": 44, "h": 44, "dir": 0}, {"id": "o4mvn4a4wf", "type": "text", "x": 640, "y": 520, "w": 120, "h": 34, "text": "복도", "fs": 20, "color": "#172334", "bold": true}, {"id": "hym4l1vfz3", "type": "text", "x": 620, "y": 680, "w": 120, "h": 30, "text": "출입문", "fs": 16, "color": "#172334", "bold": true}, {"id": "zfkkibj3j4", "type": "line", "x1": 250, "y1": 560, "x2": 600, "y2": 560, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}, {"id": "wj99ibag7i", "type": "line", "x1": 1150, "y1": 560, "x2": 760, "y2": 560, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}, {"id": "mnbqns6puq", "type": "cabinet", "x": 40, "y": 70, "w": 44, "h": 62, "num": "1", "user": "김민준", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "idw3706i8j", "type": "cabinet", "x": 84, "y": 70, "w": 44, "h": 62, "num": "2", "user": "이서연", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "2lajlj4h9d", "type": "cabinet", "x": 128, "y": 70, "w": 44, "h": 62, "num": "3", "user": "박지호", "team": "9uwu23dem6", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "794g9dpmrc", "type": "cabinet", "x": 172, "y": 70, "w": 44, "h": 62, "num": "4", "user": "최유나", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "9be2u66mr2", "type": "cabinet", "x": 216, "y": 70, "w": 44, "h": 62, "num": "5", "user": "정도윤", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "46p7q9m2i0", "type": "cabinet", "x": 260, "y": 70, "w": 44, "h": 62, "num": "6", "user": "강하은", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "uep1enthjx", "type": "cabinet", "x": 304, "y": 70, "w": 44, "h": 62, "num": "7", "user": "조시우", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "i3ogz5kok1", "type": "cabinet", "x": 348, "y": 70, "w": 44, "h": 62, "num": "8", "user": "", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "고장"}, {"id": "zv0mwufxbv", "type": "cabinet", "x": 392, "y": 70, "w": 44, "h": 62, "num": "9", "user": "", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "2byv7s6eho", "type": "cabinet", "x": 436, "y": 70, "w": 44, "h": 62, "num": "10", "user": "장예준", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "rclri1qzj8", "type": "cabinet", "x": 40, "y": 200, "w": 44, "h": 62, "num": "11", "user": "임수아", "team": "s9267b6jzu", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "ufrdl1erbf", "type": "cabinet", "x": 84, "y": 200, "w": 44, "h": 62, "num": "12", "user": "한건우", "team": "s9267b6jzu", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "oeqh3av90r", "type": "cabinet", "x": 128, "y": 200, "w": 44, "h": 62, "num": "13", "user": "오채원", "team": "s9267b6jzu", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "7phkqdlmtt", "type": "cabinet", "x": 172, "y": 200, "w": 44, "h": 62, "num": "14", "user": "서준혁", "team": "s9267b6jzu", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "s26lrwbqca", "type": "cabinet", "x": 216, "y": 200, "w": 44, "h": 62, "num": "15", "user": "신다인", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "9m64p2g158", "type": "cabinet", "x": 260, "y": 200, "w": 44, "h": 62, "num": "16", "user": "권태오", "team": "s9267b6jzu", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "tnovmizwdi", "type": "cabinet", "x": 304, "y": 200, "w": 44, "h": 62, "num": "17", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "q1kdfy6sps", "type": "cabinet", "x": 348, "y": 200, "w": 44, "h": 62, "num": "18", "user": "황보람", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "kr2aqxv9up", "type": "cabinet", "x": 392, "y": 200, "w": 44, "h": 62, "num": "19", "user": "안지민", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "tnwlavyf4r", "type": "cabinet", "x": 436, "y": 200, "w": 44, "h": 62, "num": "20", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "mp6afqfjzc", "type": "cabinet", "x": 940, "y": 70, "w": 44, "h": 62, "num": "21", "user": "송하람", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "tof7jyu5js", "type": "cabinet", "x": 984, "y": 70, "w": 44, "h": 62, "num": "22", "user": "전우진", "team": "bi8cl89o1g", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "c616i76bof", "type": "cabinet", "x": 1028, "y": 70, "w": 44, "h": 62, "num": "23", "user": "", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "ixgy29db8p", "type": "cabinet", "x": 1072, "y": 70, "w": 44, "h": 62, "num": "24", "user": "홍예린", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "3e68f7e4qe", "type": "cabinet", "x": 1116, "y": 70, "w": 44, "h": 62, "num": "25", "user": "유재원", "team": "bi8cl89o1g", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "no35ye4scm", "type": "cabinet", "x": 1160, "y": 70, "w": 44, "h": 62, "num": "26", "user": "고은별", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "vqtia4d5rg", "type": "cabinet", "x": 1204, "y": 70, "w": 44, "h": 62, "num": "27", "user": "문태양", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "s7s333h9mt", "type": "cabinet", "x": 1248, "y": 70, "w": 44, "h": 62, "num": "28", "user": "", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "4bs3e62ryn", "type": "cabinet", "x": 940, "y": 200, "w": 44, "h": 62, "num": "29", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "nefj7qxi6r", "type": "cabinet", "x": 984, "y": 200, "w": 44, "h": 62, "num": "30", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "xo55zbka52", "type": "cabinet", "x": 1028, "y": 200, "w": 44, "h": 62, "num": "31", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "j0wyuhvauv", "type": "cabinet", "x": 1072, "y": 200, "w": 44, "h": 62, "num": "32", "user": "배소율", "team": "e3xyf40adl", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "masqxezyex", "type": "cabinet", "x": 1116, "y": 200, "w": 44, "h": 62, "num": "33", "user": "남궁하늘", "team": "e3xyf40adl", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "drgdsjpr16", "type": "cabinet", "x": 1160, "y": 200, "w": 44, "h": 62, "num": "34", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "x1bz99nfd0", "type": "cabinet", "x": 1204, "y": 200, "w": 44, "h": 62, "num": "35", "user": "백승현", "team": "e3xyf40adl", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "is5d9ik40v", "type": "cabinet", "x": 1248, "y": 200, "w": 44, "h": 62, "num": "36", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}]}, {"id": "7dx297gq8z", "name": "2층", "objects": [{"id": "stqqzpt49z", "type": "room", "x": 0, "y": 0, "w": 1400, "h": 720, "label": "", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "tl"}, {"id": "hkken659o2", "type": "line", "x1": 0, "y1": 300, "x2": 1400, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "v21i9mpflv", "type": "line", "x1": 0, "y1": 440, "x2": 1400, "y2": 440, "color": "#1f2937", "sw": 12}, {"id": "9fupxqmb0y", "type": "line", "x1": 350, "y1": 0, "x2": 350, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "07nyrvd5rx", "type": "room", "x": 140, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "i67nfrpyz2", "type": "room", "x": 10, "y": 10, "w": 330, "h": 280, "label": "201호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "tbic145aez", "type": "cabinet", "x": 40, "y": 60, "w": 44, "h": 58, "num": "101", "user": "노유진", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "2pgojj7g3f", "type": "cabinet", "x": 84, "y": 60, "w": 44, "h": 58, "num": "102", "user": "김민준", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "caioctiq71", "type": "cabinet", "x": 128, "y": 60, "w": 44, "h": 58, "num": "103", "user": "하민재", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "t7myqoaa8t", "type": "cabinet", "x": 172, "y": 60, "w": 44, "h": 58, "num": "104", "user": "구서진", "team": "9uwu23dem6", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "up47p9pb0t", "type": "cabinet", "x": 216, "y": 60, "w": 44, "h": 58, "num": "105", "user": "류지안", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "50fqo1xo5c", "type": "cabinet", "x": 260, "y": 60, "w": 44, "h": 58, "num": "106", "user": "마동현", "team": "9uwu23dem6", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "0xzmas6en5", "type": "line", "x1": 700, "y1": 0, "x2": 700, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "mtmo3oqsg5", "type": "room", "x": 490, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "lo50djzdnb", "type": "room", "x": 360, "y": 10, "w": 330, "h": 280, "label": "202호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "j0ddlz2uhf", "type": "cabinet", "x": 390, "y": 60, "w": 44, "h": 58, "num": "107", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "vml73ctyxv", "type": "cabinet", "x": 434, "y": 60, "w": 44, "h": 58, "num": "108", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "gafrfw0h9n", "type": "cabinet", "x": 478, "y": 60, "w": 44, "h": 58, "num": "109", "user": "변하윤", "team": "s9267b6jzu", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "t1fd4mx82m", "type": "cabinet", "x": 522, "y": 60, "w": 44, "h": 58, "num": "110", "user": "석준서", "team": "s9267b6jzu", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "4b0pzcyc3e", "type": "cabinet", "x": 566, "y": 60, "w": 44, "h": 58, "num": "111", "user": "설아린", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "evxrvcqurt", "type": "cabinet", "x": 610, "y": 60, "w": 44, "h": 58, "num": "112", "user": "엄태민", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "ebog43yq15", "type": "line", "x1": 1050, "y1": 0, "x2": 1050, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "i5latjpuu3", "type": "room", "x": 840, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "xf6mzkp0ec", "type": "room", "x": 710, "y": 10, "w": 330, "h": 280, "label": "203호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "8uk1geqfng", "type": "cabinet", "x": 740, "y": 60, "w": 44, "h": 58, "num": "113", "user": "여지수", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "2loi03p8hs", "type": "cabinet", "x": 784, "y": 60, "w": 44, "h": 58, "num": "114", "user": "염도경", "team": "bi8cl89o1g", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "rxqqm2plpp", "type": "cabinet", "x": 828, "y": 60, "w": 44, "h": 58, "num": "115", "user": "우하린", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "muezqp67og", "type": "cabinet", "x": 872, "y": 60, "w": 44, "h": 58, "num": "116", "user": "원재희", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "ga4o2xcsoh", "type": "cabinet", "x": 916, "y": 60, "w": 44, "h": 58, "num": "117", "user": "", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "mex6l2qagw", "type": "cabinet", "x": 960, "y": 60, "w": 44, "h": 58, "num": "118", "user": "위서윤", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "u0xltenc59", "type": "room", "x": 1190, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "4e0gz9j8fk", "type": "room", "x": 1060, "y": 10, "w": 330, "h": 280, "label": "204호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "r0st0dtw00", "type": "cabinet", "x": 1090, "y": 60, "w": 44, "h": 58, "num": "119", "user": "육지환", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "xmzzna1k1h", "type": "cabinet", "x": 1134, "y": 60, "w": 44, "h": 58, "num": "120", "user": "", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "zx3kiad9jz", "type": "cabinet", "x": 1178, "y": 60, "w": 44, "h": 58, "num": "121", "user": "", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "x6kjwsk7ke", "type": "cabinet", "x": 1222, "y": 60, "w": 44, "h": 58, "num": "122", "user": "은소민", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "mtic4udyfk", "type": "cabinet", "x": 1266, "y": 60, "w": 44, "h": 58, "num": "123", "user": "인태경", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "m4lncz7kyw", "type": "cabinet", "x": 1310, "y": 60, "w": 44, "h": 58, "num": "124", "user": "장하율", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "jpmc9cuhy3", "type": "room", "x": 0, "y": 440, "w": 700, "h": 280, "label": "회의실", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "c"}, {"id": "9t0tp1yx26", "type": "room", "x": 700, "y": 440, "w": 700, "h": 280, "label": "휴게실", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "c"}, {"id": "2lba53p23l", "type": "room", "x": 300, "y": 432, "w": 80, "h": 18, "mask": true}, {"id": "4zgeiw1xf2", "type": "room", "x": 1000, "y": 432, "w": 80, "h": 18, "mask": true}, {"id": "66ccifu6fd", "type": "sym", "kind": "stairs", "x": 1240, "y": 320, "w": 140, "h": 110, "dir": 0}, {"id": "6yibehmi5s", "type": "sym", "kind": "ext", "x": 20, "y": 340, "w": 60, "h": 46, "dir": 0}, {"id": "koewqkur3j", "type": "sym", "kind": "exit", "x": 1170, "y": 340, "w": 60, "h": 48, "dir": 0}, {"id": "q64nq6puxc", "type": "line", "x1": 200, "y1": 370, "x2": 1150, "y2": 370, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}]}], "currentFloor": "mlzkruykqh", "label": {"num": true, "user": true, "team": true, "role": false}}</script>
+<script>
+(function(){
+'use strict';
+const TEMPLATE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const DATA_OPEN = '<scr' + 'ipt id="cabinet-data" type="application/json">';
+const DATA_CLOSE = '</scr' + 'ipt>';
+
+/* ===== 유틸 ===== */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r1 = v => Math.round(v * 10) / 10;
+const normName = s => String(s || '').trim().replace(/\s+/g, ' ');
+function hexToRgb(h){ h = (h||'#ffffff').replace('#',''); if(h.length===3) h = h.split('').map(c=>c+c).join(''); const n = parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+function rgbToHex(r,g,b){ return '#' + [r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join(''); }
+function mix(a,b,t){ const A=hexToRgb(a),B=hexToRgb(b); return rgbToHex(A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t, A[2]+(B[2]-A[2])*t); }
+function lum(h){ const [r,g,b]=hexToRgb(h); return (0.299*r+0.587*g+0.114*b)/255; }
+const natCmp = (a,b) => String(a).localeCompare(String(b), 'ko', {numeric:true});
+const SWATCHES = ['#7cc4fa','#86efac','#fcd34d','#f9a8d4','#c4b5fd','#fdba74','#5eead4','#fca5a5','#a5b4fc','#bef264','#e5e7eb','#93c5fd'];
+const STATUSES = ['사용중','공석','고장'];
+const today = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0'); };
+const fmtDate = () => new Date().toLocaleDateString('ko-KR', {year:'numeric', month:'long', day:'numeric'});
+
+/* ===== 도면 기호 ===== */
+const SYMBOLS = {
+  stairs:{name:'계단', w:100, h:210},
+  door:{name:'문', w:56, h:56},
+  ext:{name:'소화기', w:60, h:46},
+  exit:{name:'비상구', w:60, h:48},
+  wc_m:{name:'남자 화장실', w:30, h:58},
+  wc_f:{name:'여자 화장실', w:32, h:58},
+  bell:{name:'비상벨', w:48, h:48},
+  wc:{name:'화장실(공용)', w:56, h:58}
+};
+const GLYPH = {
+  ext:'<g fill="#fff"><rect x="39" y="34" width="23" height="54" rx="7"/><rect x="44" y="22" width="13" height="14" rx="2"/><path d="M48 24c4-9 16-11 26-6l-3 6c-7-3-14-2-17 3z"/><path d="M62 42c10 2 14 10 13 22l-6 0c0-9-2-14-8-15z"/></g>',
+  exit:'<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 88V14h36v74"/><path d="M58 44l-12 18-14 2M56 52l16 4 7-11M46 62l13 10-5 17M46 62l-8 17-14 3"/></g><circle cx="61" cy="30" r="8" fill="#fff"/>',
+  wc_m:'<circle cx="50" cy="12" r="10" fill="#2B3E9E"/><path fill="#2B3E9E" d="M33 26h34a7 7 0 0 1 7 7v32h-9v33H54V67h-8v31H35V65h-9V33a7 7 0 0 1 7-7z"/>',
+  wc_f:'<circle cx="50" cy="12" r="10" fill="#E53935"/><path fill="#E53935" d="M40 26h20a6 6 0 0 1 6 5l12 39H66v28H55V70h-10v28H34V70H22l12-39a6 6 0 0 1 6-5z"/>',
+  wc:'<circle cx="28" cy="14" r="9" fill="#2B3E9E"/><path fill="#2B3E9E" d="M14 27h28a6 6 0 0 1 6 6v30h-8v35h-9V68h-6v30h-9V63H8V33a6 6 0 0 1 6-6z"/><circle cx="74" cy="14" r="9" fill="#E53935"/><path fill="#E53935" d="M65 27h18a5 5 0 0 1 5 4l10 37H88v30h-9V70h-9v28h-9V68H51l10-37a5 5 0 0 1 4-4z"/>',
+  bell:'<circle cx="50" cy="50" r="33" fill="#E53935"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="800" fill="#fff">B</text>'
+};
+function symIcon(k){
+  const bg = k==='ext' ? '<rect x="2" y="2" width="96" height="96" rx="14" fill="#E53935"/>' : k==='exit' ? '<rect x="2" y="2" width="96" height="96" rx="8" fill="#16A34A"/>' : k==='bell' ? '<rect x="4" y="4" width="92" height="92" rx="14" fill="#fff" stroke="#E53935" stroke-width="6"/>' : '';
+  if(k==='stairs') return '<svg viewBox="0 0 100 100"><rect x="18" y="6" width="64" height="88" fill="#fff" stroke="#334155" stroke-width="5"/><g stroke="#334155" stroke-width="4">'+[20,34,48,62,76].map(y=>`<line x1="18" y1="${y}" x2="82" y2="${y}"/>`).join('')+'</g><line x1="50" y1="6" x2="50" y2="84" stroke="#334155" stroke-width="5"/></svg>';
+  if(k==='door') return '<svg viewBox="0 0 100 100"><path d="M12 88V14" stroke="#334155" stroke-width="7"/><path d="M12 14A74 74 0 0 1 86 88" fill="none" stroke="#334155" stroke-width="4" stroke-dasharray="8 6"/><line x1="8" y1="88" x2="92" y2="88" stroke="#94a3b8" stroke-width="5"/></svg>';
+  return `<svg viewBox="0 0 100 100">${bg}${GLYPH[k]}</svg>`;
+}
+
+/* ===== 데이터 ===== */
+function defaultDB(){
+  return {
+    app:'obong-cabinet', version:2, docId:uid(), savedAt:0, site:'샘플 사옥',
+    teams:[
+      {id:uid(), name:'1조', color:'#7cc4fa'},
+      {id:uid(), name:'2조', color:'#86efac'},
+      {id:uid(), name:'3조', color:'#fcd34d'},
+      {id:uid(), name:'4조', color:'#f9a8d4'},
+      {id:uid(), name:'일근', color:'#c4b5fd'}
+    ],
+    floors:[{id:uid(), name:'1층', objects:[]}],
+    currentFloor:null,
+    label:{num:true, user:true, team:true, role:false}
+  };
+}
+function normalize(d){
+  if(!d || !Array.isArray(d.floors) || !d.floors.length) return null;
+  d.teams = Array.isArray(d.teams) ? d.teams : [];
+  d.label = Object.assign({num:true,user:true,team:true,role:false}, d.label||{});
+  if(d.site == null) d.site = '샘플 사옥';
+  d.floors.forEach(f => { f.objects = Array.isArray(f.objects) ? f.objects : []; if(!f.id) f.id = uid(); });
+  if(!d.docId) d.docId = uid();
+  if(!d.floors.find(f=>f.id===d.currentFloor)) d.currentFloor = d.floors[0].id;
+  return d;
+}
+const LS = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+};
+const lsKey = id => 'obongCabinet:' + id;
+function readEmbedded(){
+  try{ const t = document.getElementById('cabinet-data').textContent.trim(); if(!t || t==='null') return null; return normalize(JSON.parse(t)); }catch(e){ return null; }
+}
+function readLocal(id){ try{ const t = LS.get(lsKey(id)); return t ? normalize(JSON.parse(t)) : null; }catch(e){ return null; } }
+
+let DB, loadMsg = '';
+const EMB = readEmbedded();
+if(EMB){
+  const loc = readLocal(EMB.docId);
+  if(loc && (loc.savedAt||0) > (EMB.savedAt||0)){ DB = loc; loadMsg = '파일에 아직 저장되지 않은 최근 작업을 이어서 불러왔습니다.'; }
+  else DB = EMB;
+} else {
+  const last = LS.get('obongCabinet:lastDocId');
+  DB = (last && readLocal(last)) || normalize(defaultDB());
+}
+
+let fileDirty = !EMB || (DB.savedAt||0) > (EMB.savedAt||0);
+let lastFileSave = 0, localTimer = null, fileTimer = null;
+function saveLocal(){ LS.set(lsKey(DB.docId), JSON.stringify(DB)); LS.set('obongCabinet:lastDocId', DB.docId); }
+function changed(){
+  DB.savedAt = Date.now();
+  fileDirty = true;
+  clearTimeout(localTimer); localTimer = setTimeout(saveLocal, 250);
+  scheduleFileSave();
+  updateSaveState();
+}
+
+/* ===== 실행 취소 ===== */
+const undoStack = [], redoStack = [];
+const snap = () => JSON.stringify({teams:DB.teams, floors:DB.floors, label:DB.label, site:DB.site});
+function pushUndo(){ undoStack.push(snap()); if(undoStack.length > 120) undoStack.shift(); redoStack.length = 0; }
+function restore(s){
+  const o = JSON.parse(s); DB.teams = o.teams; DB.floors = o.floors; DB.label = o.label || DB.label; DB.site = o.site ?? DB.site;
+  if(!floor()) DB.currentFloor = DB.floors[0].id;
+  for(const id of [...sel]) if(!getObj(id)) sel.delete(id);
+  changed(); renderAll();
+}
+function undo(){ if(!undoStack.length) return toast('더 이상 되돌릴 작업이 없습니다'); redoStack.push(snap()); restore(undoStack.pop()); }
+function redo(){ if(!redoStack.length) return; undoStack.push(snap()); restore(redoStack.pop()); }
+
+/* ===== 상태 ===== */
+const floor = () => DB.floors.find(f => f.id === DB.currentFloor) || DB.floors[0];
+const team = id => DB.teams.find(t => t.id === id);
+const getObj = id => floor().objects.find(o => o.id === id);
+const sel = new Set();
+let mode = 'cabinet';
+const editable = o => mode === 'cabinet' ? o.type === 'cabinet' : o.type !== 'cabinet';
+let tool = 'select', symKind = null, toolLocked = false, drag = null, spaceDown = false, clipboard = [], pasteN = 0, lastTeam = '', floorClip = null;
+const views = {};
+const svg = $('#svg'), wrap = $('#canvasWrap');
+const opt = { snap:true, grid:true, legend:true };
+const GRID = 10;
+const sn = v => opt.snap ? Math.round(v / GRID) * GRID : r1(v);
+
+function getView(){ const f = floor(); if(!views[f.id]) views[f.id] = {x:-40, y:-40, s:1, fresh:true}; return views[f.id]; }
+function toWorld(e){ const r = svg.getBoundingClientRect(), v = getView(); return {x: v.x + (e.clientX - r.left)/v.s, y: v.y + (e.clientY - r.top)/v.s}; }
+function bbox(o){
+  if(o.type === 'line') return {x:Math.min(o.x1,o.x2), y:Math.min(o.y1,o.y2), w:Math.abs(o.x2-o.x1), h:Math.abs(o.y2-o.y1)};
+  return {x:o.x, y:o.y, w:o.w, h:o.h};
+}
+function nextNum(f = floor(), extra = 0){
+  let max = 0;
+  f.objects.forEach(o => { if(o.type==='cabinet'){ const m = String(o.num||'').match(/(\d+)\s*$/); if(m) max = Math.max(max, +m[1]); } });
+  return String(max + 1 + extra);
+}
+function allCabinets(){ const out = []; DB.floors.forEach((f, fi) => f.objects.forEach(o => { if(o.type === 'cabinet') out.push({o, f, fi}); })); return out; }
+function inPoly(px, py, pts){ let c = false; for(let i = 0, j = pts.length-1; i < pts.length; j = i++){ const [xi,yi] = pts[i], [xj,yj] = pts[j]; if(((yi>py) !== (yj>py)) && (px < (xj-xi)*(py-yi)/(yj-yi)+xi)) c = !c; } return c; }
+function roomOf(o, f){
+  const cx = o.x + o.w/2, cy = o.y + o.h/2; let best = null, area = Infinity;
+  f.objects.forEach(r => {
+    if(r.type !== 'room' || r.mask || !r.label) return;
+    if(cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) return;
+    if(r.pts && !inPoly((cx-r.x)/r.w, (cy-r.y)/r.h, r.pts)) return;
+    const a = r.w * r.h; if(a < area){ area = a; best = r.label; }
+  });
+  return best;
+}
+function locText(o, f){ const rm = roomOf(o, f); return f.name + (rm ? ' ' + rm : ''); }
+function samePerson(name){ const n = normName(name); return n ? allCabinets().filter(x => normName(x.o.user) === n) : []; }
+
+/* ===== 그리기 ===== */
+const mctx = document.createElement('canvas').getContext('2d');
+const FONT = '"Noto Sans KR","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif';
+function tw(text, bold){ mctx.font = (bold ? '700 ' : '400 ') + '100px ' + FONT; return mctx.measureText(String(text)).width / 100; }
+function ellip(text, fs, maxW, bold){
+  text = String(text); const u = tw(text, bold);
+  if(u*fs <= maxW) return text;
+  let t = text; while(t.length && tw(t + '…', bold)*fs > maxW) t = t.slice(0, -1);
+  return t ? t + '…' : '';
+}
+/* 캐비닛 글자: 이름이 최대한 보이도록 가로 1줄 / 가로 2줄 / 세로쓰기 중 가장 큰 배치를 고름 */
+function cabinetText(o, color){
+  const t = team(o.team), L = DB.label;
+  const pad = Math.max(1.5, Math.min(o.w, o.h) * 0.07), W = o.w - pad*2, H = o.h - pad*2;
+  const cx = o.x + o.w/2, cy = o.y + o.h/2;
+  const name = normName(o.user) || (o.status === '고장' ? '고장' : '공석');
+  const dimName = !normName(o.user);
+  const extras = [];
+  if(L.num && o.num) extras.push({t:String(o.num), k:'num'});
+  if(L.team && t) extras.push({t:t.name, k:'team'});
+  if(L.role && o.role) extras.push({t:o.role, k:'role'});
+  const MAXF = 20, EXS = 0.62, LH = 1.15;
+  const line = (x, y, txt, fs, bold, op) => `<text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" dominant-baseline="central" font-size="${r1(fs)}" font-weight="${bold?700:400}" fill="${color}"${op?` opacity="${op}"`:''}>${esc(txt)}</text>`;
+  if(!L.user){
+    if(!extras.length) return '';
+    const f = Math.min(MAXF*0.8, H / (extras.length*LH), W / Math.max(...extras.map(e => tw(e.t, false)), .1));
+    return extras.map((e,i) => line(cx, cy + (i-(extras.length-1)/2)*f*LH, e.t, Math.max(f,3), e.k==='num', e.k==='num'?.7:0)).join('');
+  }
+  const nu = tw(name, true);
+  // 이름만 가로 1줄
+  const fH = Math.min(MAXF, W / nu, H / LH);
+  // 가로 2줄
+  let f2 = 0, parts = null;
+  if(name.length >= 4 || (name.includes(' ') && name.length >= 3)){
+    const sp = name.indexOf(' ');
+    const cut = sp > 0 ? sp : Math.ceil(name.length / 2);
+    parts = [name.slice(0, cut).trim(), name.slice(cut).trim()];
+    f2 = Math.min(MAXF, W / Math.max(tw(parts[0], true), tw(parts[1], true)), H / (2*LH));
+  }
+  // 세로쓰기 (한 글자씩)
+  const chars = [...name.replace(/\s/g, '')];
+  let fV = 0;
+  if(chars.length >= 2 && H > W * 1.25) fV = Math.min(MAXF, W / Math.max(...chars.map(c => tw(c, true))), H / (chars.length * 1.02));
+  // 부가 정보와 함께 가로 1줄
+  const withExtras = ex => {
+    if(!ex.length) return null;
+    const exW = Math.max(...ex.map(e => tw(e.t, false))) * EXS;
+    const f = Math.min(MAXF, W / nu, W / exW, H / (LH * (1 + ex.length * EXS)));
+    return f;
+  };
+  const best = Math.max(fH, f2, fV);
+  let ex = extras.slice();
+  while(ex.length){
+    const f = withExtras(ex);
+    if(f >= Math.max(6, best * 0.78)) break;
+    ex = ex.filter(e => e !== (ex.find(z=>z.k==='role') || ex.find(z=>z.k==='team') || ex.find(z=>z.k==='num')));
+  }
+  if(ex.length){
+    const f = withExtras(ex), fe = f * EXS;
+    const total = f*LH + ex.length*fe*LH;
+    let y = cy - total/2 + f*LH/2, s = '';
+    const nIdx = ex.findIndex(e => e.k === 'num');
+    const order = nIdx >= 0 ? [ex[nIdx], {k:'name'}, ...ex.filter((_,i)=>i!==nIdx)] : [{k:'name'}, ...ex];
+    y = cy - total/2;
+    order.forEach(e => {
+      if(e.k === 'name'){ s += line(cx, y + f*LH/2, name, f, true, dimName ? .55 : 0); y += f*LH; }
+      else { s += line(cx, y + fe*LH/2, ellip(e.t, fe, W, false), fe, false, .72); y += fe*LH; }
+    });
+    return s;
+  }
+  const op = dimName ? .55 : 0;
+  if(best === fH || best <= 0) return line(cx, cy, name, Math.max(fH, 2.5), true, op);
+  if(best === f2) return line(cx, cy - f2*LH/2, parts[0], f2, true, op) + line(cx, cy + f2*LH/2, parts[1], f2, true, op);
+  const step = fV * 1.02, y0 = cy - (chars.length-1)*step/2;
+  return chars.map((c,i) => line(cx, y0 + i*step, c, fV, true, op)).join('');
+}
+function roomPath(o){
+  if(o.pts && o.pts.length >= 3) return `<polygon points="${o.pts.map(p => r1(o.x + p[0]*o.w) + ',' + r1(o.y + p[1]*o.h)).join(' ')}"`;
+  return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"`;
+}
+function arrowHead(x1, y1, x2, y2, sw, color){
+  const a = Math.atan2(y2-y1, x2-x1), L = Math.max(sw*2.6, 10), W2 = Math.max(sw*1.6, 6);
+  const bx = x2 - Math.cos(a)*L, by = y2 - Math.sin(a)*L;
+  const p = [[x2,y2],[bx + Math.sin(a)*W2, by - Math.cos(a)*W2],[bx - Math.sin(a)*W2, by + Math.cos(a)*W2]];
+  return `<polygon points="${p.map(q => r1(q[0])+','+r1(q[1])).join(' ')}" fill="${color}"/>`;
+}
+function renderObj(o, opts = {}){
+  const extra = opts.extra || '';
+  const hitW = opts.print ? 0 : Math.max(12/getView().s, 6);
+  if(o.type === 'room'){
+    if(o.mask) return `<g class="obj" data-id="${o.id}" ${extra}>${roomPath(o)} fill="#ffffff" stroke="none"/></g>`;
+    const st = o.stroke || '#334155', sw = o.sw ?? 3;
+    let lab = '';
+    if(o.label){
+      const fs = o.fs || 16, c = o.lcolor || mix(st === 'none' ? '#334155' : st, '#0f172a', .35);
+      const pos = o.lpos || 'tl';
+      let ax1 = o.x, ax2 = o.x + o.w, ay = o.y;
+      if(o.pts && o.pts.length >= 3){
+        const top = Math.min(...o.pts.map(p => p[1])), tops = o.pts.filter(p => Math.abs(p[1] - top) < 0.01).map(p => p[0]);
+        ax1 = o.x + Math.min(...tops) * o.w; ax2 = o.x + Math.max(...tops) * o.w; ay = o.y + top * o.h;
+      }
+      const lx = pos === 'tl' ? ax1 + 10 : (ax1 + ax2)/2, ly = pos === 'c' ? o.y + o.h/2 : ay + 10 + (sw/2);
+      lab = `<text x="${r1(lx)}" y="${r1(ly)}" ${pos==='tl'?'':'text-anchor="middle"'} dominant-baseline="${pos==='c'?'central':'hanging'}" font-size="${fs}" font-weight="700" fill="${c}">${esc(o.label)}</text>`;
+    }
+    const fill = o.fill === 'none' || !o.fill ? 'rgba(0,0,0,0)' : o.fill;
+    return `<g class="obj" data-id="${o.id}" ${extra}>${roomPath(o)} fill="${fill}" fill-opacity="${o.fo ?? 1}" stroke="${sw > 0 ? st : 'none'}" stroke-width="${sw}" stroke-linejoin="miter"/>${lab}</g>`;
+  }
+  if(o.type === 'line'){
+    const sw = o.sw ?? 4, c = o.color || '#1f2937', a = o.arrow || '';
+    let x1 = o.x1, y1 = o.y1, x2 = o.x2, y2 = o.y2, heads = '';
+    const L = Math.max(sw*2.6, 10) * 0.85, len = Math.hypot(x2-x1, y2-y1) || 1, ux = (x2-x1)/len, uy = (y2-y1)/len;
+    if(a === 'end' || a === 'both'){ heads += arrowHead(o.x1, o.y1, o.x2, o.y2, sw, c); x2 -= ux*L; y2 -= uy*L; }
+    if(a === 'start' || a === 'both'){ heads += arrowHead(o.x2, o.y2, o.x1, o.y1, sw, c); x1 += ux*L; y1 += uy*L; }
+    return `<g class="obj" data-id="${o.id}" ${extra}><line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" stroke="${c}" stroke-width="${sw}" stroke-linecap="${a?'butt':(o.cap||'square')}" ${o.dash ? `stroke-dasharray="${sw*3} ${sw*2}"` : ''}/>${heads}${hitW ? `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="rgba(0,0,0,0)" stroke-width="${Math.max(hitW, sw+6)}"/>` : ''}</g>`;
+  }
+  if(o.type === 'text'){
+    const fs = o.fs || 16, lines = String(o.text||'').split('\n'), lh = fs*1.3;
+    const cx = o.x + o.w/2, cy = o.y + o.h/2;
+    let t = '';
+    lines.forEach((ln,i) => { t += `<text x="${r1(cx)}" y="${r1(cy + (i-(lines.length-1)/2)*lh)}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="${o.bold?700:400}" fill="${o.color||'#172334'}">${esc(ln)}</text>`; });
+    return `<g class="obj" data-id="${o.id}" ${extra}><rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="rgba(0,0,0,0)"/>${t}</g>`;
+  }
+  if(o.type === 'sym') return `<g class="obj" data-id="${o.id}" ${extra}>${symSVG(o)}<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="rgba(0,0,0,0)"/></g>`;
+  if(o.type === 'cabinet'){
+    const tm = team(o.team);
+    let fill = tm ? tm.color : '#ffffff', stroke = tm ? mix(tm.color,'#172334',0.45) : '#8aa0bd', dash = '', fillAttr;
+    if(o.status === '공석'){ fill = tm ? mix(tm.color,'#ffffff',0.68) : '#ffffff'; dash = 'stroke-dasharray="4 3"'; }
+    fillAttr = fill;
+    if(o.status === '고장'){ fillAttr = 'url(#hatch)'; stroke = '#94a3b8'; fill = '#e2e8f0'; }
+    if(opts.fade) { fillAttr = '#f1f5f9'; fill = '#f1f5f9'; stroke = '#cbd5e1'; }
+    const txtColor = lum(fill) > 0.55 ? '#172334' : '#ffffff';
+    return `<g class="obj" data-id="${o.id}" ${extra}><rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${r1(Math.min(3,o.w/10,o.h/10))}" fill="${fillAttr}" stroke="${stroke}" stroke-width="1.4" ${dash}/>${cabinetText(o, opts.fade ? '#94a3b8' : txtColor)}</g>`;
+  }
+  return '';
+}
+function symSVG(o){
+  const k = o.kind, x = o.x, y = o.y, w = o.w, h = o.h;
+  if(k === 'stairs'){
+    const vert = (o.dir ?? (h >= w ? 0 : 1)) % 2 === 0;
+    const len = vert ? h : w, n = Math.max(4, Math.round(len / 26)), s = len / n;
+    let t = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>`;
+    for(let i = 1; i < n; i++) t += vert ? `<line x1="${x}" y1="${r1(y+i*s)}" x2="${x+w}" y2="${r1(y+i*s)}" stroke="#334155" stroke-width="2.4"/>` : `<line x1="${r1(x+i*s)}" y1="${y}" x2="${r1(x+i*s)}" y2="${y+h}" stroke="#334155" stroke-width="2.4"/>`;
+    t += vert ? `<line x1="${x+w/2}" y1="${y}" x2="${x+w/2}" y2="${r1(y+h-s)}" stroke="#1f2937" stroke-width="3.2"/>` : `<line x1="${x}" y1="${y+h/2}" x2="${r1(x+w-s)}" y2="${y+h/2}" stroke="#1f2937" stroke-width="3.2"/>`;
+    return t;
+  }
+  if(k === 'door'){
+    const d = (o.dir || 0) * 90, cx = x + w/2, cy = y + h/2;
+    return `<g transform="rotate(${d} ${cx} ${cy})">${o.cut === false ? '' : `<line x1="${x}" y1="${y+h}" x2="${x+w}" y2="${y+h}" stroke="#ffffff" stroke-width="${o.cutw || 14}"/>`}<path d="M ${x} ${y+h} L ${x} ${y}" stroke="#334155" stroke-width="3"/><path d="M ${x} ${y} A ${w} ${h} 0 0 1 ${x+w} ${y+h}" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="5 4"/></g>`;
+  }
+  let bg = '';
+  if(k === 'ext') bg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w,h)*.12}" fill="#E53935"/>`;
+  if(k === 'exit') bg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w,h)*.08}" fill="#16A34A"/>`;
+  if(k === 'bell') bg = `<rect x="${x+1.5}" y="${y+1.5}" width="${w-3}" height="${h-3}" rx="${Math.min(w,h)*.14}" fill="#ffffff" stroke="#E53935" stroke-width="3"/>`;
+  const p = k === 'wc_m' || k === 'wc_f' || k === 'wc' ? 0 : Math.min(w,h) * .1;
+  return `${bg}<svg x="${x+p}" y="${y+p}" width="${Math.max(1,w-p*2)}" height="${Math.max(1,h-p*2)}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" overflow="visible">${GLYPH[k] || ''}</svg>`;
+}
+const DEFS = (s) => `<defs>
+  <pattern id="gMinor" width="${GRID}" height="${GRID}" patternUnits="userSpaceOnUse"><path d="M ${GRID} 0 L 0 0 0 ${GRID}" fill="none" stroke="#E7ECF3" stroke-width="${0.8/s}"/></pattern>
+  <pattern id="gMajor" width="${GRID*5}" height="${GRID*5}" patternUnits="userSpaceOnUse">${s >= 0.45 ? `<rect width="${GRID*5}" height="${GRID*5}" fill="url(#gMinor)"/>` : ''}<path d="M ${GRID*5} 0 L 0 0 0 ${GRID*5}" fill="none" stroke="#D8E0EA" stroke-width="${1/s}"/></pattern>
+  <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#e2e8f0"/><line x1="0" y1="0" x2="0" y2="8" stroke="#cbd5e1" stroke-width="3"/></pattern>
+</defs>`;
+function renderCanvas(){
+  const f = floor(), v = getView();
+  const W = wrap.clientWidth || 800, H = wrap.clientHeight || 600;
+  const vw = W/v.s, vh = H/v.s, s = v.s;
+  svg.setAttribute('viewBox', `${v.x} ${v.y} ${vw} ${vh}`);
+  let h = DEFS(s);
+  h += `<rect data-bg="1" x="${v.x}" y="${v.y}" width="${vw}" height="${vh}" fill="${opt.grid ? 'url(#gMajor)' : '#FAFBFD'}"/>`;
+  const plan = f.objects.filter(o => o.type !== 'cabinet'), cabs = f.objects.filter(o => o.type === 'cabinet');
+  if(mode === 'plan'){
+    h += `<g opacity=".28" style="pointer-events:none">${cabs.map(o => renderObj(o)).join('')}</g>`;
+    h += plan.map(o => renderObj(o)).join('');
+  } else {
+    h += `<g opacity=".5" style="pointer-events:none">${plan.map(o => renderObj(o)).join('')}</g>`;
+    h += cabs.map(o => renderObj(o)).join('');
+  }
+  if(drag && drag.mode === 'create' && drag.preview) h += renderObj(drag.preview, {extra:'opacity=".6" style="pointer-events:none"'});
+  const hs = 8/s;
+  for(const id of sel){
+    const o = getObj(id); if(!o || o.type === 'line') continue;
+    const b = bbox(o), p = 3/s;
+    h += `<rect x="${b.x-p}" y="${b.y-p}" width="${b.w+p*2}" height="${b.h+p*2}" fill="none" stroke="#1B3A63" stroke-width="${1.6/s}" stroke-dasharray="${5/s} ${3/s}" style="pointer-events:none"/>`;
+  }
+  if(sel.size === 1){
+    const o = getObj([...sel][0]);
+    if(o){
+      if(o.type === 'line'){
+        h += `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="#1B3A63" stroke-width="${1.5/s}" stroke-dasharray="${5/s} ${3/s}" style="pointer-events:none"/>`;
+        [['p1',o.x1,o.y1],['p2',o.x2,o.y2]].forEach(([k,x,y]) => { h += `<circle class="handle" data-handle="${k}" cx="${x}" cy="${y}" r="${hs*0.7}" stroke-width="${1.5/s}"/>`; });
+      } else {
+        const b = bbox(o), xs = [b.x, b.x+b.w/2, b.x+b.w], ys = [b.y, b.y+b.h/2, b.y+b.h];
+        const hd = {nw:[0,0], n:[1,0], ne:[2,0], e:[2,1], se:[2,2], s:[1,2], sw:[0,2], w:[0,1]};
+        for(const k in hd){ const [i,j] = hd[k]; h += `<rect class="handle" data-handle="${k}" x="${xs[i]-hs/2}" y="${ys[j]-hs/2}" width="${hs}" height="${hs}" rx="${1.5/s}" stroke-width="${1.5/s}"/>`; }
+      }
+    }
+  }
+  if(drag && drag.mode === 'marquee'){
+    const x = Math.min(drag.start.x, drag.cur.x), y = Math.min(drag.start.y, drag.cur.y);
+    h += `<rect x="${x}" y="${y}" width="${Math.abs(drag.cur.x-drag.start.x)}" height="${Math.abs(drag.cur.y-drag.start.y)}" fill="rgba(27,58,99,.08)" stroke="#1B3A63" stroke-width="${1/s}" stroke-dasharray="${4/s} ${3/s}" style="pointer-events:none"/>`;
+  }
+  svg.innerHTML = h;
+  $('#zLabel').textContent = Math.round(s*100) + '%';
+  $('#emptyHint').classList.toggle('show', f.objects.length === 0);
+  renderStatus();
+}
+function renderStatus(p){
+  const f = floor(), cabs = f.objects.filter(o => o.type === 'cabinet');
+  const used = cabs.filter(c => c.status === '사용중').length, empty = cabs.filter(c => c.status === '공석').length;
+  $('#statusbar').innerHTML = `<span><b>${esc(f.name)}</b></span><span>캐비닛 <b>${cabs.length}</b></span><span>사용중 <b>${used}</b></span><span>공석 <b>${empty}</b></span>${sel.size ? `<span>선택 <b>${sel.size}</b></span>` : ''}<span style="margin-left:auto">${p ? `x ${Math.round(p.x)}, y ${Math.round(p.y)}` : '휠: 확대/축소 · Space+드래그: 화면 이동'}</span>`;
+}
+function renderLegend(){
+  const el = $('#legend');
+  if(!opt.legend || !DB.teams.length || mode === 'plan'){ el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  el.innerHTML = DB.teams.map(t => `<span><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)}</span>`).join('') +
+    `<span><i class="chip-c" style="background:#fff;border-style:dashed"></i>공석</span><span><i class="chip-c" style="background:repeating-linear-gradient(45deg,#e2e8f0 0 3px,#cbd5e1 3px 5px)"></i>고장</span>`;
+}
+function renderFloors(){
+  $('#floorList').innerHTML = DB.floors.map(f => {
+    const n = f.objects.filter(o => o.type === 'cabinet').length;
+    return `<div class="floor-item ${f.id===DB.currentFloor?'active':''}" data-fid="${f.id}" draggable="true">
+      <span class="grip" title="끌어서 순서 변경">⋮⋮</span><span class="name" title="더블클릭: 이름 변경">${esc(f.name)}</span><span class="cnt">${n}</span>
+      <span class="acts"><button class="mini" data-fa="copy" title="이 층 복사">⧉</button><button class="mini" data-fa="ren" title="이름 변경">✎</button><button class="mini del" data-fa="del" title="층 삭제">✕</button></span>
+    </div>`;
+  }).join('');
+}
+function renderHeader(){ $('#siteLabel').textContent = DB.site ? DB.site + ' 캐비닛 관리' : '캐비닛 관리'; document.title = 'Ocab · ' + (DB.site ? DB.site + ' ' : '') + '캐비닛 관리'; }
+function renderNames(){
+  const names = [...new Set(allCabinets().map(x => normName(x.o.user)).filter(Boolean))].sort(natCmp);
+  $('#nameList').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+}
+function renderAll(){ renderHeader(); renderFloors(); renderCanvas(); renderProps(); renderLegend(); }
+
+/* ===== 속성 패널 ===== */
+let propUndoArmed = false;
+function teamPicker(cur, attr = 'data-team'){
+  return `<div class="team-pick"><button class="tp ${!cur?'on':''}" ${attr}=""><i class="chip-c" style="background:#fff"></i>미지정</button>` +
+    DB.teams.map(t => `<button class="tp ${cur===t.id?'on':''}" ${attr}="${t.id}"><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)}</button>`).join('') + `</div>`;
+}
+function geomFields(o){
+  return `<div class="field"><label>위치 · 크기</label><div class="row4">
+    <div><small>X</small><input class="inp" type="number" data-k="x" value="${Math.round(o.x)}"></div>
+    <div><small>Y</small><input class="inp" type="number" data-k="y" value="${Math.round(o.y)}"></div>
+    <div><small>가로</small><input class="inp" type="number" min="5" data-k="w" value="${Math.round(o.w)}"></div>
+    <div><small>세로</small><input class="inp" type="number" min="5" data-k="h" value="${Math.round(o.h)}"></div></div></div>`;
+}
+const objButtons = `<div class="divider"></div><div class="btnrow"><button class="btn btn-sm" data-act="front">맨 앞으로</button><button class="btn btn-sm" data-act="back">맨 뒤로</button><button class="btn btn-sm" data-act="dup">복제</button></div><div style="height:6px"></div><button class="btn btn-sm btn-danger btn-block" data-act="del">삭제 (Delete)</button>`;
+function personNote(o){
+  const n = normName(o.user); if(!n) return '';
+  const list = samePerson(n);
+  const chips = list.map(x => `<button class="loc-chip" data-goto-f="${x.f.id}" data-goto-o="${x.o.id}">${esc(locText(x.o, x.f))} ${esc(x.o.num ? '#'+x.o.num : '')}</button>`).join('');
+  if(list.length <= 1) return `<div class="note-box">📍 <b>${esc(locText(o, floor()))}</b></div>`;
+  return `<div class="note-box"><b>${esc(n)}</b> 님의 캐비닛 <b>${list.length}개</b> — 조·직책·연락처는 함께 바뀝니다.<br>${chips}</div>`;
+}
+function renderProps(){
+  const el = $('#props'), f = floor();
+  const items = [...sel].map(getObj).filter(Boolean);
+  if(!items.length){
+    if(mode === 'plan'){
+      el.innerHTML = `<div class="ph"><div class="badge" style="background:var(--accent-soft);color:var(--accent)">도면</div><div><h2>${esc(f.name)} 도면 편집</h2><p>요소를 선택하면 색·두께·방향을 바꿀 수 있어요</p></div></div>
+      <div class="pb">
+        <div class="field"><label>층 이름</label><input class="inp" id="floorName" value="${esc(f.name)}"></div>
+        <div class="keys">
+          <b style="color:var(--fg)">그리는 방법</b><br>
+          <kbd>방/구역</kbd> 드래그로 방·호실 영역<br>
+          <kbd>벽/선</kbd> 드래그 (Shift: 수평·수직)<br>
+          <kbd>대피로</kbd> 초록 화살표 선<br>
+          <kbd>기호</kbd> 계단·문·소화기·화장실·비상구·비상벨<br>
+          작은 네모(핸들)를 끌어 크기 조절<br><br>
+          <b style="color:var(--fg)">단축키</b><br>
+          <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>V</kbd> 복사·붙여넣기 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기<br>
+          <kbd>Delete</kbd> 삭제 · <kbd>2</kbd> 캐비닛 관리로
+        </div>
+        <div class="divider"></div>
+        <button class="btn btn-primary btn-block" id="goCab">도면 완성 → 캐비닛 관리로</button>
+      </div>`;
+      $('#goCab').onclick = () => setMode('cabinet');
+      return;
+    }
+    const cabs = f.objects.filter(o => o.type === 'cabinet');
+    const cnt = s => cabs.filter(c => c.status === s).length;
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:var(--accent-soft);color:var(--accent)">층</div><div><h2>${esc(f.name)}</h2><p>캐비닛을 누르면 정보가 여기에 나옵니다</p></div></div>
+    <div class="pb">
+      <div class="field"><label>층 이름</label><input class="inp" id="floorName" value="${esc(f.name)}"></div>
+      <div class="stat-grid"><div class="stat"><b>${cabs.length}</b><span>전체 캐비닛</span></div><div class="stat"><b>${cnt('사용중')}</b><span>사용중</span></div><div class="stat"><b>${cnt('공석')}</b><span>공석</span></div><div class="stat"><b>${cnt('고장')}</b><span>고장</span></div></div>
+      <div class="field"><label>조별 현황</label><div class="tlist">${DB.teams.map(t => `<div><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)}<b>${cabs.filter(c=>c.team===t.id).length}</b></div>`).join('')}<div><i class="chip-c" style="background:#fff"></i>미지정<b>${cabs.filter(c=>!team(c.team)).length}</b></div></div></div>
+      <div class="divider"></div>
+      <div class="keys">
+        <kbd>드래그</kbd> 빈 곳을 끌어 여러 개 선택<br>
+        <kbd>Shift</kbd>+클릭 선택 추가 · <kbd>Ctrl</kbd>+<kbd>A</kbd> 전체<br>
+        <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>V</kbd>/<kbd>D</kbd> 복사·붙여넣기·복제<br>
+        <kbd>방향키</kbd> 미세 이동 (Shift: 크게)<br>
+        캐비닛 <kbd>더블클릭</kbd> → 이름 입력<br>
+        <kbd>1</kbd> 도면 편집으로 전환
+      </div>
+    </div>`;
+    return;
+  }
+  if(items.length > 1){
+    const cabs = items.filter(o => o.type === 'cabinet');
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:var(--accent-soft);color:var(--accent)">${items.length}</div><div><h2>${items.length}개 선택됨</h2><p>${cabs.length ? '캐비닛 ' + cabs.length + '개' : '도면 요소'}</p></div></div><div class="pb">
+      ${cabs.length ? `<div class="field"><label>조 일괄 지정</label>${teamPicker(cabs.every(c=>c.team===cabs[0].team)?cabs[0].team:'__', 'data-bteam')}</div>
+      <div class="field"><label>상태 일괄 지정</label><div class="seg">${STATUSES.map(s=>`<button data-bstatus="${s}" class="${cabs.every(c=>c.status===s)?'on':''}">${s}</button>`).join('')}</div></div>
+      <div class="field"><label>번호 다시 매기기</label><div class="btnrow"><input class="inp" id="renumStart" type="number" value="1" style="flex:1"><button class="btn btn-sm" data-act="renum">왼→오, 위→아래</button></div></div>` : ''}
+      <div class="field"><label>정렬</label><div class="btnrow"><button class="btn btn-sm" data-align="left">왼쪽</button><button class="btn btn-sm" data-align="hcenter">가운데</button><button class="btn btn-sm" data-align="right">오른쪽</button></div><div style="height:6px"></div><div class="btnrow"><button class="btn btn-sm" data-align="top">위</button><button class="btn btn-sm" data-align="vcenter">중간</button><button class="btn btn-sm" data-align="bottom">아래</button></div><div style="height:6px"></div><div class="btnrow"><button class="btn btn-sm" data-align="disth">가로 간격 같게</button><button class="btn btn-sm" data-align="distv">세로 간격 같게</button></div></div>
+      <div class="field"><button class="btn btn-sm btn-block" data-align="size">크기 통일 (처음 선택한 것 기준)</button></div>
+      <div class="divider"></div><div class="btnrow"><button class="btn btn-sm" data-act="dup">복제</button><button class="btn btn-sm btn-danger" data-act="del">모두 삭제</button></div></div>`;
+    return;
+  }
+  const o = items[0];
+  if(o.type === 'cabinet'){
+    const t = team(o.team);
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:${t?t.color:'#fff'};color:${lum(t?t.color:'#fff')>0.55?'#172334':'#fff'}">${esc(String(o.num||'-').slice(0,5))}</div><div><h2>${o.user ? esc(o.user) : '캐비닛 ' + esc(o.num||'')}</h2><p>${esc(locText(o, f))} · ${t?esc(t.name):'조 미지정'} · ${o.status}</p></div></div>
+    <div class="pb">
+      <div class="field"><label>사용자 이름</label><input class="inp big-name" id="fUser" data-k="user" list="nameList" value="${esc(o.user)}" placeholder="이름 입력" autocomplete="off"></div>
+      ${personNote(o)}
+      <div class="field"><label>조</label>${teamPicker(o.team)}</div>
+      <div class="row2"><div class="field"><label>캐비닛 번호</label><input class="inp" data-k="num" value="${esc(o.num)}"></div><div class="field"><label>상태</label><div class="seg" id="statusSeg">${STATUSES.map(s=>`<button data-status="${s}" class="${o.status===s?'on':''}">${s}</button>`).join('')}</div></div></div>
+      <div class="row2"><div class="field"><label>직책 / 소속</label><input class="inp" data-k="role" value="${esc(o.role)}" placeholder="예: 수송원"></div><div class="field"><label>연락처</label><input class="inp" data-k="phone" value="${esc(o.phone)}" placeholder="010-"></div></div>
+      <div class="field"><label>메모</label><textarea class="inp" data-k="memo" placeholder="열쇠 보관, 배정일 등">${esc(o.memo)}</textarea></div>
+      ${geomFields(o)}${objButtons}
+    </div>`;
+    return;
+  }
+  if(o.type === 'room'){
+    if(o.mask){
+      el.innerHTML = `<div class="ph"><div class="badge" style="background:#fff">틈</div><div><h2>흰색 가림</h2><p>벽 사이 문·통로 틈을 표시합니다</p></div></div><div class="pb"><div class="note-box">벽 위에 흰색을 덮어 출입구처럼 보이게 하는 요소입니다. 지우면 그 자리에 벽이 다시 보입니다.</div>${geomFields(o)}${objButtons}</div>`;
+      return;
+    }
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:${o.fill&&o.fill!=='none'?o.fill:'#fff'};border-color:${o.stroke||'#334155'}">방</div><div><h2>방 / 구역</h2><p>${esc(o.label||'이름 없음')}${o.pts?' · 다각형':''}</p></div></div><div class="pb">
+      <div class="field"><label>이름 (호실)</label><input class="inp" id="fLabel" data-k="label" value="${esc(o.label)}" placeholder="예: 301호"></div>
+      <div class="field"><label>이름 위치</label><div class="seg">${[['tl','왼쪽 위'],['tc','가운데 위'],['c','정가운데']].map(([k,n])=>`<button data-lpos="${k}" class="${(o.lpos||'tl')===k?'on':''}">${n}</button>`).join('')}</div></div>
+      <div class="row2"><div class="field"><label>채우기 색</label><div style="display:flex;gap:6px;align-items:center"><input type="color" data-k="fill" value="${o.fill&&o.fill!=='none'?o.fill:'#ffffff'}"><button class="btn btn-sm" data-act="nofill">없음</button></div></div><div class="field"><label>테두리 색</label><input type="color" data-k="stroke" value="${o.stroke||'#334155'}"></div></div>
+      <div class="field"><label>채우기 진하기 <span>${Math.round((o.fo??1)*100)}%</span></label><input type="range" min="0" max="1" step="0.05" data-k="fo" value="${o.fo??1}"></div>
+      <div class="row2"><div class="field"><label>테두리 두께</label><input class="inp" type="number" min="0" max="40" data-k="sw" value="${o.sw??3}"></div><div class="field"><label>글자 크기</label><input class="inp" type="number" min="8" max="80" data-k="fs" value="${o.fs||16}"></div></div>
+      ${geomFields(o)}${objButtons}</div>`;
+    return;
+  }
+  if(o.type === 'line'){
+    const len = Math.round(Math.hypot(o.x2-o.x1, o.y2-o.y1));
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:${o.arrow?'#E6F4ED':'#f1f5f9'}">${o.arrow?'➜':'벽'}</div><div><h2>${o.arrow ? '대피로 / 화살표' : '벽 / 선'}</h2><p>길이 ${len}</p></div></div><div class="pb">
+      <div class="row2"><div class="field"><label>색</label><input type="color" data-k="color" value="${o.color||'#1f2937'}"></div><div class="field"><label>두께</label><input class="inp" type="number" min="1" max="40" data-k="sw" value="${o.sw??4}"></div></div>
+      <div class="field"><label>화살표</label><div class="seg">${[['','없음'],['end','끝'],['start','시작'],['both','양쪽']].map(([k,n])=>`<button data-arrow="${k}" class="${(o.arrow||'')===k?'on':''}">${n}</button>`).join('')}</div></div>
+      <label class="opt"><input type="checkbox" data-k="dash" ${o.dash?'checked':''}> 점선</label>${objButtons}</div>`;
+    return;
+  }
+  if(o.type === 'text'){
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:#fff">가</div><div><h2>글자</h2><p>상자 크기는 드래그로 조절</p></div></div><div class="pb">
+      <div class="field"><label>내용</label><textarea class="inp" id="fText" data-k="text">${esc(o.text)}</textarea></div>
+      <div class="row2"><div class="field"><label>글자 크기</label><input class="inp" type="number" min="6" max="120" data-k="fs" value="${o.fs||16}"></div><div class="field"><label>색</label><input type="color" data-k="color" value="${o.color||'#172334'}"></div></div>
+      <label class="opt"><input type="checkbox" data-k="bold" ${o.bold?'checked':''}> 굵게</label>
+      ${geomFields(o)}${objButtons}</div>`;
+    return;
+  }
+  if(o.type === 'sym'){
+    const S = SYMBOLS[o.kind] || {name:'기호'};
+    const dirUI = o.kind === 'door' ? `<div class="field"><label>문 방향 (경첩 위치)</label><div class="seg">${['↙','↖','↗','↘'].map((n,i)=>`<button data-dir="${i}" class="${(o.dir||0)===i?'on':''}">${n}</button>`).join('')}</div></div><label class="opt"><input type="checkbox" data-k="cut" ${o.cut===false?'':'checked'}> 벽 뚫기 (문 자리 흰색 처리)</label>`
+      : o.kind === 'stairs' ? `<div class="field"><label>계단 방향</label><div class="seg"><button data-dir="0" class="${((o.dir ?? (o.h>=o.w?0:1))%2)===0?'on':''}">세로</button><button data-dir="1" class="${((o.dir ?? (o.h>=o.w?0:1))%2)===1?'on':''}">가로</button></div></div>` : '';
+    el.innerHTML = `<div class="ph"><div class="badge" style="background:#fff;padding:4px">${symIcon(o.kind).replace('<svg ','<svg width="30" height="30" ')}</div><div><h2>${S.name}</h2><p>도면 기호</p></div></div><div class="pb">
+      <div class="field"><label>종류</label><select class="inp" data-k="kind">${Object.entries(SYMBOLS).map(([k,v])=>`<option value="${k}" ${k===o.kind?'selected':''}>${v.name}</option>`).join('')}</select></div>
+      ${dirUI}${geomFields(o)}${objButtons}</div>`;
+  }
+}
+const propsEl = $('#props');
+const PERSON_KEYS = ['role','phone'];
+propsEl.addEventListener('focusin', () => { propUndoArmed = false; });
+propsEl.addEventListener('input', e => {
+  const t = e.target;
+  if(t.id === 'floorName'){ if(!propUndoArmed){ pushUndo(); propUndoArmed = true; } floor().name = t.value; renderFloors(); renderStatus(); changed(); return; }
+  const k = t.dataset.k; if(!k || sel.size !== 1) return;
+  const o = getObj([...sel][0]); if(!o) return;
+  if(!propUndoArmed){ pushUndo(); propUndoArmed = true; }
+  let v = t.type === 'checkbox' ? t.checked : t.value;
+  if(t.type === 'number' || t.type === 'range'){ v = parseFloat(v); if(isNaN(v)) return; if((k==='w'||k==='h') && v < 5) return; }
+  o[k] = v;
+  if(t.type === 'range'){ const sp = t.closest('.field').querySelector('label span'); if(sp) sp.textContent = Math.round(v*100) + '%'; }
+  if(o.type === 'cabinet'){
+    if(k === 'user'){
+      if(v && o.status === '공석') o.status = '사용중';
+      if(!normName(v) && o.status === '사용중') o.status = '공석';
+      const seg = $('#statusSeg'); if(seg) seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.status === o.status));
+      const h2 = propsEl.querySelector('.ph h2'); if(h2) h2.textContent = v || ('캐비닛 ' + (o.num||''));
+    }
+    if(PERSON_KEYS.includes(k) && normName(o.user)) samePerson(o.user).forEach(x => { x.o[k] = v; });
+  }
+  if(o.type === 'sym' && k === 'kind'){ renderCanvas(); changed(); renderProps(); return; }
+  renderCanvas(); changed();
+  if(k === 'num' || k === 'user') renderFloors();
+});
+propsEl.addEventListener('change', e => {
+  const t = e.target; if(t.id !== 'fUser' || sel.size !== 1) return;
+  const o = getObj([...sel][0]); if(!o) return;
+  const n = normName(t.value);
+  if(n !== t.value){ o.user = n; t.value = n; }
+  const others = samePerson(n).filter(x => x.o !== o);
+  if(others.length){
+    const p = others[0].o;
+    if(!o.team && p.team) o.team = p.team;
+    if(!o.role && p.role) o.role = p.role;
+    if(!o.phone && p.phone) o.phone = p.phone;
+  }
+  renderNames(); renderCanvas(); renderProps(); changed();
+});
+propsEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const items = [...sel].map(getObj).filter(Boolean), o = items[0];
+  if(b.dataset.gotoO){ jumpTo(b.dataset.gotoF, b.dataset.gotoO); return; }
+  if(b.hasAttribute('data-team') && items.length === 1){
+    pushUndo(); o.team = b.dataset.team; lastTeam = b.dataset.team;
+    if(normName(o.user)) samePerson(o.user).forEach(x => { x.o.team = b.dataset.team; });
+    changed(); renderCanvas(); renderProps(); return;
+  }
+  if(b.dataset.status && items.length === 1){ pushUndo(); o.status = b.dataset.status; changed(); renderCanvas(); renderProps(); return; }
+  if(b.hasAttribute('data-lpos')){ pushUndo(); o.lpos = b.dataset.lpos; changed(); renderCanvas(); renderProps(); return; }
+  if(b.hasAttribute('data-arrow')){ pushUndo(); o.arrow = b.dataset.arrow; changed(); renderCanvas(); renderProps(); return; }
+  if(b.hasAttribute('data-dir')){ pushUndo(); o.dir = +b.dataset.dir; changed(); renderCanvas(); renderProps(); return; }
+  if(b.hasAttribute('data-bteam')){ pushUndo(); items.forEach(x => { if(x.type==='cabinet') x.team = b.dataset.bteam; }); lastTeam = b.dataset.bteam; changed(); renderCanvas(); renderProps(); return; }
+  if(b.dataset.bstatus){ pushUndo(); items.forEach(x => { if(x.type==='cabinet') x.status = b.dataset.bstatus; }); changed(); renderCanvas(); renderProps(); return; }
+  if(b.dataset.align) return align(b.dataset.align, items);
+  const a = b.dataset.act;
+  if(a === 'del') deleteSel();
+  else if(a === 'dup') duplicateSel();
+  else if(a === 'nofill'){ pushUndo(); o.fill = 'none'; changed(); renderCanvas(); renderProps(); }
+  else if(a === 'renum'){
+    const cabs = items.filter(x => x.type === 'cabinet');
+    const rowTol = Math.min(...cabs.map(c => c.h)) / 2;
+    cabs.sort((p, q) => Math.abs(p.y - q.y) < rowTol ? p.x - q.x : p.y - q.y);
+    let n = parseInt($('#renumStart').value) || 1; pushUndo();
+    cabs.forEach(c => { c.num = String(n++); }); changed(); renderCanvas(); toast(`번호 ${cabs.length}개를 다시 매겼습니다`);
+  }
+  else if(a === 'front' || a === 'back'){
+    pushUndo(); const f = floor();
+    const picked = f.objects.filter(x => sel.has(x.id)), rest = f.objects.filter(x => !sel.has(x.id));
+    f.objects = a === 'front' ? rest.concat(picked) : picked.concat(rest);
+    changed(); renderCanvas();
+  }
+});
+function align(m, items){
+  const boxes = items.filter(o => o.type !== 'line'); if(boxes.length < 2) return toast('정렬은 상자 모양끼리 가능합니다');
+  pushUndo();
+  const L = Math.min(...boxes.map(o=>o.x)), R = Math.max(...boxes.map(o=>o.x+o.w)), T = Math.min(...boxes.map(o=>o.y)), B = Math.max(...boxes.map(o=>o.y+o.h));
+  if(m==='left') boxes.forEach(o=>o.x=L);
+  if(m==='right') boxes.forEach(o=>o.x=R-o.w);
+  if(m==='hcenter') boxes.forEach(o=>o.x=r1((L+R)/2-o.w/2));
+  if(m==='top') boxes.forEach(o=>o.y=T);
+  if(m==='bottom') boxes.forEach(o=>o.y=B-o.h);
+  if(m==='vcenter') boxes.forEach(o=>o.y=r1((T+B)/2-o.h/2));
+  if(m==='size'){ const f0 = boxes[0]; boxes.forEach(o=>{o.w=f0.w; o.h=f0.h;}); }
+  if(m==='disth' || m==='distv'){
+    const hz = m==='disth', arr = [...boxes].sort((a,b)=> hz ? a.x-b.x : a.y-b.y);
+    const total = arr.reduce((s,o)=>s+(hz?o.w:o.h),0), span = hz ? R-L : B-T, gap = (span-total)/(arr.length-1);
+    let p = hz ? L : T; arr.forEach(o => { if(hz) o.x = r1(p); else o.y = r1(p); p += (hz?o.w:o.h) + gap; });
+  }
+  changed(); renderCanvas(); renderProps();
+}
+
+/* ===== 편집 동작 ===== */
+function deleteSel(){
+  if(!sel.size) return;
+  pushUndo(); const f = floor();
+  f.objects = f.objects.filter(o => !sel.has(o.id)); sel.clear();
+  changed(); renderAll(); renderNames();
+}
+function cloneForPaste(list, off){
+  const f = floor(); let k = 0;
+  const sorted = [...list].sort((a,b) => (a.y??a.y1)-(b.y??b.y1) || (a.x??a.x1)-(b.x??b.x1));
+  return sorted.map(src => {
+    const o = clone(src); o.id = uid();
+    if(o.type === 'line'){ o.x1+=off; o.x2+=off; o.y1+=off; o.y2+=off; }
+    else { o.x += off; o.y += off; }
+    if(o.type === 'cabinet'){ o.num = nextNum(f, k++); o.user=''; o.phone=''; o.memo=''; o.role=''; o.status = '공석'; }
+    return o;
+  });
+}
+function duplicateSel(){
+  const items = [...sel].map(getObj).filter(Boolean); if(!items.length) return;
+  pushUndo(); const n = cloneForPaste(items, GRID*2);
+  floor().objects.push(...n); sel.clear(); n.forEach(o => sel.add(o.id));
+  changed(); renderAll();
+}
+function copySel(){ clipboard = [...sel].map(getObj).filter(Boolean).map(clone); pasteN = 0; if(clipboard.length) toast(`${clipboard.length}개 복사됨 (다른 층에도 붙여넣기 가능)`); }
+function paste(){
+  const src = clipboard.filter(editable);
+  if(!src.length){ if(clipboard.length) toast(mode === 'plan' ? '캐비닛은 [캐비닛 관리] 모드에서 붙여넣을 수 있어요' : '도면 요소는 [도면 편집] 모드에서 붙여넣을 수 있어요'); return; }
+  pushUndo(); pasteN++;
+  const n = cloneForPaste(src, GRID*2*pasteN);
+  floor().objects.push(...n); sel.clear(); n.forEach(o => sel.add(o.id));
+  changed(); renderAll();
+}
+function nudge(dx, dy){
+  if(!sel.size) return; pushUndo();
+  [...sel].map(getObj).forEach(o => { if(!o) return; if(o.type==='line'){ o.x1+=dx; o.x2+=dx; o.y1+=dy; o.y2+=dy; } else { o.x+=dx; o.y+=dy; } });
+  changed(); renderCanvas(); renderProps();
+}
+function setTool(t, lock = false, kind = null){
+  tool = t; toolLocked = lock; symKind = t === 'sym' ? kind : null;
+  document.querySelectorAll('.tool[data-tool]').forEach(b => { b.classList.toggle('active', b.dataset.tool === t); b.classList.toggle('locked', b.dataset.tool === t && lock); });
+  document.querySelectorAll('.sym').forEach(b => { b.classList.toggle('active', t === 'sym' && b.dataset.sym === kind); b.classList.toggle('locked', t === 'sym' && b.dataset.sym === kind && lock); });
+  svg.classList.remove('t-draw','t-hand');
+  if(t === 'hand') svg.classList.add('t-hand'); else if(t !== 'select') svg.classList.add('t-draw');
+}
+function setMode(m){
+  mode = m; sel.clear(); drag = null;
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('.tool').forEach(b => b.classList.toggle('hide', !(b.dataset.modes || '').split(' ').includes(m)));
+  $('#symSec').classList.toggle('hide', m !== 'plan');
+  $('#toolsTitle').textContent = m === 'plan' ? '도면 그리기' : '캐비닛 도구';
+  $('#toolHint').innerHTML = m === 'plan'
+    ? '도면을 고치는 동안 캐비닛은 <b>흐리게 잠겨</b> 있습니다.<br>도구를 <b>더블클릭</b>하면 연속 그리기.'
+    : '도면은 <b>흐리게 잠겨</b> 있어 실수로 움직이지 않아요.<br>캐비닛을 누르면 오른쪽에서 이름 입력.';
+  $('#modeBanner').innerHTML = m === 'plan'
+    ? `<span>🗺 <b>도면 편집 중</b> · 캐비닛은 잠김</span><button class="sw2" data-go="cabinet">캐비닛 관리로 →</button>`
+    : `<span>🗄 <b>캐비닛 관리 중</b> · 도면은 잠김</span><button class="sw2" data-go="plan">도면 수정하기</button>`;
+  $('#emptyText').innerHTML = m === 'plan'
+    ? '<b>도면 편집</b> 모드입니다.<br>왼쪽 <b>방/구역</b>·<b>벽/선</b>·<b>기호</b>로 도면을 그리세요.<br>다 그렸으면 <b>캐비닛 관리</b>로 넘어가 옷장을 배치합니다.'
+    : '<b>캐비닛 관리</b> 모드입니다.<br><b>캐비닛</b> 도구로 드래그하거나 <b>캐비닛 일괄 배치</b>로 한 번에 놓으세요.<br>방·벽을 먼저 그리려면 <b>도면 편집</b>을 누르세요.';
+  setTool('select');
+  renderCanvas(); renderProps(); renderLegend();
+}
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#modeBanner').addEventListener('click', e => { if(e.target.dataset.go) setMode(e.target.dataset.go); });
+$('#syms').innerHTML = Object.entries(SYMBOLS).map(([k,v]) => `<button class="sym" data-sym="${k}" title="${v.name}">${symIcon(k)}<span>${v.name.replace(' 화장실','').replace('(공용)','')}${k==='wc_m'?'<br>화장실':k==='wc_f'?'<br>화장실':''}</span></button>`).join('');
+document.querySelectorAll('.sym').forEach(b => {
+  b.addEventListener('click', () => setTool('sym', false, b.dataset.sym));
+  b.addEventListener('dblclick', () => { setTool('sym', true, b.dataset.sym); toast('연속 배치 모드 (Esc로 해제)'); });
+});
+
+/* ===== 마우스 ===== */
+svg.addEventListener('contextmenu', e => e.preventDefault());
+svg.addEventListener('pointerdown', e => {
+  const p = toWorld(e), ps = {x:sn(p.x), y:sn(p.y)};
+  if(e.button === 1 || e.button === 2 || spaceDown || tool === 'hand'){
+    const v = getView(); drag = {mode:'pan', sx:e.clientX, sy:e.clientY, vx:v.x, vy:v.y};
+    svg.classList.add('panning'); svg.setPointerCapture(e.pointerId); e.preventDefault(); return;
+  }
+  if(e.button !== 0) return;
+  svg.setPointerCapture(e.pointerId);
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const handle = e.target.dataset ? e.target.dataset.handle : null;
+  const g = e.target.closest ? e.target.closest('[data-id]') : null;
+  const id = g ? g.dataset.id : null;
+  if(tool === 'select'){
+    if(handle && sel.size === 1){ const o = getObj([...sel][0]); drag = {mode:'resize', handle, id:o.id, orig:clone(o), armed:false}; return; }
+    if(id){
+      if(e.shiftKey || e.ctrlKey){
+        if(sel.has(id)){ sel.delete(id); renderCanvas(); renderProps(); return; }
+        sel.add(id);
+      } else if(!sel.has(id)){ sel.clear(); sel.add(id); }
+      drag = {mode:'move', start:p, origs:[...sel].map(i => clone(getObj(i))), armed:false};
+      renderCanvas(); renderProps(); return;
+    }
+    const base = (e.shiftKey || e.ctrlKey) ? new Set(sel) : new Set();
+    if(!e.shiftKey && !e.ctrlKey){ const had = sel.size; sel.clear(); if(had) renderProps(); }
+    drag = {mode:'marquee', start:p, cur:p, base}; renderCanvas(); return;
+  }
+  drag = {mode:'create', type:tool, kind:symKind, start:ps, cur:ps, preview:null};
+});
+svg.addEventListener('pointermove', e => {
+  const p = toWorld(e);
+  if(!drag){ renderStatus(p); return; }
+  const ps = {x:sn(p.x), y:sn(p.y)};
+  if(drag.mode === 'pan'){ const v = getView(); v.x = drag.vx - (e.clientX - drag.sx)/v.s; v.y = drag.vy - (e.clientY - drag.sy)/v.s; renderCanvas(); return; }
+  if(drag.mode === 'move'){
+    const s = getView().s, rdx = p.x - drag.start.x, rdy = p.y - drag.start.y;
+    if(!drag.armed){ if(Math.hypot(rdx, rdy)*s < 3) return; pushUndo(); drag.armed = true; }
+    const f0 = drag.origs[0], bx = f0.type === 'line' ? f0.x1 : f0.x, by = f0.type === 'line' ? f0.y1 : f0.y;
+    const dx = sn(bx + rdx) - bx, dy = sn(by + rdy) - by;
+    drag.origs.forEach(oo => { const o = getObj(oo.id); if(!o) return;
+      if(o.type === 'line'){ o.x1 = oo.x1+dx; o.x2 = oo.x2+dx; o.y1 = oo.y1+dy; o.y2 = oo.y2+dy; } else { o.x = oo.x+dx; o.y = oo.y+dy; } });
+    renderCanvas(); renderStatus(p); return;
+  }
+  if(drag.mode === 'resize'){
+    const o = getObj(drag.id), a = drag.orig, h = drag.handle;
+    if(!drag.armed){ pushUndo(); drag.armed = true; }
+    if(o.type === 'line'){
+      let q = ps;
+      if(e.shiftKey){ const ax = h==='p1' ? a.x2 : a.x1, ay = h==='p1' ? a.y2 : a.y1; q = constrain(ax, ay, ps); }
+      if(h === 'p1'){ o.x1 = q.x; o.y1 = q.y; } else { o.x2 = q.x; o.y2 = q.y; }
+    } else {
+      let x1 = a.x, y1 = a.y, x2 = a.x + a.w, y2 = a.y + a.h;
+      if(h.includes('w')) x1 = ps.x; if(h.includes('e')) x2 = ps.x;
+      if(h.includes('n')) y1 = ps.y; if(h.includes('s')) y2 = ps.y;
+      o.x = Math.min(x1, x2); o.y = Math.min(y1, y2); o.w = Math.max(5, Math.abs(x2 - x1)); o.h = Math.max(5, Math.abs(y2 - y1));
+    }
+    renderCanvas(); renderStatus(p); return;
+  }
+  if(drag.mode === 'marquee'){
+    drag.cur = p;
+    const x = Math.min(drag.start.x, p.x), y = Math.min(drag.start.y, p.y), w = Math.abs(p.x - drag.start.x), hh = Math.abs(p.y - drag.start.y);
+    sel.clear(); drag.base.forEach(i => sel.add(i));
+    floor().objects.forEach(o => { if(!editable(o)) return; const b = bbox(o); if(b.x < x + w && b.x + b.w > x && b.y < y + hh && b.y + b.h > y) sel.add(o.id); });
+    renderCanvas(); return;
+  }
+  if(drag.mode === 'create'){
+    const isLine = drag.type === 'line' || drag.type === 'route';
+    drag.cur = isLine && e.shiftKey ? constrain(drag.start.x, drag.start.y, ps) : ps;
+    drag.preview = buildNew(drag, true);
+    renderCanvas(); renderStatus(p);
+  }
+});
+function constrain(ax, ay, p){
+  const dx = p.x - ax, dy = p.y - ay, ang = Math.round(Math.atan2(dy, dx) / (Math.PI/4)) * (Math.PI/4), len = Math.hypot(dx, dy);
+  return {x: sn(ax + Math.cos(ang)*len), y: sn(ay + Math.sin(ang)*len)};
+}
+function buildNew(d, preview){
+  const a = d.start, b = d.cur, type = d.type;
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+  const small = w < 8 && h < 8;
+  if(type === 'line' || type === 'route'){
+    if(Math.hypot(w, h) < 4) return null;
+    return type === 'route' ? {id:'tmp', type:'line', x1:a.x, y1:a.y, x2:b.x, y2:b.y, color:'#8DC63F', sw:12, arrow:'end'} : {id:'tmp', type:'line', x1:a.x, y1:a.y, x2:b.x, y2:b.y, color:'#1f2937', sw:12, dash:false};
+  }
+  if(preview && small) return null;
+  if(type === 'cabinet') return {id:'tmp', type:'cabinet', x, y, w:small?50:Math.max(w,10), h:small?60:Math.max(h,10), num:nextNum(), user:'', team:lastTeam && team(lastTeam) ? lastTeam : '', role:'', phone:'', memo:'', status:'공석'};
+  if(type === 'room') return {id:'tmp', type:'room', x, y, w:small?300:Math.max(w,10), h:small?200:Math.max(h,10), label:'', fill:'#ffffff', fo:1, stroke:'#1f2937', sw:8, fs:18, lpos:'tl'};
+  if(type === 'text') return {id:'tmp', type:'text', x, y, w:small?120:Math.max(w,20), h:small?34:Math.max(h,16), text:'텍스트', fs:20, color:'#172334', bold:true};
+  if(type === 'sym'){
+    const S = SYMBOLS[d.kind] || {w:50,h:50};
+    if(small) return {id:'tmp', type:'sym', kind:d.kind, x:sn(a.x - S.w/2), y:sn(a.y - S.h/2), w:S.w, h:S.h, dir:0};
+    return {id:'tmp', type:'sym', kind:d.kind, x, y, w:Math.max(w,10), h:Math.max(h,10), dir:0};
+  }
+  return null;
+}
+svg.addEventListener('pointerup', () => {
+  if(!drag) return;
+  const d = drag; drag = null; svg.classList.remove('panning');
+  if(d.mode === 'move' || d.mode === 'resize'){ if(d.armed){ changed(); renderProps(); } renderCanvas(); return; }
+  if(d.mode === 'marquee'){ renderCanvas(); renderProps(); return; }
+  if(d.mode === 'create'){
+    const o = buildNew(d, false);
+    if(o){
+      pushUndo(); o.id = uid();
+      if(o.type === 'room') floor().objects.unshift(o); else floor().objects.push(o);
+      sel.clear(); sel.add(o.id); changed();
+      if(!toolLocked) setTool('select');
+      renderAll();
+      const focusId = o.type === 'cabinet' ? '#fUser' : o.type === 'room' ? '#fLabel' : o.type === 'text' ? '#fText' : null;
+      if(focusId && !toolLocked){ const f = $(focusId); if(f){ f.focus(); f.select && f.select(); } }
+    } else renderCanvas();
+  }
+});
+svg.addEventListener('dblclick', e => {
+  const g = e.target.closest && e.target.closest('[data-id]'); if(!g || tool !== 'select') return;
+  sel.clear(); sel.add(g.dataset.id); renderCanvas(); renderProps();
+  const o = getObj(g.dataset.id);
+  const f = $(o.type === 'cabinet' ? '#fUser' : o.type === 'room' ? '#fLabel' : '#fText'); if(f){ f.focus(); f.select && f.select(); }
+});
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const v = getView(), p = toWorld(e);
+  const ns = clamp(v.s * Math.pow(1.0015, -e.deltaY), 0.1, 8);
+  v.x = p.x - (p.x - v.x) * v.s / ns; v.y = p.y - (p.y - v.y) * v.s / ns; v.s = ns;
+  renderCanvas();
+}, {passive:false});
+function zoomBy(f){ const v = getView(), W = wrap.clientWidth, H = wrap.clientHeight, cx = v.x + W/v.s/2, cy = v.y + H/v.s/2, ns = clamp(v.s*f, 0.1, 8); v.x = cx - W/ns/2; v.y = cy - H/ns/2; v.s = ns; renderCanvas(); }
+function floorBounds(f){
+  const objs = f.objects; if(!objs.length) return null;
+  const bs = objs.map(bbox);
+  return {x1:Math.min(...bs.map(b=>b.x)), y1:Math.min(...bs.map(b=>b.y)), x2:Math.max(...bs.map(b=>b.x+b.w)), y2:Math.max(...bs.map(b=>b.y+b.h))};
+}
+function fitView(){
+  const v = getView(), W = wrap.clientWidth, H = wrap.clientHeight, b = floorBounds(floor());
+  v.fresh = false;
+  if(!b){ v.x = -40; v.y = -40; v.s = 1; renderCanvas(); return; }
+  const pad = 50, s = clamp(Math.min((W - pad*2)/Math.max(b.x2-b.x1,1), (H - pad*2 - 60)/Math.max(b.y2-b.y1,1)), 0.1, 3);
+  v.s = s; v.x = (b.x1+b.x2)/2 - W/s/2; v.y = (b.y1+b.y2)/2 - (H-30)/s/2 - 12/s; renderCanvas();
+}
+function focusObj(o){
+  const v = getView(), b = bbox(o), W = wrap.clientWidth, H = wrap.clientHeight;
+  v.fresh = false; if(v.s < 1.2) v.s = 1.6;
+  v.x = b.x + b.w/2 - W/v.s/2; v.y = b.y + b.h/2 - H/v.s/2;
+}
+function jumpTo(fid, oid){
+  DB.currentFloor = fid; showView('plan');
+  if(mode !== 'cabinet') setMode('cabinet');
+  sel.clear(); sel.add(oid);
+  const o = getObj(oid); if(o) focusObj(o);
+  renderAll();
+}
+$('#zIn').onclick = () => zoomBy(1.2); $('#zOut').onclick = () => zoomBy(1/1.2); $('#zFit').onclick = fitView;
+new ResizeObserver(() => { if($('#view-plan').classList.contains('active')){ if(getView().fresh) fitView(); else renderCanvas(); } }).observe(wrap);
+
+/* ===== 키보드 ===== */
+document.addEventListener('keydown', e => {
+  const tg = e.target, typing = tg.matches && tg.matches('input,textarea,select');
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if(ctrl && k === 's'){ e.preventDefault(); saveNow(true); return; }
+  if(ctrl && k === 'p'){ e.preventDefault(); openPrint(); return; }
+  if(e.key === 'Escape'){ if(typing) tg.blur(); closeModal(); document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); drag = null; sel.clear(); setTool('select'); renderCanvas(); renderProps(); return; }
+  if(typing || !$('#view-plan').classList.contains('active') || $('#modalBg').classList.contains('open')) return;
+  if(e.code === 'Space'){ if(!spaceDown){ spaceDown = true; svg.classList.add('t-hand'); } e.preventDefault(); return; }
+  if(ctrl){
+    if(k === 'z' && !e.shiftKey){ e.preventDefault(); undo(); }
+    else if(k === 'y' || (k === 'z' && e.shiftKey)){ e.preventDefault(); redo(); }
+    else if(k === 'c'){ e.preventDefault(); copySel(); }
+    else if(k === 'v'){ e.preventDefault(); paste(); }
+    else if(k === 'd'){ e.preventDefault(); duplicateSel(); }
+    else if(k === 'a'){ e.preventDefault(); floor().objects.forEach(o => { if(editable(o)) sel.add(o.id); }); renderCanvas(); renderProps(); }
+    return;
+  }
+  if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); deleteSel(); return; }
+  const st = e.shiftKey ? GRID*5 : (opt.snap ? GRID : 1);
+  if(e.key === 'ArrowLeft'){ e.preventDefault(); nudge(-st, 0); return; }
+  if(e.key === 'ArrowRight'){ e.preventDefault(); nudge(st, 0); return; }
+  if(e.key === 'ArrowUp'){ e.preventDefault(); nudge(0, -st); return; }
+  if(e.key === 'ArrowDown'){ e.preventDefault(); nudge(0, st); return; }
+  if(k === '1'){ setMode('plan'); return; }
+  if(k === '2'){ setMode('cabinet'); return; }
+  const map = {v:'select', h:'hand', c:'cabinet', r:'room', l:'line', t:'text', e:'route'};
+  if(map[k]){
+    if(k === 'c' && mode !== 'cabinet') setMode('cabinet');
+    if('rlte'.includes(k) && mode !== 'plan') setMode('plan');
+    setTool(map[k]);
+  }
+});
+document.addEventListener('keyup', e => { if(e.code === 'Space'){ spaceDown = false; setTool(tool, toolLocked, symKind); } });
+
+/* ===== 왼쪽 패널 ===== */
+document.querySelectorAll('.tool[data-tool]').forEach(b => {
+  b.addEventListener('click', () => setTool(b.dataset.tool, false));
+  b.addEventListener('dblclick', () => { if(b.dataset.tool !== 'select' && b.dataset.tool !== 'hand'){ setTool(b.dataset.tool, true); toast('연속 그리기 모드 (Esc 또는 V로 해제)'); } });
+});
+$('#optSnap').onchange = e => { opt.snap = e.target.checked; };
+$('#optGrid').onchange = e => { opt.grid = e.target.checked; renderCanvas(); };
+$('#optLegend').onchange = e => { opt.legend = e.target.checked; renderLegend(); };
+function addFloor(fl){
+  pushUndo(); DB.floors.push(fl); DB.currentFloor = fl.id; sel.clear(); changed(); renderAll();
+  requestAnimationFrame(fitView);
+}
+function uniqueFloorName(base){ let name = base, i = 2; while(DB.floors.some(f => f.name === name)) name = base + ' (' + (i++) + ')'; return name; }
+$('#btnAddFloor').onclick = e => { e.stopPropagation(); $('#fmPaste').disabled = !floorClip; $('#fmPaste').textContent = floorClip ? `복사한 층 붙여넣기 (${floorClip.name})` : '복사한 층 붙여넣기 (먼저 ⧉로 복사)'; $('#floorMenu').classList.toggle('open'); };
+$('#floorMenu').addEventListener('click', e => {
+  const a = e.target.dataset.fm; if(!a) return; $('#floorMenu').classList.remove('open');
+  if(a === 'new'){
+    let n = DB.floors.length + 1, name = n + '층';
+    while(DB.floors.some(f => f.name === name)) name = (++n) + '층';
+    addFloor({id:uid(), name, objects:[]}); setMode('plan'); startRename(DB.currentFloor);
+  }
+  if(a === 'paste' && floorClip) pasteFloor();
+});
+function pasteFloor(){
+  const cabN = floorClip.objects.filter(o => o.type === 'cabinet').length;
+  openModal('층 붙여넣기', `<div class="field"><label>새 층 이름</label><input class="inp" id="pfName" value="${esc(uniqueFloorName(floorClip.name + ' 복사본'))}"></div>
+    <label class="opt"><input type="checkbox" id="pfPlan" checked> 도면 (방·벽·기호)</label>
+    <label class="opt"><input type="checkbox" id="pfCab" checked> 캐비닛 배치 (${cabN}개)</label>
+    <label class="opt" style="margin-left:24px"><input type="checkbox" id="pfInfo"> 캐비닛 사용자 정보도 그대로 복사</label>`,
+    [{t:'취소'}, {t:'붙여넣기', primary:true, fn:() => {
+      const withPlan = $('#pfPlan').checked, withCab = $('#pfCab').checked, info = $('#pfInfo').checked;
+      const objs = floorClip.objects.filter(o => o.type === 'cabinet' ? withCab : withPlan).map(o => {
+        const c = clone(o); c.id = uid();
+        if(c.type === 'cabinet' && !info){ c.user = ''; c.phone = ''; c.memo = ''; c.role = ''; c.status = c.status === '고장' ? '고장' : '공석'; }
+        return c;
+      });
+      addFloor({id:uid(), name:$('#pfName').value.trim() || uniqueFloorName(floorClip.name + ' 복사본'), objects:objs});
+      toast('층을 붙여넣었습니다');
+    }}]);
+}
+function startRename(fid){
+  const item = document.querySelector(`.floor-item[data-fid="${fid}"]`); if(!item) return;
+  const f = DB.floors.find(x => x.id === fid), span = item.querySelector('.name');
+  item.draggable = false;
+  span.innerHTML = `<input value="${esc(f.name)}">`;
+  const inp = span.querySelector('input'); inp.focus(); inp.select();
+  let done = false;
+  const commit = ok => { if(done) return; done = true; const v = inp.value.trim(); if(ok && v && v !== f.name){ pushUndo(); f.name = v; changed(); } renderFloors(); renderProps(); renderStatus(); };
+  inp.addEventListener('keydown', ev => { ev.stopPropagation(); if(ev.key === 'Enter') commit(true); if(ev.key === 'Escape') commit(false); });
+  inp.addEventListener('blur', () => commit(true));
+  inp.addEventListener('click', ev => ev.stopPropagation());
+}
+const floorList = $('#floorList');
+floorList.addEventListener('click', e => {
+  const item = e.target.closest('.floor-item'); if(!item) return;
+  const fid = item.dataset.fid, i = DB.floors.findIndex(f => f.id === fid), act = e.target.dataset.fa;
+  if(act === 'del'){
+    if(DB.floors.length === 1) return toast('마지막 층은 삭제할 수 없습니다');
+    const f = DB.floors[i], n = f.objects.filter(o => o.type === 'cabinet').length;
+    confirmBox('층 삭제', `<b>${esc(f.name)}</b>을(를) 삭제할까요?<br>이 층의 도면과 캐비닛 ${n}개 정보가 함께 삭제됩니다.<br><span style="color:var(--muted)">(바로 Ctrl+Z로 되돌릴 수 있어요)</span>`, '삭제', () => {
+      pushUndo(); DB.floors.splice(i, 1); if(DB.currentFloor === fid) DB.currentFloor = DB.floors[Math.max(0, i-1)].id; sel.clear(); changed(); renderAll();
+    }, true);
+    return;
+  }
+  if(act === 'copy'){ floorClip = clone(DB.floors[i]); toast(`${DB.floors[i].name} 복사됨 — [＋ 층 ▾ → 복사한 층 붙여넣기]`); return; }
+  if(act === 'ren'){ startRename(fid); return; }
+  if(e.target.tagName === 'INPUT') return;
+  if(DB.currentFloor !== fid){ DB.currentFloor = fid; sel.clear(); saveLocal(); renderAll(); if(getView().fresh) requestAnimationFrame(fitView); }
+});
+floorList.addEventListener('dblclick', e => { const item = e.target.closest('.floor-item'); if(item && !e.target.dataset.fa) startRename(item.dataset.fid); });
+let dragFid = null;
+floorList.addEventListener('dragstart', e => { const it = e.target.closest('.floor-item'); if(!it) return; dragFid = it.dataset.fid; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', dragFid); }catch(_){} });
+floorList.addEventListener('dragend', () => { dragFid = null; floorList.querySelectorAll('.floor-item').forEach(x => x.classList.remove('dragging','drop-before','drop-after')); });
+floorList.addEventListener('dragover', e => {
+  if(!dragFid) return; const it = e.target.closest('.floor-item'); if(!it) return;
+  e.preventDefault(); const r = it.getBoundingClientRect(), before = e.clientY < r.top + r.height/2;
+  floorList.querySelectorAll('.floor-item').forEach(x => x.classList.remove('drop-before','drop-after'));
+  if(it.dataset.fid !== dragFid) it.classList.add(before ? 'drop-before' : 'drop-after');
+});
+floorList.addEventListener('drop', e => {
+  e.preventDefault(); const it = e.target.closest('.floor-item'); if(!it || !dragFid || it.dataset.fid === dragFid) return;
+  const before = it.classList.contains('drop-before');
+  pushUndo();
+  const from = DB.floors.findIndex(f => f.id === dragFid), [moved] = DB.floors.splice(from, 1);
+  let to = DB.floors.findIndex(f => f.id === it.dataset.fid); if(!before) to++;
+  DB.floors.splice(to, 0, moved); changed(); renderFloors();
+});
+
+/* ===== 일괄 배치 ===== */
+$('#btnBulk').onclick = () => {
+  const v = getView(), W = wrap.clientWidth, H = wrap.clientHeight;
+  openModal('캐비닛 일괄 배치', `
+    <div class="row2"><div class="field"><label>줄 수 (세로)</label><input class="inp" type="number" id="bRows" value="1" min="1" max="20"></div><div class="field"><label>한 줄 개수 (가로)</label><input class="inp" type="number" id="bCols" value="4" min="1" max="60"></div></div>
+    <div class="row2"><div class="field"><label>캐비닛 가로</label><input class="inp" type="number" id="bW" value="40" min="10"></div><div class="field"><label>캐비닛 세로</label><input class="inp" type="number" id="bH" value="50" min="10"></div></div>
+    <div class="row2"><div class="field"><label>가로 간격</label><input class="inp" type="number" id="bGx" value="0" min="0"></div><div class="field"><label>줄 간격</label><input class="inp" type="number" id="bGy" value="20" min="0"></div></div>
+    <div class="row2"><div class="field"><label>시작 번호</label><input class="inp" type="number" id="bStart" value="${nextNum()}" min="0"></div><div class="field"><label>번호 앞 글자 (선택)</label><input class="inp" id="bPre" placeholder="예: A-"></div></div>
+    <div class="field"><label>조</label><select class="inp" id="bTeam"><option value="">미지정</option>${DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="hint-small">화면 가운데에 놓이고 모두 선택된 상태가 됩니다. 드래그해서 원하는 방으로 옮기세요.</div>`,
+    [{t:'취소'}, {t:'배치하기', primary:true, fn:() => {
+      const rows = clamp(+$('#bRows').value||1,1,20), cols = clamp(+$('#bCols').value||1,1,60), w = Math.max(10,+$('#bW').value||40), h = Math.max(10,+$('#bH').value||50);
+      const gx = Math.max(0,+$('#bGx').value||0), gy = Math.max(0,+$('#bGy').value||0), start = parseInt($('#bStart').value)||1, pre = $('#bPre').value, tm = $('#bTeam').value;
+      const totalW = cols*w + (cols-1)*gx, totalH = rows*h + (rows-1)*gy;
+      const x0 = sn(v.x + W/v.s/2 - totalW/2), y0 = sn(v.y + H/v.s/2 - totalH/2);
+      pushUndo(); sel.clear(); let n = start;
+      for(let r = 0; r < rows; r++) for(let c = 0; c < cols; c++){
+        const o = {id:uid(), type:'cabinet', x:x0 + c*(w+gx), y:y0 + r*(h+gy), w, h, num:pre + (n++), user:'', team:tm, role:'', phone:'', memo:'', status:'공석'};
+        floor().objects.push(o); sel.add(o.id);
+      }
+      if(tm) lastTeam = tm;
+      setTool('select'); changed(); renderAll(); toast(`캐비닛 ${rows*cols}개를 배치했습니다`);
+    }}]);
+};
+
+/* ===== 예시 ===== */
+$('#btnSample').onclick = () => {
+  pushUndo();
+  const f = floor(), T = DB.teams;
+  const names = ['홍길동','김철수','이영희','박민수','최지훈','정수진','강현우','윤서연','남궁민수','임하늘','한소희','오세훈'];
+  f.objects.push({id:uid(), type:'room', x:0, y:0, w:620, h:340, label:f.name + ' 탈의실', fill:'#ffffff', fo:1, stroke:'#1f2937', sw:10, fs:18, lpos:'tl'});
+  f.objects.push({id:uid(), type:'sym', kind:'door', x:530, y:284, w:56, h:56, dir:0});
+  f.objects.push({id:uid(), type:'sym', kind:'ext', x:20, y:270, w:60, h:46});
+  f.objects.push({id:uid(), type:'sym', kind:'exit', x:440, y:270, w:60, h:48});
+  let n = 1;
+  for(let r = 0; r < 2; r++) for(let c = 0; c < 10; c++){
+    const i = r*10 + c, t = T[Math.floor(c/3) % Math.max(T.length,1)];
+    const u = i < names.length ? names[i] : '';
+    f.objects.push({id:uid(), type:'cabinet', x:40 + c*44, y:50 + r*100, w:44, h:64, num:String(n++), user:u, team:t ? t.id : '', role:'', phone:'', memo:'', status: i === 15 ? '고장' : (u ? '사용중' : '공석')});
+  }
+  changed(); setMode('cabinet'); renderAll(); renderNames(); fitView();
+};
+
+/* ===== 화면 전환 ===== */
+document.querySelectorAll('.viewnav [data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
+function showView(v){
+  document.querySelectorAll('.viewnav [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  if(v === 'plan') renderAll();
+  if(v === 'list') renderList();
+  if(v === 'teams') renderTeams();
+}
+
+/* ===== 목록 ===== */
+let listMode = 'people', listSort = {k:'name', dir:1};
+const COLS = {
+  people:[['name','이름'],['team','조'],['role','직책/소속'],['phone','연락처'],['cabs','캐비닛 위치'],['cnt','개수']],
+  cabinets:[['floor','층'],['room','호실/구역'],['num','번호'],['name','사용자'],['team','조'],['role','직책/소속'],['phone','연락처'],['status','상태'],['memo','메모']]
+};
+function peopleRows(){
+  const map = new Map();
+  allCabinets().forEach(x => {
+    const n = normName(x.o.user); if(!n) return;
+    if(!map.has(n)) map.set(n, {name:n, items:[], teams:new Set(), role:'', phone:'', memo:''});
+    const p = map.get(n); p.items.push(x);
+    if(x.o.team && team(x.o.team)) p.teams.add(x.o.team);
+    if(!p.role && x.o.role) p.role = x.o.role;
+    if(!p.phone && x.o.phone) p.phone = x.o.phone;
+  });
+  return [...map.values()];
+}
+function renderList(){
+  const ff = $('#fFloor'), ft = $('#fTeam'), fv = ff.value, tv = ft.value;
+  ff.innerHTML = `<option value="">층: 전체</option>` + DB.floors.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
+  ft.innerHTML = `<option value="">조: 전체</option>` + DB.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('') + `<option value="__none">미지정</option>`;
+  ff.value = DB.floors.some(f=>f.id===fv) ? fv : ''; ft.value = [...ft.options].some(o=>o.value===tv) ? tv : '';
+  const all = allCabinets(), people = peopleRows();
+  const cnt = s => all.filter(x => x.o.status === s).length;
+  $('#summary').innerHTML = `<div class="sum"><b>${people.length}</b><span>👤 사용자</span></div><div class="sum"><b>${all.length}</b><span>🗄 전체 캐비닛</span></div><div class="sum"><b>${cnt('사용중')}</b><span>사용중</span></div><div class="sum"><b>${cnt('공석')}</b><span>공석</span></div><div class="sum"><b>${cnt('고장')}</b><span>고장</span></div>` +
+    DB.teams.map(t => `<div class="sum"><b>${people.filter(p => p.teams.has(t.id)).length}</b><span><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)} 인원</span></div>`).join('');
+  renderRows();
+}
+function filtersActive(){ ['#fFloor','#fTeam','#fStatus'].forEach(s => $(s).classList.toggle('on', !!$(s).value)); }
+function matchCab(x, q, fl, tm, st){
+  const {o, f} = x;
+  if(fl && f.id !== fl) return false;
+  if(tm === '__none' ? team(o.team) : (tm && o.team !== tm)) return false;
+  if(st && o.status !== st) return false;
+  if(q){ const tn = team(o.team); const hay = [o.num, o.user, o.role, o.phone, o.memo, f.name, roomOf(o, f)||'', tn ? tn.name : ''].join(' ').toLowerCase(); if(!hay.includes(q)) return false; }
+  return true;
+}
+function currentRows(){
+  const q = $('#fSearch').value.trim().toLowerCase(), fl = $('#fFloor').value, tm = $('#fTeam').value, st = $('#fStatus').value;
+  const {k, dir} = listSort;
+  if(listMode === 'people'){
+    let rows = peopleRows().filter(p => {
+      const hits = p.items.filter(x => matchCab(x, '', fl, tm, st));
+      if(!hits.length) return false;
+      if(q){ const hay = [p.name, p.role, p.phone, ...p.items.map(x => locText(x.o, x.f) + ' ' + x.o.num + ' ' + (x.o.memo||'')), ...[...p.teams].map(t => team(t)?.name||'')].join(' ').toLowerCase(); if(!hay.includes(q)) return false; }
+      return true;
+    });
+    const tIdx = p => { const t = [...p.teams][0]; return t ? DB.teams.findIndex(x => x.id === t) : 999; };
+    rows.sort((a, b) => {
+      let r = k === 'team' ? tIdx(a) - tIdx(b) : k === 'cnt' ? a.items.length - b.items.length : k === 'cabs' ? natCmp(locText(a.items[0].o, a.items[0].f), locText(b.items[0].o, b.items[0].f)) : natCmp(a[k] || '', b[k] || '');
+      return (r || natCmp(a.name, b.name)) * dir;
+    });
+    return rows;
+  }
+  let rows = allCabinets().filter(x => matchCab(x, q, fl, tm, st));
+  rows.sort((a, b) => {
+    let r;
+    if(k === 'floor') r = a.fi - b.fi || natCmp(roomOf(a.o,a.f)||'', roomOf(b.o,b.f)||'') || natCmp(a.o.num, b.o.num);
+    else if(k === 'room') r = natCmp(roomOf(a.o,a.f)||'힣', roomOf(b.o,b.f)||'힣');
+    else if(k === 'team'){ const ta = team(a.o.team), tb = team(b.o.team); r = (ta ? DB.teams.indexOf(ta) : 999) - (tb ? DB.teams.indexOf(tb) : 999); }
+    else if(k === 'name') r = natCmp(a.o.user || '힣', b.o.user || '힣');
+    else r = natCmp(a.o[k] || '', b.o[k] || '');
+    return (r || a.fi - b.fi || natCmp(a.o.num, b.o.num)) * dir;
+  });
+  return rows;
+}
+function teamTags(ids){ return ids.length ? ids.map(id => { const t = team(id); return t ? `<span class="teamtag"><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)}</span>` : ''; }).join('') : '<span style="color:var(--faint)">미지정</span>'; }
+function renderRows(){
+  filtersActive();
+  const cols = COLS[listMode];
+  if(!cols.some(c => c[0] === listSort.k)) listSort = {k: listMode === 'people' ? 'name' : 'floor', dir:1};
+  $('#thead').innerHTML = '<tr>' + cols.map(([k, n]) => `<th data-sort="${k}">${n}<span class="ar">${listSort.k === k ? (listSort.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('') + '</tr>';
+  const rows = currentRows();
+  $('#resultbar').textContent = listMode === 'people' ? `${rows.length}명 표시 중 · 같은 이름은 한 줄로 묶었습니다` : `${rows.length}개 표시 중`;
+  if(!rows.length){ $('#tbody').innerHTML = `<tr><td colspan="${cols.length}" class="noresult">${allCabinets().length ? '조건에 맞는 항목이 없습니다.' : '아직 등록된 캐비닛이 없습니다. 도면 화면에서 캐비닛을 배치해 보세요.'}</td></tr>`; return; }
+  if(listMode === 'people'){
+    $('#tbody').innerHTML = rows.map(p => `<tr data-f="${p.items[0].f.id}" data-o="${p.items[0].o.id}">
+      <td class="pname">${esc(p.name)}</td><td>${teamTags([...p.teams])}</td><td>${esc(p.role)}</td><td class="tnum">${esc(p.phone)}</td>
+      <td>${p.items.map(x => `<button class="loc-chip" data-goto-f="${x.f.id}" data-goto-o="${x.o.id}">${esc(locText(x.o, x.f))}${x.o.num ? ' #' + esc(x.o.num) : ''}</button>`).join('')}</td>
+      <td class="tnum">${p.items.length}</td></tr>`).join('');
+    return;
+  }
+  $('#tbody').innerHTML = rows.map(({o, f}) => `<tr data-f="${f.id}" data-o="${o.id}">
+    <td>${esc(f.name)}</td><td>${esc(roomOf(o, f) || '')}</td><td><b>${esc(o.num)}</b></td><td>${o.user ? `<b>${esc(o.user)}</b>` : '<span style="color:var(--faint)">-</span>'}</td>
+    <td>${teamTags(o.team ? [o.team] : [])}</td><td>${esc(o.role)}</td><td class="tnum">${esc(o.phone)}</td><td><span class="st st-${o.status}">${o.status}</span></td><td class="memo-cell" title="${esc(o.memo)}">${esc(o.memo)}</td></tr>`).join('');
+}
+$('#thead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if(!th) return; const k = th.dataset.sort; listSort = {k, dir: listSort.k === k ? -listSort.dir : 1}; renderRows(); });
+['#fSearch','#fFloor','#fTeam','#fStatus'].forEach(s => $(s).addEventListener('input', renderRows));
+$('#listMode').addEventListener('click', e => { const b = e.target.closest('[data-lm]'); if(!b) return; listMode = b.dataset.lm; document.querySelectorAll('#listMode .chip').forEach(c => c.classList.toggle('active', c === b)); renderRows(); });
+$('#tbody').addEventListener('click', e => {
+  const chip = e.target.closest('[data-goto-o]'); if(chip){ jumpTo(chip.dataset.gotoF, chip.dataset.gotoO); return; }
+  const tr = e.target.closest('tr[data-o]'); if(tr) jumpTo(tr.dataset.f, tr.dataset.o);
+});
+function csvOf(head, rows){ const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; return '\ufeff' + head.map(q).join(',') + '\n' + rows.map(r => r.map(q).join(',')).join('\n'); }
+$('#btnCsv').onclick = () => {
+  const rows = currentRows();
+  if(listMode === 'people') download(csvOf(['이름','조','직책/소속','연락처','캐비닛 위치','개수'], rows.map(p => [p.name, [...p.teams].map(t => team(t)?.name).join(', '), p.role, p.phone, p.items.map(x => locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : '')).join(' / '), p.items.length])), `캐비닛_사람별_${today()}.csv`, 'text/csv;charset=utf-8');
+  else download(csvOf(['층','호실/구역','번호','사용자','조','직책/소속','연락처','상태','메모'], rows.map(({o, f}) => [f.name, roomOf(o, f) || '', o.num, o.user, team(o.team)?.name || '', o.role, o.phone, o.status, o.memo])), `캐비닛_목록_${today()}.csv`, 'text/csv;charset=utf-8');
+};
+
+/* ===== 조 설정 ===== */
+function renderTeams(){
+  const all = allCabinets();
+  $('#siteName').value = DB.site || '';
+  $('#teamGrid').innerHTML = DB.teams.map(t => `<div class="team-card" data-tid="${t.id}">
+    <div class="top"><input type="color" data-tk="color" value="${t.color}"><input class="inp" data-tk="name" value="${esc(t.name)}"></div>
+    <div class="swatches">${SWATCHES.map(c => `<span class="sw" data-color="${c}" style="background:${c}"></span>`).join('')}</div>
+    <div class="foot"><span>캐비닛 ${all.filter(x => x.o.team === t.id).length}개</span><span><button class="mini" data-ta="up" title="앞으로">◀</button><button class="mini" data-ta="down" title="뒤로">▶</button> <button class="btn btn-sm btn-danger" data-ta="del">삭제</button></span></div>
+  </div>`).join('') + `<button class="add-card" id="btnAddTeam">＋ 조 추가</button>`;
+  const L = DB.label;
+  $('#labelChecks').innerHTML = [['user','사용자 이름'],['num','캐비닛 번호'],['team','조 이름'],['role','직책/소속']].map(([k, n]) => `<label class="opt"><input type="checkbox" data-lk="${k}" ${L[k] ? 'checked' : ''}> ${n}</label>`).join('');
+}
+const teamsView = $('#view-teams');
+teamsView.addEventListener('focusin', () => { propUndoArmed = false; });
+teamsView.addEventListener('input', e => {
+  if(e.target.id === 'siteName'){ if(!propUndoArmed){ pushUndo(); propUndoArmed = true; } DB.site = e.target.value.trim(); renderHeader(); changed(); return; }
+  if(e.target.dataset.lk){ pushUndo(); DB.label[e.target.dataset.lk] = e.target.checked; changed(); return; }
+  const card = e.target.closest('.team-card'); if(!card) return;
+  const t = team(card.dataset.tid), k = e.target.dataset.tk; if(!t || !k) return;
+  if(!propUndoArmed){ pushUndo(); propUndoArmed = true; }
+  t[k] = e.target.value; changed();
+});
+teamsView.addEventListener('click', e => {
+  if(e.target.id === 'btnAddTeam'){
+    pushUndo(); const used = DB.teams.map(t => t.color);
+    DB.teams.push({id:uid(), name:(DB.teams.length + 1) + '조', color:SWATCHES.find(c => !used.includes(c)) || '#7cc4fa'});
+    changed(); renderTeams(); const inps = document.querySelectorAll('.team-card .top .inp'); const last = inps[inps.length-1]; if(last){ last.focus(); last.select(); }
+    return;
+  }
+  const card = e.target.closest('.team-card'); if(!card) return;
+  const i = DB.teams.findIndex(t => t.id === card.dataset.tid), t = DB.teams[i];
+  if(e.target.dataset.color){ pushUndo(); t.color = e.target.dataset.color; changed(); renderTeams(); return; }
+  const a = e.target.dataset.ta;
+  if(a === 'up' || a === 'down'){ const j = a === 'up' ? i - 1 : i + 1; if(j < 0 || j >= DB.teams.length) return; pushUndo(); [DB.teams[i], DB.teams[j]] = [DB.teams[j], DB.teams[i]]; changed(); renderTeams(); return; }
+  if(a === 'del'){
+    const n = allCabinets().filter(x => x.o.team === t.id).length;
+    confirmBox('조 삭제', `<b>${esc(t.name)}</b>을(를) 삭제할까요?${n ? `<br>이 조의 캐비닛 ${n}개는 <b>미지정</b>으로 바뀝니다.` : ''}`, '삭제', () => {
+      pushUndo(); DB.floors.forEach(f => f.objects.forEach(o => { if(o.team === t.id) o.team = ''; })); DB.teams.splice(i, 1); changed(); renderTeams();
+    }, true);
+  }
+});
+
+/* ===== 출력 ===== */
+function openPrint(){
+  const cur = DB.currentFloor;
+  openModal('출력', `
+    <div class="field"><label>출력할 층 <span><label class="opt" style="margin:0;font-weight:400"><input type="checkbox" id="prAll"> 전체 선택</label></span></label>
+      <div class="pgrid" id="prFloors">${DB.floors.map(f => `<label class="pchk"><input type="checkbox" value="${f.id}" ${f.id===cur?'checked':''}>${esc(f.name)}</label>`).join('')}</div></div>
+    <div class="field"><label>출력 내용</label><div class="pgrid">
+      <label class="pchk"><input type="checkbox" id="prPlan" checked>캐비닛 배치도</label>
+      <label class="pchk"><input type="checkbox" id="prList">층별 캐비닛 목록</label>
+      <label class="pchk"><input type="checkbox" id="prPeople">사람별 명단</label></div></div>
+    <div class="field"><label>조 <span><label class="opt" style="margin:0;font-weight:400"><input type="checkbox" id="prTAll" checked> 전체</label></span></label>
+      <div class="pgrid" id="prTeams">${DB.teams.map(t => `<label class="pchk"><input type="checkbox" value="${t.id}" checked><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)}</label>`).join('')}<label class="pchk"><input type="checkbox" value="" checked>미지정</label></div>
+      <div class="hint-small">일부 조만 고르면 배치도에서 나머지 캐비닛은 흐리게, 목록에서는 빠집니다.</div></div>
+    <div class="row2"><div class="field"><label>용지 방향</label><select class="inp" id="prOri"><option value="landscape">가로 (A4)</option><option value="portrait">세로 (A4)</option></select></div>
+      <div class="field"><label>배치도 옵션</label><label class="opt" style="margin:4px 0"><input type="checkbox" id="prLegend" checked> 조 범례</label><label class="opt" style="margin:4px 0"><input type="checkbox" id="prSym" checked> 대피로·소방 기호</label></div></div>`,
+    [{t:'취소'}, {t:'🖨 출력하기', primary:true, keep:true, fn:() => {
+      const floors = [...document.querySelectorAll('#prFloors input:checked')].map(i => i.value);
+      if(!floors.length) return toast('출력할 층을 하나 이상 고르세요'), false;
+      const teams = new Set([...document.querySelectorAll('#prTeams input:checked')].map(i => i.value));
+      const what = {plan:$('#prPlan').checked, list:$('#prList').checked, people:$('#prPeople').checked};
+      if(!what.plan && !what.list && !what.people) return toast('출력 내용을 하나 이상 고르세요'), false;
+      closeModal();
+      doPrint({floors, teams, what, ori:$('#prOri').value, legend:$('#prLegend').checked, sym:$('#prSym').checked});
+    }}], 'wide');
+  const syncAll = (allId, boxId) => {
+    const all = $(allId), boxes = () => [...document.querySelectorAll(boxId + ' input')];
+    const upd = () => { const b = boxes(); all.checked = b.every(x => x.checked); all.indeterminate = !all.checked && b.some(x => x.checked); };
+    all.onchange = () => { boxes().forEach(x => x.checked = all.checked); };
+    $(boxId).addEventListener('change', upd); upd();
+  };
+  syncAll('#prAll', '#prFloors'); syncAll('#prTAll', '#prTeams');
+}
+$('#btnPrint').onclick = openPrint;
+function doPrint(o){
+  const land = o.ori === 'landscape', pageH = land ? 190 : 277;
+  const teamOk = c => o.teams.has(c.team && team(c.team) ? c.team : '');
+  const allTeams = o.teams.size === DB.teams.length + 1;
+  const floors = DB.floors.filter(f => o.floors.includes(f.id));
+  const head = (title, meta) => `<div class="pp-head"><h2>${esc(title)}</h2><div class="meta">${meta}<br>${fmtDate()} 출력</div></div>`;
+  const site = DB.site ? DB.site + ' ' : '';
+  let html = `<style>@page{size:A4 ${o.ori};margin:9mm}</style>`;
+  if(o.what.plan) floors.forEach(f => {
+    const b = floorBounds(f) || {x1:0,y1:0,x2:100,y2:100}, pad = 16;
+    const plan = f.objects.filter(x => x.type !== 'cabinet' && (o.sym || !(x.type === 'sym' && x.kind !== 'stairs' && x.kind !== 'door' && !x.kind.startsWith('wc')) && !(x.type === 'line' && x.arrow)));
+    const cabs = f.objects.filter(x => x.type === 'cabinet');
+    const body = plan.map(x => renderObj(x, {print:true})).join('') + cabs.map(x => renderObj(x, {print:true, fade: !teamOk(x)})).join('');
+    const used = cabs.filter(c => c.status === '사용중').length;
+    const legend = o.legend ? `<div class="pp-legend">${DB.teams.filter(t => o.teams.has(t.id)).map(t => `<span><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)} (${cabs.filter(c => c.team === t.id).length})</span>`).join('')}<span><i class="chip-c" style="background:#fff;border-style:dashed"></i>공석</span><span><i class="chip-c" style="background:#e2e8f0"></i>고장</span></div>` : '';
+    html += `<section class="pp" style="height:${pageH}mm">${head(site + f.name + ' 캐비닛 배치도', `캐비닛 ${cabs.length}개 · 사용중 ${used} · 공석 ${cabs.length - used}${allTeams ? '' : ' · 일부 조만 강조'}`)}<div class="pp-svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x1-pad} ${b.y1-pad} ${b.x2-b.x1+pad*2} ${b.y2-b.y1+pad*2}" preserveAspectRatio="xMidYMid meet">${DEFS(1).replace(/<pattern id="g[\s\S]*?<\/pattern>/g,'')}${body}</svg></div>${legend}</section>`;
+  });
+  if(o.what.list){
+    floors.forEach(f => {
+      const rows = f.objects.filter(x => x.type === 'cabinet' && teamOk(x)).sort((a, b) => natCmp(roomOf(a, f)||'', roomOf(b, f)||'') || natCmp(a.num, b.num));
+      if(!rows.length) return;
+      html += `<section class="pp pp-list">${head(site + f.name + ' 캐비닛 목록', `${rows.length}개`)}<table><thead><tr><th>호실/구역</th><th>번호</th><th>사용자</th><th>조</th><th>직책/소속</th><th>연락처</th><th>상태</th><th>메모</th></tr></thead><tbody>${rows.map(c => `<tr><td>${esc(roomOf(c, f)||'')}</td><td>${esc(c.num)}</td><td><b>${esc(c.user)}</b></td><td>${esc(team(c.team)?.name||'')}</td><td>${esc(c.role)}</td><td>${esc(c.phone)}</td><td>${c.status}</td><td>${esc(c.memo)}</td></tr>`).join('')}</tbody></table></section>`;
+    });
+  }
+  if(o.what.people){
+    const fset = new Set(o.floors);
+    const people = peopleRows().map(p => ({...p, items:p.items.filter(x => fset.has(x.f.id) && teamOk(x.o))})).filter(p => p.items.length).sort((a, b) => natCmp(a.name, b.name));
+    html += `<section class="pp pp-list">${head(site + '캐비닛 사용자 명단', `${people.length}명`)}<table><thead><tr><th>이름</th><th>조</th><th>직책/소속</th><th>연락처</th><th>캐비닛 위치</th></tr></thead><tbody>${people.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${[...p.teams].map(t => esc(team(t)?.name||'')).join(', ')}</td><td>${esc(p.role)}</td><td>${esc(p.phone)}</td><td>${p.items.map(x => esc(locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : ''))).join(', ')}</td></tr>`).join('')}</tbody></table></section>`;
+  }
+  $('#printRoot').innerHTML = html;
+  setTimeout(() => window.print(), 60);
+}
+window.addEventListener('afterprint', () => { $('#printRoot').innerHTML = ''; });
+
+/* ===== 저장: 지금 열려 있는 HTML 파일에 바로 쓰기 ===== */
+function buildHTML(){
+  const json = JSON.stringify(DB).replace(/</g, '\\u003c');
+  const a = TEMPLATE.indexOf(DATA_OPEN); if(a < 0) throw new Error('template');
+  const b = TEMPLATE.indexOf(DATA_CLOSE, a);
+  return TEMPLATE.slice(0, a + DATA_OPEN.length) + json + TEMPLATE.slice(b);
+}
+function download(text, name, type){
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const idb = {
+  open(){ return new Promise((res, rej) => { const r = indexedDB.open('ocabFS', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get(k){ try{ const d = await this.open(); return await new Promise(res => { const q = d.transaction('h').objectStore('h').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }catch(e){ return null; } },
+  async set(k, v){ try{ const d = await this.open(); d.transaction('h', 'readwrite').objectStore('h').put(v, k); }catch(e){} }
+};
+const FS_OK = !!window.showOpenFilePicker;
+const HERE = decodeURIComponent(location.pathname || '');
+const HERE_NAME = HERE.split(/[\\/]/).pop() || 'Ocab_캐비닛관리.html';
+const HKEY = 'file:' + HERE;
+let fileHandle = null, filePerm = false, savingNow = false;
+idb.get(HKEY).then(async h => {
+  if(!h) return updateSaveState();
+  fileHandle = h;
+  try{ filePerm = (await h.queryPermission({mode:'readwrite'})) === 'granted'; }catch(e){ filePerm = false; }
+  updateSaveState();
+});
+async function writeFile(interactive){
+  if(!fileHandle) return false;
+  try{
+    let p = await fileHandle.queryPermission({mode:'readwrite'});
+    if(p !== 'granted'){ if(!interactive) return false; p = await fileHandle.requestPermission({mode:'readwrite'}); }
+    if(p !== 'granted'){ filePerm = false; return false; }
+    filePerm = true;
+    const html = buildHTML(); const w = await fileHandle.createWritable(); await w.write(html); await w.close();
+    fileDirty = false; lastFileSave = Date.now(); updateSaveState(); return true;
+  }catch(err){ console.warn(err); if(err && err.name === 'NotFoundError'){ fileHandle = null; toast('연결된 파일을 찾을 수 없습니다. 다시 연결해 주세요.'); } return false; }
+}
+function scheduleFileSave(){
+  clearTimeout(fileTimer);
+  if(!fileHandle || !filePerm) return;
+  fileTimer = setTimeout(async () => { if(fileDirty && !savingNow){ savingNow = true; await writeFile(false); savingNow = false; } }, 1200);
+}
+async function linkFile(){
+  try{
+    const [h] = await window.showOpenFilePicker({types:[{description:'캐비닛 관리 HTML', accept:{'text/html':['.html','.htm']}}], multiple:false});
+    const file = await h.getFile();
+    if(file.name !== HERE_NAME){
+      const ok = await new Promise(res => confirmBox('다른 파일을 골랐어요', `지금 열린 파일은 <b>${esc(HERE_NAME)}</b>인데 <b>${esc(file.name)}</b>을(를) 골랐습니다.<br>이 파일에 저장할까요? (그 파일 내용이 지금 작업으로 바뀝니다)`, '이 파일에 저장', () => res(true), true, () => res(false)));
+      if(!ok) return false;
+    }
+    fileHandle = h; await idb.set(HKEY, h);
+    return true;
+  }catch(e){ if(e && e.name !== 'AbortError') console.warn(e); return false; }
+}
+async function saveNow(interactive){
+  DB.savedAt = Date.now(); saveLocal();
+  if(!FS_OK){
+    download(buildHTML(), HERE_NAME, 'text/html;charset=utf-8');
+    fileDirty = false; lastFileSave = Date.now(); updateSaveState();
+    toast('이 브라우저는 파일에 바로 쓸 수 없어 다운로드 폴더에 저장했습니다. 크롬·엣지를 권장합니다.');
+    return;
+  }
+  if(!fileHandle){
+    openModal('이 HTML 파일에 바로 저장하기', `처음 한 번만 연결하면 됩니다.<br><br>① 아래 <b>[파일 선택]</b>을 누르고<br>② 지금 열려 있는 <b>「${esc(HERE_NAME)}」</b> 파일을 고른 뒤<br>③ 브라우저가 묻는 <b>「변경사항 저장」·「파일 수정 허용」</b>을 눌러 주세요.<br><br>그다음부터는 고칠 때마다 이 파일에 <b>자동 저장</b>됩니다. 이 파일만 USB·메일로 옮기면 다른 컴퓨터에서도 그대로 열립니다.`,
+      [{t:'취소'}, {t:'파일 선택', primary:true, fn:async () => { if(await linkFile()){ if(await writeFile(true)) toast('연결 완료 · 이제 이 파일에 자동 저장됩니다'); } }}]);
+    return;
+  }
+  const ok = await writeFile(interactive);
+  if(ok){ if(interactive) toast('저장 완료 · ' + fileHandle.name); }
+  else if(interactive) toast('파일에 쓰지 못했습니다. [더보기 → 저장할 HTML 파일 다시 연결]을 눌러 주세요.');
+}
+function updateSaveState(){
+  const el = $('#saveState');
+  const t = lastFileSave ? new Date(lastFileSave).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) : '';
+  let cls = '', txt = '', tip = '';
+  if(fileHandle && filePerm && !fileDirty){ txt = `이 파일에 저장됨${t ? ' · ' + t : ''}`; tip = '고칠 때마다 이 HTML 파일에 바로 저장됩니다.'; }
+  else if(fileHandle && filePerm){ txt = '저장 중…'; }
+  else if(fileHandle && fileDirty){ cls = 'warn'; txt = '<b>저장 버튼을 누르세요</b> (파일 연결됨)'; tip = '보안상 브라우저를 다시 열면 한 번 저장 버튼을 눌러 허용해야 자동 저장이 이어집니다.'; }
+  else if(fileHandle){ txt = '이 파일과 연결됨'; tip = '저장 버튼을 한 번 누르면 자동 저장이 켜집니다.'; }
+  else if(fileDirty){ cls = 'warn'; txt = '이 컴퓨터에 임시 저장됨 · <b>파일 저장 필요</b>'; tip = '저장 버튼을 눌러 이 HTML 파일과 연결하면 파일 안에 바로 저장됩니다.'; }
+  else { txt = '이 파일에 저장된 상태'; }
+  el.className = 'store-note ' + cls; el.title = tip;
+  el.innerHTML = `<span class="d"></span><span>${txt}</span>`;
+}
+$('#saveState').onclick = () => saveNow(true);
+$('#btnSave').onclick = () => saveNow(true);
+window.addEventListener('beforeunload', e => { if(localTimer){ clearTimeout(localTimer); saveLocal(); } if(fileDirty){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ===== 더보기 ===== */
+const menu = $('#moreMenu');
+$('#btnMore').onclick = e => { e.stopPropagation(); menu.classList.toggle('open'); };
+document.addEventListener('click', e => { if(!e.target.closest('.dropdown')) document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); });
+menu.addEventListener('click', async e => {
+  const a = e.target.dataset.act; if(!a) return; menu.classList.remove('open');
+  if(a === 'relink'){ if(!FS_OK) return toast('크롬·엣지에서만 쓸 수 있는 기능입니다'); if(await linkFile()){ if(await writeFile(true)) toast('다시 연결했습니다 · ' + fileHandle.name); } }
+  if(a === 'saveas'){
+    if(window.showSaveFilePicker){
+      try{ const h = await window.showSaveFilePicker({suggestedName:'Ocab_캐비닛관리_' + today() + '.html', types:[{description:'HTML', accept:{'text/html':['.html']}}]}); const w = await h.createWritable(); await w.write(buildHTML()); await w.close(); toast('복사본을 저장했습니다'); }catch(err){}
+    } else download(buildHTML(), 'Ocab_캐비닛관리_' + today() + '.html', 'text/html;charset=utf-8');
+  }
+  if(a === 'export'){ download(JSON.stringify(DB, null, 1), `캐비닛_백업_${today()}.json`, 'application/json'); toast('백업 파일을 내려받았습니다'); }
+  if(a === 'import') $('#importFile').click();
+  if(a === 'help') openModal('저장 방식 안내', `<b>① 이 파일에 바로 저장</b> — [💾 저장]을 처음 누를 때 지금 열린 HTML 파일을 한 번 골라 연결하면, 그다음부터 고칠 때마다 <b>이 HTML 파일 안에 자동 저장</b>됩니다. 이 파일만 옮기면 다른 컴퓨터에서도 그대로 열립니다.<br><br><b>② 브라우저를 다시 열었을 때</b> — 보안 규칙상 자동 저장 허용이 풀립니다. 상단에 <b>「저장 버튼을 누르세요」</b>가 보이면 [💾 저장]을 한 번 눌러 허용하면 다시 자동 저장됩니다. 그 사이 작업도 이 컴퓨터에 임시 저장돼 사라지지 않습니다.<br><br><b>③ 다른 컴퓨터에서</b> — 옮긴 파일을 열고 [💾 저장]으로 한 번 연결하면 됩니다.<br><br><b>④ 백업(JSON)</b> — 데이터만 따로 보관합니다. [가져오기]로 복원하거나 다른 HTML 파일 내용을 불러올 수 있습니다.<br><br><span style="color:var(--muted)">※ 크롬·엣지에서 동작합니다. 다른 브라우저는 다운로드 폴더에 새 파일로 저장됩니다.</span>`, [{t:'확인', primary:true}]);
+  if(a === 'reset') confirmBox('전체 초기화', '모든 층, 도면, 캐비닛, 조 정보가 지워집니다.<br>먼저 <b>백업 파일</b>을 내려받아 두는 것을 권장합니다.', '초기화', () => {
+    pushUndo(); const keepId = DB.docId; DB = normalize(defaultDB()); DB.docId = keepId; sel.clear(); changed(); renderAll(); showView('plan');
+  }, true);
+});
+$('#importFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if(!file) return;
+  const text = await file.text(); let data = null;
+  try{
+    if(/^\s*[{\[]/.test(text)) data = JSON.parse(text);
+    else { const a = text.indexOf(DATA_OPEN), b = a >= 0 ? text.indexOf(DATA_CLOSE, a) : -1; if(a >= 0 && b > a) data = JSON.parse(text.slice(a + DATA_OPEN.length, b)); }
+  }catch(err){ data = null; }
+  data = normalize(data);
+  if(!data) return toast('불러올 수 있는 캐비닛 데이터가 없는 파일입니다');
+  const n = data.floors.reduce((s, f) => s + f.objects.filter(o => o.type === 'cabinet').length, 0);
+  confirmBox('데이터 가져오기', `<b>${esc(file.name)}</b><br>층 ${data.floors.length}개, 캐비닛 ${n}개${data.savedAt ? `<br>저장 시각: ${new Date(data.savedAt).toLocaleString('ko-KR')}` : ''}<br><br>현재 데이터를 이 내용으로 <b>교체</b>할까요?`, '교체하기', () => {
+    pushUndo(); data.docId = DB.docId; DB = data; sel.clear(); changed(); renderAll(); showView('plan'); fitView(); renderNames(); toast('가져오기 완료');
+  });
+};
+
+/* ===== 모달·토스트 ===== */
+let modalCancel = null;
+function openModal(title, body, buttons, size){
+  $('#modalBox').className = 'modal' + (size ? ' ' + size : '');
+  $('#mTitle').textContent = title; $('#mBody').innerHTML = body;
+  const foot = $('#mFoot'); foot.innerHTML = ''; modalCancel = null;
+  buttons.forEach(b => {
+    const el = document.createElement('button'); el.className = 'btn' + (b.primary ? ' btn-primary' : '') + (b.danger ? ' btn-danger' : ''); el.textContent = b.t;
+    if(!b.fn) modalCancel = b.cancel || null;
+    el.onclick = () => { if(b.keep){ b.fn && b.fn(); return; } const cb = b.fn ? null : modalCancel; closeModal(true); if(b.fn) b.fn(); else if(cb) cb(); };
+    foot.appendChild(el);
+  });
+  $('#modalBg').classList.add('open');
+  const first = $('#mBody').querySelector('input:not([type=checkbox])'); if(first) setTimeout(() => first.focus(), 30);
+}
+function closeModal(silent){ if(!$('#modalBg').classList.contains('open')) return; $('#modalBg').classList.remove('open'); if(!silent && modalCancel){ const c = modalCancel; modalCancel = null; c(); } }
+function confirmBox(title, body, okText, fn, danger, onCancel){ openModal(title, body, [{t:'취소', cancel:onCancel}, {t:okText, primary:!danger, danger:!!danger, fn}]); }
+$('#modalBg').addEventListener('mousedown', e => { if(e.target.id === 'modalBg') closeModal(); });
+$('#modalBg').addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox'){ const btns = $('#mFoot').querySelectorAll('button'); btns[btns.length-1].click(); } e.stopPropagation(); });
+let toastTimer;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
+
+/* ===== 시작 ===== */
+mode = floor().objects.some(o => o.type === 'cabinet') || floor().objects.length ? 'cabinet' : 'plan';
+setMode(mode);
+renderAll(); renderNames();
+requestAnimationFrame(fitView);
+updateSaveState();
+if(loadMsg) setTimeout(() => toast(loadMsg), 900);
+setTimeout(() => { const s = $('#splash'); s.classList.add('hide'); setTimeout(() => s.remove(), 500); }, 650);
+})();
+</script>
+</body>
+</html>
