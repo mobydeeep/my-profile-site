@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ocab · 캐비닛 관리</title>
+<!--OCAB_CLOUD-->
 <style>
 :root{
   --bg:#F3F5F8; --surface:#FFFFFF; --surface-2:#EBEFF4; --border:#DAE1E9;
@@ -251,6 +252,109 @@ table.toc tbody tr:hover{background:var(--surface-2)}
 #splash .t b{color:#7BDCA0}
 #splash small{font-size:13px;color:#c9d6ea;letter-spacing:.04em}
 
+
+/* ---------- 첫 화면(이름) ---------- */
+#gate{position:fixed;inset:0;z-index:400;background:radial-gradient(circle at 50% 35%,#22477a,#132b4b 75%);display:none;align-items:center;justify-content:center;padding:20px}
+#gate.show{display:flex}
+.gate-card{background:var(--surface);border-radius:20px;width:min(400px,100%);padding:28px 24px 22px;box-shadow:0 24px 70px rgba(0,0,0,.35);text-align:center}
+.gate-card .bn{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.gate-card .bn b{color:var(--green)}
+.gate-card .sub{color:var(--muted);font-size:13px;margin:8px 0 22px}
+.gate-card .inp{font-size:18px;padding:14px;text-align:center;border-radius:12px;margin-bottom:10px}
+.gate-card .btn{width:100%;padding:14px;font-size:16px;border-radius:12px}
+.gate-card .err{color:var(--danger);font-size:13px;min-height:20px;margin:2px 0 6px}
+.gate-card .fine{font-size:12px;color:var(--faint);margin-top:14px;line-height:1.6}
+/* ---------- 개인 화면 ---------- */
+#personal{display:none;flex-direction:column;height:100%;background:var(--bg)}
+body.role-person #personal{display:flex}
+body.role-person .topbar .viewnav,body.role-person .topbar #btnSave,body.role-person .topbar .dropdown,body.role-person #btnMenu,body.role-person main>section.view{display:none!important}
+.pv-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pv-wrap{max-width:900px;margin:0 auto;padding:14px 14px 40px}
+.pv-hello{font-size:20px;font-weight:800;margin:4px 0 2px}
+.pv-hello small{font-size:13px;font-weight:400;color:var(--muted);display:block;margin-top:4px;line-height:1.55}
+.pv-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
+.pv-card h3{margin:0;padding:12px 14px;font-size:14px;color:var(--accent);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.pv-card h3 .cnt{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+.mine{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--border)}
+.mine:first-child{border-top:0}
+.mine .num{min-width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:15px;border:1px solid rgba(0,0,0,.1)}
+.mine .info{flex:1;min-width:0}
+.mine .info b{display:block;font-size:15px}
+.mine .info span{font-size:12.5px;color:var(--muted)}
+.mine .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pv-empty{padding:22px 16px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.7}
+.ftabs{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--border);scrollbar-width:none}
+.ftabs::-webkit-scrollbar{display:none}
+.ftab{flex-shrink:0;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer;color:var(--fg)}
+.ftab.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.ftab .c{font-size:11px;margin-left:4px;opacity:.7}
+.pv-plan{position:relative;height:min(68vh,600px);background:#FAFBFD;touch-action:none}
+.pv-plan svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+.pv-plan .zb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px}
+.pv-plan .zb button{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:18px;box-shadow:var(--shadow);cursor:pointer}
+.pv-legend{display:flex;flex-wrap:wrap;gap:10px 14px;padding:10px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--border)}
+.pv-legend span{display:inline-flex;align-items:center;gap:5px}
+.pv-hint{padding:10px 14px;font-size:12.5px;color:var(--muted);background:var(--surface-2)}
+.cloud-badge{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.cloud-badge .d{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+.cloud-badge.ok .d{background:var(--green)}
+.cloud-badge.warn .d{background:#E0A100}
+.cloud-badge.err .d{background:var(--danger)}
+.who{font-size:12.5px;background:var(--surface-2);border-radius:999px;padding:5px 12px;white-space:nowrap;cursor:pointer;border:0;color:var(--fg)}
+.who:hover{background:var(--accent-soft)}
+/* 하단 시트 */
+.sheet-bg{position:fixed;inset:0;background:rgba(18,42,73,.35);z-index:150;display:none}
+.sheet-bg.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:151;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(18,42,73,.25);padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .22s ease;max-width:560px;margin:0 auto}
+.sheet.open{transform:none}
+.sheet .grab{width:42px;height:5px;border-radius:3px;background:var(--border);margin:0 auto 12px}
+.sheet h4{margin:0 0 4px;font-size:17px}
+.sheet p{margin:0 0 14px;color:var(--muted);font-size:13px}
+.sheet .btnrow{margin-top:14px}
+.sheet .btnrow .btn{padding:12px;font-size:15px}
+.mob-only{display:none!important}
+.online .off-only{display:none!important}
+body:not(.online) .on-only{display:none!important}
+/* ---------- 휴대폰 ---------- */
+@media (max-width: 860px){
+  .mob-only{display:inline-flex!important}
+  .topbar{padding:8px 10px;gap:8px;flex-wrap:nowrap}
+  .brand .bn-main{font-size:22px}
+  .brand .bn-sub,.brand .site{display:none}
+  .viewnav{gap:4px;flex-wrap:nowrap}
+  .viewnav .btn{padding:7px 9px}
+  .viewnav .btn .t{display:none}
+  .store-note span:last-child,.cloud-badge .t{display:none}
+  #btnSave .t{display:none}
+  #btnMore{padding:7px 9px}
+  aside.left{position:fixed;top:0;bottom:0;left:0;z-index:120;width:min(290px,86vw);transform:translateX(-102%);transition:transform .22s ease;box-shadow:10px 0 40px rgba(18,42,73,.25)}
+  body.drawer aside.left{transform:none}
+  body.drawer .drawer-bg{display:block}
+  .drawer-bg{position:fixed;inset:0;background:rgba(18,42,73,.35);z-index:110;display:none}
+  aside.right{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:58vh;z-index:100;border-left:0;border-top:1px solid var(--border);border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(18,42,73,.2);transform:translateY(105%);transition:transform .22s ease}
+  body.has-sel aside.right{transform:none}
+  aside.right .ph{position:sticky;top:0;background:var(--surface);z-index:2;padding:10px 14px}
+  aside.right .sheet-x{display:inline-flex!important;margin-left:auto}
+  .mode-banner{top:8px;font-size:11.5px;padding:4px 6px 4px 12px;max-width:calc(100% - 20px)}
+  .mode-banner .sw2{padding:4px 10px}
+  .legend{display:none!important}
+  .zoombar{bottom:40px;right:8px}
+  .statusbar{gap:10px;font-size:11px;padding:0 10px}
+  .statusbar span:last-child{display:none}
+  .page{padding:14px 10px 50px}
+  .table-wrap{overflow-x:auto}
+  table.toc{min-width:640px}
+  .summary .sum{min-width:0;flex:1 1 30%;padding:10px}
+  .summary .sum b{font-size:18px}
+  .search-row .filter{flex:1 1 30%}
+  .mine .acts .btn{padding:7px 10px}
+  .role-admin .who .t{display:none}
+  .who{padding:5px 10px}
+  #btnPrint{display:none}
+  .modal .mf .btn{padding:11px 14px}
+}
+aside.right .sheet-x{display:none}
+
 /* ---------- 인쇄 ---------- */
 #printRoot{display:none}
 @media print{
@@ -278,22 +382,36 @@ table.toc tbody tr:hover{background:var(--surface-2)}
 <body>
 <div id="splash"><div class="ring"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#7BDCA0" stroke-width="2.4"><rect x="4" y="3" width="7" height="18" rx="1"/><rect x="13" y="3" width="7" height="18" rx="1"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/></svg></div><div class="t"><b>Ocab</b> System</div><small>Mobydeeep</small></div>
 
+<div id="gate"><div class="gate-card">
+  <div class="bn"><b>Ocab</b></div>
+  <div class="sub" id="gateSub">캐비닛 사용 등록</div>
+  <div id="gateStep1"><input class="inp" id="gateName" placeholder="이름을 입력하세요" autocomplete="name" maxlength="20"><div class="err" id="gateErr"></div><button class="btn btn-primary" id="gateGo">시작하기</button>
+    <div class="fine">본인 이름을 입력하면 내가 쓰는 캐비닛만 보이고,<br>도면에서 내 캐비닛을 직접 등록·수정할 수 있어요.</div></div>
+  <div id="gateStep2" style="display:none"><input class="inp" id="gatePw" type="password" inputmode="numeric" placeholder="서무 비밀번호" autocomplete="off"><div class="err" id="gateErr2"></div><button class="btn btn-primary" id="gatePwGo">확인</button><button class="btn" id="gateBack" style="margin-top:8px">뒤로</button></div>
+</div></div>
+<div class="drawer-bg" id="drawerBg"></div>
+<div class="sheet-bg" id="sheetBg"></div><div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
 <div class="topbar">
+  <button class="btn mob-only" id="btnMenu" title="메뉴">☰</button>
   <div class="brand"><span class="bn-main">Ocab</span><span class="bn-sub">(<b>O</b>ffice <b>Cab</b>inet)</span><span class="site" id="siteLabel"></span></div>
   <nav class="viewnav">
-    <button class="btn active" data-view="plan">🗺 도면</button>
-    <button class="btn" data-view="list">📋 전체 목록</button>
-    <button class="btn" data-view="teams">🎨 조·표시 설정</button>
-    <button class="btn btn-sm" id="btnPrint">🖨 출력</button>
+    <button class="btn active" data-view="plan">🗺<span class="t"> 도면</span></button>
+    <button class="btn" data-view="list">📋<span class="t"> 전체 목록</span></button>
+    <button class="btn" data-view="teams">🎨<span class="t"> 조·표시 설정</span></button>
+    <button class="btn btn-sm" id="btnPrint">🖨<span class="t"> 출력</span></button>
   </nav>
   <span class="spacer"></span>
-  <span class="store-note" id="saveState" title="저장 상태"><span class="d"></span><span>준비</span></span>
-  <button class="btn btn-primary" id="btnSave" title="Ctrl+S">💾 저장</button>
+  <span class="store-note off-only" id="saveState" title="저장 상태"><span class="d"></span><span>준비</span></span>
+  <span class="cloud-badge" id="cloudBadge" style="display:none"><span class="d"></span><span class="t">클라우드</span></span>
+  <button class="who" id="whoBtn" style="display:none"></button>
+  <button class="btn btn-primary off-only" id="btnSave" title="Ctrl+S">💾<span class="t"> 저장</span></button>
   <div class="dropdown">
     <button class="btn" id="btnMore">더보기 ▾</button>
     <div class="menu" id="moreMenu">
-      <button data-act="relink">저장할 HTML 파일 다시 연결…</button>
-      <button data-act="saveas">다른 파일로 복사본 저장…</button>
+      <button data-act="relink" class="off-only">저장할 HTML 파일 다시 연결…</button>
+      <button data-act="saveas" class="off-only">다른 파일로 복사본 저장…</button>
+      <button data-act="login" class="on-only">관리자 구글 로그인</button>
+      <button data-act="pushlayout" class="on-only">이 도면을 클라우드에 올리기</button>
       <hr>
       <button data-act="export">백업 파일(JSON) 내보내기</button>
       <button data-act="import">백업 / 다른 HTML에서 가져오기…</button>
@@ -305,6 +423,18 @@ table.toc tbody tr:hover{background:var(--surface-2)}
 </div>
 
 <main>
+  <section id="personal">
+    <div class="pv-scroll"><div class="pv-wrap">
+      <div class="pv-hello" id="pvHello"></div>
+      <div class="pv-card"><h3>🗄 내 캐비닛<span class="cnt" id="pvCnt"></span></h3><div id="pvMine"></div></div>
+      <div class="pv-card" id="pvPlanCard"><h3>🗺 도면에서 내 캐비닛 찾기</h3>
+        <div class="ftabs" id="pvTabs"></div>
+        <div class="pv-hint" id="pvHint">쓰고 있는 캐비닛을 눌러 등록하세요. 두 손가락으로 확대할 수 있어요.</div>
+        <div class="pv-plan" id="pvPlan"><svg id="pvSvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="zb"><button id="pvIn">＋</button><button id="pvOut">−</button><button id="pvFit" style="font-size:13px">⤢</button></div></div>
+        <div class="pv-legend"><span><i class="chip-c" style="background:#1B3A63"></i>내 캐비닛</span><span><i class="chip-c" style="background:#fff;border-style:dashed"></i>비어 있음 (누르면 등록)</span><span><i class="chip-c" style="background:#cbd5e1"></i>다른 분이 사용 중</span><span><i class="chip-c" style="background:repeating-linear-gradient(45deg,#e2e8f0 0 3px,#cbd5e1 3px 5px)"></i>고장</span></div>
+      </div>
+    </div></div>
+  </section>
   <section class="view active" id="view-plan">
     <aside class="left">
       <div class="sec">
@@ -397,7 +527,7 @@ table.toc tbody tr:hover{background:var(--surface-2)}
 <datalist id="nameList"></datalist>
 <div id="printRoot"></div>
 
-<script id="cabinet-data" type="application/json">{"app": "obong-cabinet", "version": 2, "docId": "tjqtu3m0d0", "savedAt": 1797572384962, "site": "샘플 사옥", "teams": [{"id": "9uwu23dem6", "name": "1조", "color": "#7cc4fa"}, {"id": "s9267b6jzu", "name": "2조", "color": "#86efac"}, {"id": "bi8cl89o1g", "name": "3조", "color": "#fcd34d"}, {"id": "oxoyq881k9", "name": "4조", "color": "#f9a8d4"}, {"id": "e3xyf40adl", "name": "주간", "color": "#c4b5fd"}], "floors": [{"id": "mlzkruykqh", "name": "1층", "objects": [{"id": "ujzde8gxd6", "type": "room", "x": 0, "y": 0, "w": 1400, "h": 720, "label": "", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "tl"}, {"id": "ncf10epf91", "type": "line", "x1": 560, "y1": 0, "x2": 560, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "dhodzdoc9i", "type": "line", "x1": 0, "y1": 420, "x2": 560, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "s0j8ht9lgm", "type": "line", "x1": 900, "y1": 0, "x2": 900, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "xg9edn581u", "type": "line", "x1": 900, "y1": 420, "x2": 1400, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "33xtplpft7", "type": "line", "x1": 560, "y1": 300, "x2": 900, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "5v2seh60kv", "type": "room", "x": 440, "y": 410, "w": 90, "h": 22, "mask": true}, {"id": "j50ce9uvw5", "type": "room", "x": 1000, "y": 410, "w": 90, "h": 22, "mask": true}, {"id": "3efr4edt2s", "type": "room", "x": 620, "y": 710, "w": 120, "h": 22, "mask": true}, {"id": "9ri19r0wyo", "type": "room", "x": 0, "y": 0, "w": 560, "h": 420, "label": "남자 탈의실", "fill": "none", "fo": 1, "stroke": "none", "sw": 0, "fs": 20, "lpos": "tl"}, {"id": "jfljooa5lq", "type": "room", "x": 900, "y": 0, "w": 500, "h": 420, "label": "여자 탈의실", "fill": "none", "fo": 1, "stroke": "none", "sw": 0, "fs": 20, "lpos": "tl"}, {"id": "saj08xui6d", "type": "sym", "kind": "stairs", "x": 600, "y": 20, "w": 120, "h": 260, "dir": 0}, {"id": "39zzzzg4zd", "type": "sym", "kind": "wc_m", "x": 760, "y": 60, "w": 30, "h": 58, "dir": 0}, {"id": "men2khvdga", "type": "sym", "kind": "wc_f", "x": 830, "y": 60, "w": 32, "h": 58, "dir": 0}, {"id": "j8gxbenyjq", "type": "text", "x": 760, "y": 130, "w": 110, "h": 30, "text": "화장실", "fs": 18, "color": "#172334", "bold": true}, {"id": "wx4hh5344t", "type": "sym", "kind": "door", "x": 440, "y": 364, "w": 56, "h": 56, "dir": 0}, {"id": "fjgvq4k7bn", "type": "sym", "kind": "door", "x": 1000, "y": 364, "w": 56, "h": 56, "dir": 0}, {"id": "7xj8b7tfq7", "type": "sym", "kind": "ext", "x": 20, "y": 640, "w": 60, "h": 46, "dir": 0}, {"id": "xkwo886vom", "type": "sym", "kind": "ext", "x": 1320, "y": 640, "w": 60, "h": 46, "dir": 0}, {"id": "pzom75wbbr", "type": "sym", "kind": "exit", "x": 650, "y": 640, "w": 60, "h": 48, "dir": 0}, {"id": "4qmw2wxfog", "type": "sym", "kind": "bell", "x": 860, "y": 330, "w": 44, "h": 44, "dir": 0}, {"id": "o4mvn4a4wf", "type": "text", "x": 640, "y": 520, "w": 120, "h": 34, "text": "복도", "fs": 20, "color": "#172334", "bold": true}, {"id": "hym4l1vfz3", "type": "text", "x": 620, "y": 680, "w": 120, "h": 30, "text": "출입문", "fs": 16, "color": "#172334", "bold": true}, {"id": "zfkkibj3j4", "type": "line", "x1": 250, "y1": 560, "x2": 600, "y2": 560, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}, {"id": "wj99ibag7i", "type": "line", "x1": 1150, "y1": 560, "x2": 760, "y2": 560, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}, {"id": "mnbqns6puq", "type": "cabinet", "x": 40, "y": 70, "w": 44, "h": 62, "num": "1", "user": "김민준", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "idw3706i8j", "type": "cabinet", "x": 84, "y": 70, "w": 44, "h": 62, "num": "2", "user": "이서연", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "2lajlj4h9d", "type": "cabinet", "x": 128, "y": 70, "w": 44, "h": 62, "num": "3", "user": "박지호", "team": "9uwu23dem6", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "794g9dpmrc", "type": "cabinet", "x": 172, "y": 70, "w": 44, "h": 62, "num": "4", "user": "최유나", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "9be2u66mr2", "type": "cabinet", "x": 216, "y": 70, "w": 44, "h": 62, "num": "5", "user": "정도윤", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "46p7q9m2i0", "type": "cabinet", "x": 260, "y": 70, "w": 44, "h": 62, "num": "6", "user": "강하은", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "uep1enthjx", "type": "cabinet", "x": 304, "y": 70, "w": 44, "h": 62, "num": "7", "user": "조시우", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "i3ogz5kok1", "type": "cabinet", "x": 348, "y": 70, "w": 44, "h": 62, "num": "8", "user": "", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "고장"}, {"id": "zv0mwufxbv", "type": "cabinet", "x": 392, "y": 70, "w": 44, "h": 62, "num": "9", "user": "", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "2byv7s6eho", "type": "cabinet", "x": 436, "y": 70, "w": 44, "h": 62, "num": "10", "user": "장예준", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "rclri1qzj8", "type": "cabinet", "x": 40, "y": 200, "w": 44, "h": 62, "num": "11", "user": "임수아", "team": "s9267b6jzu", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "ufrdl1erbf", "type": "cabinet", "x": 84, "y": 200, "w": 44, "h": 62, "num": "12", "user": "한건우", "team": "s9267b6jzu", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "oeqh3av90r", "type": "cabinet", "x": 128, "y": 200, "w": 44, "h": 62, "num": "13", "user": "오채원", "team": "s9267b6jzu", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "7phkqdlmtt", "type": "cabinet", "x": 172, "y": 200, "w": 44, "h": 62, "num": "14", "user": "서준혁", "team": "s9267b6jzu", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "s26lrwbqca", "type": "cabinet", "x": 216, "y": 200, "w": 44, "h": 62, "num": "15", "user": "신다인", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "9m64p2g158", "type": "cabinet", "x": 260, "y": 200, "w": 44, "h": 62, "num": "16", "user": "권태오", "team": "s9267b6jzu", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "tnovmizwdi", "type": "cabinet", "x": 304, "y": 200, "w": 44, "h": 62, "num": "17", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "q1kdfy6sps", "type": "cabinet", "x": 348, "y": 200, "w": 44, "h": 62, "num": "18", "user": "황보람", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "kr2aqxv9up", "type": "cabinet", "x": 392, "y": 200, "w": 44, "h": 62, "num": "19", "user": "안지민", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "tnwlavyf4r", "type": "cabinet", "x": 436, "y": 200, "w": 44, "h": 62, "num": "20", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "mp6afqfjzc", "type": "cabinet", "x": 940, "y": 70, "w": 44, "h": 62, "num": "21", "user": "송하람", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "tof7jyu5js", "type": "cabinet", "x": 984, "y": 70, "w": 44, "h": 62, "num": "22", "user": "전우진", "team": "bi8cl89o1g", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "c616i76bof", "type": "cabinet", "x": 1028, "y": 70, "w": 44, "h": 62, "num": "23", "user": "", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "ixgy29db8p", "type": "cabinet", "x": 1072, "y": 70, "w": 44, "h": 62, "num": "24", "user": "홍예린", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "3e68f7e4qe", "type": "cabinet", "x": 1116, "y": 70, "w": 44, "h": 62, "num": "25", "user": "유재원", "team": "bi8cl89o1g", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "no35ye4scm", "type": "cabinet", "x": 1160, "y": 70, "w": 44, "h": 62, "num": "26", "user": "고은별", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "vqtia4d5rg", "type": "cabinet", "x": 1204, "y": 70, "w": 44, "h": 62, "num": "27", "user": "문태양", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "s7s333h9mt", "type": "cabinet", "x": 1248, "y": 70, "w": 44, "h": 62, "num": "28", "user": "", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "4bs3e62ryn", "type": "cabinet", "x": 940, "y": 200, "w": 44, "h": 62, "num": "29", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "nefj7qxi6r", "type": "cabinet", "x": 984, "y": 200, "w": 44, "h": 62, "num": "30", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "xo55zbka52", "type": "cabinet", "x": 1028, "y": 200, "w": 44, "h": 62, "num": "31", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "j0wyuhvauv", "type": "cabinet", "x": 1072, "y": 200, "w": 44, "h": 62, "num": "32", "user": "배소율", "team": "e3xyf40adl", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "masqxezyex", "type": "cabinet", "x": 1116, "y": 200, "w": 44, "h": 62, "num": "33", "user": "남궁하늘", "team": "e3xyf40adl", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "drgdsjpr16", "type": "cabinet", "x": 1160, "y": 200, "w": 44, "h": 62, "num": "34", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "x1bz99nfd0", "type": "cabinet", "x": 1204, "y": 200, "w": 44, "h": 62, "num": "35", "user": "백승현", "team": "e3xyf40adl", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "is5d9ik40v", "type": "cabinet", "x": 1248, "y": 200, "w": 44, "h": 62, "num": "36", "user": "", "team": "e3xyf40adl", "role": "", "phone": "", "memo": "", "status": "공석"}]}, {"id": "7dx297gq8z", "name": "2층", "objects": [{"id": "stqqzpt49z", "type": "room", "x": 0, "y": 0, "w": 1400, "h": 720, "label": "", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "tl"}, {"id": "hkken659o2", "type": "line", "x1": 0, "y1": 300, "x2": 1400, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "v21i9mpflv", "type": "line", "x1": 0, "y1": 440, "x2": 1400, "y2": 440, "color": "#1f2937", "sw": 12}, {"id": "9fupxqmb0y", "type": "line", "x1": 350, "y1": 0, "x2": 350, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "07nyrvd5rx", "type": "room", "x": 140, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "i67nfrpyz2", "type": "room", "x": 10, "y": 10, "w": 330, "h": 280, "label": "201호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "tbic145aez", "type": "cabinet", "x": 40, "y": 60, "w": 44, "h": 58, "num": "101", "user": "노유진", "team": "9uwu23dem6", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "2pgojj7g3f", "type": "cabinet", "x": 84, "y": 60, "w": 44, "h": 58, "num": "102", "user": "김민준", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "caioctiq71", "type": "cabinet", "x": 128, "y": 60, "w": 44, "h": 58, "num": "103", "user": "하민재", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "t7myqoaa8t", "type": "cabinet", "x": 172, "y": 60, "w": 44, "h": 58, "num": "104", "user": "구서진", "team": "9uwu23dem6", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "up47p9pb0t", "type": "cabinet", "x": 216, "y": 60, "w": 44, "h": 58, "num": "105", "user": "류지안", "team": "9uwu23dem6", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "50fqo1xo5c", "type": "cabinet", "x": 260, "y": 60, "w": 44, "h": 58, "num": "106", "user": "마동현", "team": "9uwu23dem6", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "0xzmas6en5", "type": "line", "x1": 700, "y1": 0, "x2": 700, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "mtmo3oqsg5", "type": "room", "x": 490, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "lo50djzdnb", "type": "room", "x": 360, "y": 10, "w": 330, "h": 280, "label": "202호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "j0ddlz2uhf", "type": "cabinet", "x": 390, "y": 60, "w": 44, "h": 58, "num": "107", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "vml73ctyxv", "type": "cabinet", "x": 434, "y": 60, "w": 44, "h": 58, "num": "108", "user": "", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "gafrfw0h9n", "type": "cabinet", "x": 478, "y": 60, "w": 44, "h": 58, "num": "109", "user": "변하윤", "team": "s9267b6jzu", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "t1fd4mx82m", "type": "cabinet", "x": 522, "y": 60, "w": 44, "h": 58, "num": "110", "user": "석준서", "team": "s9267b6jzu", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "4b0pzcyc3e", "type": "cabinet", "x": 566, "y": 60, "w": 44, "h": 58, "num": "111", "user": "설아린", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "evxrvcqurt", "type": "cabinet", "x": 610, "y": 60, "w": 44, "h": 58, "num": "112", "user": "엄태민", "team": "s9267b6jzu", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "ebog43yq15", "type": "line", "x1": 1050, "y1": 0, "x2": 1050, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "i5latjpuu3", "type": "room", "x": 840, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "xf6mzkp0ec", "type": "room", "x": 710, "y": 10, "w": 330, "h": 280, "label": "203호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "8uk1geqfng", "type": "cabinet", "x": 740, "y": 60, "w": 44, "h": 58, "num": "113", "user": "여지수", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "2loi03p8hs", "type": "cabinet", "x": 784, "y": 60, "w": 44, "h": 58, "num": "114", "user": "염도경", "team": "bi8cl89o1g", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "rxqqm2plpp", "type": "cabinet", "x": 828, "y": 60, "w": 44, "h": 58, "num": "115", "user": "우하린", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "muezqp67og", "type": "cabinet", "x": 872, "y": 60, "w": 44, "h": 58, "num": "116", "user": "원재희", "team": "bi8cl89o1g", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "ga4o2xcsoh", "type": "cabinet", "x": 916, "y": 60, "w": 44, "h": 58, "num": "117", "user": "", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "mex6l2qagw", "type": "cabinet", "x": 960, "y": 60, "w": 44, "h": 58, "num": "118", "user": "위서윤", "team": "bi8cl89o1g", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "u0xltenc59", "type": "room", "x": 1190, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "4e0gz9j8fk", "type": "room", "x": 1060, "y": 10, "w": 330, "h": 280, "label": "204호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "r0st0dtw00", "type": "cabinet", "x": 1090, "y": 60, "w": 44, "h": 58, "num": "119", "user": "육지환", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "xmzzna1k1h", "type": "cabinet", "x": 1134, "y": 60, "w": 44, "h": 58, "num": "120", "user": "", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "zx3kiad9jz", "type": "cabinet", "x": 1178, "y": 60, "w": 44, "h": 58, "num": "121", "user": "", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "x6kjwsk7ke", "type": "cabinet", "x": 1222, "y": 60, "w": 44, "h": 58, "num": "122", "user": "은소민", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "mtic4udyfk", "type": "cabinet", "x": 1266, "y": 60, "w": 44, "h": 58, "num": "123", "user": "인태경", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "m4lncz7kyw", "type": "cabinet", "x": 1310, "y": 60, "w": 44, "h": 58, "num": "124", "user": "장하율", "team": "oxoyq881k9", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "jpmc9cuhy3", "type": "room", "x": 0, "y": 440, "w": 700, "h": 280, "label": "회의실", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "c"}, {"id": "9t0tp1yx26", "type": "room", "x": 700, "y": 440, "w": 700, "h": 280, "label": "휴게실", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "c"}, {"id": "2lba53p23l", "type": "room", "x": 300, "y": 432, "w": 80, "h": 18, "mask": true}, {"id": "4zgeiw1xf2", "type": "room", "x": 1000, "y": 432, "w": 80, "h": 18, "mask": true}, {"id": "66ccifu6fd", "type": "sym", "kind": "stairs", "x": 1240, "y": 320, "w": 140, "h": 110, "dir": 0}, {"id": "6yibehmi5s", "type": "sym", "kind": "ext", "x": 20, "y": 340, "w": 60, "h": 46, "dir": 0}, {"id": "koewqkur3j", "type": "sym", "kind": "exit", "x": 1170, "y": 340, "w": 60, "h": 48, "dir": 0}, {"id": "q64nq6puxc", "type": "line", "x1": 200, "y1": 370, "x2": 1150, "y2": 370, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}]}], "currentFloor": "mlzkruykqh", "label": {"num": true, "user": true, "team": true, "role": false}}</script>
+<script id="cabinet-data" type="application/json">{"app": "obong-cabinet", "version": 2, "docId": "umygitbihu", "savedAt": 1797658232606, "site": "샘플 사옥", "teams": [{"id": "ab6w4wnlcb", "name": "1조", "color": "#7cc4fa"}, {"id": "7q876hel2h", "name": "2조", "color": "#86efac"}, {"id": "02u5qpevw5", "name": "3조", "color": "#fcd34d"}, {"id": "8wqbdupzix", "name": "4조", "color": "#f9a8d4"}, {"id": "gfw07rvp2u", "name": "주간", "color": "#c4b5fd"}], "floors": [{"id": "mlzkruykqh", "name": "1층", "objects": [{"id": "ujzde8gxd6", "type": "room", "x": 0, "y": 0, "w": 1400, "h": 720, "label": "", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "tl"}, {"id": "ncf10epf91", "type": "line", "x1": 560, "y1": 0, "x2": 560, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "dhodzdoc9i", "type": "line", "x1": 0, "y1": 420, "x2": 560, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "s0j8ht9lgm", "type": "line", "x1": 900, "y1": 0, "x2": 900, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "xg9edn581u", "type": "line", "x1": 900, "y1": 420, "x2": 1400, "y2": 420, "color": "#1f2937", "sw": 12}, {"id": "33xtplpft7", "type": "line", "x1": 560, "y1": 300, "x2": 900, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "5v2seh60kv", "type": "room", "x": 440, "y": 410, "w": 90, "h": 22, "mask": true}, {"id": "j50ce9uvw5", "type": "room", "x": 1000, "y": 410, "w": 90, "h": 22, "mask": true}, {"id": "3efr4edt2s", "type": "room", "x": 620, "y": 710, "w": 120, "h": 22, "mask": true}, {"id": "9ri19r0wyo", "type": "room", "x": 0, "y": 0, "w": 560, "h": 420, "label": "남자 탈의실", "fill": "none", "fo": 1, "stroke": "none", "sw": 0, "fs": 20, "lpos": "tl"}, {"id": "jfljooa5lq", "type": "room", "x": 900, "y": 0, "w": 500, "h": 420, "label": "여자 탈의실", "fill": "none", "fo": 1, "stroke": "none", "sw": 0, "fs": 20, "lpos": "tl"}, {"id": "saj08xui6d", "type": "sym", "kind": "stairs", "x": 600, "y": 20, "w": 120, "h": 260, "dir": 0}, {"id": "39zzzzg4zd", "type": "sym", "kind": "wc_m", "x": 760, "y": 60, "w": 30, "h": 58, "dir": 0}, {"id": "men2khvdga", "type": "sym", "kind": "wc_f", "x": 830, "y": 60, "w": 32, "h": 58, "dir": 0}, {"id": "j8gxbenyjq", "type": "text", "x": 760, "y": 130, "w": 110, "h": 30, "text": "화장실", "fs": 18, "color": "#172334", "bold": true}, {"id": "wx4hh5344t", "type": "sym", "kind": "door", "x": 440, "y": 364, "w": 56, "h": 56, "dir": 0}, {"id": "fjgvq4k7bn", "type": "sym", "kind": "door", "x": 1000, "y": 364, "w": 56, "h": 56, "dir": 0}, {"id": "7xj8b7tfq7", "type": "sym", "kind": "ext", "x": 20, "y": 640, "w": 60, "h": 46, "dir": 0}, {"id": "xkwo886vom", "type": "sym", "kind": "ext", "x": 1320, "y": 640, "w": 60, "h": 46, "dir": 0}, {"id": "pzom75wbbr", "type": "sym", "kind": "exit", "x": 650, "y": 640, "w": 60, "h": 48, "dir": 0}, {"id": "4qmw2wxfog", "type": "sym", "kind": "bell", "x": 860, "y": 330, "w": 44, "h": 44, "dir": 0}, {"id": "o4mvn4a4wf", "type": "text", "x": 640, "y": 520, "w": 120, "h": 34, "text": "복도", "fs": 20, "color": "#172334", "bold": true}, {"id": "hym4l1vfz3", "type": "text", "x": 620, "y": 680, "w": 120, "h": 30, "text": "출입문", "fs": 16, "color": "#172334", "bold": true}, {"id": "zfkkibj3j4", "type": "line", "x1": 250, "y1": 560, "x2": 600, "y2": 560, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}, {"id": "wj99ibag7i", "type": "line", "x1": 1150, "y1": 560, "x2": 760, "y2": 560, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}, {"id": "mnbqns6puq", "type": "cabinet", "x": 40, "y": 70, "w": 44, "h": 62, "num": "1", "user": "김민준", "team": "ab6w4wnlcb", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "idw3706i8j", "type": "cabinet", "x": 84, "y": 70, "w": 44, "h": 62, "num": "2", "user": "이서연", "team": "ab6w4wnlcb", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "2lajlj4h9d", "type": "cabinet", "x": 128, "y": 70, "w": 44, "h": 62, "num": "3", "user": "박지호", "team": "ab6w4wnlcb", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "794g9dpmrc", "type": "cabinet", "x": 172, "y": 70, "w": 44, "h": 62, "num": "4", "user": "최유나", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "9be2u66mr2", "type": "cabinet", "x": 216, "y": 70, "w": 44, "h": 62, "num": "5", "user": "정도윤", "team": "ab6w4wnlcb", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "46p7q9m2i0", "type": "cabinet", "x": 260, "y": 70, "w": 44, "h": 62, "num": "6", "user": "강하은", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "uep1enthjx", "type": "cabinet", "x": 304, "y": 70, "w": 44, "h": 62, "num": "7", "user": "조시우", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "i3ogz5kok1", "type": "cabinet", "x": 348, "y": 70, "w": 44, "h": 62, "num": "8", "user": "", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "고장"}, {"id": "zv0mwufxbv", "type": "cabinet", "x": 392, "y": 70, "w": 44, "h": 62, "num": "9", "user": "", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "2byv7s6eho", "type": "cabinet", "x": 436, "y": 70, "w": 44, "h": 62, "num": "10", "user": "장예준", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "rclri1qzj8", "type": "cabinet", "x": 40, "y": 200, "w": 44, "h": 62, "num": "11", "user": "임수아", "team": "7q876hel2h", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "ufrdl1erbf", "type": "cabinet", "x": 84, "y": 200, "w": 44, "h": 62, "num": "12", "user": "한건우", "team": "7q876hel2h", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "oeqh3av90r", "type": "cabinet", "x": 128, "y": 200, "w": 44, "h": 62, "num": "13", "user": "오채원", "team": "7q876hel2h", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "7phkqdlmtt", "type": "cabinet", "x": 172, "y": 200, "w": 44, "h": 62, "num": "14", "user": "서준혁", "team": "7q876hel2h", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "s26lrwbqca", "type": "cabinet", "x": 216, "y": 200, "w": 44, "h": 62, "num": "15", "user": "신다인", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "9m64p2g158", "type": "cabinet", "x": 260, "y": 200, "w": 44, "h": 62, "num": "16", "user": "권태오", "team": "7q876hel2h", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "tnovmizwdi", "type": "cabinet", "x": 304, "y": 200, "w": 44, "h": 62, "num": "17", "user": "", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "q1kdfy6sps", "type": "cabinet", "x": 348, "y": 200, "w": 44, "h": 62, "num": "18", "user": "황보람", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "kr2aqxv9up", "type": "cabinet", "x": 392, "y": 200, "w": 44, "h": 62, "num": "19", "user": "안지민", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "tnwlavyf4r", "type": "cabinet", "x": 436, "y": 200, "w": 44, "h": 62, "num": "20", "user": "", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "mp6afqfjzc", "type": "cabinet", "x": 940, "y": 70, "w": 44, "h": 62, "num": "21", "user": "송하람", "team": "02u5qpevw5", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "tof7jyu5js", "type": "cabinet", "x": 984, "y": 70, "w": 44, "h": 62, "num": "22", "user": "전우진", "team": "02u5qpevw5", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "c616i76bof", "type": "cabinet", "x": 1028, "y": 70, "w": 44, "h": 62, "num": "23", "user": "", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "ixgy29db8p", "type": "cabinet", "x": 1072, "y": 70, "w": 44, "h": 62, "num": "24", "user": "홍예린", "team": "02u5qpevw5", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "3e68f7e4qe", "type": "cabinet", "x": 1116, "y": 70, "w": 44, "h": 62, "num": "25", "user": "유재원", "team": "02u5qpevw5", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "no35ye4scm", "type": "cabinet", "x": 1160, "y": 70, "w": 44, "h": 62, "num": "26", "user": "고은별", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "vqtia4d5rg", "type": "cabinet", "x": 1204, "y": 70, "w": 44, "h": 62, "num": "27", "user": "문태양", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "s7s333h9mt", "type": "cabinet", "x": 1248, "y": 70, "w": 44, "h": 62, "num": "28", "user": "", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "4bs3e62ryn", "type": "cabinet", "x": 940, "y": 200, "w": 44, "h": 62, "num": "29", "user": "", "team": "gfw07rvp2u", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "nefj7qxi6r", "type": "cabinet", "x": 984, "y": 200, "w": 44, "h": 62, "num": "30", "user": "", "team": "gfw07rvp2u", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "xo55zbka52", "type": "cabinet", "x": 1028, "y": 200, "w": 44, "h": 62, "num": "31", "user": "", "team": "gfw07rvp2u", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "j0wyuhvauv", "type": "cabinet", "x": 1072, "y": 200, "w": 44, "h": 62, "num": "32", "user": "배소율", "team": "gfw07rvp2u", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "masqxezyex", "type": "cabinet", "x": 1116, "y": 200, "w": 44, "h": 62, "num": "33", "user": "남궁하늘", "team": "gfw07rvp2u", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "drgdsjpr16", "type": "cabinet", "x": 1160, "y": 200, "w": 44, "h": 62, "num": "34", "user": "", "team": "gfw07rvp2u", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "x1bz99nfd0", "type": "cabinet", "x": 1204, "y": 200, "w": 44, "h": 62, "num": "35", "user": "백승현", "team": "gfw07rvp2u", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "is5d9ik40v", "type": "cabinet", "x": 1248, "y": 200, "w": 44, "h": 62, "num": "36", "user": "", "team": "gfw07rvp2u", "role": "", "phone": "", "memo": "", "status": "공석"}]}, {"id": "7dx297gq8z", "name": "2층", "objects": [{"id": "stqqzpt49z", "type": "room", "x": 0, "y": 0, "w": 1400, "h": 720, "label": "", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "tl"}, {"id": "hkken659o2", "type": "line", "x1": 0, "y1": 300, "x2": 1400, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "v21i9mpflv", "type": "line", "x1": 0, "y1": 440, "x2": 1400, "y2": 440, "color": "#1f2937", "sw": 12}, {"id": "9fupxqmb0y", "type": "line", "x1": 350, "y1": 0, "x2": 350, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "07nyrvd5rx", "type": "room", "x": 140, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "i67nfrpyz2", "type": "room", "x": 10, "y": 10, "w": 330, "h": 280, "label": "201호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "tbic145aez", "type": "cabinet", "x": 40, "y": 60, "w": 44, "h": 58, "num": "101", "user": "노유진", "team": "ab6w4wnlcb", "role": "주임", "phone": "", "memo": "", "status": "사용중"}, {"id": "2pgojj7g3f", "type": "cabinet", "x": 84, "y": 60, "w": 44, "h": 58, "num": "102", "user": "김민준", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "caioctiq71", "type": "cabinet", "x": 128, "y": 60, "w": 44, "h": 58, "num": "103", "user": "하민재", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "t7myqoaa8t", "type": "cabinet", "x": 172, "y": 60, "w": 44, "h": 58, "num": "104", "user": "구서진", "team": "ab6w4wnlcb", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "up47p9pb0t", "type": "cabinet", "x": 216, "y": 60, "w": 44, "h": 58, "num": "105", "user": "류지안", "team": "ab6w4wnlcb", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "50fqo1xo5c", "type": "cabinet", "x": 260, "y": 60, "w": 44, "h": 58, "num": "106", "user": "마동현", "team": "ab6w4wnlcb", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "0xzmas6en5", "type": "line", "x1": 700, "y1": 0, "x2": 700, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "mtmo3oqsg5", "type": "room", "x": 490, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "lo50djzdnb", "type": "room", "x": 360, "y": 10, "w": 330, "h": 280, "label": "202호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "j0ddlz2uhf", "type": "cabinet", "x": 390, "y": 60, "w": 44, "h": 58, "num": "107", "user": "", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "vml73ctyxv", "type": "cabinet", "x": 434, "y": 60, "w": 44, "h": 58, "num": "108", "user": "", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "gafrfw0h9n", "type": "cabinet", "x": 478, "y": 60, "w": 44, "h": 58, "num": "109", "user": "변하윤", "team": "7q876hel2h", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "t1fd4mx82m", "type": "cabinet", "x": 522, "y": 60, "w": 44, "h": 58, "num": "110", "user": "석준서", "team": "7q876hel2h", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "4b0pzcyc3e", "type": "cabinet", "x": 566, "y": 60, "w": 44, "h": 58, "num": "111", "user": "설아린", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "evxrvcqurt", "type": "cabinet", "x": 610, "y": 60, "w": 44, "h": 58, "num": "112", "user": "엄태민", "team": "7q876hel2h", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "ebog43yq15", "type": "line", "x1": 1050, "y1": 0, "x2": 1050, "y2": 300, "color": "#1f2937", "sw": 12}, {"id": "i5latjpuu3", "type": "room", "x": 840, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "xf6mzkp0ec", "type": "room", "x": 710, "y": 10, "w": 330, "h": 280, "label": "203호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "8uk1geqfng", "type": "cabinet", "x": 740, "y": 60, "w": 44, "h": 58, "num": "113", "user": "여지수", "team": "02u5qpevw5", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "2loi03p8hs", "type": "cabinet", "x": 784, "y": 60, "w": 44, "h": 58, "num": "114", "user": "염도경", "team": "02u5qpevw5", "role": "사원", "phone": "", "memo": "", "status": "사용중"}, {"id": "rxqqm2plpp", "type": "cabinet", "x": 828, "y": 60, "w": 44, "h": 58, "num": "115", "user": "우하린", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "muezqp67og", "type": "cabinet", "x": 872, "y": 60, "w": 44, "h": 58, "num": "116", "user": "원재희", "team": "02u5qpevw5", "role": "대리", "phone": "", "memo": "", "status": "사용중"}, {"id": "ga4o2xcsoh", "type": "cabinet", "x": 916, "y": 60, "w": 44, "h": 58, "num": "117", "user": "", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "mex6l2qagw", "type": "cabinet", "x": 960, "y": 60, "w": 44, "h": 58, "num": "118", "user": "위서윤", "team": "02u5qpevw5", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "u0xltenc59", "type": "room", "x": 1190, "y": 292, "w": 80, "h": 18, "mask": true}, {"id": "4e0gz9j8fk", "type": "room", "x": 1060, "y": 10, "w": 330, "h": 280, "label": "204호", "fill": "#fecdd3", "fo": 0.75, "stroke": "#e11d48", "sw": 4, "fs": 20, "lpos": "tc", "lcolor": "#9f1239"}, {"id": "r0st0dtw00", "type": "cabinet", "x": 1090, "y": 60, "w": 44, "h": 58, "num": "119", "user": "육지환", "team": "8wqbdupzix", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "xmzzna1k1h", "type": "cabinet", "x": 1134, "y": 60, "w": 44, "h": 58, "num": "120", "user": "", "team": "8wqbdupzix", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "zx3kiad9jz", "type": "cabinet", "x": 1178, "y": 60, "w": 44, "h": 58, "num": "121", "user": "", "team": "8wqbdupzix", "role": "", "phone": "", "memo": "", "status": "공석"}, {"id": "x6kjwsk7ke", "type": "cabinet", "x": 1222, "y": 60, "w": 44, "h": 58, "num": "122", "user": "은소민", "team": "8wqbdupzix", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "mtic4udyfk", "type": "cabinet", "x": 1266, "y": 60, "w": 44, "h": 58, "num": "123", "user": "인태경", "team": "8wqbdupzix", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "m4lncz7kyw", "type": "cabinet", "x": 1310, "y": 60, "w": 44, "h": 58, "num": "124", "user": "장하율", "team": "8wqbdupzix", "role": "", "phone": "", "memo": "", "status": "사용중"}, {"id": "jpmc9cuhy3", "type": "room", "x": 0, "y": 440, "w": 700, "h": 280, "label": "회의실", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "c"}, {"id": "9t0tp1yx26", "type": "room", "x": 700, "y": 440, "w": 700, "h": 280, "label": "휴게실", "fill": "none", "fo": 1, "stroke": "#1f2937", "sw": 12, "fs": 20, "lpos": "c"}, {"id": "2lba53p23l", "type": "room", "x": 300, "y": 432, "w": 80, "h": 18, "mask": true}, {"id": "4zgeiw1xf2", "type": "room", "x": 1000, "y": 432, "w": 80, "h": 18, "mask": true}, {"id": "66ccifu6fd", "type": "sym", "kind": "stairs", "x": 1240, "y": 320, "w": 140, "h": 110, "dir": 0}, {"id": "6yibehmi5s", "type": "sym", "kind": "ext", "x": 20, "y": 340, "w": 60, "h": 46, "dir": 0}, {"id": "koewqkur3j", "type": "sym", "kind": "exit", "x": 1170, "y": 340, "w": 60, "h": 48, "dir": 0}, {"id": "q64nq6puxc", "type": "line", "x1": 200, "y1": 370, "x2": 1150, "y2": 370, "color": "#8DC63F", "sw": 14, "cap": "butt", "arrow": "end"}]}], "currentFloor": "mlzkruykqh", "label": {"num": true, "user": true, "team": true, "role": false}}</script>
 <script>
 (function(){
 'use strict';
@@ -420,6 +550,9 @@ function lum(h){ const [r,g,b]=hexToRgb(h); return (0.299*r+0.587*g+0.114*b)/255
 const natCmp = (a,b) => String(a).localeCompare(String(b), 'ko', {numeric:true});
 const SWATCHES = ['#7cc4fa','#86efac','#fcd34d','#f9a8d4','#c4b5fd','#fdba74','#5eead4','#fca5a5','#a5b4fc','#bef264','#e5e7eb','#93c5fd'];
 const STATUSES = ['사용중','공석','고장'];
+const ONLINE = !!window.OCAB_ONLINE;
+if(ONLINE) document.body.classList.add('online');
+let role = ONLINE ? null : 'admin';
 const today = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0'); };
 const fmtDate = () => new Date().toLocaleDateString('ko-KR', {year:'numeric', month:'long', day:'numeric'});
 
@@ -488,12 +621,12 @@ function readLocal(id){ try{ const t = LS.get(lsKey(id)); return t ? normalize(J
 let DB, loadMsg = '';
 const EMB = readEmbedded();
 if(EMB){
-  const loc = readLocal(EMB.docId);
+  const loc = ONLINE ? null : readLocal(EMB.docId);
   if(loc && (loc.savedAt||0) > (EMB.savedAt||0)){ DB = loc; loadMsg = '파일에 아직 저장되지 않은 최근 작업을 이어서 불러왔습니다.'; }
   else DB = EMB;
 } else {
   const last = LS.get('obongCabinet:lastDocId');
-  DB = (last && readLocal(last)) || normalize(defaultDB());
+  DB = (!ONLINE && last && readLocal(last)) || normalize(defaultDB());
 }
 
 let fileDirty = !EMB || (DB.savedAt||0) > (EMB.savedAt||0);
@@ -501,8 +634,9 @@ let lastFileSave = 0, localTimer = null, fileTimer = null;
 function saveLocal(){ LS.set(lsKey(DB.docId), JSON.stringify(DB)); LS.set('obongCabinet:lastDocId', DB.docId); }
 function changed(){
   DB.savedAt = Date.now();
-  fileDirty = true;
+  if(ONLINE){ if(role === 'admin') scheduleCloudSave(); return; }
   clearTimeout(localTimer); localTimer = setTimeout(saveLocal, 250);
+  fileDirty = true;
   scheduleFileSave();
   updateSaveState();
 }
@@ -571,8 +705,8 @@ function ellip(text, fs, maxW, bold){
   return t ? t + '…' : '';
 }
 /* 캐비닛 글자: 이름이 최대한 보이도록 가로 1줄 / 가로 2줄 / 세로쓰기 중 가장 큰 배치를 고름 */
-function cabinetText(o, color){
-  const t = team(o.team), L = DB.label;
+function cabinetText(o, color, L0){
+  const t = team(o.team), L = L0 || DB.label;
   const pad = Math.max(1.5, Math.min(o.w, o.h) * 0.07), W = o.w - pad*2, H = o.h - pad*2;
   const cx = o.x + o.w/2, cy = o.y + o.h/2;
   const name = normName(o.user) || (o.status === '고장' ? '고장' : '공석');
@@ -815,6 +949,11 @@ function personNote(o){
   return `<div class="note-box"><b>${esc(n)}</b> 님의 캐비닛 <b>${list.length}개</b> — 조·직책·연락처는 함께 바뀝니다.<br>${chips}</div>`;
 }
 function renderProps(){
+  renderProps0();
+  document.body.classList.toggle('has-sel', sel.size > 0);
+  const ph = $('#props .ph'); if(ph && !ph.querySelector('.sheet-x')) ph.insertAdjacentHTML('beforeend', '<button class="btn btn-sm sheet-x" data-act="closesheet">닫기</button>');
+}
+function renderProps0(){
   const el = $('#props'), f = floor();
   const items = [...sel].map(getObj).filter(Boolean);
   if(!items.length){
@@ -878,8 +1017,8 @@ function renderProps(){
       ${personNote(o)}
       <div class="field"><label>조</label>${teamPicker(o.team)}</div>
       <div class="row2"><div class="field"><label>캐비닛 번호</label><input class="inp" data-k="num" value="${esc(o.num)}"></div><div class="field"><label>상태</label><div class="seg" id="statusSeg">${STATUSES.map(s=>`<button data-status="${s}" class="${o.status===s?'on':''}">${s}</button>`).join('')}</div></div></div>
-      <div class="row2"><div class="field"><label>직책 / 소속</label><input class="inp" data-k="role" value="${esc(o.role)}" placeholder="예: 수송원"></div><div class="field"><label>연락처</label><input class="inp" data-k="phone" value="${esc(o.phone)}" placeholder="010-"></div></div>
-      <div class="field"><label>메모</label><textarea class="inp" data-k="memo" placeholder="열쇠 보관, 배정일 등">${esc(o.memo)}</textarea></div>
+      <div class="row2 off-only"><div class="field"><label>직책 / 소속</label><input class="inp" data-k="role" value="${esc(o.role)}" placeholder="예: 수송원"></div><div class="field"><label>연락처</label><input class="inp" data-k="phone" value="${esc(o.phone)}" placeholder="010-"></div></div>
+      <div class="field off-only"><label>메모</label><textarea class="inp" data-k="memo" placeholder="열쇠 보관, 배정일 등">${esc(o.memo)}</textarea></div>
       ${geomFields(o)}${objButtons}
     </div>`;
     return;
@@ -961,15 +1100,18 @@ propsEl.addEventListener('change', e => {
     if(!o.role && p.role) o.role = p.role;
     if(!o.phone && p.phone) o.phone = p.phone;
   }
+  if(ONLINE) cloudSetUser(o, n);
   renderNames(); renderCanvas(); renderProps(); changed();
 });
 propsEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   const items = [...sel].map(getObj).filter(Boolean), o = items[0];
   if(b.dataset.gotoO){ jumpTo(b.dataset.gotoF, b.dataset.gotoO); return; }
+  if(b.dataset.act === 'closesheet'){ sel.clear(); renderCanvas(); renderProps(); return; }
   if(b.hasAttribute('data-team') && items.length === 1){
     pushUndo(); o.team = b.dataset.team; lastTeam = b.dataset.team;
-    if(normName(o.user)) samePerson(o.user).forEach(x => { x.o.team = b.dataset.team; });
+    if(normName(o.user)) samePerson(o.user).forEach(x => { x.o.team = b.dataset.team; if(ONLINE) cloudSetTeam(x.o, b.dataset.team); });
+    else if(ONLINE) o._lt = b.dataset.team;
     changed(); renderCanvas(); renderProps(); return;
   }
   if(b.dataset.status && items.length === 1){ pushUndo(); o.status = b.dataset.status; changed(); renderCanvas(); renderProps(); return; }
@@ -1020,6 +1162,7 @@ function align(m, items){
 function deleteSel(){
   if(!sel.size) return;
   pushUndo(); const f = floor();
+  if(ONLINE) f.objects.forEach(o => { if(sel.has(o.id) && SEATS[o.id]) Cloud.release(o.id).catch(cloudErr); });
   f.objects = f.objects.filter(o => !sel.has(o.id)); sel.clear();
   changed(); renderAll(); renderNames();
 }
@@ -1089,7 +1232,14 @@ document.querySelectorAll('.sym').forEach(b => {
 
 /* ===== 마우스 ===== */
 svg.addEventListener('contextmenu', e => e.preventDefault());
+const touches = new Map();
+const tdist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function pinchStart(view, el){ const [a, b] = [...touches.values()], r = el.getBoundingClientRect(), m = {x:(a.x+b.x)/2 - r.left, y:(a.y+b.y)/2 - r.top}; return {mode:'pinch', d0:tdist(a,b), s0:view.s, wx:view.x + m.x/view.s, wy:view.y + m.y/view.s}; }
+function pinchMove(d, view, el){ const [a, b] = [...touches.values()], r = el.getBoundingClientRect(), m = {x:(a.x+b.x)/2 - r.left, y:(a.y+b.y)/2 - r.top}; view.s = clamp(d.s0 * tdist(a,b) / d.d0, 0.1, 8); view.x = d.wx - m.x/view.s; view.y = d.wy - m.y/view.s; }
 svg.addEventListener('pointerdown', e => {
+  touches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(touches.size === 2){ if(drag && drag.armed){ changed(); } drag = pinchStart(getView(), svg); return; }
+  if(touches.size > 2) return;
   const p = toWorld(e), ps = {x:sn(p.x), y:sn(p.y)};
   if(e.button === 1 || e.button === 2 || spaceDown || tool === 'hand'){
     const v = getView(); drag = {mode:'pan', sx:e.clientX, sy:e.clientY, vx:v.x, vy:v.y};
@@ -1111,6 +1261,7 @@ svg.addEventListener('pointerdown', e => {
       drag = {mode:'move', start:p, origs:[...sel].map(i => clone(getObj(i))), armed:false};
       renderCanvas(); renderProps(); return;
     }
+    if(e.pointerType === 'touch'){ const v = getView(); if(sel.size){ sel.clear(); renderProps(); } drag = {mode:'pan', sx:e.clientX, sy:e.clientY, vx:v.x, vy:v.y, tap:true}; renderCanvas(); return; }
     const base = (e.shiftKey || e.ctrlKey) ? new Set(sel) : new Set();
     if(!e.shiftKey && !e.ctrlKey){ const had = sel.size; sel.clear(); if(had) renderProps(); }
     drag = {mode:'marquee', start:p, cur:p, base}; renderCanvas(); return;
@@ -1118,6 +1269,8 @@ svg.addEventListener('pointerdown', e => {
   drag = {mode:'create', type:tool, kind:symKind, start:ps, cur:ps, preview:null};
 });
 svg.addEventListener('pointermove', e => {
+  if(touches.has(e.pointerId)) touches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(drag && drag.mode === 'pinch'){ if(touches.size >= 2){ pinchMove(drag, getView(), svg); renderCanvas(); } return; }
   const p = toWorld(e);
   if(!drag){ renderStatus(p); return; }
   const ps = {x:sn(p.x), y:sn(p.y)};
@@ -1183,8 +1336,11 @@ function buildNew(d, preview){
   }
   return null;
 }
-svg.addEventListener('pointerup', () => {
-  if(!drag) return;
+const endTouch = e => { touches.delete(e.pointerId); if(drag && drag.mode === 'pinch' && touches.size < 2){ drag = null; getView().fresh = false; } };
+svg.addEventListener('pointercancel', e => { endTouch(e); if(drag && drag.mode !== 'pinch') drag = null; });
+svg.addEventListener('pointerup', e => {
+  const wasPinch = drag && drag.mode === 'pinch'; endTouch(e);
+  if(wasPinch || !drag) return;
   const d = drag; drag = null; svg.classList.remove('panning');
   if(d.mode === 'move' || d.mode === 'resize'){ if(d.armed){ changed(); renderProps(); } renderCanvas(); return; }
   if(d.mode === 'marquee'){ renderCanvas(); renderProps(); return; }
@@ -1246,7 +1402,9 @@ new ResizeObserver(() => { if($('#view-plan').classList.contains('active')){ if(
 document.addEventListener('keydown', e => {
   const tg = e.target, typing = tg.matches && tg.matches('input,textarea,select');
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if(ctrl && k === 's'){ e.preventDefault(); saveNow(true); return; }
+  if($('#gate').classList.contains('show')) return;
+  if(role !== 'admin'){ if(e.key === 'Escape') closeSheet(); return; }
+  if(ctrl && k === 's'){ e.preventDefault(); if(ONLINE){ if(cloudAdminOK){ clearTimeout(cloudTimer); scheduleCloudSave(); } else adminLoginPrompt(); } else saveNow(true); return; }
   if(ctrl && k === 'p'){ e.preventDefault(); openPrint(); return; }
   if(e.key === 'Escape'){ if(typing) tg.blur(); closeModal(); document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); drag = null; sel.clear(); setTool('select'); renderCanvas(); renderProps(); return; }
   if(typing || !$('#view-plan').classList.contains('active') || $('#modalBg').classList.contains('open')) return;
@@ -1344,7 +1502,7 @@ floorList.addEventListener('click', e => {
   if(act === 'copy'){ floorClip = clone(DB.floors[i]); toast(`${DB.floors[i].name} 복사됨 — [＋ 층 ▾ → 복사한 층 붙여넣기]`); return; }
   if(act === 'ren'){ startRename(fid); return; }
   if(e.target.tagName === 'INPUT') return;
-  if(DB.currentFloor !== fid){ DB.currentFloor = fid; sel.clear(); saveLocal(); renderAll(); if(getView().fresh) requestAnimationFrame(fitView); }
+  if(DB.currentFloor !== fid){ DB.currentFloor = fid; sel.clear(); if(!ONLINE) saveLocal(); renderAll(); if(getView().fresh) requestAnimationFrame(fitView); }
 });
 floorList.addEventListener('dblclick', e => { const item = e.target.closest('.floor-item'); if(item && !e.target.dataset.fa) startRename(item.dataset.fid); });
 let dragFid = null;
@@ -1364,6 +1522,11 @@ floorList.addEventListener('drop', e => {
   let to = DB.floors.findIndex(f => f.id === it.dataset.fid); if(!before) to++;
   DB.floors.splice(to, 0, moved); changed(); renderFloors();
 });
+
+/* ===== 휴대폰 서랍 ===== */
+$('#btnMenu').onclick = () => document.body.classList.toggle('drawer');
+$('#drawerBg').onclick = () => document.body.classList.remove('drawer');
+$('aside.left').addEventListener('click', e => { if(window.innerWidth <= 860 && e.target.closest('.floor-item:not(.active) .name, .tool[data-tool], .sym, #modes button, #btnBulk')) setTimeout(() => document.body.classList.remove('drawer'), 120); });
 
 /* ===== 일괄 배치 ===== */
 $('#btnBulk').onclick = () => {
@@ -1490,20 +1653,20 @@ function renderRows(){
   filtersActive();
   const cols = COLS[listMode];
   if(!cols.some(c => c[0] === listSort.k)) listSort = {k: listMode === 'people' ? 'name' : 'floor', dir:1};
-  $('#thead').innerHTML = '<tr>' + cols.map(([k, n]) => `<th data-sort="${k}">${n}<span class="ar">${listSort.k === k ? (listSort.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('') + '</tr>';
+  $('#thead').innerHTML = '<tr>' + cols.map(([k, n]) => `<th data-sort="${k}"${['role','phone','memo'].includes(k) ? ' class="off-only"' : ''}>${n}<span class="ar">${listSort.k === k ? (listSort.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('') + '</tr>';
   const rows = currentRows();
   $('#resultbar').textContent = listMode === 'people' ? `${rows.length}명 표시 중 · 같은 이름은 한 줄로 묶었습니다` : `${rows.length}개 표시 중`;
   if(!rows.length){ $('#tbody').innerHTML = `<tr><td colspan="${cols.length}" class="noresult">${allCabinets().length ? '조건에 맞는 항목이 없습니다.' : '아직 등록된 캐비닛이 없습니다. 도면 화면에서 캐비닛을 배치해 보세요.'}</td></tr>`; return; }
   if(listMode === 'people'){
     $('#tbody').innerHTML = rows.map(p => `<tr data-f="${p.items[0].f.id}" data-o="${p.items[0].o.id}">
-      <td class="pname">${esc(p.name)}</td><td>${teamTags([...p.teams])}</td><td>${esc(p.role)}</td><td class="tnum">${esc(p.phone)}</td>
+      <td class="pname">${esc(p.name)}</td><td>${teamTags([...p.teams])}</td><td class="off-only">${esc(p.role)}</td><td class="tnum off-only">${esc(p.phone)}</td>
       <td>${p.items.map(x => `<button class="loc-chip" data-goto-f="${x.f.id}" data-goto-o="${x.o.id}">${esc(locText(x.o, x.f))}${x.o.num ? ' #' + esc(x.o.num) : ''}</button>`).join('')}</td>
       <td class="tnum">${p.items.length}</td></tr>`).join('');
     return;
   }
   $('#tbody').innerHTML = rows.map(({o, f}) => `<tr data-f="${f.id}" data-o="${o.id}">
     <td>${esc(f.name)}</td><td>${esc(roomOf(o, f) || '')}</td><td><b>${esc(o.num)}</b></td><td>${o.user ? `<b>${esc(o.user)}</b>` : '<span style="color:var(--faint)">-</span>'}</td>
-    <td>${teamTags(o.team ? [o.team] : [])}</td><td>${esc(o.role)}</td><td class="tnum">${esc(o.phone)}</td><td><span class="st st-${o.status}">${o.status}</span></td><td class="memo-cell" title="${esc(o.memo)}">${esc(o.memo)}</td></tr>`).join('');
+    <td>${teamTags(o.team ? [o.team] : [])}</td><td class="off-only">${esc(o.role)}</td><td class="tnum off-only">${esc(o.phone)}</td><td><span class="st st-${o.status}">${o.status}</span></td><td class="memo-cell off-only" title="${esc(o.memo)}">${esc(o.memo)}</td></tr>`).join('');
 }
 $('#thead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if(!th) return; const k = th.dataset.sort; listSort = {k, dir: listSort.k === k ? -listSort.dir : 1}; renderRows(); });
 ['#fSearch','#fFloor','#fTeam','#fStatus'].forEach(s => $(s).addEventListener('input', renderRows));
@@ -1515,8 +1678,8 @@ $('#tbody').addEventListener('click', e => {
 function csvOf(head, rows){ const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; return '\ufeff' + head.map(q).join(',') + '\n' + rows.map(r => r.map(q).join(',')).join('\n'); }
 $('#btnCsv').onclick = () => {
   const rows = currentRows();
-  if(listMode === 'people') download(csvOf(['이름','조','직책/소속','연락처','캐비닛 위치','개수'], rows.map(p => [p.name, [...p.teams].map(t => team(t)?.name).join(', '), p.role, p.phone, p.items.map(x => locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : '')).join(' / '), p.items.length])), `캐비닛_사람별_${today()}.csv`, 'text/csv;charset=utf-8');
-  else download(csvOf(['층','호실/구역','번호','사용자','조','직책/소속','연락처','상태','메모'], rows.map(({o, f}) => [f.name, roomOf(o, f) || '', o.num, o.user, team(o.team)?.name || '', o.role, o.phone, o.status, o.memo])), `캐비닛_목록_${today()}.csv`, 'text/csv;charset=utf-8');
+  if(listMode === 'people') download(ONLINE ? csvOf(['이름','조','캐비닛 위치','개수'], rows.map(p => [p.name, [...p.teams].map(t => team(t)?.name).join(', '), p.items.map(x => locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : '')).join(' / '), p.items.length])) : csvOf(['이름','조','직책/소속','연락처','캐비닛 위치','개수'], rows.map(p => [p.name, [...p.teams].map(t => team(t)?.name).join(', '), p.role, p.phone, p.items.map(x => locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : '')).join(' / '), p.items.length])), `캐비닛_사람별_${today()}.csv`, 'text/csv;charset=utf-8');
+  else download(ONLINE ? csvOf(['층','호실/구역','번호','사용자','조','상태'], rows.map(({o, f}) => [f.name, roomOf(o, f) || '', o.num, o.user, team(o.team)?.name || '', o.status])) : csvOf(['층','호실/구역','번호','사용자','조','직책/소속','연락처','상태','메모'], rows.map(({o, f}) => [f.name, roomOf(o, f) || '', o.num, o.user, team(o.team)?.name || '', o.role, o.phone, o.status, o.memo])), `캐비닛_목록_${today()}.csv`, 'text/csv;charset=utf-8');
 };
 
 /* ===== 조 설정 ===== */
@@ -1615,13 +1778,13 @@ function doPrint(o){
     floors.forEach(f => {
       const rows = f.objects.filter(x => x.type === 'cabinet' && teamOk(x)).sort((a, b) => natCmp(roomOf(a, f)||'', roomOf(b, f)||'') || natCmp(a.num, b.num));
       if(!rows.length) return;
-      html += `<section class="pp pp-list">${head(site + f.name + ' 캐비닛 목록', `${rows.length}개`)}<table><thead><tr><th>호실/구역</th><th>번호</th><th>사용자</th><th>조</th><th>직책/소속</th><th>연락처</th><th>상태</th><th>메모</th></tr></thead><tbody>${rows.map(c => `<tr><td>${esc(roomOf(c, f)||'')}</td><td>${esc(c.num)}</td><td><b>${esc(c.user)}</b></td><td>${esc(team(c.team)?.name||'')}</td><td>${esc(c.role)}</td><td>${esc(c.phone)}</td><td>${c.status}</td><td>${esc(c.memo)}</td></tr>`).join('')}</tbody></table></section>`;
+      html += `<section class="pp pp-list">${head(site + f.name + ' 캐비닛 목록', `${rows.length}개`)}<table><thead><tr><th>호실/구역</th><th>번호</th><th>사용자</th><th>조</th><th class="off-only">직책/소속</th><th class="off-only">연락처</th><th>상태</th><th class="off-only">메모</th></tr></thead><tbody>${rows.map(c => `<tr><td>${esc(roomOf(c, f)||'')}</td><td>${esc(c.num)}</td><td><b>${esc(c.user)}</b></td><td>${esc(team(c.team)?.name||'')}</td><td class="off-only">${esc(c.role)}</td><td class="off-only">${esc(c.phone)}</td><td>${c.status}</td><td class="off-only">${esc(c.memo)}</td></tr>`).join('')}</tbody></table></section>`;
     });
   }
   if(o.what.people){
     const fset = new Set(o.floors);
     const people = peopleRows().map(p => ({...p, items:p.items.filter(x => fset.has(x.f.id) && teamOk(x.o))})).filter(p => p.items.length).sort((a, b) => natCmp(a.name, b.name));
-    html += `<section class="pp pp-list">${head(site + '캐비닛 사용자 명단', `${people.length}명`)}<table><thead><tr><th>이름</th><th>조</th><th>직책/소속</th><th>연락처</th><th>캐비닛 위치</th></tr></thead><tbody>${people.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${[...p.teams].map(t => esc(team(t)?.name||'')).join(', ')}</td><td>${esc(p.role)}</td><td>${esc(p.phone)}</td><td>${p.items.map(x => esc(locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : ''))).join(', ')}</td></tr>`).join('')}</tbody></table></section>`;
+    html += `<section class="pp pp-list">${head(site + '캐비닛 사용자 명단', `${people.length}명`)}<table><thead><tr><th>이름</th><th>조</th><th class="off-only">직책/소속</th><th class="off-only">연락처</th><th>캐비닛 위치</th></tr></thead><tbody>${people.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${[...p.teams].map(t => esc(team(t)?.name||'')).join(', ')}</td><td class="off-only">${esc(p.role)}</td><td class="off-only">${esc(p.phone)}</td><td>${p.items.map(x => esc(locText(x.o, x.f) + (x.o.num ? ' #' + x.o.num : ''))).join(', ')}</td></tr>`).join('')}</tbody></table></section>`;
   }
   $('#printRoot').innerHTML = html;
   setTimeout(() => window.print(), 60);
@@ -1711,12 +1874,12 @@ function updateSaveState(){
   else if(fileHandle){ txt = '이 파일과 연결됨'; tip = '저장 버튼을 한 번 누르면 자동 저장이 켜집니다.'; }
   else if(fileDirty){ cls = 'warn'; txt = '이 컴퓨터에 임시 저장됨 · <b>파일 저장 필요</b>'; tip = '저장 버튼을 눌러 이 HTML 파일과 연결하면 파일 안에 바로 저장됩니다.'; }
   else { txt = '이 파일에 저장된 상태'; }
-  el.className = 'store-note ' + cls; el.title = tip;
+  el.className = 'store-note off-only ' + cls; el.title = tip;
   el.innerHTML = `<span class="d"></span><span>${txt}</span>`;
 }
 $('#saveState').onclick = () => saveNow(true);
 $('#btnSave').onclick = () => saveNow(true);
-window.addEventListener('beforeunload', e => { if(localTimer){ clearTimeout(localTimer); saveLocal(); } if(fileDirty){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if(!ONLINE && localTimer){ clearTimeout(localTimer); saveLocal(); } if(!ONLINE && fileDirty){ e.preventDefault(); e.returnValue = ''; } });
 
 /* ===== 더보기 ===== */
 const menu = $('#moreMenu');
@@ -1724,6 +1887,8 @@ $('#btnMore').onclick = e => { e.stopPropagation(); menu.classList.toggle('open'
 document.addEventListener('click', e => { if(!e.target.closest('.dropdown')) document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); });
 menu.addEventListener('click', async e => {
   const a = e.target.dataset.act; if(!a) return; menu.classList.remove('open');
+  if(a === 'login'){ try{ const u = await Cloud.google(); if(u) adminAuthed(u); }catch(err){ cloudErr(err); } return; }
+  if(a === 'pushlayout'){ if(!cloudAdminOK) return adminLoginPrompt(); confirmBox('도면 올리기', '지금 화면의 도면으로 클라우드 도면을 덮어씁니다. 직원들이 입력한 캐비닛 등록은 그대로 유지됩니다(지워진 캐비닛 제외).', '올리기', () => { clearTimeout(cloudTimer); scheduleCloudSave(); }); return; }
   if(a === 'relink'){ if(!FS_OK) return toast('크롬·엣지에서만 쓸 수 있는 기능입니다'); if(await linkFile()){ if(await writeFile(true)) toast('다시 연결했습니다 · ' + fileHandle.name); } }
   if(a === 'saveas'){
     if(window.showSaveFilePicker){
@@ -1748,7 +1913,16 @@ $('#importFile').onchange = async e => {
   if(!data) return toast('불러올 수 있는 캐비닛 데이터가 없는 파일입니다');
   const n = data.floors.reduce((s, f) => s + f.objects.filter(o => o.type === 'cabinet').length, 0);
   confirmBox('데이터 가져오기', `<b>${esc(file.name)}</b><br>층 ${data.floors.length}개, 캐비닛 ${n}개${data.savedAt ? `<br>저장 시각: ${new Date(data.savedAt).toLocaleString('ko-KR')}` : ''}<br><br>현재 데이터를 이 내용으로 <b>교체</b>할까요?`, '교체하기', () => {
-    pushUndo(); data.docId = DB.docId; DB = data; sel.clear(); changed(); renderAll(); showView('plan'); fitView(); renderNames(); toast('가져오기 완료');
+    pushUndo(); data.docId = DB.docId;
+    if(ONLINE){
+      if(!cloudAdminOK){ toast('먼저 관리자 구글 로그인을 해 주세요'); return adminLoginPrompt(); }
+      const users = []; data.floors.forEach(f => f.objects.forEach(o => { if(o.type === 'cabinet'){ o._lt = o.team || ''; if(normName(o.user)) users.push({id:o.id, name:o.user, team:o.team || ''}); } }));
+      DB = data; mergeSeats(); sel.clear(); clearTimeout(cloudTimer); scheduleCloudSave();
+      Promise.all(users.map(u => Cloud.claim(u.id, u.name, u.team, 'admin'))).then(() => { if(users.length) toast(`캐비닛 사용자 ${users.length}명도 등록했습니다`); }).catch(cloudErr);
+      renderAll(); showView('plan'); fitView(); renderNames(); toast('가져오기 완료 · 클라우드에 올리는 중');
+      return;
+    }
+    DB = data; sel.clear(); changed(); renderAll(); showView('plan'); fitView(); renderNames(); toast('가져오기 완료');
   });
 };
 
@@ -1774,13 +1948,351 @@ $('#modalBg').addEventListener('keydown', e => { if(e.key === 'Enter' && e.targe
 let toastTimer;
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
 
+/* ===== 클라우드 (Firebase / 시험용 mock) ===== */
+const nameKey = n => normName(n).replace(/\s/g, '').toLowerCase();
+let SEATS = {}, TAKEN = {}, ME = null, cloudAdminOK = false, layoutLoaded = false, lastPushed = 0, cloudTimer = null;
+const FirebaseCloud = () => {
+  let auth, db, inited = false;
+  const init = () => {
+    if(inited) return true;
+    if(!window.firebase || !window.__SMARTJOB_CLOUD__) return false;
+    try{ firebase.initializeApp(window.__SMARTJOB_CLOUD__.firebaseConfig); }catch(e){ if(!/already exists/.test(String(e))) throw e; }
+    auth = firebase.auth(); db = firebase.firestore(); inited = true; return true;
+  };
+  const col = n => db.collection(n);
+  const firstAuth = () => new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
+  return {
+    available: () => init(),
+    async anon(name){
+      init(); let u = await firstAuth();
+      if(!u || !u.isAnonymous){ if(u) await auth.signOut(); u = (await auth.signInAnonymously()).user; }
+      await col('cabUsers').doc(u.uid).set({name:normName(name), nameKey:nameKey(name), at:Date.now()});
+      return u.uid;
+    },
+    async currentAdmin(){ init(); const u = await firstAuth(); return u && !u.isAnonymous ? u : null; },
+    async google(){
+      init(); const p = new firebase.auth.GoogleAuthProvider();
+      try{ const r = await auth.signInWithPopup(p); return r.user; }
+      catch(e){ if(e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')){ await auth.signInWithRedirect(p); return null; } throw e; }
+    },
+    async signOut(){ init(); await auth.signOut(); },
+    email(){ return auth && auth.currentUser ? auth.currentUser.email || '' : ''; },
+    onLayout(cb, err){ return col('cabinet').doc('layout').onSnapshot(d => cb(d.exists ? d.data() : null), err); },
+    saveLayout(json, at){ return col('cabinet').doc('layout').set({json, updatedAt:at, by:this.email()}); },
+    onTaken(cb, err){ return col('cabTaken').onSnapshot(s => { const m = {}; s.forEach(d => { m[d.id] = d.data(); }); cb(m); }, err); },
+    onSeats(cb, err, key){ let q = col('cabSeats'); if(key) q = q.where('nameKey', '==', key); return q.onSnapshot(s => { const m = {}; s.forEach(d => { m[d.id] = d.data(); }); cb(m); }, err); },
+    async claim(id, name, team, by){ const b = db.batch(); b.set(col('cabSeats').doc(id), {name:normName(name), nameKey:nameKey(name), team:team || '', by, at:Date.now()}); b.set(col('cabTaken').doc(id), {at:Date.now()}); await b.commit(); },
+    async setTeam(id, team, name){ await col('cabSeats').doc(id).set({name:normName(name), nameKey:nameKey(name), team:team || '', by:role === 'admin' ? 'admin' : 'self', at:Date.now()}); },
+    async release(id){ const b = db.batch(); b.delete(col('cabSeats').doc(id)); b.delete(col('cabTaken').doc(id)); await b.commit(); }
+  };
+};
+/* 시험용: 주소 끝에 ?mock 을 붙이면 이 컴퓨터 안에서 규칙까지 흉내 냄 */
+const MockCloud = () => {
+  const K = 'ocabMock:', get = k => { try{ return JSON.parse(localStorage.getItem(K + k)); }catch(e){ return null; } }, put = (k, v) => localStorage.setItem(K + k, JSON.stringify(v));
+  const subs = [];
+  const fire = () => subs.forEach(f => f());
+  window.addEventListener('storage', e => { if(e.key && e.key.startsWith(K)) fire(); });
+  let me = null, adminEmail = '';
+  const deny = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
+  const sub = (fn) => { subs.push(fn); fn(); return () => {}; };
+  return {
+    available: () => true,
+    async anon(name){ me = nameKey(name); adminEmail = ''; return 'mock-' + me; },
+    async currentAdmin(){ return adminEmail ? {email:adminEmail} : null; },
+    async google(){ adminEmail = 'admin@mock'; return {email:adminEmail}; },
+    async signOut(){ adminEmail = ''; },
+    email(){ return adminEmail; },
+    onLayout(cb){ return sub(() => cb(get('layout'))); },
+    async saveLayout(json, at){ if(!adminEmail) deny(); put('layout', {json, updatedAt:at, by:adminEmail}); fire(); },
+    onTaken(cb){ return sub(() => { const s = get('seats') || {}; const m = {}; Object.keys(s).forEach(k => m[k] = {at:s[k].at}); cb(m); }); },
+    onSeats(cb, err, key){ return sub(() => { if(!key && !adminEmail){ err && err({code:'permission-denied'}); return; } const s = get('seats') || {}; const m = {}; Object.keys(s).forEach(k => { if(!key || s[k].nameKey === key) m[k] = s[k]; }); cb(m); }); },
+    async claim(id, name, team, by){ const s = get('seats') || {}; if(!adminEmail && (s[id] || nameKey(name) !== me)) deny(); s[id] = {name:normName(name), nameKey:nameKey(name), team:team || '', by, at:Date.now()}; put('seats', s); fire(); },
+    async setTeam(id, team, name){ const s = get('seats') || {}; if(!adminEmail && (!s[id] || s[id].nameKey !== me)) deny(); s[id] = {...s[id], name:normName(name), nameKey:nameKey(name), team}; put('seats', s); fire(); },
+    async release(id){ const s = get('seats') || {}; if(!adminEmail && (!s[id] || s[id].nameKey !== me)) deny(); delete s[id]; put('seats', s); fire(); }
+  };
+};
+const Cloud = ONLINE ? (/[?&]mock/.test(location.search) ? MockCloud() : FirebaseCloud()) : null;
+function cloudErr(e){
+  console.warn(e);
+  const code = e && (e.code || e.message || '');
+  if(/permission/.test(code)) toast(role === 'admin' ? '권한이 없습니다. Oscar 관리자 구글 계정으로 로그인해 주세요.' : '다른 분이 먼저 등록했거나 수정할 수 없는 캐비닛입니다.');
+  else if(/unavailable|network|offline/i.test(code)) toast('인터넷 연결을 확인해 주세요. 연결되면 자동으로 반영됩니다.');
+  else toast('저장하지 못했습니다: ' + String(code).slice(0, 80));
+}
+function setBadge(cls, txt, tip){ const b = $('#cloudBadge'); b.style.display = ''; b.className = 'cloud-badge ' + cls; b.title = tip || txt; b.innerHTML = `<span class="d"></span><span class="t">${txt}</span>`; }
+/* 클라우드 도면: 개인정보(이름·연락처·메모)는 빼고 올림 */
+function layoutJSON(){
+  const d = clone(DB);
+  d.floors.forEach(f => f.objects.forEach(o => {
+    if(o.type !== 'cabinet') return;
+    if(o._lt !== undefined) o.team = o._lt;
+    delete o._lt; delete o.user; delete o.role; delete o.phone; delete o.memo;
+    if(o.status === '사용중') o.status = '공석';
+  }));
+  delete d.currentFloor; d.savedAt = Date.now();
+  return JSON.stringify(d);
+}
+function mergeSeats(){
+  DB.floors.forEach(f => f.objects.forEach(o => {
+    if(o.type !== 'cabinet') return;
+    if(o._lt === undefined) o._lt = o.team || '';
+    const st = SEATS[o.id];
+    if(st){ o.user = st.name; o.team = st.team || o._lt; if(o.status !== '고장') o.status = '사용중'; }
+    else { o.user = ''; o.team = o._lt; if(o.status === '사용중') o.status = '공석'; }
+  }));
+}
+function applyLayout(doc){
+  if(!doc || !doc.json) return false;
+  let d; try{ d = normalize(JSON.parse(doc.json)); }catch(e){ return false; }
+  if(!d) return false;
+  const cur = DB && DB.currentFloor;
+  d.docId = DB ? DB.docId : d.docId;
+  DB = d; if(cur && DB.floors.some(f => f.id === cur)) DB.currentFloor = cur;
+  layoutLoaded = true;
+  return true;
+}
+function scheduleCloudSave(){
+  clearTimeout(cloudTimer);
+  if(!cloudAdminOK){ setBadge('warn', '로그인해야 클라우드에 저장', '더보기 → 관리자 구글 로그인'); return; }
+  setBadge('warn', '저장 대기…');
+  cloudTimer = setTimeout(async () => {
+    cloudTimer = null;
+    try{ setBadge('warn', '저장 중…'); const j = layoutJSON(), at = Date.now(); lastPushed = at; await Cloud.saveLayout(j, at); setBadge('ok', '클라우드 저장됨 ' + new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'})); }
+    catch(e){ setBadge('err', '저장 실패'); cloudErr(e); }
+  }, 1200);
+}
+function cloudSetUser(o, n){
+  if(!cloudAdminOK){ toast('관리자 구글 로그인 후 저장됩니다'); return; }
+  if(n) Cloud.claim(o.id, n, o.team && o.team !== o._lt ? o.team : (SEATS[o.id] && SEATS[o.id].team) || o.team || '', 'admin').catch(cloudErr);
+  else if(SEATS[o.id]) Cloud.release(o.id).catch(cloudErr);
+}
+function cloudSetTeam(o, t){ if(cloudAdminOK && normName(o.user)) Cloud.setTeam(o.id, t, o.user).catch(cloudErr); }
+
+/* ----- 서무(관리자) ----- */
+let adminSubs = false;
+async function adminCloudStart(){
+  setBadge('', '연결 중…');
+  if(!Cloud.available()){ setBadge('err', '클라우드 연결 안 됨', '인터넷 연결 또는 설정을 확인하세요'); return; }
+  Cloud.onLayout(doc => {
+    if(cloudTimer) return;
+    if(doc && doc.updatedAt && doc.updatedAt === lastPushed) return;
+    if(applyLayout(doc)){ mergeSeats(); if($('#view-plan').classList.contains('active')) renderAll(); else showView(document.querySelector('.viewnav .active')?.dataset.view || 'plan'); renderNames(); }
+    else if(!doc) noLayoutPrompt();
+  }, cloudErr);
+  const u = await Cloud.currentAdmin();
+  if(u) adminAuthed(u); else setBadge('warn', '관리자 로그인 필요', '더보기 → 관리자 구글 로그인');
+  if(!u) adminLoginPrompt();
+}
+let noLayoutShown = false;
+function noLayoutPrompt(){
+  if(noLayoutShown) return; noLayoutShown = true;
+  const go = () => openModal('클라우드에 도면이 없습니다', `처음 한 번만 하면 됩니다.<br><br>① 오프라인 파일(<b>캐비닛관리.html</b>)을 준비하고<br>② 아래 <b>[파일 가져오기]</b>로 그 파일을 고르면<br>③ 도면이 클라우드에 올라가고, 파일 안의 캐비닛 사용자도 함께 등록됩니다.<br><br><span style="color:var(--muted)">도면은 공개 저장소가 아닌 Firebase에만 저장됩니다.</span>`,
+    [{t:'나중에'}, {t:'파일 가져오기', primary:true, fn:() => $('#importFile').click()}]);
+  if(cloudAdminOK) go(); else { const t = setInterval(() => { if(cloudAdminOK){ clearInterval(t); go(); } }, 500); }
+}
+function adminLoginPrompt(){
+  openModal('관리자 구글 로그인', `직원들이 입력한 이름을 보고 도면을 저장하려면 <b>Oscar 관리자 구글 계정</b>으로 로그인해 주세요.<br><span style="color:var(--muted)">로그인하지 않으면 도면만 볼 수 있고 저장은 되지 않습니다.</span>`,
+    [{t:'나중에'}, {t:'구글로 로그인', primary:true, fn:async () => { try{ const u = await Cloud.google(); if(u) adminAuthed(u); }catch(e){ cloudErr(e); } }}]);
+}
+function adminAuthed(u){
+  setBadge('warn', '권한 확인 중…');
+  if(adminSubs) return; adminSubs = true;
+  Cloud.onSeats(m => {
+    SEATS = m; cloudAdminOK = true;
+    setBadge('ok', '클라우드 연결됨', (u.email || '') + ' 로 로그인됨');
+    mergeSeats(); renderNames();
+    if($('#view-plan').classList.contains('active')){ renderCanvas(); if(!document.activeElement || !document.activeElement.closest('#props')) renderProps(); renderFloors(); }
+    else if($('#view-list').classList.contains('active')) renderList();
+  }, e => { adminSubs = false; cloudAdminOK = false; setBadge('err', '관리자 권한 없음', (u.email || '') + ' 계정은 관리자가 아닙니다'); toast((u.email || '이 계정') + '은(는) 관리자 권한이 없습니다. Oscar 관리자 계정으로 로그인하세요.'); });
+}
+
+/* ----- 개인 화면 ----- */
+let MY = {}, pvFloor = null, pvDrag = null, pickTeam = '';
+const pvViews = {}, pvSvg = $('#pvSvg'), pvBox = $('#pvPlan'), pvTouches = new Map();
+const pvView = () => { const f = pvFloorObj(); if(!pvViews[f.id]) pvViews[f.id] = {x:0, y:0, s:1, fresh:true}; return pvViews[f.id]; };
+const pvFloorObj = () => DB.floors.find(f => f.id === pvFloor) || DB.floors[0];
+function findCab(id){ for(const f of DB.floors){ const o = f.objects.find(x => x.id === id); if(o) return {o, f}; } return null; }
+async function startPerson(name){
+  role = 'person'; ME = {name:normName(name), key:nameKey(name)};
+  document.body.classList.add('role-person');
+  $('#whoBtn').style.display = ''; $('#whoBtn').textContent = ME.name + ' 님 · 나가기';
+  $('#pvHello').innerHTML = `${esc(ME.name)} 님, 안녕하세요<small>도면에서 지금 쓰고 있는 캐비닛을 눌러 등록해 주세요.<br>내가 등록한 캐비닛만 고치거나 해제할 수 있어요.</small>`;
+  $('#pvMine').innerHTML = '<div class="pv-empty">불러오는 중…</div>';
+  if(!Cloud.available()){ $('#pvMine').innerHTML = '<div class="pv-empty">인터넷에 연결할 수 없습니다.<br>연결을 확인한 뒤 새로고침해 주세요.</div>'; return; }
+  try{ await Cloud.anon(name); }catch(e){ $('#pvMine').innerHTML = `<div class="pv-empty">접속하지 못했습니다. 잠시 뒤 다시 시도해 주세요.<br><small>${esc(e.code || e.message || '')}</small></div>`; return; }
+  Cloud.onLayout(doc => { if(applyLayout(doc)){ if(!pvFloor || !DB.floors.some(f => f.id === pvFloor)) pvFloor = DB.floors[0].id; renderPerson(); } else { $('#pvMine').innerHTML = '<div class="pv-empty">아직 서무가 도면을 올리지 않았습니다.</div>'; } }, cloudErr);
+  Cloud.onTaken(m => { TAKEN = m; if(layoutLoaded) renderPerson(); }, cloudErr);
+  Cloud.onSeats(m => { MY = m; if(layoutLoaded) renderPerson(); }, cloudErr, ME.key);
+}
+function renderPerson(){
+  const ids = Object.keys(MY).filter(id => findCab(id));
+  $('#pvCnt').textContent = ids.length ? ids.length + '개' : '';
+  $('#pvMine').innerHTML = ids.length ? ids.map(id => {
+    const {o, f} = findCab(id), t = team(MY[id].team), rm = roomOf(o, f);
+    return `<div class="mine"><div class="num" style="background:${t ? t.color : '#fff'};color:${lum(t ? t.color : '#fff') > .55 ? '#172334' : '#fff'}">${esc(o.num || '-')}</div>
+      <div class="info"><b>${esc(f.name)}${rm ? ' · ' + esc(rm) : ''}</b><span>캐비닛 ${esc(o.num || '')}번 · ${t ? esc(t.name) : '조 미지정'}</span></div>
+      <div class="acts"><button class="btn btn-sm" data-pv-show="${id}">도면</button><button class="btn btn-sm" data-pv-edit="${id}">수정</button></div></div>`;
+  }).join('') : '<div class="pv-empty">아직 등록한 캐비닛이 없어요.<br>아래 도면에서 내가 쓰는 캐비닛을 눌러 주세요.</div>';
+  const mineBy = f => f.objects.filter(o => o.type === 'cabinet' && MY[o.id]).length;
+  const hasCab = DB.floors.filter(f => f.objects.some(o => o.type === 'cabinet'));
+  const floors = hasCab.length ? hasCab : DB.floors;
+  if(!floors.some(f => f.id === pvFloor)) pvFloor = floors[0].id;
+  $('#pvTabs').innerHTML = floors.map(f => `<button class="ftab ${f.id === pvFloor ? 'on' : ''}" data-pv-floor="${f.id}">${esc(f.name)}${mineBy(f) ? `<span class="c">● ${mineBy(f)}</span>` : ''}</button>`).join('');
+  renderPvPlan();
+}
+function pvCabSVG(o){
+  const mine = !!MY[o.id], taken = !mine && !!TAKEN[o.id], broken = o.status === '고장';
+  let fill = '#ffffff', stroke = '#1B3A63', color = '#1B3A63', dash = 'stroke-dasharray="4 3"', sw = 1.5, user = '';
+  if(mine){ fill = '#1B3A63'; stroke = '#0b1f3a'; color = '#ffffff'; dash = ''; sw = 2.5; user = ME.name; }
+  else if(broken){ fill = 'url(#hatch)'; stroke = '#94a3b8'; color = '#64748b'; dash = ''; user = '고장'; }
+  else if(taken){ fill = '#cbd5e1'; stroke = '#94a3b8'; color = '#475569'; dash = ''; user = '사용중'; }
+  const fake = {...o, user, team:'', status: user ? '사용중' : '공석'};
+  const txt = cabinetText(fake, color, {num:true, user:true, team:false, role:false});
+  return `<g data-cab="${o.id}" style="cursor:pointer"><rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${r1(Math.min(3, o.w/10, o.h/10))}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>${txt}</g>`;
+}
+function renderPvPlan(){
+  const f = pvFloorObj(); if(!f) return;
+  const v = pvView(), W = pvBox.clientWidth || 360, H = pvBox.clientHeight || 400;
+  if(v.fresh){
+    const mine = f.objects.filter(o => o.type === 'cabinet' && MY[o.id]), cabs = f.objects.filter(o => o.type === 'cabinet');
+    const pick = mine.length ? mine : cabs;
+    let b = floorBounds(f);
+    if(pick.length){
+      const bs = pick.map(bbox), m = 60;
+      const cb = {x1:Math.min(...bs.map(q=>q.x))-m, y1:Math.min(...bs.map(q=>q.y))-m, x2:Math.max(...bs.map(q=>q.x+q.w))+m, y2:Math.max(...bs.map(q=>q.y+q.h))+m};
+      const fitAll = Math.min(W/Math.max(b.x2-b.x1,1), H/Math.max(b.y2-b.y1,1));
+      const minCab = Math.min(...pick.map(o => Math.min(o.w, o.h)));
+      if(minCab * fitAll < 34) b = cb;
+    }
+    if(b){ const pad = 10; v.s = clamp(Math.min((W - pad*2)/Math.max(b.x2-b.x1,1), (H - pad*2)/Math.max(b.y2-b.y1,1)), 0.1, 3); v.x = (b.x1+b.x2)/2 - W/v.s/2; v.y = (b.y1+b.y2)/2 - H/v.s/2; }
+    v.fresh = false;
+  }
+  pvSvg.setAttribute('viewBox', `${v.x} ${v.y} ${W/v.s} ${H/v.s}`);
+  const plan = f.objects.filter(o => o.type !== 'cabinet'), cabs = f.objects.filter(o => o.type === 'cabinet');
+  pvSvg.innerHTML = DEFS(v.s) + `<rect x="${v.x}" y="${v.y}" width="${W/v.s}" height="${H/v.s}" fill="#FAFBFD"/>` + `<g style="pointer-events:none">${plan.map(o => renderObj(o, {print:true})).join('')}</g>` + cabs.map(pvCabSVG).join('');
+}
+function pvToWorld(cx, cy){ const r = pvSvg.getBoundingClientRect(), v = pvView(); return {x: v.x + (cx - r.left)/v.s, y: v.y + (cy - r.top)/v.s}; }
+function pvZoom(k, cx, cy){
+  const v = pvView(), r = pvSvg.getBoundingClientRect();
+  if(cx == null){ cx = r.left + r.width/2; cy = r.top + r.height/2; }
+  const p = pvToWorld(cx, cy), ns = clamp(v.s * k, 0.1, 8);
+  v.x = p.x - (cx - r.left)/ns; v.y = p.y - (cy - r.top)/ns; v.s = ns; renderPvPlan();
+}
+pvSvg.addEventListener('pointerdown', e => {
+  pvTouches.set(e.pointerId, {x:e.clientX, y:e.clientY}); pvSvg.setPointerCapture(e.pointerId);
+  if(pvTouches.size === 2){ const save = new Map(touches); touches.clear(); pvTouches.forEach((v, k) => touches.set(k, v)); pvDrag = pinchStart(pvView(), pvSvg); touches.clear(); save.forEach((v, k) => touches.set(k, v)); return; }
+  const g = e.target.closest && e.target.closest('[data-cab]');
+  const v = pvView(); pvDrag = {mode:'pan', sx:e.clientX, sy:e.clientY, vx:v.x, vy:v.y, cab:g ? g.dataset.cab : null, moved:false};
+});
+pvSvg.addEventListener('pointermove', e => {
+  if(pvTouches.has(e.pointerId)) pvTouches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(!pvDrag) return;
+  if(pvDrag.mode === 'pinch'){ if(pvTouches.size >= 2){ const save = new Map(touches); touches.clear(); pvTouches.forEach((v, k) => touches.set(k, v)); pinchMove(pvDrag, pvView(), pvSvg); touches.clear(); save.forEach((v, k) => touches.set(k, v)); renderPvPlan(); } return; }
+  const dx = e.clientX - pvDrag.sx, dy = e.clientY - pvDrag.sy;
+  if(!pvDrag.moved && Math.hypot(dx, dy) < 6) return;
+  pvDrag.moved = true; const v = pvView(); v.x = pvDrag.vx - dx/v.s; v.y = pvDrag.vy - dy/v.s; renderPvPlan();
+});
+const pvEnd = e => {
+  pvTouches.delete(e.pointerId);
+  if(!pvDrag) return;
+  if(pvDrag.mode === 'pinch'){ if(pvTouches.size < 2) pvDrag = null; return; }
+  const d = pvDrag; pvDrag = null;
+  if(e.type === 'pointerup' && !d.moved && d.cab) pvTap(d.cab);
+};
+pvSvg.addEventListener('pointerup', pvEnd); pvSvg.addEventListener('pointercancel', pvEnd);
+pvSvg.addEventListener('wheel', e => { e.preventDefault(); pvZoom(Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, {passive:false});
+$('#pvIn').onclick = () => pvZoom(1.3); $('#pvOut').onclick = () => pvZoom(1/1.3); $('#pvFit').onclick = () => { pvView().fresh = true; renderPvPlan(); };
+new ResizeObserver(() => { if(role === 'person' && layoutLoaded) renderPvPlan(); }).observe(pvBox);
+$('#pvTabs').addEventListener('click', e => { const b = e.target.closest('[data-pv-floor]'); if(!b) return; pvFloor = b.dataset.pvFloor; renderPerson(); });
+$('#pvMine').addEventListener('click', e => {
+  const s = e.target.closest('[data-pv-show]'), ed = e.target.closest('[data-pv-edit]');
+  const id = (s || ed) && (s || ed).dataset[s ? 'pvShow' : 'pvEdit']; if(!id) return;
+  const c = findCab(id); if(!c) return;
+  pvFloor = c.f.id; renderPerson();
+  const v = pvView(), W = pvBox.clientWidth, H = pvBox.clientHeight; v.s = Math.max(v.s, 1.4); v.x = c.o.x + c.o.w/2 - W/v.s/2; v.y = c.o.y + c.o.h/2 - H/v.s/2; renderPvPlan();
+  $('#pvPlanCard').scrollIntoView({behavior:'smooth', block:'start'});
+  if(ed) pvTap(id);
+});
+function teamChips(cur){ return `<div class="team-pick" id="sheetTeams">${DB.teams.map(t => `<button class="tp ${cur === t.id ? 'on' : ''}" data-st="${t.id}"><i class="chip-c" style="background:${t.color}"></i>${esc(t.name)}</button>`).join('')}<button class="tp ${!cur ? 'on' : ''}" data-st=""><i class="chip-c" style="background:#fff"></i>모름/없음</button></div>`; }
+function pvTap(id){
+  const c = findCab(id); if(!c) return;
+  const {o, f} = c, rm = roomOf(o, f), where = `${f.name}${rm ? ' ' + rm : ''} · ${o.num || ''}번`;
+  if(MY[id]){
+    pickTeam = MY[id].team || '';
+    openSheet(`<h4>내 캐비닛 · ${esc(where)}</h4><p>조를 바꾸거나, 더 이상 쓰지 않으면 해제하세요.</p>${teamChips(pickTeam)}
+      <div class="btnrow"><button class="btn btn-danger" data-sh="release">등록 해제</button><button class="btn btn-primary" data-sh="save">저장</button></div>`, async a => {
+      try{
+        if(a === 'save'){ await Cloud.setTeam(id, pickTeam, ME.name); toast('저장했습니다'); }
+        if(a === 'release'){ await Cloud.release(id); toast('등록을 해제했습니다'); }
+        closeSheet();
+      }catch(e){ cloudErr(e); }
+    });
+    return;
+  }
+  if(o.status === '고장') return toast('고장으로 표시된 캐비닛입니다. 서무에게 문의해 주세요.');
+  if(TAKEN[id]) return toast('다른 분이 이미 등록한 캐비닛입니다. 잘못되었다면 서무에게 알려 주세요.');
+  const mine = Object.values(MY); pickTeam = mine.length ? mine[0].team || '' : (LS.get('ocab:team') || '');
+  openSheet(`<h4>${esc(where)}</h4><p>이 캐비닛을 <b>${esc(ME.name)}</b> 님이 쓰는 캐비닛으로 등록할까요?</p><div class="field"><label>내 조</label>${teamChips(pickTeam)}</div>
+    <div class="btnrow"><button class="btn" data-sh="cancel">취소</button><button class="btn btn-primary" data-sh="claim">내 캐비닛으로 등록</button></div>`, async a => {
+    if(a === 'cancel') return closeSheet();
+    try{ await Cloud.claim(id, ME.name, pickTeam, 'self'); LS.set('ocab:team', pickTeam); toast('등록했습니다'); closeSheet(); }catch(e){ cloudErr(e); }
+  });
+}
+let sheetFn = null;
+function openSheet(html, fn){ $('#sheetBody').innerHTML = html; sheetFn = fn; $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open'); }
+function closeSheet(){ $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); sheetFn = null; }
+$('#sheetBg').onclick = closeSheet;
+$('#sheet').addEventListener('click', e => {
+  const t = e.target.closest('[data-st]');
+  if(t){ pickTeam = t.dataset.st; $('#sheetTeams').querySelectorAll('.tp').forEach(b => b.classList.toggle('on', b === t)); return; }
+  const a = e.target.closest('[data-sh]'); if(a && sheetFn) sheetFn(a.dataset.sh);
+});
+
+/* ----- 첫 화면 ----- */
+const ADMIN_PW = '3312';
+function showGate(){
+  $('#gate').classList.add('show');
+  const last = LS.get('ocab:name') || ''; $('#gateName').value = last === '서무' ? '' : last;
+  setTimeout(() => $('#gateName').focus(), 50);
+}
+function gateNext(){
+  const n = normName($('#gateName').value);
+  if(!n) return $('#gateErr').textContent = '이름을 입력해 주세요.';
+  if(n === '서무'){ $('#gateStep1').style.display = 'none'; $('#gateStep2').style.display = ''; $('#gateSub').textContent = '서무 확인'; setTimeout(() => $('#gatePw').focus(), 30); return; }
+  if(n.length < 2) return $('#gateErr').textContent = '이름을 정확히 입력해 주세요.';
+  LS.set('ocab:name', n); $('#gate').classList.remove('show'); startPerson(n);
+}
+$('#gateGo').onclick = gateNext;
+$('#gateName').addEventListener('keydown', e => { if(e.key === 'Enter') gateNext(); $('#gateErr').textContent = ''; });
+const gatePw = () => {
+  if($('#gatePw').value !== ADMIN_PW){ $('#gateErr2').textContent = '비밀번호가 맞지 않습니다.'; $('#gatePw').select(); return; }
+  try{ sessionStorage.setItem('ocab:admin', '1'); }catch(e){}
+  $('#gate').classList.remove('show'); startAdmin();
+};
+$('#gatePwGo').onclick = gatePw;
+$('#gatePw').addEventListener('keydown', e => { if(e.key === 'Enter') gatePw(); $('#gateErr2').textContent = ''; });
+$('#gateBack').onclick = () => { $('#gateStep2').style.display = 'none'; $('#gateStep1').style.display = ''; $('#gateSub').textContent = '캐비닛 사용 등록'; $('#gatePw').value = ''; };
+$('#whoBtn').onclick = () => confirmBox('나가기', role === 'admin' ? '서무 화면에서 나갑니다.' : `${esc(ME ? ME.name : '')} 님 화면에서 나가 다른 이름으로 들어갈 수 있습니다.`, '나가기', async () => {
+  try{ sessionStorage.removeItem('ocab:admin'); }catch(e){}
+  LS.set('ocab:name', ''); try{ if(Cloud) await Cloud.signOut(); }catch(e){}
+  location.reload();
+});
+function startAdmin(){
+  role = 'admin'; document.body.classList.add('role-admin');
+  if(ONLINE){ $('#whoBtn').style.display = ''; $('#whoBtn').innerHTML = '<span class="t">서무 · </span>나가기'; }
+  mode = floor().objects.some(o => o.type === 'cabinet') || floor().objects.length ? 'cabinet' : 'plan';
+  setMode(mode); renderAll(); renderNames();
+  requestAnimationFrame(fitView);
+  if(ONLINE) adminCloudStart(); else updateSaveState();
+}
+
 /* ===== 시작 ===== */
-mode = floor().objects.some(o => o.type === 'cabinet') || floor().objects.length ? 'cabinet' : 'plan';
-setMode(mode);
-renderAll(); renderNames();
-requestAnimationFrame(fitView);
-updateSaveState();
-if(loadMsg) setTimeout(() => toast(loadMsg), 900);
+if(!ONLINE){ startAdmin(); if(loadMsg) setTimeout(() => toast(loadMsg), 900); }
+else {
+  let isAdmin = false; try{ isAdmin = sessionStorage.getItem('ocab:admin') === '1'; }catch(e){}
+  if(isAdmin) startAdmin();
+  else showGate();
+}
 setTimeout(() => { const s = $('#splash'); s.classList.add('hide'); setTimeout(() => s.remove(), 500); }, 650);
 })();
 </script>
