@@ -91,14 +91,15 @@
       "status": "live",
       "feature": false,
       "icon": "🗄️",
-      "name": "Ocab · 캐비닛 배치 관리",
-      "desc": "층별 도면 위에 개인 사물함을 배치하고 사용자·조를 관리하는 오프라인 도구. 도면과 소방·대피 기호를 그리고, 사람별 명단과 출력까지 HTML 파일 하나에 바로 저장합니다.",
+      "name": "Obox · 캐비닛·신발건조기 관리",
+      "desc": "층별 도면 위에 개인 캐비닛과 신발건조기 칸을 배치하고, 직원이 휴대폰에서 자기 칸을 직접 등록하는 관리 도구. 남의 칸에 등록하면 바로 반영되고 서무에게 특이사항으로 알려지며, 모든 입력이 기록으로 남습니다.",
       "tags": [
         "SVG",
-        "File System Access",
+        "Firebase",
+        "모바일",
         "오프라인 HTML"
       ],
-      "url": "https://mobydeeep.github.io/my-profile-site/apps/ocab/",
+      "url": "https://mobydeeep.github.io/my-profile-site/apps/obox/",
       "cta": "데모 열기"
     },
     {
@@ -223,6 +224,24 @@
         "cta": "세계 관찰하기"
       },
       "at": "2026-12-08T00:36:37Z"
+    },
+    {
+      "id": "ocab",
+      "set": {
+        "status": "live",
+        "icon": "🗄️",
+        "name": "Obox · 캐비닛·신발건조기 관리",
+        "desc": "층별 도면 위에 개인 캐비닛과 신발건조기 칸을 배치하고, 직원이 휴대폰에서 자기 칸을 직접 등록하는 관리 도구. 남의 칸에 등록하면 바로 반영되고 서무에게 특이사항으로 알려지며, 모든 입력이 기록으로 남습니다.",
+        "tags": [
+          "SVG",
+          "Firebase",
+          "모바일",
+          "오프라인 HTML"
+        ],
+        "url": "https://mobydeeep.github.io/my-profile-site/apps/obox/",
+        "cta": "데모 열기"
+      },
+      "at": "2026-12-19T07:00:00Z"
     }
   ]
 }
