@@ -92,15 +92,15 @@
       "feature": false,
       "icon": "🗄️",
       "name": "Obox · 캐비닛·신발건조기 관리",
-      "desc": "층별 도면 위에 개인 캐비닛과 신발건조기 칸을 배치하고, 직원이 휴대폰에서 자기 칸을 직접 등록하는 관리 도구. 남의 칸에 등록하면 바로 반영되고 서무에게 특이사항으로 알려지며, 모든 입력이 기록으로 남습니다.",
+      "desc": "층별 도면 위에 개인 캐비닛과 신발건조기 칸을 배치하고, 직원이 휴대폰에서 자기 칸을 직접 등록하는 오봉역 보관함 관리 도구. 남의 칸에 등록하면 바로 반영되고 서무에게 특이사항으로 알려지며, 모든 입력이 기록으로 남습니다.",
       "tags": [
         "SVG",
         "Firebase",
         "모바일",
         "오프라인 HTML"
       ],
-      "url": "https://mobydeeep.github.io/my-profile-site/apps/obox/",
-      "cta": "데모 열기"
+      "url": "https://mobydeeep.github.io/SmartJobCard/cabinet/",
+      "cta": "열어보기"
     },
     {
       "id": "night-flight",
@@ -231,17 +231,17 @@
         "status": "live",
         "icon": "🗄️",
         "name": "Obox · 캐비닛·신발건조기 관리",
-        "desc": "층별 도면 위에 개인 캐비닛과 신발건조기 칸을 배치하고, 직원이 휴대폰에서 자기 칸을 직접 등록하는 관리 도구. 남의 칸에 등록하면 바로 반영되고 서무에게 특이사항으로 알려지며, 모든 입력이 기록으로 남습니다.",
+        "desc": "층별 도면 위에 개인 캐비닛과 신발건조기 칸을 배치하고, 직원이 휴대폰에서 자기 칸을 직접 등록하는 오봉역 보관함 관리 도구. 남의 칸에 등록하면 바로 반영되고 서무에게 특이사항으로 알려지며, 모든 입력이 기록으로 남습니다.",
         "tags": [
           "SVG",
           "Firebase",
           "모바일",
           "오프라인 HTML"
         ],
-        "url": "https://mobydeeep.github.io/my-profile-site/apps/obox/",
-        "cta": "데모 열기"
+        "url": "https://mobydeeep.github.io/SmartJobCard/cabinet/",
+        "cta": "열어보기"
       },
-      "at": "2026-12-19T07:00:00Z"
+      "at": "2026-12-19T15:30:00Z"
     }
   ]
 }
