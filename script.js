@@ -78,15 +78,22 @@
     filters.forEach(btn => btn.addEventListener('click', () => {
         filters.forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-selected', String(b === btn)); });
         movePill(btn);
-        btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        // scroll only the bar itself; scrollIntoView would also move the page
+        filterBar.scrollTo({ left: btn.offsetLeft - (filterBar.clientWidth - btn.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
         const f = btn.dataset.filter;
         cats.forEach(c => {
             const show = f === 'all' || c.dataset.cat === f;
             c.classList.toggle('hide', !show);
             if (show) c.querySelectorAll('.reveal').forEach(el => el.classList.add('visible'));
         });
-        const top = document.getElementById('works').offsetTop + 60;
-        if (window.scrollY > top) window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+        // back to the start of the list with the bar still stuck in place, so the buttons never
+        // move under the finger. Instant: a tap during a smooth scroll is swallowed on phones.
+        const bar = getComputedStyle(filterBar);
+        const list = cats.find(c => !c.classList.contains('hide'));
+        if (!list) return;
+        const top = Math.ceil(list.getBoundingClientRect().top + window.scrollY
+            - parseFloat(bar.marginBottom) - filterBar.offsetHeight - parseFloat(bar.top));
+        if (window.scrollY > top) window.scrollTo({ top, behavior: 'instant' });
     }));
     const syncPill = () => movePill(filterBar.querySelector('.filter.active'));
     window.addEventListener('resize', syncPill);
