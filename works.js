@@ -47,13 +47,37 @@
         const share = PUBLIC.has(it.status) && it.id !== 'github'
             ? `<span class="share" role="button" tabindex="0" data-share="${esc(it.id)}" data-name="${esc(it.name)}" aria-label="${esc(it.name)} 링크 공유"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><em>링크 복사됨</em></span>`
             : '';
-        return `<${tag} class="card reveal tilt${it.feature ? ' feature' : ''}"${attrs} data-id="${esc(it.id)}" data-status="${esc(it.status)}">
+        return `<${tag} class="card reveal tilt${it.feature ? ' feature' : ''}"${it.span ? ` style="--span:${it.span};--span-t:${it.spanT}"` : ''}${attrs} data-id="${esc(it.id)}" data-status="${esc(it.status)}">
             <div class="cover">${art}<span class="cover-label">${esc(window.MDCover ? MDCover.label(it) : '')}</span><span class="badge ${st.cls}">${st.label}</span>${share}</div>
             <h4>${esc(it.name)}</h4>
             <p>${esc(it.desc)}</p>
             <div class="tags">${(it.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+            ${linked && it.note ? `<small class="card-note">${esc(it.note)}</small>` : ''}
             ${go}
         </${tag}>`;
+    }
+
+    // Desktop rows on a 6-column grid with no holes: a big card takes a small one beside it (4 + 2);
+    // big cards left over share a row (3 + 3), and whatever is alone fills the row.
+    function layout(items) {
+        const left = items.map(it => ({ ...it, span: 6 })), out = [];
+        const take = (big) => { const i = left.findIndex(it => !!it.feature === big); return i < 0 ? null : left.splice(i, 1)[0]; };
+        while (left.length) {
+            const a = left.shift();
+            let row = [a];
+            const mate = take(!a.feature);
+            if (mate) { row.push(mate); row.forEach(it => { it.span = it.feature ? 4 : 2; }); }
+            else {
+                const max = a.feature || left.length === 1 || left.length === 3 ? 2 : 3;
+                row = row.concat(left.splice(0, max - 1));
+                row.forEach(it => { it.span = 6 / row.length; });
+            }
+            out.push(...row);
+        }
+        // tablets have 2 columns: small cards pair up, an odd one fills its row
+        const small = out.filter(it => !it.feature);
+        out.forEach(it => { it.spanT = it.feature || (small.length % 2 && it === small[small.length - 1]) ? 2 : 1; });
+        return out;
     }
 
     function render(target) {
@@ -65,13 +89,13 @@
                     <span class="cat-no">${String(i + 1).padStart(2, '0')}</span>
                     <div><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p></div>
                 </div>
-                <div class="cards">${items.map(cardHTML).join('')}</div>
+                <div class="cards">${layout(items).map(cardHTML).join('')}</div>
             </div>`;
         }).join('');
         target.innerHTML = html;
         // stats
         const visible = data.items.filter(it => it.status !== 'hidden' && it.id !== 'github');
-        const open = visible.filter(it => (STATUS[it.status] || {}).open && safeUrl(it.url) && it.status !== 'repo');
+        const open = visible.filter(it => it.status === 'live' && safeUrl(it.url));
         const set = (sel, n) => { const el = document.querySelector(sel); if (el) el.dataset.to = n; };
         set('[data-stat="works"]', visible.length + document.querySelectorAll('#screenplays [data-story]').length); // currently published screenplays
         set('[data-stat="live"]', open.length);
@@ -152,7 +176,7 @@
 
     function boot() {
         const s = document.createElement('script');
-        s.src = 'script.js?v=202612250140';
+        s.src = 'script.js?v=202612250210';
         document.body.appendChild(s);
     }
 

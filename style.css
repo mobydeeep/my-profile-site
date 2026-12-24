@@ -353,7 +353,7 @@ section { position: relative; }
 .poster-no, .poster-genre, .poster-en { position: relative; display: block; font-size: .72rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.7); }
 .poster-genre { margin-bottom: 8px; }
 .poster h4 { position: relative; font-size: clamp(2.2rem, 4vw, 2.8rem); font-weight: 800; letter-spacing: -0.04em; margin: 0 0 6px; }
-.poster-line { position: relative; margin-top: 12px; font-size: .95rem; color: rgba(255,255,255,.88); }
+.card .poster-line { flex: none; position: relative; margin-top: 12px; font-size: .95rem; color: rgba(255,255,255,.92); text-shadow: 0 1px 10px rgba(2,6,23,.45); }
 .story-body { padding: 24px 26px 26px; display: flex; flex-direction: column; flex: 1; }
 .story-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 .story-meta em { font-style: normal; font-size: .82rem; color: var(--gray); }
@@ -404,10 +404,15 @@ section { position: relative; }
 /* fill leftover grid space so rows end flush */
 .card.feature:only-child { grid-column: 1 / -1; }
 @media (min-width: 981px) {
-    .card.feature ~ .card:last-child:nth-child(3) { grid-column: span 3; }
+    #works-dynamic .cards { grid-template-columns: repeat(6, 1fr); }
+    #works-dynamic .card { grid-column: span var(--span, 6); }      /* set in works.js layout() */
+    .cards-2 { grid-template-columns: repeat(3, 1fr); }
+    .cards-2 .poster h4 { font-size: clamp(1.9rem, 2.9vw, 2.5rem); }
 }
-@media (min-width: 721px) {
-    .card.feature ~ .card:last-child:nth-child(4) { grid-column: span 2; }
+@media (min-width: 721px) and (max-width: 980px) {
+    #works-dynamic .cards { grid-auto-flow: dense; }
+    #works-dynamic .card { grid-column: span var(--span-t, 2); }
+    .cards-2 .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* ===== Responsive ===== */
@@ -440,7 +445,11 @@ section { position: relative; }
     .card.feature { grid-column: auto; }
     .br-pc { display: none; }
     .filters { top: 86px; margin-bottom: 40px; }
-    .filter { padding: 9px 14px; font-size: .88rem; }
+    .filter { padding: 9px 13px; font-size: .88rem; }
+    .works { padding: 72px 0; }
+    .category { margin-bottom: 52px; }
+    .card > p, .story-body .story-syn { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+    .poster { min-height: 200px; padding: 22px; }
     .stats { margin-top: 48px; }
     .footer .wrap { flex-direction: column; gap: 8px; align-items: center; }
 }
@@ -861,3 +870,27 @@ body.in-abyss .nav { opacity: 0; pointer-events: none; }
 .card:hover .share, .card:focus-within .share, .touch .share, .share.done { opacity: 1; transform: none; }
 .card.spot { animation: spot 1.2s var(--ease) 3; }
 @keyframes spot { 50% { box-shadow: 0 0 0 4px rgba(141,188,240,.9), 0 24px 50px -18px rgba(11,29,58,.4); } }
+
+/* ===== Small helps ===== */
+.card-note { display: block; margin: -8px 0 12px; font-size: .8rem; color: var(--gray); }
+.card.feature .card-note { color: rgba(255,255,255,.66); }
+/* the category bar fades where more buttons are waiting off its edge (script.js) */
+.filters { --fl: 0px; --fr: 0px; }
+.filters.more-l { --fl: 44px; }
+.filters.more-r { --fr: 44px; }
+.filters.more-l, .filters.more-r {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+}
+.btn-line { border: 1.5px solid rgba(255,255,255,.55); color: var(--white); padding: 17px 28px; font-size: 1.02rem; margin: 12px 0 0 10px; }
+.btn-line:hover { background: rgba(255,255,255,.14); }
+.contact-note { margin-top: 14px; font-size: .84rem; color: rgba(255,255,255,.66); }
+@media (max-width: 720px) { .btn-line { margin-left: 0; } }
+@media (max-width: 720px) {
+    .card:not(.story) { padding: 20px 22px; }
+    .card .cover, .card.feature .cover { aspect-ratio: 2.7 / 1; margin: -20px -22px 16px; }
+    .card:not(.story) .tags { margin: 12px 0 14px; }
+    .card-note { margin-top: -4px; }
+}
+#works-dynamic .category:last-child { margin-bottom: 72px; }
+@media (max-width: 720px) { #works-dynamic .category:last-child { margin-bottom: 52px; } }

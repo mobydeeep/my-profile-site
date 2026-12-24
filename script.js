@@ -97,6 +97,17 @@
     }));
     const syncPill = () => movePill(filterBar.querySelector('.filter.active'));
     window.addEventListener('resize', syncPill);
+    // fade the edge that still hides buttons
+    const edges = () => {
+        const x = filterBar.scrollLeft, max = filterBar.scrollWidth - filterBar.clientWidth;
+        filterBar.classList.toggle('more-l', x > 4);
+        filterBar.classList.toggle('more-r', x < max - 4);
+    };
+    filterBar.addEventListener('scroll', edges, { passive: true });
+    window.addEventListener('resize', edges);
+    window.addEventListener('load', edges);
+    if (document.fonts) document.fonts.ready.then(edges);
+    edges();
     window.addEventListener('load', syncPill);
     if (document.fonts) document.fonts.ready.then(syncPill);
     syncPill();
