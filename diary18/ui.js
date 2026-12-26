@@ -103,15 +103,19 @@
     const ttl = el('h2', 'ttl'); ttl.append(el('span', '', e.heading));
     cur.box.append(date, el('span', 'where', e.place), ttl);
 
-    let hand = '';
+    let hand = '', drawn = false;
     e.body.split('\n\n').forEach((t, i) => {
       const mark = t.match(/^― (.+) ―$/);
       if (mark) { hand = mark[1] === '엄마의 글씨' ? 'hand-yuan' : 'hand-other'; const gap = el('div'); gap.style.height = measure.L + 'px'; put(gap); return; }
       write(t, hand);
-      if (i === 1 && e.art) {
-        const a = el('div', 'art' + (n % 2 ? ' b' : '')); a.innerHTML = ART.taped(e.art) ? `<i>${ART.svg(e.art)}</i>` : ART.svg(e.art); put(a);
+      const last = cur.box.lastElementChild; /* 좁은 화면에서는 첫 쪽에 자리가 남으면 그림을 먼저 붙인다 */
+      if (e.art && !drawn && (i === 1 || !spread && i === 0 && last && H - last.offsetTop - last.offsetHeight >= measure.L * 5)) {
+        drawn = true;
+        const a = el('div', 'art' + (n % 2 ? ' b' : '')); const im = ART.img(e.art, n > 19); if (ART.photo(e.art)) { const f = el('i'); f.append(im); a.append(f); } else a.append(im); put(a);
       }
     });
+    const end = n === S.total - 1 ? S.ending(state.picks) : null;
+    if (e.causes.length && !end) write(`(${e.causes.map(i => (i + 1) + '막').join(', ')}에 쓴 일 때문에 이렇게 됐다)`, 'flat why');
     let inkPage = -1;
     if (e.picked) {
       const at = pages.length - 1, lead = e.choice.ask + ' 나는 ';
@@ -130,8 +134,6 @@
         kids.forEach(k => { const one = el('div', 'opts'); one.append(k); put(one); });
       }
     }
-    const end = n === S.total - 1 ? S.ending(state.picks) : null;
-    if (e.causes.length && !end) write(`(${e.causes.map(i => (i + 1) + '막').join(', ')}에 쓴 일 때문에 이렇게 됐다)`, 'flat why');
     if (end) {
       if (!state.ends.includes(end.id)) state.ends.push(end.id);
       fresh();
@@ -150,7 +152,7 @@
     const pg = el('div', 'pg cover ' + (k ? 'miru' : 'yuan')), lb = el('div', 'label');
     pg.append(lb);
     lb.append(el('h2', 't', k ? '두 번째 공책' : '18분 이후'), el('p', '', k ? '2070년 2월부터' : '2061년 3월부터'), el('p', '', k ? '한미루' : '한유안'));
-    if (k) { const s = el('div', 'stick'); s.innerHTML = ART.svg('lettuce'); pg.append(s); } else pg.append(el('div', 'band'));
+    if (k) { const s = el('div', 'stick'); s.append(ART.img('sprout', true)); pg.append(s); } else pg.append(el('div', 'band'));
     const b = el('button', 'open', k ? '이어서 읽기' : '일기장 펴기'); b.dataset.a = 'next'; pg.append(b);
     return pg;
   };
@@ -187,6 +189,7 @@
     bPrev.disabled = !step(-1);
     const nx = step(1); bNext.disabled = false; bNext.textContent = nx === null ? '덮기' : nx === 'choose' ? '고르기' : '다음';
     bFont.textContent = state.plain ? '손글씨로 보기' : '또박또박 보기';
+    { const k = ORDER[state.sec + 1]; if (typeof k === 'number' && k <= S.reach(state.picks)) { const e = S.page(k, state.picks); if (e.art) ART.load(e.art, k > 19); } }
     save();
   };
 

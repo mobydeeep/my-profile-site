@@ -25,7 +25,7 @@
   const dlg = el('dialog'); dlg.id = 'rl'; dlg.setAttribute('aria-label', '리와인드');
   dlg.innerHTML = `<div class="bar"><button type="button" data-a="clean"></button><button type="button" data-a="close">닫기</button></div>
     <div class="room"><div class="tv"><div class="crt"><div class="track"></div><div class="noise"></div><canvas class="fx" aria-hidden="true"></canvas><div class="osd fxo" aria-hidden="true"></div></div></div>
-      <div class="shelf" hidden><div class="tape" aria-hidden="true"><div class="lab">RE:LIVE</div><div class="win"><i></i><i></i></div></div><p></p><button type="button" class="put" data-a="put">비디오에 넣기</button></div></div>
+      <div class="shelf" hidden><img class="tape" src="relive/scenes/tape.webp?v=202612261800" alt="" width="900" height="503"><p></p><button type="button" class="put" data-a="put">비디오에 넣기</button></div></div>
     <div class="vcr"><button type="button" data-a="prev">◀◀ 이전</button><button type="button" class="led" data-a="toc"></button><button type="button" data-a="next"></button></div>
     <div class="toc" hidden></div>`;
   document.body.append(dlg);
@@ -41,12 +41,12 @@
     const s = dlg.style; s.setProperty('--w', W + 'px'); s.setProperty('--h', H + 'px'); s.setProperty('--bz', bz + 'px'); s.setProperty('--lh', LH + 'px'); s.setProperty('--fs', FS + 'px');
     fx.width = Math.ceil(CW / 3); fx.height = Math.ceil(CH / 3); cache = new Map(); gen++;
   };
-  const copy = (n, cls) => { const f = ART.frame(n, st.pass > 2), c = el('canvas', cls); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); c.setAttribute('aria-hidden', 'true'); return c; };
+  const copy = (n, cls) => { const e = el('img', cls); e.alt = ''; e.decoding = 'async'; e.draggable = false; e.src = ART.src(n, st.pass > 2); return e; };
 
   /* ── 한 장을 화면 크기에 맞춰 나누기 ── */
   const screen = (n, first) => {
     const s = el('div', 'scr'), pic = el('div', 'pic'), px = wide ? 30 : Math.round(CW * .065), P = pic.style; let b;
-    if (wide) { const pw = Math.round(CW * .47), ph = Math.min(CH - 40, Math.round(pw / 1.5)); Object.assign(P, { left: '22px', top: Math.round((CH - ph) / 2) + 'px', width: pw + 'px', height: ph + 'px' }); b = { x: pw + 22 + px, y: 26, w: CW - pw - 22 - px * 2, h: CH - 50 }; }
+    if (wide) { const pw = Math.round(CW * .52), ph = Math.min(CH - 40, Math.round(pw / 1.5)); Object.assign(P, { left: '22px', top: Math.round((CH - ph) / 2) + 'px', width: pw + 'px', height: ph + 'px' }); b = { x: pw + 22 + px, y: 26, w: CW - pw - 22 - px * 2, h: CH - 50 }; }
     else { const ph = Math.round(first ? Math.min(CH * .36, CW * .66) : CH * .17); Object.assign(P, { left: 0, top: 0, width: '100%', height: ph + 'px' }); b = { x: px, y: ph + 14, w: CW - px * 2, h: CH - ph - 30 }; }
     pic.append(copy(n));
     if (PAST[n + 1]) pic.append(copy(PAST[n + 1] - 1, 'past')); s.append(pic);
@@ -89,6 +89,7 @@
     if (PAST[st.n + 1] && last !== st.n) { void s.offsetWidth; s.classList.add('jolt'); } last = st.n;
     const c = layout(st.n).length; led.textContent = `${String(st.n + 1).padStart(2, '0')}/${N}장${c > 1 ? ` ${st.sub + 1}-${c}` : ''} ▲`; led.setAttribute('aria-label', `${S.pages[st.n][0]}, ${S.pages[st.n][1]}. 장면 목록 열기`);
     bPrev.disabled = !step(-1); bNext.textContent = step(1) ? '다음 ▶▶' : '◀◀ 되감기'; if (!step(1)) st.done = true; bClean.textContent = st.clean ? '화면 잡음 켜기' : '화면 잡음 끄기';
+    [1, 2, -1].forEach(d => { const k = st.n + d; if (k >= 0 && k < N) ART.load(k, st.pass > 2); }); if (st.n > 30) ART.strip();
     save();
   };
 
@@ -118,12 +119,12 @@
     if (busy || flip) return;
     const done = () => { busy = false; again(); st.n = st.sub = 0; last = -1; show(); bNext.focus({ preventScroll: true }); };
     if (calm.matches) return done();
-    busy = true; const s = el('div', 'scr'), pic = el('div', 'pic'), c = el('canvas'), x = c.getContext('2d'); pic.style.inset = '0'; c.width = 240; c.height = 150; pic.append(c); s.append(pic); put(s);
+    busy = true; const s = el('div', 'scr'), pic = el('div', 'pic'), c = el('canvas'), x = c.getContext('2d'); pic.style.inset = '0'; c.width = 480; c.height = 300; pic.append(c); s.append(pic); put(s);
     fxo.style.opacity = 1; fxo.textContent = '◀◀ 되감기'; bPrev.disabled = true; const t0 = performance.now(), my = gen, ms = 4200; let at = -1;
     const tick = t => {
       if (!dlg.open || my !== gen) { busy = false; if (dlg.open) done(); return; }
       const k = Math.min(1, Math.max(0, (t - t0) / ms)), i = Math.max(0, Math.round((N - 1) * (1 - k * k * (3 - 2 * k))));
-      if (i !== at) { at = i; x.drawImage(ART.frame(i, st.pass > 2), 0, 0); led.textContent = `${String(i + 1).padStart(2, '0')}/${N}장`; }
+      if (i !== at) { at = i; ART.small(x, i); led.textContent = `${String(i + 1).padStart(2, '0')}/${N}장`; }
       s.style.transform = `translateX(${(Math.random() - .5) * 14}px) skewX(${(Math.random() - .5) * 4}deg)`; tear(.35 + .5 * Math.sin(Math.PI * k), -1); k < 1 ? requestAnimationFrame(tick) : done();
     }; requestAnimationFrame(tick);
   };
@@ -167,7 +168,7 @@
   addEventListener('resize', () => { if (!dlg.open) return; clearTimeout(rz); rz = setTimeout(() => { if (!dlg.open || drag) return; if (flip) land(false); if (!shelf.hidden) return measure(); const k = st.sub / layout(st.n).length; measure(); if (busy) return; st.sub = Math.floor(k * layout(st.n).length); show(); }, 150); });
   S.open = async b => {
     if (dlg.open) return; opener = b; load(); dlg.classList.toggle('clean', st.clean); last = -1;
-    try { await Promise.race([Promise.all(['Osd', 'Dodum', 'Pen'].flatMap(f => [document.fonts.load(`20px "RL ${f}"`, '가'), document.fonts.load(`20px "RL ${f}"`, 'a.')])), new Promise(r => setTimeout(r, 5000))]); } catch {}
+    try { await Promise.race([Promise.all(['Osd', 'Dodum'].flatMap(f => [document.fonts.load(`20px "RL ${f}"`, '가'), document.fonts.load(`20px "RL ${f}"`, 'a.')])), new Promise(r => setTimeout(r, 5000))]); } catch {}
     over = document.body.style.overflow; document.body.style.overflow = 'hidden'; dlg.showModal(); measure();
     if (st.fresh) tape('이름표에 손글씨가 적힌 오래된 비디오테이프입니다.'); else { shelf.hidden = true; dlg.classList.remove('off'); bClean.hidden = false; show(); bNext.focus({ preventScroll: true }); }
   };

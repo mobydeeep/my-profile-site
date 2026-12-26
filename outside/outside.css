@@ -1,5 +1,4 @@
 @font-face{font-family:"OS Song";src:url(song.woff2) format("woff2");font-display:block}
-@font-face{font-family:"OS Song";src:url(song-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
 @font-face{font-family:"OS Brush";src:url(brush.woff2) format("woff2");font-display:block}
 @font-face{font-family:"OS Brush";src:url(brush-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
 @font-face{font-family:"OS Orbit";src:url(orbit.woff2) format("woff2");font-display:block}
@@ -33,6 +32,7 @@
 #os .hor{position:absolute;left:0;right:0;bottom:0;height:var(--hh)}
 #os canvas{display:block;width:100%;height:100%}
 #os .art{position:absolute}
+#os .art img{display:block;width:100%;height:100%;object-fit:contain}
 #os .txt{position:absolute;line-height:var(--lh);word-break:keep-all;overflow-wrap:break-word}
 #os .txt p,#os .txt h2{margin:0;font-weight:400;font-size:inherit}
 #os .f-h{font-family:"OS Song","Noto Serif KR","Apple SD Gothic Neo",serif}
@@ -91,3 +91,7 @@
 #os .toc li .y{font-family:"OS Orbit",sans-serif;font-size:16px}
 @media(max-width:480px){#os .bar{padding:2px 6px;font-size:14px}#os .bar button{padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){#os,#os *{transition:none!important}#os .ring{display:none}}
+/* 두 사람이 있는 곳 */
+#os::before,#os::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:center/cover no-repeat;opacity:0;transition:opacity .9s}
+#os::before{background-image:url(scenes/room-h.webp?v=202612261800);opacity:var(--eh,0)}
+#os::after{background-image:url(scenes/room-y.webp?v=202612261800);opacity:var(--ey,0)}

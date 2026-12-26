@@ -3,7 +3,7 @@
 @font-face{font-family:"D18 Melody";src:url(melody.woff2) format("woff2");font-display:block}
 
 #d18{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:#2b2622;
-  background:radial-gradient(ellipse 75% 60% at 50% 42%,#ffd9964d,transparent 70%),repeating-linear-gradient(91deg,#0000 0 3px,#0000000d 3px 4px,#0000 4px 11px,#ffffff08 11px 12px),linear-gradient(90deg,#4a3122,#5b3d2a 22%,#52361f 48%,#5e402b 71%,#472e1f)}
+  background:#4a3122 url(art/desk.webp?v=202612261800) center/cover}
 #d18::backdrop{background:#2c1d13}
 #d18[open]{display:grid;grid-template-rows:auto 1fr auto}
 #d18 *{box-sizing:border-box}
@@ -55,14 +55,14 @@
 #d18 .in h2.ttl{font-size:1.3em;line-height:calc(var(--L)*1);margin:var(--L) 0 var(--L)}
 #d18 .ttl span{background:linear-gradient(transparent 62%,#f7d97799 62% 92%,transparent 92%)}
 #d18 .miru .ttl span{background:linear-gradient(transparent 62%,#bfe3c899 62% 92%,transparent 92%)}
-#d18 .art{height:calc(var(--L)*4);display:flex;align-items:center;justify-content:center;color:#3a3f55;position:relative;background:inherit}
-#d18 .art svg{height:calc(var(--L)*3.7);width:auto;max-width:100%;transform:rotate(-1.5deg)}
-#d18 .art.b{justify-content:flex-end}#d18 .art.b svg{transform:rotate(2deg);margin-right:6%}
-#d18 .art i{position:relative;display:block;height:calc(var(--L)*3.6);padding:6px 10px;background:#fffdf6;box-shadow:0 1px 4px #4a392455;transform:rotate(-2.5deg)}
-#d18 .art.b i{transform:rotate(2deg)}
-#d18 .art i svg{height:100%;transform:none;margin:0}
-#d18 .art i::before,#d18 .art i::after{content:"";position:absolute;width:44px;height:15px;top:-8px;background:#efe0a5b8;box-shadow:0 0 1px #0003}
-#d18 .art i::before{left:-14px;transform:rotate(-32deg)}#d18 .art i::after{right:-14px;transform:rotate(30deg)}
+#d18 .art{height:calc(var(--L)*5);display:flex;align-items:center;justify-content:center;position:relative;background:inherit}
+#d18 .art img{display:block;height:calc(var(--L)*4.9);width:auto;max-width:92%;object-fit:contain;transform:rotate(-1.5deg);mix-blend-mode:multiply}
+#d18 .art.b{justify-content:flex-end}#d18 .art.b img{transform:rotate(2deg);margin-right:5%}
+#d18 .art i{position:relative;display:block;height:calc(var(--L)*4.35);padding:7px 7px 15px;background:#fdfbf3;box-shadow:0 1px 2px #4a392466,0 5px 12px -3px #4a392488;transform:rotate(-2.5deg)}
+#d18 .art.b i{transform:rotate(2deg);margin-right:4%}
+#d18 .art i img{height:100%;aspect-ratio:19/13;max-width:none;object-fit:cover;transform:none;margin:0;mix-blend-mode:normal;box-shadow:inset 0 0 0 1px #0003}
+#d18 .art i::before,#d18 .art i::after{content:"";position:absolute;z-index:1;width:56px;height:18px;top:-9px;background:linear-gradient(90deg,#f1e3a8c9,#e9d793b0 50%,#f1e3a8c9);box-shadow:0 1px 1px #0002}
+#d18 .art i::before{left:-18px;transform:rotate(-32deg)}#d18 .art i::after{right:-18px;transform:rotate(30deg)}
 
 /* 연필로 비워 둔 문장 */
 #d18 .ask{color:#5f5a55;padding-top:0}
@@ -84,18 +84,18 @@
 #d18 .nudge{animation:d18nudge .35s}
 
 /* 표지 */
-#d18 .cover{background-color:#2f4a3f;border-radius:4px 12px 12px 4px;box-shadow:inset 0 0 50px #0006}
-#d18 .cover::after{opacity:1;background:repeating-linear-gradient(0deg,#ffffff0c 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#0000001c 0 1px,transparent 1px 3px);mix-blend-mode:normal}
+#d18 .cover{background:#2f4a3f url(art/cover.webp?v=202612261800) center/100% 100%;border-radius:4px 12px 12px 4px;box-shadow:inset 0 0 50px #0006}
+#d18 .cover::after{display:none}
 #d18 .cover::before{background:linear-gradient(90deg,#0007,#0002 4%,#fff2 6%,#0003 8%,transparent 13%)}
-#d18 .cover.miru{background-color:#c98f3c}
+#d18 .cover.miru{background:#c98f3c url(art/cover-m.webp?v=202612261800) center/100% 100%}
 #d18 .label{position:absolute;left:18%;right:14%;top:16%;padding:20px 14px 18px;background:#f8f1de;border:2px solid #7d3b32;outline:1px solid #7d3b32;outline-offset:-7px;text-align:center;z-index:2;font-family:"D18 Pen",cursive;color:#22304f;box-shadow:0 2px 5px #0006;transform:rotate(-.6deg)}
 #d18 .label .t{font-size:clamp(38px,calc(var(--pw)*.125),58px);line-height:1.1;margin:0 0 8px;font-weight:400}
 #d18 .label p{margin:0;font-size:clamp(20px,calc(var(--pw)*.06),27px);line-height:1.35}
 #d18 .cover.miru .label{font-family:"D18 Gaegu",cursive;border-color:#4d6b4c;outline-color:#4d6b4c;transform:rotate(1deg)}
 #d18 .cover.miru .label p{font-size:clamp(17px,calc(var(--pw)*.05),22px)}
 #d18 .stick{position:absolute;right:12%;bottom:26%;width:38%;padding:8px;background:#fffdf6;border-radius:16px;color:#33503a;z-index:2;transform:rotate(-7deg);box-shadow:0 2px 4px #0005}
-#d18 .stick svg{display:block;width:100%}
-#d18 .band{position:absolute;top:0;bottom:0;right:8%;width:9px;background:linear-gradient(90deg,#5c1f1c,#8d3a33,#5c1f1c);z-index:3;box-shadow:0 0 5px #0007}
+#d18 .stick img{display:block;width:100%}
+#d18 .band{display:none}
 #d18 .open{position:absolute!important;left:18%;right:14%;bottom:9%;z-index:4;text-align:center!important;font-family:"D18 Pen",cursive!important;font-size:27px!important;color:#fdf3da!important;min-height:48px;background:#0000002e!important;border-radius:12px}
 #d18 .cover.miru .open{font-family:"D18 Gaegu",cursive!important;font-size:21px!important;background:#5b3a0e!important}
 #d18 .board{background-color:#e8dcc0}

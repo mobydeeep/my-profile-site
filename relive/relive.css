@@ -1,10 +1,8 @@
 @font-face{font-family:"RL Osd";src:url(osd.woff2) format("woff2");font-display:block}
 @font-face{font-family:"RL Dodum";src:url(dodum.woff2) format("woff2");font-display:block}
 @font-face{font-family:"RL Dodum";src:url(dodum-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
-@font-face{font-family:"RL Pen";src:url(pen.woff2) format("woff2");font-display:block}
-@font-face{font-family:"RL Pen";src:url(pen-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
 
-#rl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;overflow:clip;color:#ece7da;background:radial-gradient(ellipse 80% 55% at 50% 40%,#2c3a4a,transparent 75%),linear-gradient(#15161b 0 72%,#2b1d15 72% 73%,#3a271b 73%)}
+#rl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;overflow:clip;color:#ece7da;background:#15161b url(scenes/room.webp?v=202612261800) center/cover}
 #rl::backdrop{background:#0d0e12}
 #rl[open]{display:grid;grid-template-rows:auto 1fr auto}
 #rl *{box-sizing:border-box}
@@ -15,15 +13,15 @@
 #rl .bar button:hover{background:#ffffff1a}
 
 #rl .room{min-height:0;display:grid;place-items:center;touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;position:relative}
-#rl .tv{position:relative;width:var(--w);height:var(--h);padding:var(--bz);border-radius:26px;background:linear-gradient(160deg,#4a4640,#26241f 40%,#191814);box-shadow:0 22px 50px #000a,inset 0 1px 0 #ffffff30,inset 0 0 0 1px #000}
-#rl .crt{position:relative;width:100%;height:100%;overflow:hidden;border-radius:22px/20px;background:#06080b;box-shadow:0 0 0 3px #0b0b0a,0 0 40px #7fb0d022;isolation:isolate}
+#rl .tv{position:relative;width:var(--w);height:var(--h);padding:var(--bz);border-radius:28px;background:linear-gradient(158deg,#55504a,#322f2c 30%,#1d1b1a 70%,#2a2725);box-shadow:0 26px 60px #000c,inset 0 1px 0 #ffffff3d,inset 1px 0 0 #ffffff14,inset 0 -2px 3px #000a,inset 0 0 0 1px #0a0a0a}
+#rl .crt{position:relative;width:100%;height:100%;overflow:hidden;border-radius:22px/20px;background:#06080b;box-shadow:0 0 0 1px #8d8a86,0 0 0 4px #0b0b0a,0 0 60px #7fb0d02e;isolation:isolate}
 /* 볼록한 유리, 주사선 */
 #rl .crt::after{content:"";position:absolute;inset:0;z-index:9;pointer-events:none;border-radius:inherit;background:radial-gradient(ellipse at 28% 8%,#ffffff17,transparent 42%),repeating-linear-gradient(#0000 0 2px,#00000030 2px 3px);box-shadow:inset 0 0 70px #000b,inset 0 0 14px #000}
 #rl .scr{position:absolute;inset:0;background:linear-gradient(#11161d,#0c1015)}
 #rl .pic{position:absolute;overflow:hidden;background:#000}
-#rl .pic canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#rl .pic canvas,#rl .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #rl .pic .past{mix-blend-mode:screen;opacity:.3;transform:translateX(3%) scale(1.03);animation:rlpast 5s ease-in-out infinite}
-@keyframes rlpast{0%,100%{opacity:.12;transform:translateX(4%) scale(1.03)}45%{opacity:.5;transform:translateX(0) scale(1.03)}}
+@keyframes rlpast{0%,100%{opacity:.12;transform:translateX(4%) scale(1.03)}45%{opacity:.42;transform:translateX(0) scale(1.03)}}
 #rl .pic::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#000a,transparent 34%)}
 #rl .osd{position:absolute;font:16px/1.3 "RL Osd","Apple SD Gothic Neo",monospace;color:#fff;text-shadow:1px 1px 0 #000,2px 0 4px #000,-1px 0 0 #000;z-index:2;letter-spacing:.02em}
 #rl .txt{position:absolute;font:var(--fs)/var(--lh) "RL Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#eef0e8;word-break:keep-all;overflow-wrap:break-word;text-shadow:calc(var(--n)*1px) 0 #ff3b3b3d,calc(var(--n)*-1px) 0 #35d6ff3d}
@@ -56,11 +54,7 @@
 /* 테이프 */
 #rl .shelf{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:26px;padding:16px}
 #rl .shelf[hidden]{display:none}
-#rl .tape{width:min(78vw,370px);aspect-ratio:1.78;border-radius:9px;background:linear-gradient(#2b2c31,#131418);box-shadow:0 24px 40px #000b,inset 0 1px 0 #ffffff33,inset 0 0 0 7px #1d1e22;position:relative;transition:transform .9s cubic-bezier(.5,0,.8,.5),opacity .25s .7s}
-#rl .tape .lab{position:absolute;left:9%;right:9%;top:13%;height:34%;background:#f3ecd8;border-top:7px solid #b8452f;color:#22305c;font:clamp(30px,9vw,44px)/1.35 "RL Pen",cursive;text-align:center}
-#rl .tape .win{position:absolute;left:22%;right:22%;bottom:12%;height:31%;border-radius:5px;background:#07080a;box-shadow:inset 0 0 0 2px #35373d}
-#rl .tape .win i{position:absolute;top:50%;width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#07080a 0 22%,#e6e4dc 24% 46%,#3b2a20 48%);transform:translateY(-50%)}
-#rl .tape .win i:first-child{left:10%}#rl .tape .win i:last-child{right:10%}
+#rl .tape{display:block;width:min(88vw,520px);height:auto;filter:drop-shadow(0 26px 26px #000b);transition:transform .9s cubic-bezier(.5,0,.8,.5),opacity .25s .7s}
 #rl .shelf.go .tape{transform:translateY(46vh) scale(.72,.16);opacity:0}
 #rl .shelf p{margin:0;max-width:330px;text-align:center;font:16px/1.7 "RL Dodum","Apple SD Gothic Neo",sans-serif;color:#d5d2c6}
 #rl .shelf .put{min-height:50px;padding:10px 26px;border-radius:6px;border:1px solid #ffd27a;color:#ffd27a;font:17px/1.3 "RL Osd","Apple SD Gothic Neo",monospace;background:#0006}

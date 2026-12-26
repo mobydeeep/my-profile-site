@@ -214,7 +214,7 @@
     /* 이야기마다 자기 화면이 있다. 카드를 누를 때 폴더째 불러온다 */
     (() => {
       const add = (tag, attrs) => new Promise((ok, no) => {const n = Object.assign(document.createElement(tag), attrs);n.onload = ok;n.onerror = () => {n.remove();no();};document.head.append(n);});
-      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612251800'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612261200'], ['rewind', 'relive', 'relive.css', 'RELIVE', '테이프를 찾는 중', '202612261430']].forEach(([key, dir, css, name, wait, v]) => {
+      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612261900'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612261900'], ['rewind', 'relive', 'relive.css', 'RELIVE', '테이프를 찾는 중', '202612261900']].forEach(([key, dir, css, name, wait, v]) => {
         const card = document.querySelector('[data-story="' + key + '"]'), btn = card?.querySelector('[data-open-story]');
         if (!card) return;
         const label = btn.innerHTML, url = f => dir + '/' + f + '?v=' + v;

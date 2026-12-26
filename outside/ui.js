@@ -49,7 +49,7 @@
   };
 
   /* ── 한 장을 화면 크기에 맞춰 나누기 ── */
-  const vertical = n => own(n) === 'h' && n < 22 && !state.easy;
+  const vertical = n => own(n) === 'h' && n < 22 && !state.easy && H >= 340;
   const cjk = t => t.replace(/“/g, '「').replace(/”/g, '」').replace(/‘/g, '『').replace(/’/g, '』').replace(/\.(?=\s|」|』|$)/g, '。').replace(/,/g, '、').replace(/\?/g, '？').replace(/!/g, '！');
   const paneBase = (n, first) => {
     const o = own(n), m = mix(n), p = pal(n), v = vertical(n), pane = el('div', `pane ${o}${o === 'h' && m < .4 ? ' scroll' : ''}`), st = pane.style;
@@ -63,9 +63,9 @@
     let box = { x: px, y: top, w: W - px * 2, h: inH - top - bot };
     if (first) {
       const art = el('div', 'art'); let a;
-      if (wide) { const aw = Math.round(W * .36); a = { x: o === 'h' && v ? px - 10 : px - 10, y: top, w: aw, h: Math.round(Math.min(inH - top - bot - 20, aw * .9)) }; box.x = a.x + aw + 34; box.w = W - box.x - px; }
-      else { const ah = Math.round(Math.min(inH * .27, W * .56)); a = { x: px, y: top - 6, w: W - px * 2, h: ah }; box.y += ah + 6; box.h -= ah + 6; }
-      Object.assign(art.style, { left: a.x + 'px', top: a.y + 'px', width: a.w + 'px', height: a.h + 'px' }); art.append(ART.scene(n, o, m, p, a.w, a.h)); pane.append(art);
+      if (wide || W > H * 1.3) { const aw = Math.round(W * .45); a = { x: px - 26, y: top - 8, w: aw, h: Math.round(Math.min(inH - top - bot + 10, aw * .98)) }; box.x = a.x + aw + 34; box.w = W - box.x - px; }
+      else { const ah = Math.round(Math.min(inH * .32, W * .66)); a = { x: 8, y: top - 14, w: W - 16, h: ah }; box.y += ah + 6; box.h -= ah + 6; }
+      Object.assign(art.style, { left: a.x + 'px', top: a.y + 'px', width: a.w + 'px', height: a.h + 'px' }); art.append(ART.scene(n)); pane.append(art);
       if (side) { const h2 = el('h2', 'side ttl f-' + (n + 1 === 23 ? 'y' : n + 1 === 24 ? 'h' : o), S.pages[n][1]); Object.assign(h2.style, { right: px * .7 + 'px', top: box.y + 'px', lineHeight: LH * 1.5 + 'px' }); pane.append(h2); box.w -= side - px * .2; }
     }
     if (v) { const c = Math.max(2, Math.floor(box.w / LH)); box.x += box.w - c * LH; box.w = c * LH; } else box.h = Math.floor(box.h / LH) * LH;
@@ -116,7 +116,7 @@
     if (sub < 0) { if (!n) return null; n--; sub = layout(n).length - 1; } else if (sub >= layout(n).length) { if (n === N - 1) return null; n++; sub = 0; }
     return { n, sub };
   };
-  const paint = n => { const p = pal(n); dlg.style.setProperty('--env', p.env); dlg.style.setProperty('--envfg', p.envfg); };
+  const paint = n => { const p = pal(n); dlg.style.setProperty('--env', p.env); dlg.style.setProperty('--envfg', p.envfg); const m = mix(n); dlg.style.setProperty('--eh', own(n) === 'h' && n < 22 ? .8 * (1 - m) : 0); dlg.style.setProperty('--ey', own(n) === 'y' && n < 23 ? .9 * (1 - m) : 0); };
   const clean = p => { p.style.transform = p.style.opacity = p.style.clipPath = p.style.zIndex = ''; p.style.maskImage = p.style.webkitMaskImage = ''; p.inert = false; };
   const show = () => {
     stage.querySelectorAll('.ring').forEach(x => x.remove()); dlg.scrollTop = 0;
@@ -125,6 +125,7 @@
     bMid.textContent = `${state.n + 1} / ${N}장${c > 1 ? `, ${state.sub + 1}/${c}쪽` : ''}  ▾`; bMid.setAttribute('aria-label', `${S.pages[state.n][0]}, ${S.pages[state.n][1]}. 차례 열기`);
     bPrev.disabled = !step(-1); bNext.textContent = step(1) ? '다음' : '덮기'; bEasy.textContent = state.easy ? '원래 글씨로 보기' : '읽기 쉬운 글씨로 보기';
     if (state.n === 24 && !calm.matches && p.querySelector('.toll')) [0, .5, 1].forEach(d => { const r = el('i', 'ring'); r.style.animationDelay = d + .2 + 's'; r.setAttribute('aria-hidden', 'true'); r.style.setProperty('--seal', '#a8321f'); r.addEventListener('animationend', () => r.remove()); stage.append(r); });
+    [1, 2, -1].forEach(d => { if (state.n + d >= 0 && state.n + d < N) ART.load(state.n + d); });
     save();
   };
 
