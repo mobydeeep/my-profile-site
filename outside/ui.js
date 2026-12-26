@@ -23,7 +23,7 @@
       ink: '#2a251e', beam: '#1f74b8', seal: '#a8321f', mixh: '#8f2c1c', mixy: '#155d9b', env: lerp(o === 'h' ? '#c9b994' : '#a9bfce', '#c3c9c5', t), envfg: '#20282d' };
   };
   /* 둘이 나눠 갖는 말. 가까워질수록 늘어난다 */
-  const WORDS = [[.3, '기다(?:림|리(?:는|고|던|다가)?)'], [.55, '침묵|울림|여운|떨림'], [.6, '지금'], [.65, '종소리|종(?=을 |은 |이 울|의 )'], [.85, '소리|이름|차(?=[를가에])|식기 전에']];
+  const WORDS = [[.3, '기다(?:림|리(?:는|고|던|다가)?)'], [.55, '침묵|울림|여운|떨림'], [.6, '지금'], [.65, '종소리|종(?=을 |은 |이 울|의 )'], [.85, '[목물]?소리|이름|차(?=[를가에])|식기 전에']];
   const words = m => { const w = WORDS.filter(x => m >= x[0]).map(x => x[1]); return w.length ? new RegExp(`(${w.join('|')})`) : null; };
 
   const state = { n: 0, sub: 0, flat: false, easy: false };
@@ -99,12 +99,9 @@
     c.txt.append(el('p', 'kick', kick));
     if (!c.side) c.txt.append(el('h2', 'ttl', title));
     c.txt.append(el('p', 'kick', paras[0]));
-    let turn = 0;
     paras.slice(1).forEach(t => {
       if (c.txt.children.length) c.txt.append(el('div', 'gap'));
-      if ((k === 23 || k === 24) && /^‘/.test(t)) { /* 소리 없이 오간 말은 말한 사람의 글씨로 */
-        const by = k === 23 ? 'hy'[turn++] : 'yhyh'[turn++], cut = t.lastIndexOf('’') + 1; write(t.slice(0, cut), 'thought by-' + by); if (cut < t.length) write(t.slice(cut).trim()); return;
-      }
+      if (t === '‘이번에는 제대로 하자.’') return write(t, 'thought by-' + (k === 23 ? 'y' : k === 24 ? 'h' : o)); /* 같은 생각. 21·22장은 자기 글씨, 23·24장은 상대의 글씨로 */
       if (k === 22 && t.startsWith('종의 마지막')) return write(t, 'same');
       if (k === 25 && t === '세 번째 종이 울렸다.') return write(t, 'toll');
       if (t === '— 끝 —') { const f = el('div', 'fin'); f.append(el('p', 'kick', '끝')); const b = el('button', '', '처음부터 다시'); b.dataset.a = 'first'; f.append(b); return put(f); }
