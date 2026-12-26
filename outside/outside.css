@@ -1,0 +1,93 @@
+@font-face{font-family:"OS Song";src:url(song.woff2) format("woff2");font-display:block}
+@font-face{font-family:"OS Song";src:url(song-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+@font-face{font-family:"OS Brush";src:url(brush.woff2) format("woff2");font-display:block}
+@font-face{font-family:"OS Brush";src:url(brush-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+@font-face{font-family:"OS Orbit";src:url(orbit.woff2) format("woff2");font-display:block}
+@font-face{font-family:"OS Orbit";src:url(orbit-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+
+#os{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;overflow:clip;background:var(--env);color:var(--envfg);transition:background-color .9s,color .9s}
+#os::backdrop{background:#0b1018}
+#os[open]{display:grid;grid-template-rows:auto 1fr auto}
+#os *{box-sizing:border-box}
+#os button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+#os button:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+#os .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;font:500 15px/1.3 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;position:relative;z-index:6}
+#os .bar button{min-height:44px;min-width:44px;padding:8px 14px;white-space:nowrap;border-radius:8px}
+#os .bar button:hover{background:#8080802e}
+#os .bar button:disabled{opacity:.35;cursor:default;background:none}
+#os .bottom{justify-content:center;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#os .bottom .mid{flex:0 1 300px;text-align:center;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+
+#os .stage{position:relative;min-height:0;display:grid;place-items:center;touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;perspective:1400px}
+#os .frame{position:relative;width:var(--w);height:var(--h);transform-style:preserve-3d}
+#os .pane{position:absolute;inset:0;background:var(--bg);color:var(--fg);overflow:hidden;isolation:isolate;--lh:32px}
+#os .pane::before,#os .pane::after{content:"";position:absolute;inset:0;pointer-events:none}
+/* 결: 한지의 섬유와 유리 위의 눈금 */
+#os .pane::before{background:var(--fibre);opacity:var(--hf);mix-blend-mode:soft-light}
+#os .pane::after{background:linear-gradient(var(--beam) 1px,transparent 1px) 0 0/100% 44px,linear-gradient(90deg,var(--beam) 1px,transparent 1px) 0 0/44px 100%;opacity:var(--gf)}
+#os .pane>*{z-index:1}
+#os .pane.h{box-shadow:0 10px 30px #0004;border-radius:calc(1px + var(--m)*7px)}
+#os .pane.y{border-radius:calc(14px - var(--m)*6px);box-shadow:0 0 0 1px color-mix(in srgb,var(--beam) 45%,transparent),0 16px 50px #0005}
+/* 족자: 위아래 비단과 축. 둘이 만난 뒤에는 옅어진다 */
+#os .pane.h.scroll{border-block:16px solid #3f5548;border-image:repeating-linear-gradient(45deg,#435a4c 0 5px,#3a4f43 5px 10px) 16}
+#os .hor{position:absolute;left:0;right:0;bottom:0;height:var(--hh)}
+#os canvas{display:block;width:100%;height:100%}
+#os .art{position:absolute}
+#os .txt{position:absolute;line-height:var(--lh);word-break:keep-all;overflow-wrap:break-word}
+#os .txt p,#os .txt h2{margin:0;font-weight:400;font-size:inherit}
+#os .f-h{font-family:"OS Song","Noto Serif KR","Apple SD Gothic Neo",serif}
+#os .f-y{font-family:"OS Orbit","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#os .txt.f-h{font-size:calc(var(--lh)*.575);letter-spacing:.01em}
+#os .txt.f-y{font-size:calc(var(--lh)*.5);letter-spacing:-.01em}
+/* 상대의 글씨로 스며든 말 */
+#os .f-y .o{font-family:"OS Brush",cursive;font-size:1.42em;line-height:0;color:var(--mixh)}
+#os .f-h .o{font-family:"OS Orbit",sans-serif;font-size:.9em;line-height:0;color:var(--mixy)}
+#os .kick{font-size:14px!important;line-height:var(--lh);color:var(--sub)}
+#os .txt .kick{font-size:14px}
+#os h2.ttl{line-height:calc(var(--lh)*1.5)}
+#os .f-h h2.ttl,#os .ttl.f-h{font-family:"OS Brush",cursive;font-size:calc(var(--lh)*1.3)}
+#os .f-y h2.ttl,#os .ttl.f-y{font-family:"OS Orbit",sans-serif;font-size:calc(var(--lh)*.82);letter-spacing:-.03em}
+#os .txt .q{color:var(--fg)}
+#os .txt .thought{color:var(--mixy)}
+#os .txt .thought.by-h{font-family:"OS Brush",cursive;font-size:calc(var(--lh)*.88);color:var(--mixh)}
+#os .txt .thought.by-y{font-family:"OS Orbit",sans-serif;font-size:calc(var(--lh)*.53);color:var(--mixy)}
+#os .txt .same{font-family:"OS Brush",cursive;font-size:calc(var(--lh)*.92);color:var(--mixh)}
+#os .txt .toll{text-align:center;font-family:"OS Brush",cursive;font-size:calc(var(--lh)*1.25);line-height:calc(var(--lh)*2);color:var(--seal)}
+#os .gap{height:calc(var(--lh)*.5)}
+/* 세로쓰기 */
+#os .vert{writing-mode:vertical-rl;text-orientation:mixed;background:repeating-linear-gradient(270deg,transparent 0 calc(var(--lh) - 1px),#8d3a2a30 calc(var(--lh) - 1px) var(--lh))}
+#os .vert .gap{height:auto;width:0}
+#os .vert h2.ttl{line-height:calc(var(--lh)*2);letter-spacing:.06em}
+#os .vert .kick{letter-spacing:.04em}
+#os .side{position:absolute;writing-mode:vertical-rl;margin:0;font-weight:400;white-space:nowrap}
+#os .side.ttl.f-h{font-size:calc(var(--lh)*1.2)}
+#os.easy .txt,#os.easy .txt *{font-family:"Noto Serif KR","Apple SD Gothic Neo","Malgun Gothic",serif!important;line-height:var(--lh)!important}
+#os.easy .txt p{font-size:calc(var(--lh)*.53)!important}#os.easy .txt .o{font-size:1em!important}
+#os .no{position:absolute;bottom:10px;right:16px;font-size:14px;line-height:1;color:var(--sub)}
+#os .fin{text-align:center}
+#os .fin button{border:1px solid currentColor;min-height:44px;padding:6px 20px;margin-top:4px}
+
+/* 말리는 족자 */
+#os .roll{position:absolute;left:-7px;right:-7px;z-index:5;border-radius:3px;pointer-events:none;background:linear-gradient(#8b7a5b,#efe3ca 22%,#fdf6e4 38%,#d8c7a3 66%,#8f7c59);box-shadow:0 12px 18px #0006}
+#os .roll::before,#os .roll::after{content:"";position:absolute;top:18%;bottom:18%;width:13px;background:linear-gradient(#4d2417,#a2583a 40%,#4d2417);border-radius:4px}
+#os .roll::before{right:100%}#os .roll::after{left:100%}
+/* 깊이로 밀려나는 장면들 */
+#os .ghost{position:absolute;inset:0;border:1px solid var(--beam);border-radius:14px;background:color-mix(in srgb,var(--beam) 5%,transparent);pointer-events:none}
+@keyframes osring{from{transform:translate(-50%,-50%) scale(.1);opacity:.75}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+#os .ring{position:absolute;left:50%;top:45%;width:170vmax;aspect-ratio:1;border:3px solid var(--seal);border-radius:50%;pointer-events:none;z-index:5;opacity:0;animation:osring 3.4s cubic-bezier(.1,.55,.4,1) both}
+
+#os .toc{position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:14px;background:#0a0e15b8}
+#os .toc[hidden]{display:none}
+#os .toc>div{width:min(520px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:#e9e8df;color:#1d2a36;padding:16px 18px 22px;border-radius:8px;font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#os .toc header{display:flex;justify-content:space-between;align-items:center}
+#os .toc h2{margin:0;font:400 32px/1.2 "OS Brush",cursive}
+#os .toc header button{min-height:44px;padding:0 12px}
+#os .toc h3{margin:18px 0 4px;font-size:15px;font-weight:600;color:#4e5c66}
+#os .toc ol{list-style:none;margin:0;padding:0}
+#os .toc li button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 6px;text-align:left;border-bottom:1px solid #1d2a3620}
+#os .toc li button:hover,#os .toc li [aria-current]{background:#fff9}
+#os .toc li small{flex:none;width:34px;font-size:15px;color:#4e5c66;font-variant-numeric:tabular-nums}
+#os .toc li .h{font-family:"OS Brush",cursive;font-size:25px;line-height:1.2}
+#os .toc li .y{font-family:"OS Orbit",sans-serif;font-size:16px}
+@media(max-width:480px){#os .bar{padding:2px 6px;font-size:14px}#os .bar button{padding:8px 10px}}
+@media(prefers-reduced-motion:reduce){#os,#os *{transition:none!important}#os .ring{display:none}}
