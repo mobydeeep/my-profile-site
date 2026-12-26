@@ -1,0 +1,145 @@
+@font-face{font-family:"GF Story";src:url(story.woff2) format("woff2");font-display:block}
+@font-face{font-family:"GF Story";src:url(story-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+@font-face{font-family:"GF Title";src:url(title.woff2) format("woff2");font-display:block}
+@font-face{font-family:"GF Title";src:url(title-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+@font-face{font-family:"GF Batang";src:url(batang.woff2) format("woff2");font-display:block}
+@font-face{font-family:"GF Batang";src:url(batang-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+
+#gf{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;overflow:clip;background:#17110f url(scenes/room.webp?v=202612262000) center/cover no-repeat;color:#eadfcd}
+#gf::backdrop{background:#120d0c}
+#gf[open]{display:grid;grid-template-rows:auto 1fr auto}
+#gf *{box-sizing:border-box}
+#gf button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+#gf button:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+#gf .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;font:500 15px/1.3 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;position:relative;z-index:6;transition:color 1.8s}
+#gf .bar button{min-height:44px;min-width:44px;padding:8px 14px;white-space:nowrap;border-radius:8px}
+#gf .bar button:hover{background:#8080803a}
+#gf .bar button:disabled{opacity:.4;cursor:default;background:none}
+#gf .bottom{justify-content:center;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#gf .bottom .mid{flex:0 1 300px;text-align:center;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#gf .bottom .mid:disabled{opacity:.8}
+
+/* 문틈의 빛, 깜박이는 작은 불, 문이 열린 뒤의 하얀 빛 */
+#gf .gap{position:absolute;top:0;bottom:0;right:7px;width:3px;background:linear-gradient(#ffe9b0,#fff7dc 45%,#ffd98a);box-shadow:0 0 22px 5px #ffdf9a66,0 0 110px 34px #ffcf7a2e;opacity:var(--gap,1);transition:opacity 1.6s;pointer-events:none}
+#gf .led{position:absolute;top:22px;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:#ff4a38;box-shadow:0 0 10px 3px #ff4a3899;animation:gfbeep var(--beat,3s) steps(1) infinite;pointer-events:none}
+@keyframes gfbeep{0%,16%{opacity:1}17%,100%{opacity:.14}}
+#gf .flood{position:absolute;inset:0;background:radial-gradient(120% 90% at 88% 45%,#fff,#eef3f7 45%,#cfdae4);opacity:0;transition:opacity 2.4s ease-in;pointer-events:none}
+#gf.open .flood{opacity:1}#gf.open .led{display:none}#gf.open{color:#2f3a44}
+
+#gf .stage{position:relative;min-height:0;display:grid;place-items:center;touch-action:pan-y pinch-zoom;perspective:2200px;user-select:none;-webkit-user-select:none}
+#gf .book{position:relative;width:var(--w);height:var(--h);transform-style:preserve-3d;transition:transform .95s cubic-bezier(.4,.1,.3,1)}
+#gf.wide .book{width:calc(var(--w)*2)}
+#gf .spread{position:absolute;inset:0;transform-style:preserve-3d}
+#gf .board{position:absolute;inset:-9px -10px;border-radius:7px;background:#7f2f2a;box-shadow:0 18px 50px #000a,inset 0 0 0 1px #0003}
+#gf:not(.wide) .board{inset:-6px -6px -6px 0;border-radius:3px 7px 7px 3px}
+#gf .edge{position:absolute;top:3px;bottom:3px;background:repeating-linear-gradient(90deg,#f7efdc 0 1px,#cdbf9f 1px 2px)}
+#gf .edge.l{right:100%;width:var(--el,6px);margin-right:-1px}#gf .edge.r{left:100%;width:var(--er,4px);margin-left:-1px}
+#gf:not(.wide) .edge.l{display:none}
+#gf .shut .board,#gf .shut .edge{opacity:0}
+#gf.wide .shut{transform:translateX(calc(var(--w)*.5))}
+
+/* 종이 */
+#gf .pg{position:absolute;top:0;left:0;width:var(--w);height:var(--h);background:var(--grain),#fdf8ec;color:#3a3230;overflow:hidden;isolation:isolate}
+#gf.wide .pg.R{left:var(--w)}
+#gf .pg .shade{position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(90deg,#5b3f2a30,transparent 7%)}
+#gf .pg .shade::after{content:"";position:absolute;inset:0;background:#2b1a12;opacity:var(--s,0)}
+#gf .pg.L .shade{background:linear-gradient(270deg,#5b3f2a3a,#5b3f2a12 5%,transparent 12%)}
+#gf .pg.R .shade{background:linear-gradient(90deg,#5b3f2a3a,#5b3f2a12 5%,transparent 12%)}
+#gf .pg.news,#gf .pg.after{background:#fff;color:#26292c}
+#gf .art{mix-blend-mode:multiply}
+#gf .art img,#gf .spot img{display:block;width:100%;height:100%;object-fit:contain}
+#gf header h2{margin:0;font:400 calc(var(--lh)*1.36)/1.15 "GF Title","GF Story",cursive;color:#5a2c26}
+#gf header small{font:400 calc(var(--lh)*.66)/1.2 "GF Title",cursive;color:#a0522f}
+#gf header p{margin:0;font:400 calc(var(--lh)*.6)/1.35 "GF Title",cursive;color:#85695a}
+#gf .news header *,#gf .after header *{color:#444b52}
+#gf .pg.left{display:grid;grid-template-rows:auto 1fr auto;padding:calc(var(--h)*.042) 7% calc(var(--h)*.03)}
+#gf .left header{text-align:center}
+#gf .left .art{min-height:0;margin:4px -4%}
+#gf .txt{position:absolute;inset:max(38px,calc(var(--h)*.072)) 10.500% max(16px,calc(var(--h)*.06))}
+#gf .pg.one{display:grid;grid-template-rows:auto minmax(0,auto) auto 1fr;padding:14px 20px 20px}
+#gf .one header{display:grid;grid-template-columns:auto 1fr;column-gap:9px;align-items:baseline}
+#gf .one header p{grid-column:1/-1}
+#gf .one .art{height:calc(var(--h)*.40);margin:2px -12px 0}
+#gf .one .txt{position:relative;inset:auto;min-height:0;margin-top:6px}
+#gf:not(.wide) .pg.text:not(.one) .txt{inset:24px 24px 26px}
+#gf:not(.wide) .pg.has:not(.one) .txt{top:52px}
+#gf .txt p{margin:0;font-size:calc(var(--lh)*.6);line-height:var(--lh);word-break:keep-all;overflow-wrap:break-word;text-indent:.9em}
+#gf .txt p.cont{text-indent:0}
+/* 할머니가 들려주는 말은 둥근 글씨, 방 안의 일은 바탕 글씨 */
+#gf .txt .st{font-family:"GF Story","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:calc(var(--lh)*.64);color:#3f2f2a}
+#gf .txt .fr{font-family:"GF Batang","Noto Serif KR","Apple SD Gothic Neo",serif;font-size:calc(var(--lh)*.55);letter-spacing:-.02em;color:#3b4760}
+#gf .txt .after{font-family:"GF Batang","Noto Serif KR",serif;font-size:calc(var(--lh)*.56);letter-spacing:-.02em}
+#gf .news .txt p{text-indent:0;padding-bottom:calc(var(--lh)*.36);color:#33383c}
+#gf .turn{height:calc(var(--lh)*.62)}
+#gf .spot{position:absolute;inset:26% 18%;mix-blend-mode:multiply;opacity:.92}
+#gf .spot.low{inset:auto 16% 20px}
+/* 나이가 적힌 초 */
+#gf .ages{display:flex;justify-content:center;gap:clamp(14px,8%,38px);font:400 calc(var(--lh)*.62)/1.1 "GF Title",cursive;color:#6a4b3c}
+#gf .age{display:flex;align-items:center;gap:5px}
+#gf .age b{font-weight:400}#gf .age em{font-style:normal;color:var(--c);filter:brightness(.72);font-size:1.18em;font-variant-numeric:tabular-nums}
+#gf .age svg{width:15px;height:36px;overflow:visible}
+#gf .age .fl{opacity:0;transform-origin:12px 19px;transition:opacity 1.2s}
+#gf .age.on .fl{opacity:1;animation:gfflame 1.7s ease-in-out infinite alternate}
+#gf .age:nth-child(2) .fl{animation-delay:-.6s}#gf .age:nth-child(3) .fl{animation-delay:-1.1s}
+@keyframes gfflame{0%{transform:scale(1,.94) rotate(-2deg)}50%{transform:scale(.94,1.06) rotate(1.500deg)}100%{transform:scale(1.03,.98) rotate(2.500deg)}}
+#gf .ages.mini{position:absolute;top:calc(var(--h)*.018);left:0;right:0;gap:18px;font-size:14px;opacity:.85}
+#gf .ages.mini svg{width:10px;height:24px}
+#gf:not(.wide) .ages.mini{top:12px}
+#gf .one .ages{gap:16px;font-size:15px}#gf .one .ages svg{width:11px;height:27px}
+/* 넘어가는 장 */
+#gf .leaf{position:absolute;left:0;top:0;width:var(--w);height:var(--h);transform-origin:100% 50%;transform-style:preserve-3d;z-index:4}
+#gf .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#gf .face .pg,#gf.wide .face .pg.R{left:0}
+#gf .face.back{transform:rotateY(180deg)}
+#gf .leaf .shade::after{opacity:calc(var(--s,0)*.8);background:linear-gradient(270deg,#2b1a12,#2b1a1266 45%,#2b1a1233)}
+#gf .leaf .back .shade::after{background:linear-gradient(90deg,#2b1a12,#2b1a1266 45%,#2b1a1233)}
+#gf:not(.wide) .pg{transform-origin:0 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* 표지 */
+#gf .cover{position:absolute;left:0;top:0;width:var(--w);height:var(--h);border-radius:7px 3px 3px 7px;background:var(--grain),#b8473a;box-shadow:0 18px 50px #000a,inset -14px 0 18px -12px #0006,inset 0 0 0 1px #0003;overflow:hidden;cursor:pointer;transform-origin:100% 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;justify-items:center;align-content:center;gap:clamp(8px,2.2vh,18px);z-index:5;padding:calc(var(--h)*.03) 7% 0 calc(9% + 44px)}
+#gf .cart{order:1;width:calc(100% - 14px);height:auto;aspect-ratio:10/7.400;max-height:calc(var(--h)*.42);background:#fffaf0;border-radius:4px;box-shadow:0 0 0 7px #fff3dc,0 0 0 9px #7f2f2a55;overflow:hidden}
+#gf .cart img{width:100%;height:100%;object-fit:cover;object-position:50% 62%;display:block}
+#gf .ctitle{text-align:center;color:#fff3dc;padding-top:calc(var(--h)*.10)}
+#gf .go{order:2}
+#gf .ctitle h2{margin:0;font:400 clamp(24px,calc(var(--w)*.108),72px)/1.1 "GF Title",cursive;white-space:nowrap}
+#gf .ctitle p{margin:6px 0 0;font:400 20px/1.3 "GF Title",cursive;color:#ffd9b8}
+#gf .rib{position:absolute;inset:0;pointer-events:none}
+#gf .rib i{position:absolute;background:linear-gradient(90deg,#c98521,#f0b64c 40%,#dc9a30);box-shadow:0 2px 6px #0005;transition:transform .7s cubic-bezier(.6,0,.8,.4)}
+#gf .rib .v{left:9%;top:0;bottom:0;width:26px}#gf .rib .h{top:10%;left:0;right:0;height:26px;background:linear-gradient(#f0b64c,#dc9a30 60%,#c98521)}
+#gf .rib svg{position:absolute;left:calc(9% + 13px);top:calc(10% + 13px);width:clamp(96px,calc(var(--w)*.25),140px);transform:translate(-50%,-53%);filter:drop-shadow(0 4px 5px #0006);transition:transform .5s,opacity .5s}
+#gf .untie .rib .v{transform:translateY(-110%)}#gf .untie .rib .h{transform:translateX(110%)}
+#gf .untie .rib svg{transform:translate(-50%,-30%) rotate(24deg) scale(1.25);opacity:0}
+#gf .go{position:relative;min-height:46px;padding:8px 26px!important;border-radius:24px;background:#fff3dc!important;color:#7f2f2a!important;font:400 23px/1.2 "GF Title",cursive!important;margin-top:8px!important}
+#gf .go.sub{background:none!important;color:#fff3dc!important;margin-top:-4px!important;font-size:19px!important}
+#gf .swing{animation:gfswing 1s cubic-bezier(.45,.05,.4,1) both}
+@keyframes gfswing{to{transform:rotateY(180deg)}}
+#gf .opening .pg.R{animation:gfin .5s .45s both}
+@keyframes gfin{from{opacity:0}}
+/* 마지막 장 */
+#gf .end{display:grid;align-content:center;justify-items:center;gap:14px;padding:8%}
+#gf .boxes{position:relative;width:min(100%,420px);aspect-ratio:560/440}
+#gf .boxes img{width:100%;height:100%;object-fit:contain;display:block;mix-blend-mode:multiply}
+#gf .tag{position:absolute;bottom:2%;min-width:44px;min-height:44px;font:400 21px/1 "GF Title",cursive!important;color:var(--c)!important;filter:brightness(.78)}
+#gf .nudge{animation:gfnudge .5s}
+@keyframes gfnudge{25%{transform:rotate(-5deg)}60%{transform:rotate(4deg)}}
+#gf .say{margin:0;font:400 27px/1.3 "GF Title",cursive;color:#5b6168;min-height:1.3em}
+#gf .again{min-height:44px;padding:8px 20px!important;border:1px solid #8a929a!important;border-radius:22px;color:#3c444b!important;font:500 15px/1.2 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important}
+#gf .lab{position:absolute;visibility:hidden;width:var(--w);height:var(--h)}
+#gf.easy .txt p{font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:calc(var(--lh)*.55);letter-spacing:-.01em}
+#gf.easy .txt .fr{color:#3a4a68}
+
+#gf .toc{position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:14px;background:#120d0cc4}
+#gf .toc[hidden]{display:none}
+#gf .toc>div{width:min(500px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fdf8ec;color:#3a3230;padding:16px 18px 22px;border-radius:8px;font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#gf .toc header{display:flex;justify-content:space-between;align-items:center}
+#gf .toc h2{margin:0;font:400 32px/1.2 "GF Title",cursive}
+#gf .toc header button{min-height:44px;padding:0 12px}
+#gf .toc h3{margin:18px 0 4px;font-size:15px;font-weight:600;color:#7a5a48}
+#gf .toc ol{list-style:none;margin:0;padding:0}
+#gf .toc li button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 6px;text-align:left;border-bottom:1px solid #3a323020}
+#gf .toc li button:hover,#gf .toc li [aria-current]{background:#f4e6c8}
+#gf .toc li small{flex:none;width:28px;font-size:15px;color:#7a5a48;font-variant-numeric:tabular-nums}
+#gf .toc li span{font:400 22px/1.25 "GF Title",cursive}
+#gf .toc li .yet{color:#857a70}
+@media(max-width:480px){#gf .bar{padding:2px 6px;font-size:14px}#gf .bar button{padding:8px 10px}}
+@media(max-height:460px){#gf .bar{padding:0 8px}#gf .bar button{min-height:36px;padding:4px 10px}#gf .cart{display:none}#gf .left .ages{gap:10px;font-size:14px}#gf .left .ages svg{width:9px;height:22px}}
+@media(prefers-reduced-motion:reduce){#gf,#gf *{transition:none!important;animation:none!important}#gf .led{opacity:.6}}

@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/500.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/600.css">
-    <link rel="stylesheet" href="style.css?v=202612261500">
+    <link rel="stylesheet" href="style.css?v=202612262000">
 </head>
 <body>
     <div class="cursor-glow" aria-hidden="true"></div>
@@ -173,6 +173,22 @@
                             <button type="button" class="read-btn" data-open-story="afterEighteen" aria-haspopup="dialog">일기장 열기 · 40막 · 결말 12가지 <i aria-hidden="true">→</i></button>
                         </div>
                     </article>
+                    <article class="card story reveal tilt" id="unopened-gifts" data-story="unopenedGift">
+                        <div class="poster poster-gift">
+                            <div class="poster-art"><img src="posters/gift.webp" alt="" width="1080" height="1080" loading="lazy" decoding="async"></div>
+                            <h4 class="poster-text">뜯지 않은 선물</h4>
+                            <p class="poster-text">할머니, 옛날얘기 해 줘요.</p>
+                        </div>
+                        <div class="story-body">
+                            <div class="story-meta"><span class="badge">가족 드라마</span><em>2026.12 · 거꾸로 넘기는 그림책 · 20막</em></div>
+                            <b>시놉시스</b>
+                            <p class="story-syn">여든넷의 윤지는 병실에서 손주 둘을 품에 끼고 옛날얘기를 시작한다. 거꾸로 세면 잠이 잘 온다며, 가장 늙은 날부터 어린 날 쪽으로. 장마다 삼 남매는 젊어진다. 일곱 해를 등 돌리고 산 형제, 두 번 차린 상, 짜장면 피로연, 눈 오는 밤에 뛰쳐나온 막내. 그리고 해마다 아무도 뜯지 않은 선물 상자 세 개가 그 자리에 있다.</p>
+                            <b>작품의 질문</b>
+                            <p>누군가의 한평생은 어디에 남아 있을까?</p>
+                            <div class="tags"><span>삼 남매</span><span>성탄절</span><span>거꾸로 가는 시간</span></div>
+                            <button type="button" class="read-btn" data-open-story="unopenedGift" aria-haspopup="dialog">리본 풀기 · 20막 <i aria-hidden="true">→</i></button>
+                        </div>
+                    </article>
                     <!-- ECHOS omitted from public selection; earlier version remains in Git history. -->
                 </div>
                 <p class="story-note reveal">창작 시나리오 · 마지막 장면에 결말 포함</p>
@@ -214,7 +230,7 @@
     /* 이야기마다 자기 화면이 있다. 카드를 누를 때 폴더째 불러온다 */
     (() => {
       const add = (tag, attrs) => new Promise((ok, no) => {const n = Object.assign(document.createElement(tag), attrs);n.onload = ok;n.onerror = () => {n.remove();no();};document.head.append(n);});
-      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612261900'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612262100'], ['rewind', 'relive', 'relive.css', 'RELIVE', '테이프를 찾는 중', '202612261900']].forEach(([key, dir, css, name, wait, v]) => {
+      [['unopenedGift', 'gift', 'gift.css', 'GIFT', '그림책을 꺼내는 중', '202612262000'], ['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612261900'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612262100'], ['rewind', 'relive', 'relive.css', 'RELIVE', '테이프를 찾는 중', '202612261900']].forEach(([key, dir, css, name, wait, v]) => {
         const card = document.querySelector('[data-story="' + key + '"]'), btn = card?.querySelector('[data-open-story]');
         if (!card) return;
         const label = btn.innerHTML, url = f => dir + '/' + f + '?v=' + v;
