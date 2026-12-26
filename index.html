@@ -141,7 +141,7 @@
                         <div class="story-body">
                             <div class="story-meta"><span class="badge">SF · 심리 스릴러</span><em>2025.04 원안 · 20막 / 40장</em></div>
                             <b>시놉시스</b>
-                            <p class="story-syn">혼나고, 야근하고, 어머니에게 “다음 주에 갈게요”라고 말하는 이주한. 어느 날부터 처음 겪는 순간들이 이미 본 장면처럼 느껴진다. 수첩에 하나씩 적어 가던 그는 자신에게 묻는다. 나는 정말 이 삶을 처음 사는 걸까. 끝까지 보면 테이프가 되감기고, 두 번째 재생이 시작된다.</p>
+                            <p class="story-syn">혼나고, 야근하고, 어머니에게 “다음 주에 갈게요”라고 말하는 이주한. 어느 날부터 처음 겪는 순간들이 이미 본 장면처럼 느껴진다. 수첩에 하나씩 적어 가던 그는 자신에게 묻는다. 나는 정말 이 삶을 처음 사는 걸까. 끝까지 보면 테이프가 되감긴다. 일어난 일은 그대로인데, 다시 볼 때마다 처음에 못 본 것이 보인다. 모두 다섯 번.</p>
                             <b>작품의 질문</b>
                             <p>기억을 믿을 수 없다면, 우리는 무엇으로 자신을 정의할 수 있을까?</p>
                             <div class="tags"><span>기억</span><span>현실과 환각</span><span>자아와 시간</span></div>
@@ -227,7 +227,7 @@
     /* 이야기마다 자기 화면이 있다. 카드를 누를 때 폴더째 불러온다 */
     (() => {
       const add = (tag, attrs) => new Promise((ok, no) => {const n = Object.assign(document.createElement(tag), attrs);n.onload = ok;n.onerror = () => {n.remove();no();};document.head.append(n);});
-      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612251800'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612261200'], ['rewind', 'relive', 'relive.css', 'RELIVE', '테이프를 찾는 중', '202612261330']].forEach(([key, dir, css, name, wait, v]) => {
+      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612251800'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612261200'], ['rewind', 'relive', 'relive.css', 'RELIVE', '테이프를 찾는 중', '202612261400']].forEach(([key, dir, css, name, wait, v]) => {
         const card = document.querySelector('[data-story="' + key + '"]'), btn = card?.querySelector('[data-open-story]');
         if (!card) return;
         const label = btn.innerHTML, url = f => dir + '/' + f + '?v=' + v;

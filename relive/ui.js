@@ -1,5 +1,5 @@
 /* 리와인드 · 비디오테이프로 보는 화면
-   끝까지 보면 테이프가 1장으로 되감기고, 두 번째 재생에서는 처음에 없던 문장이 나타난다. */
+   끝까지 보면 테이프가 1장으로 되감긴다. 다섯 번 볼 수 있고, 볼 때마다 주한의 초점이 달라진다. */
 (() => {
   const S = window.RELIVE, ART = window.RELIVE_ART, KEY = 'mobydeeep.relive', N = S.pages.length;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,12 +9,19 @@
   /* 기시감: 이 장을 볼 때 겹쳐 보이는 앞의 장면 */
   const PAST = { 9: 3, 12: 11, 14: 9, 17: 2, 18: 11, 22: 7, 25: 1, 28: 9, 29: 2, 32: 13, 40: 22 };
 
-  const st = { n: 0, sub: 0, pass: 1, seen: false, clean: false, fresh: true };
+  const LAST = 5, NTH = ['', '첫', '두', '세', '네', '다섯'].map(x => x && x + ' 번째 재생');
+  const LOOK = ['', '', '이번에는 곁에 있는 사람들이 보인다.', '이번에는 구석에 있던 것들이 보인다.', '이번에는 낯익은 느낌을 따라가 본다.', '이번에는 지금을 본다.'];
+  /* 재생마다 줄어드는 잡음. 다섯 번째에는 맑다 */
+  const HUSH = [1, 1, .6, .75, 1, 0];
+  /* 장면마다 또렷하게 볼 자리(240×150): 나, 곁의 사람, 구석 */
+  const FOCUS = [[181,85,70,125,72,50],[62,95,166,115,190,70],[100,62,190,95,120,62],[119,110,119,52,60,80],[52,90,82,92,20,100],[54,140,190,20,112,56],[60,60,182,85,130,110],[60,95,60,95,115,125],[133,95,172,80,133,98],[49,84,170,88,49,84],[118,122,196,80,120,50],[118,122,170,75,118,122],[115,45,196,60,115,60],[120,40,120,120,60,130],[124,108,214,86,140,105],[54,105,83,114,200,75],[74,88,196,95,104,94],[120,134,120,134,120,40],[52,85,188,85,120,30],[120,118,120,118,82,118],[100,98,100,98,100,98],[150,112,124,95,212,88],[120,75,125,95,60,60],[150,85,190,110,120,55],[120,62,120,120,160,30],[60,100,30,92,194,46],[125,55,125,55,185,35],[110,85,110,85,122,126],[48,90,98,90,183,44],[120,85,120,95,120,30],[140,108,140,108,40,50],[115,45,115,95,115,60],[120,60,120,60,70,30],[56,80,186,80,177,42],[56,85,120,85,204,38],[142,100,200,75,26,100],[70,55,120,108,164,52],[115,50,115,90,115,60],[86,72,86,72,110,122],[84,75,84,75,200,80]];
+
+  const st = { n: 0, sub: 0, pass: 1, seen: 0, clean: false, fresh: true };
   const load = () => {
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || 'null'), old = localStorage.getItem(KEY + '.page');
       const n = v ? v.n : old === null ? 0 : Number(old);
-      st.n = Number.isInteger(n) && n >= 0 && n < N ? n : 0; st.seen = !!v?.seen; st.pass = v?.pass === 2 && st.seen ? 2 : 1; st.clean = !!v?.clean;
+      st.n = Number.isInteger(n) && n >= 0 && n < N ? n : 0; st.seen = Math.min(LAST, Number(v?.seen) || 0); st.pass = Math.max(1, Math.min(Number(v?.pass) || 1, st.seen + 1, LAST)); st.clean = !!v?.clean;
       st.fresh = !(v ? v.on : st.n > 0);
     } catch { st.fresh = true; }
     st.sub = 0;
@@ -24,7 +31,7 @@
   const dlg = el('dialog'); dlg.id = 'rl'; dlg.setAttribute('aria-label', '리와인드');
   dlg.innerHTML = `<div class="bar"><button type="button" data-a="clean"></button><button type="button" data-a="close">닫기</button></div>
     <div class="room"><div class="tv"><div class="crt"><div class="track"></div><div class="noise"></div><canvas class="fx" aria-hidden="true"></canvas><div class="osd fxo" aria-hidden="true"></div></div></div>
-      <div class="shelf" hidden><div class="tape" aria-hidden="true"><div class="lab">RE:LIVE</div><div class="win"><i></i><i></i></div></div><p></p><button type="button" class="put" data-a="put">비디오에 넣기</button></div></div>
+      <div class="shelf" hidden><div class="tape" aria-hidden="true"><div class="lab">RE:LIVE<small class="cnt"></small></div><div class="win"><i></i><i></i></div></div><p></p><button type="button" class="put" data-a="put">비디오에 넣기</button></div></div>
     <div class="vcr"><button type="button" data-a="prev">◀◀ 이전</button><button type="button" class="led" data-a="toc"></button><button type="button" data-a="next"></button></div>
     <div class="toc" hidden></div>`;
   document.body.append(dlg);
@@ -46,9 +53,15 @@
   const screen = (n, first) => {
     const s = el('div', 'scr'), pic = el('div', 'pic'), px = wide ? 30 : Math.round(CW * .065), P = pic.style; let b;
     if (wide) { const pw = Math.round(CW * .47), ph = Math.min(CH - 40, Math.round(pw / 1.5)); Object.assign(P, { left: '22px', top: Math.round((CH - ph) / 2) + 'px', width: pw + 'px', height: ph + 'px' }); b = { x: pw + 22 + px, y: 26, w: CW - pw - 22 - px * 2, h: CH - 50 }; }
-    else { const ph = Math.round(first ? Math.min(CH * .36, CW * .66) : CH * .17); Object.assign(P, { left: 0, top: 0, width: '100%', height: ph + 'px' }); b = { x: px, y: ph + 14, w: CW - px * 2, h: CH - ph - 30 }; }
-    pic.append(copy(n)); if (PAST[n + 1]) pic.append(copy(PAST[n + 1] - 1, 'past')); s.append(pic);
-    const o1 = el('div', 'osd', st.pass === 2 ? '재생 ▶ 두 번째' : '재생 ▶'), o2 = el('div', 'osd', S.pages[n][2]);
+    else { const ph = Math.round(first ? Math.min(CH * (st.pass > 1 ? .25 : .36), CW * .66) : CH * .17); Object.assign(P, { left: 0, top: 0, width: '100%', height: ph + 'px' }); b = { x: px, y: ph + 14, w: CW - px * 2, h: CH - ph - 30 }; }
+    pic.append(copy(n));
+    if (st.pass <= 3) { /* 지금 보는 곳만 또렷하다 */
+      const sharp = copy(n, 'sharp'), [x, y] = FOCUS[n].slice((st.pass - 1) * 2), iw = parseFloat(P.width) > 100 ? parseFloat(P.width) : CW, ih = parseFloat(P.height), k = Math.max(iw / 240, ih / 150);
+      const m = `radial-gradient(circle at ${(x * k + (iw - 240 * k) / 2).toFixed(0)}px ${(y * k + (ih - 150 * k) / 2).toFixed(0)}px,#000 ${(26 * k).toFixed(0)}px,transparent ${(58 * k).toFixed(0)}px)`;
+      sharp.style.maskImage = sharp.style.webkitMaskImage = m; pic.firstChild.classList.add('soft'); pic.append(sharp);
+    }
+    if (PAST[n + 1] && (st.pass === 1 || st.pass === 4)) pic.append(copy(PAST[n + 1] - 1, 'past')); s.append(pic);
+    const o1 = el('div', 'osd', st.pass > 1 ? '재생 ▶ ' + NTH[st.pass].slice(0, -3) : '재생 ▶'), o2 = el('div', 'osd', S.pages[n][2]);
     Object.assign(o1.style, { left: '16px', top: '13px' }); if (wide) Object.assign(o2.style, { left: '16px', bottom: '16px' }); else Object.assign(o2.style, { right: '16px', top: '13px' });
     pic.append(o1, o2);
     const t = el('div', 'txt'); b.h = Math.floor(b.h / LH) * LH; Object.assign(t.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); s.append(t);
@@ -69,12 +82,13 @@
       }
     };
     fresh(); c.t.append(el('p', 'k', kick), el('h2', '', title));
+    if (!n && st.pass > 1) c.t.append(el('div', 'gap'), el('p', 'look', LOOK[st.pass]));
     paras.forEach(t => {
-      const only = t[0] === '~' ? 2 : t[0] === '!' ? 1 : 0; if (only && only !== st.pass) return;
+      const q = t.match(/^([1-5]+)\|/), only = q && q[1].length === 1; if (q && !q[1].includes(st.pass)) return;
       if (c.t.children.length) c.t.append(el('div', 'gap'));
-      write(only ? t.slice(1) : t, only === 2 && n < N - 1 ? 'again' : t[0] === '「' ? 'cap' : '');
+      write(q ? t.slice(q[0].length) : t, t[0] === '「' ? 'cap' : st.pass === 1 ? '' : !only ? (st.pass < 5 ? 'known' : '') : st.pass === 4 ? 'again' : 'fresh');
     });
-    if (n === N - 1) { const b = el('button', 'btn', st.pass === 1 ? '◀◀ 되감아 다시 보기' : '▲ 테이프 꺼내기'); b.dataset.a = st.pass === 1 ? 'rewind' : 'eject'; c.t.append(b); if (!fits()) { b.remove(); fresh(); c.t.append(b); } }
+    if (n === N - 1) { const b = el('button', 'btn', st.pass < LAST ? '◀◀ 되감아 다시 보기' : '▲ 테이프 꺼내기'); b.dataset.a = st.pass < LAST ? 'rewind' : 'eject'; c.t.append(b); if (!fits()) { b.remove(); fresh(); c.t.append(b); } }
     lab.remove(); cache.set(id, out); return out;
   };
 
@@ -83,10 +97,10 @@
   const reset = s => { s.style.transform = s.style.visibility = ''; s.inert = false; s.classList.remove('jolt'); };
   let last = -1;
   const show = () => {
-    const s = layout(st.n)[st.sub]; reset(s); put(s); dlg.style.setProperty('--n', NOISE[st.n]); F.clearRect(0, 0, fx.width, fx.height); fxo.textContent = '';
-    if (PAST[st.n + 1] && last !== st.n) { void s.offsetWidth; s.classList.add('jolt'); } last = st.n;
+    const s = layout(st.n)[st.sub]; reset(s); put(s); dlg.style.setProperty('--n', NOISE[st.n] * HUSH[st.pass]); F.clearRect(0, 0, fx.width, fx.height); fxo.textContent = '';
+    if (PAST[st.n + 1] && last !== st.n && (st.pass === 1 || st.pass === 4)) { void s.offsetWidth; s.classList.add('jolt'); } last = st.n;
     const c = layout(st.n).length; led.textContent = `${String(st.n + 1).padStart(2, '0')}/${N}장${c > 1 ? ` ${st.sub + 1}-${c}` : ''} ▲`; led.setAttribute('aria-label', `${S.pages[st.n][0]}, ${S.pages[st.n][1]}. 장면 목록 열기`);
-    bPrev.disabled = !step(-1); bNext.textContent = step(1) ? '다음 ▶▶' : st.pass === 1 ? '◀◀ 되감기' : '▲ 꺼내기'; bClean.textContent = st.clean ? '화면 잡음 켜기' : '화면 잡음 끄기';
+    bPrev.disabled = !step(-1); bNext.textContent = step(1) ? '다음 ▶▶' : st.pass < LAST ? '◀◀ 되감기' : '▲ 꺼내기'; bClean.textContent = st.clean ? '화면 잡음 켜기' : '화면 잡음 끄기';
     save();
   };
 
@@ -107,12 +121,12 @@
   const land = ok => { const f = flip; flip = null; reset(f.A); reset(f.B); if (ok) Object.assign(st, f.to); show(); };
   const settle = ok => { const f = flip, a = f.p, z = ok ? 1 : 0, ms = Math.max(120, (f.big ? 620 : 380) * Math.abs(z - a)), t0 = performance.now(), my = gen;
     const tick = t => { if (flip !== f) return; if (my !== gen) return land(ok); const k = Math.min(1, Math.max(0, (t - t0) / ms)); draw(a + (z - a) * k); k < 1 ? requestAnimationFrame(tick) : land(ok); }; requestAnimationFrame(tick); };
-  const turn = d => { if (flip || busy) return; const to = step(d); if (!to) { if (d > 0) st.pass === 1 ? rewind() : eject(); return; } if (calm.matches) { Object.assign(st, to); show(); return; } start(d); settle(true); };
+  const turn = d => { if (flip || busy) return; const to = step(d); if (!to) { if (d > 0) st.pass < LAST ? rewind() : eject(); return; } if (calm.matches) { Object.assign(st, to); show(); return; } start(d); settle(true); };
 
   /* 끝까지 본 테이프가 1장까지 되감긴다 */
   const rewind = () => {
-    if (busy || flip) return; st.seen = true;
-    const done = () => { busy = false; st.pass = 2; st.n = st.sub = 0; last = -1; show(); bNext.focus({ preventScroll: true }); };
+    if (busy || flip) return; st.seen = Math.max(st.seen, st.pass);
+    const done = () => { busy = false; st.pass++; st.n = st.sub = 0; last = -1; show(); bNext.focus({ preventScroll: true }); };
     if (calm.matches) return done();
     busy = true; const s = el('div', 'scr'), pic = el('div', 'pic'), c = el('canvas'), x = c.getContext('2d'); pic.style.inset = '0'; c.width = 240; c.height = 150; pic.append(c); s.append(pic); put(s);
     fxo.style.opacity = 1; fxo.textContent = '◀◀ 되감기'; bPrev.disabled = true; const t0 = performance.now(), my = gen, ms = 4200; let at = -1;
@@ -124,14 +138,14 @@
     }; requestAnimationFrame(tick);
   };
   /* 테이프 */
-  const tape = msg => { put(); dlg.classList.add('off'); shelf.classList.remove('go'); shelf.hidden = false; shelf.querySelector('p').textContent = msg; bClean.textContent = ''; bClean.hidden = true; shelf.querySelector('.put').focus({ preventScroll: true }); };
-  const eject = () => { if (busy) return; st.pass = 1; st.n = st.sub = 0; save(false); tape('두 번째 재생까지 모두 보았습니다. 이름표의 글씨는 여전히 누구 것인지 모릅니다.'); };
+  const tape = msg => { put(); dlg.classList.add('off'); shelf.classList.remove('go'); shelf.hidden = false; shelf.querySelector('p').textContent = msg; shelf.querySelector('.cnt').textContent = st.seen ? `재생 ${st.seen}회` : ''; bClean.textContent = ''; bClean.hidden = true; shelf.querySelector('.put').focus({ preventScroll: true }); };
+  const eject = () => { if (busy) return; st.seen = LAST; st.pass = 1; st.n = st.sub = 0; save(false); tape('다섯 번을 보았습니다. 일어난 일은 하나도 바뀌지 않았습니다.'); };
   const play = () => { if (busy) return; const go = () => { busy = false; shelf.hidden = true; dlg.classList.remove('off'); bClean.hidden = false; last = -1; show(); if (!calm.matches) { crt.classList.add('on'); crt.addEventListener('animationend', e => { if (e.target === crt) crt.classList.remove('on'); }); } bNext.focus({ preventScroll: true }); }; if (calm.matches) return go(); busy = true; shelf.classList.add('go'); setTimeout(() => dlg.open ? go() : busy = false, 950); };
 
   /* ── 장면 목록 ── */
   const openToc = () => {
     if (flip || busy) return; const box = el('div'), hd = el('header'), x = el('button', '', '닫기'); x.dataset.a = 'untoc'; hd.append(el('h2', '', '장면 목록'), x); box.append(hd);
-    if (st.seen) { const w = el('div', 'which'); [1, 2].forEach(i => { const b = el('button', '', i === 1 ? '첫 번째 재생' : '두 번째 재생'); b.dataset.a = 'pass'; b.dataset.p = i; b.setAttribute('aria-pressed', st.pass === i); w.append(b); }); box.append(w); }
+    if (st.seen) { const w = el('div', 'which'); Array.from({ length: Math.min(LAST, st.seen + 1) }, (_, i) => i + 1).forEach(i => { const b = el('button', '', NTH[i].slice(0, -3)); b.dataset.a = 'pass'; b.dataset.p = i; b.setAttribute('aria-pressed', st.pass === i); w.append(b); }); box.append(w); }
     const ol = el('ol'); S.pages.forEach(([, t], i) => { const li = el('li'), b = el('button'); b.dataset.a = 'go'; b.dataset.n = i; b.append(el('span', '', i + 1), t); if (i === st.n) b.setAttribute('aria-current', 'page'); li.append(b); ol.append(li); });
     box.append(ol); toc.replaceChildren(box); toc.hidden = false; const cur = box.querySelector('[aria-current]'); cur.focus(); cur.scrollIntoView({ block: 'center' });
   };

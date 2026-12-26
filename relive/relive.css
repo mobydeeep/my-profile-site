@@ -24,19 +24,26 @@
 #rl .pic canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #rl .pic .past{mix-blend-mode:screen;opacity:.3;transform:translateX(3%) scale(1.03);animation:rlpast 5s ease-in-out infinite}
 @keyframes rlpast{0%,100%{opacity:.12;transform:translateX(4%) scale(1.03)}45%{opacity:.5;transform:translateX(0) scale(1.03)}}
+#rl .pic::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#000a,transparent 34%)}
 #rl .osd{position:absolute;font:16px/1.3 "RL Osd","Apple SD Gothic Neo",monospace;color:#fff;text-shadow:1px 1px 0 #000,2px 0 4px #000,-1px 0 0 #000;z-index:2;letter-spacing:.02em}
 #rl .txt{position:absolute;font:var(--fs)/var(--lh) "RL Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#eef0e8;word-break:keep-all;overflow-wrap:break-word;text-shadow:calc(var(--n)*1px) 0 #ff3b3b3d,calc(var(--n)*-1px) 0 #35d6ff3d}
 #rl .txt p,#rl .txt h2{margin:0;font-weight:400;font-size:inherit}
 #rl .txt .k{font-size:14px;color:#a9b6be}
 #rl .txt h2{font-size:1.45em;line-height:calc(var(--lh)*1.3)}
 #rl .gap{height:calc(var(--lh)*.45)}
-/* 두 번째 재생에만 보이는 문장 */
+/* 다시 볼 때: 이미 읽은 문장은 물러나고, 못 봤던 것이 또렷하다 */
+#rl .txt .known{color:#97a3a8;text-shadow:none}
+#rl .txt .fresh{color:#fff;animation:rlagain 1.8s ease both .4s}
+#rl .txt .look{color:#ffd27a}
+#rl .pic .soft{filter:blur(3.2px) brightness(.72) saturate(.7);transform:scale(1.03)}
+#rl .tape .cnt{position:absolute;right:10px;bottom:2px;font-size:19px;line-height:1.4;color:#a13a28}
+/* 네 번째: 늙은 글씨 */
 #rl .txt .again{font-family:"RL Pen",cursive;font-size:1.52em;line-height:var(--lh);color:#ffd27a;text-shadow:0 0 12px #ffb84766;animation:rlagain 2.4s ease both .5s}
 @keyframes rlagain{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
 #rl .txt .cap{background:#b3281f;color:#fff;padding:0 10px;text-shadow:none;border-left:8px solid #7a1813}
 #rl .txt .btn{display:block;margin-top:calc(var(--lh)*.6);min-height:46px;padding:8px 18px;border:1px solid #ffd27a;color:#ffd27a;border-radius:6px;font-family:"RL Osd","Apple SD Gothic Neo",monospace;font-size:16px;line-height:1.4;text-shadow:none}
-#rl .noise{position:absolute;inset:-60px;z-index:6;pointer-events:none;background:var(--grain);opacity:calc(.04 + var(--n)*.085);mix-blend-mode:screen;animation:rlgrain .5s steps(1) infinite}
-@keyframes rlgrain{0%{transform:translate(0,0)}20%{transform:translate(-31px,22px)}40%{transform:translate(27px,-38px)}60%{transform:translate(-17px,-29px)}80%{transform:translate(39px,17px)}}
+#rl .noise{position:absolute;inset:0;z-index:6;pointer-events:none;background:var(--grain);opacity:calc(.04 + var(--n)*.085);mix-blend-mode:screen;animation:rlgrain .5s steps(1) infinite}
+@keyframes rlgrain{0%{background-position:0 0}20%{background-position:-31px 72px}40%{background-position:87px -38px}60%{background-position:-57px -99px}80%{background-position:39px 47px}}
 #rl .track{position:absolute;left:0;right:0;height:15%;z-index:6;pointer-events:none;opacity:calc(var(--n)*.8);background:linear-gradient(transparent,#dfefff1c 40%,#ffffff33 52%,#0005 60%,transparent);animation:rltrack 6.5s linear infinite}
 @keyframes rltrack{from{top:-18%}to{top:110%}}
 #rl .jolt{animation:rljolt .55s steps(2,end)}
@@ -74,8 +81,8 @@
 #rl .toc>div{width:min(500px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:#14181d;border:1px solid #47515a;border-radius:8px;padding:14px 16px 20px;font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 #rl .toc header{display:flex;justify-content:space-between;align-items:center}
 #rl .toc h2{margin:0;font:400 20px/1.3 "RL Osd","Apple SD Gothic Neo",monospace}
-#rl .toc header button,#rl .toc .which button{min-height:44px;padding:0 14px}
-#rl .toc .which{display:flex;gap:8px;margin:8px 0}
+#rl .toc header button,#rl .toc .which button{min-height:44px;padding:0 12px}
+#rl .toc .which{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0;position:sticky;top:-14px;z-index:1;background:#14181d}
 #rl .toc .which button{border:1px solid #5a6670;border-radius:6px}
 #rl .toc .which [aria-pressed=true]{background:#ffd27a;color:#1c1a14;border-color:#ffd27a}
 #rl .toc ol{list-style:none;margin:0;padding:0}
@@ -83,4 +90,4 @@
 #rl .toc li button:hover,#rl .toc li [aria-current]{background:#ffffff17}
 #rl .toc li span{flex:none;width:30px;color:#9fb0ba;font-variant-numeric:tabular-nums}
 @media(max-width:480px){#rl .vcr{padding:8px;gap:6px}#rl .vcr button{font-size:14px;padding:6px}#rl .vcr .led{min-width:116px}}
-@media(prefers-reduced-motion:reduce){#rl .noise,#rl .track,#rl .past,#rl .again,#rl .jolt,#rl .on{animation:none!important}#rl .track{display:none}#rl .past{opacity:.25}#rl .tape{transition:none}}
+@media(prefers-reduced-motion:reduce){#rl .noise,#rl .track,#rl .past,#rl .again,#rl .fresh,#rl .jolt,#rl .on{animation:none!important}#rl .track{display:none}#rl .past{opacity:.25}#rl .tape{transition:none}}
