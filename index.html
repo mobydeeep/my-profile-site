@@ -28,12 +28,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/500.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/600.css">
-    <link rel="stylesheet" href="style.css?v=202612250210">
-    <style>
-        .poster-after-eighteen {
-            background: radial-gradient(ellipse at 81% 22%, #b68a55 0%, #4a3b3e 33%, #171e2c 65%, #0c1726 100%);
-        }
-    </style>
+    <link rel="stylesheet" href="style.css?v=202612261500">
 </head>
 <body>
     <div class="cursor-glow" aria-hidden="true"></div>
@@ -129,14 +124,12 @@
                 <div class="cards cards-2">
                     <article class="card story reveal tilt" data-story="rewind">
                         <div class="poster poster-rewind">
-                            <svg aria-hidden="true" viewBox="0 0 240 200" fill="none"><circle cx="138" cy="100" r="79" stroke="#fff" stroke-width="1"/><circle cx="138" cy="100" r="60" stroke="#fff" stroke-dasharray="2 7"/><circle cx="138" cy="100" r="40" stroke="#fff"/><g class="clock-hand"><path d="M138 43v57l-36 21" stroke="#fff" stroke-width="2"/></g><path d="M9 145h220M9 151h220M9 164h220" stroke="#fff" opacity=".55"/></svg>
-                            <span class="poster-no">Original Screenplay · 01</span>
-                            <div>
-                                <span class="poster-genre">PSYCHOLOGICAL SCI-FI</span>
-                                <h4>리와인드</h4>
-                                <span class="poster-en">RE:LIVE</span>
-                                <p class="poster-line">내가 처음 살아가는 삶이라면,<br>왜 모든 것이 낯익은가.</p>
+                            <div class="poster-art"><img src="posters/rewind.webp" alt="" width="1080" height="1080" loading="lazy" decoding="async">
+                                <!-- 시계 바늘만 그림 위에 따로 얹는다. 좌표(138,100 · 반지름 79)와 .clock-hand는 secrets.js의 되감기 이스터에그가 쓴다 -->
+                                <svg aria-hidden="true" viewBox="-214.71 -73.73 493.83 493.83" fill="none"><defs><pattern id="crt-lines" width="4" height="2" patternUnits="userSpaceOnUse"><path d="M0 1.5h4" stroke="#000" stroke-opacity=".2" stroke-width=".8"/></pattern></defs><g transform="translate(138 100)"><g class="clock-tick"><g transform="translate(-138 -100)"><g class="clock-hand" stroke-linecap="round"><g stroke="#ff4a3a" stroke-opacity=".4"><path d="M139.6 100l-13.6 37.6" stroke-width="6.4"/><path d="M139.6 100l-47 27.3" stroke-width="4.4"/></g><g stroke="#2fb4e8" stroke-opacity=".4"><path d="M136.4 100l-13.6 37.6" stroke-width="6.4"/><path d="M136.4 100l-47 27.3" stroke-width="4.4"/></g><g stroke="#15171d"><path d="M140 94.500l-15.700 43.100" stroke-width="6.2"/><path d="M143.200 97l-52.200 30.300" stroke-width="4.200"/></g><path d="M136.600 114l7-66" stroke="#c22a1c" stroke-width="1.700"/></g></g></g></g><circle cx="138" cy="100" r="4.600" fill="#c22a1c"/><circle cx="138" cy="100" r="68" fill="url(#crt-lines)"/></svg>
                             </div>
+                            <h4 class="poster-text">리와인드 <span lang="en">RE:LIVE</span></h4>
+                            <p class="poster-text">내가 처음 살아가는 삶이라면, 왜 모든 것이 낯익은가.</p>
                         </div>
                         <div class="story-body">
                             <div class="story-meta"><span class="badge">SF · 심리 스릴러</span><em>2025.04 원안 · 20막 / 40장</em></div>
@@ -149,13 +142,10 @@
                         </div>
                     </article>
                     <article class="card story reveal tilt" id="outside-the-now" data-story="outsideNow">
-                        <div class="poster poster-echos">
-                            <div style="margin-top: auto">
-                                <span class="poster-genre">PHILOSOPHICAL SCI-FI</span>
-                                <h4>지금의 바깥</h4>
-                                <span class="poster-en">OUTSIDE THE NOW</span>
-                                <p class="poster-line">당신이 살고 있는 그 순간도<br>당신에게는 지금인가요?</p>
-                            </div>
+                        <div class="poster poster-outside">
+                            <div class="poster-art"><img src="posters/outside.webp" alt="" width="1080" height="1080" loading="lazy" decoding="async"></div>
+                            <h4 class="poster-text">지금의 바깥</h4>
+                            <p class="poster-text">당신이 살고 있는 그 순간도 당신에게는 지금인가요?</p>
                         </div>
                         <div class="story-body">
                             <div class="story-meta"><span class="badge">SF · 철학 드라마</span><em>2026.12 · 4부 · 20막 / 40장</em></div>
@@ -168,13 +158,10 @@
                         </div>
                     </article>
                     <article class="card story reveal tilt" id="after-eighteen-minutes" data-story="afterEighteen">
-                        <div class="poster poster-after-eighteen">
-                            <div>
-                                <span class="poster-genre">INDUSTRIAL SCIENCE FICTION</span>
-                                <h4>18분 이후</h4>
-                                <span class="poster-en">AFTER EIGHTEEN MINUTES</span>
-                                <p class="poster-line">오늘은 특이 사항 없음.<br>그래서 일기를 쓰기로 했다.</p>
-                            </div>
+                        <div class="poster poster-diary">
+                            <div class="poster-art"><img src="posters/diary.webp" alt="" width="1080" height="1080" loading="lazy" decoding="async"></div>
+                            <h4 class="poster-text">18분 이후</h4>
+                            <p class="poster-text">오늘은 특이 사항 없음. 그래서 일기를 쓰기로 했다.</p>
                         </div>
                         <div class="story-body">
                             <div class="story-meta"><span class="badge">SF · 우주 개척 드라마</span><em>2026.12 · 선택형 일기 · 40막</em></div>

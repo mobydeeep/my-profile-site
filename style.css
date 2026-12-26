@@ -339,21 +339,19 @@ section { position: relative; }
 /* ===== Screenplays ===== */
 .cards-2 { grid-template-columns: repeat(2, 1fr); }
 .card.story { padding: 0; cursor: pointer; }
-.poster {
-    position: relative; min-height: 240px; padding: 26px; color: var(--white); overflow: hidden;
-    display: flex; flex-direction: column; justify-content: space-between;
-}
-.poster-rewind { background: radial-gradient(ellipse at 78% 30%, #2a3f8f 0%, var(--navy) 40%, var(--black) 90%); }
-.poster-echos { background: radial-gradient(ellipse at 80% 20%, #7fc3e8 0%, #1d6a8f 38%, #0a2440 92%); }
-.poster svg {
-    position: absolute; right: -10px; top: 0; height: 100%; width: 62%; opacity: .28; pointer-events: none;
-    transition: transform 1.2s var(--ease), opacity .5s;
-}
-.card.story:hover .poster svg { transform: rotate(-12deg) scale(1.06); opacity: .45; }
-.poster-no, .poster-genre, .poster-en { position: relative; display: block; font-size: .72rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.7); }
-.poster-genre { margin-bottom: 8px; }
-.poster h4 { position: relative; font-size: clamp(2.2rem, 4vw, 2.8rem); font-weight: 800; letter-spacing: -0.04em; margin: 0 0 6px; }
-.card .poster-line { flex: none; position: relative; margin-top: 12px; font-size: .95rem; color: rgba(255,255,255,.92); text-shadow: 0 1px 10px rgba(2,6,23,.45); }
+/* 카드 그림은 posters/의 정사각형 그림. 제목과 문구가 그림 안에 있어서 글자는 화면 낭독기용으로만 둔다 */
+.poster { position: relative; aspect-ratio: 1; overflow: hidden; background: #14161c; }
+.poster-outside { background: linear-gradient(90deg, #e6d8b9 50%, #0a1424 50%); }
+.poster-diary { background: #cfc2aa; }
+.poster-art { position: absolute; inset: 0; transition: transform 1.2s var(--ease); }
+.poster-art > img, .poster-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.poster-art > svg { pointer-events: none; }
+.card.story:hover .poster-art, .touch .card.story.in-focus .poster-art { transform: scale(1.035); }
+.clock-tick { transition: transform 1.2s var(--ease); }
+.card.story:hover .clock-tick { transform: rotate(-6deg); }
+.card.story.turning .poster-art { transform: none; }
+.card.story.turning .clock-tick { transform: none; transition: none; }
+.poster-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .story-body { padding: 24px 26px 26px; display: flex; flex-direction: column; flex: 1; }
 .story-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 .story-meta em { font-style: normal; font-size: .82rem; color: var(--gray); }
@@ -402,12 +400,13 @@ section { position: relative; }
     #works-dynamic .cards { grid-template-columns: repeat(6, 1fr); }
     #works-dynamic .card { grid-column: span var(--span, 6); }      /* set in works.js layout() */
     .cards-2 { grid-template-columns: repeat(3, 1fr); }
-    .cards-2 .poster h4 { font-size: clamp(1.9rem, 2.9vw, 2.5rem); }
 }
 @media (min-width: 721px) and (max-width: 980px) {
     #works-dynamic .cards { grid-auto-flow: dense; }
     #works-dynamic .card { grid-column: span var(--span-t, 2); }
     .cards-2 .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .cards-2 .card.story:last-child:nth-child(odd) { display: grid; grid-template-columns: 1fr 1fr; }
+    .cards-2 .card.story:last-child:nth-child(odd) .poster { align-self: start; }
 }
 
 /* ===== Responsive ===== */
@@ -444,7 +443,6 @@ section { position: relative; }
     .works { padding: 72px 0; }
     .category { margin-bottom: 52px; }
     .card > p, .story-body .story-syn { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
-    .poster { min-height: 200px; padding: 22px; }
     .stats { margin-top: 48px; }
     .footer .wrap { flex-direction: column; gap: 8px; align-items: center; }
 }
@@ -634,8 +632,7 @@ section { position: relative; }
 .night-note::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 10px; vertical-align: 1px; background: #fffdf3; box-shadow: 0 0 10px #dce8ff; }
 
 /* ===== Secret: rewind (turn the RE:LIVE clock backwards) ===== */
-.clock-hit { position: absolute; border-radius: 50%; touch-action: none; z-index: 1; cursor: grab; }
-.card.story.turning .poster svg { opacity: .7; transform: none; transition: opacity .3s; }
+.clock-hit { position: absolute; border-radius: 50%; touch-action: none; z-index: 3; cursor: grab; }
 .card.story.turning { cursor: grabbing; }
 .vhs { position: fixed; inset: 0; z-index: 400; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .vhs.on { opacity: 1; }
