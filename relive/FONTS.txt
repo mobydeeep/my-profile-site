@@ -1,0 +1,5 @@
+osd: Galmuri11 (quiple)
+dodum: Gowun Dodum (Yanghee Ryu)
+pen: Nanum Pen Script (NAVER)
+모두 SIL Open Font License 1.1 (https://openfontlicense.org). 한글은 쓰인 글자만 남긴 파일이다.
+본문에 새 글자를 넣으면 글꼴도 다시 줄여야 한다.

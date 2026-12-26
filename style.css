@@ -369,11 +369,6 @@ section { position: relative; }
 .card.story:hover .read-btn { background: var(--grad); }
 .card.story:hover .read-btn i { transform: translateX(6px); }
 .story-note { margin-top: 16px; font-size: .82rem; color: var(--gray); }
-#story-reader { background: var(--black) !important; margin: auto; }
-#story-reader[data-theme="echos"] .sr-sub, #story-reader[data-theme="echos"] .sr-kicker { color: #a8dcf5 !important; }
-#story-reader .sr-page { background: radial-gradient(ellipse at top right, #1e3a8a, var(--navy-deep) 72%) !important; }
-#story-reader[data-theme="echos"] .sr-page { background: radial-gradient(ellipse at top right, #1d6a8f, #071e33 72%) !important; }
-#story-reader .sr-progress div { background: var(--red-soft) !important; }
 
 /* ===== Contact ===== */
 .contact { position: relative; padding: clamp(100px, 13vw, 160px) 0; color: var(--white); overflow: hidden; isolation: isolate; }
