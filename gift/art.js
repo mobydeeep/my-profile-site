@@ -1,7 +1,7 @@
 /* 뜯지 않은 선물 · 그림
    장면은 scenes/에 있다. 흰 종이에 색연필로 그린 그림이라 책장 위에 곱하기로 얹는다. */
 (() => {
-  const DIR = 'gift/scenes/', V = '?v=202612262000', kept = new Map();
+  const DIR = 'gift/scenes/', V = '?v=202612262100', kept = new Map();
   const src = k => `${DIR}${typeof k === 'number' ? String(k + 1).padStart(2, '0') : k}.webp${V}`;
   const img = k => { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.draggable = false; i.src = src(k); return i; };
   const load = k => { if (!kept.has(k)) kept.set(k, img(k)); };

@@ -5,7 +5,7 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; if (t === 'button') n.type = 'button'; return n; };
   const COL = ['#d8402f', '#eeb02a', '#2f70b8'], WHO = ['나', '선우', '민재'];
-  const SPOT = ['gifts', 'gifts', 'gifts', 'scope', 'gam', 'truck', 'scope', 'scope', 'pencils', 'truck', 'truck', 'soup', 'soup', 'slipper', 'pencils', 'gifts', 'gifts', 'pencils', null, null];
+  const SPOT = ['gifts', 'gifts', 'gifts', 'scope', 'gam', 'truck', 'scope', 'scope', 'pencils', 'truck', 'truck', 'soup', 'soup', 'slipper', 'pencils', 'gifts', 'gam', null, null, null];
 
   const st = { n: 0, sub: 0, max: 0, easy: false, cover: true };
   const load = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); st.n = o.n >= 0 && o.n < N ? o.n | 0 : 0; st.max = Math.max(st.n, o.max | 0); st.easy = !!o.easy; } catch {} st.sub = 0; st.cover = true; };
@@ -98,7 +98,7 @@
   const step = d => { let { n, sub } = st; sub += d; if (sub < 0) { if (!n) return null; n--; sub = layout(n).length - 1; } else if (sub >= layout(n).length) { if (n === N - 1) return null; n++; sub = 0; } return { n, sub }; };
   const mood = n => {
     dlg.style.setProperty('--gap', n >= 18 ? 0 : Math.max(.06, 1 - n * .056)); dlg.style.setProperty('--beat', (3.4 - n * .125).toFixed(2) + 's');
-    dlg.classList.toggle('open', n >= 18); const q = n / (N - 1); dlg.style.setProperty('--el', (3 + 9 * (1 - q)).toFixed(1) + 'px'); dlg.style.setProperty('--er', (3 + 9 * q).toFixed(1) + 'px');
+    dlg.classList.toggle('quiet', n >= 17); dlg.classList.toggle('open', n >= 18); const q = n / (N - 1); dlg.style.setProperty('--el', (3 + 9 * (1 - q)).toFixed(1) + 'px'); dlg.style.setProperty('--er', (3 + 9 * q).toFixed(1) + 'px');
   };
   const reset = p => { p.style.cssText = ''; p.inert = false; };
   const show = () => {

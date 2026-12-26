@@ -5,7 +5,7 @@
 @font-face{font-family:"GF Batang";src:url(batang.woff2) format("woff2");font-display:block}
 @font-face{font-family:"GF Batang";src:url(batang-latin.woff2) format("woff2");font-display:block;unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
 
-#gf{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;overflow:clip;background:#17110f url(scenes/room.webp?v=202612262000) center/cover no-repeat;color:#eadfcd}
+#gf{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;overflow:clip;background:#17110f url(scenes/room.webp?v=202612262100) center/cover no-repeat;color:#eadfcd}
 #gf::backdrop{background:#120d0c}
 #gf[open]{display:grid;grid-template-rows:auto 1fr auto}
 #gf *{box-sizing:border-box}
@@ -24,7 +24,7 @@
 #gf .led{position:absolute;top:22px;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:#ff4a38;box-shadow:0 0 10px 3px #ff4a3899;animation:gfbeep var(--beat,3s) steps(1) infinite;pointer-events:none}
 @keyframes gfbeep{0%,16%{opacity:1}17%,100%{opacity:.14}}
 #gf .flood{position:absolute;inset:0;background:radial-gradient(120% 90% at 88% 45%,#fff,#eef3f7 45%,#cfdae4);opacity:0;transition:opacity 2.4s ease-in;pointer-events:none}
-#gf.open .flood{opacity:1}#gf.open .led{display:none}#gf.open{color:#2f3a44}
+#gf.open .flood{opacity:1}#gf.quiet .led{display:none}#gf.open{color:#2f3a44}
 
 #gf .stage{position:relative;min-height:0;display:grid;place-items:center;touch-action:pan-y pinch-zoom;perspective:2200px;user-select:none;-webkit-user-select:none}
 #gf .book{position:relative;width:var(--w);height:var(--h);transform-style:preserve-3d;transition:transform .95s cubic-bezier(.4,.1,.3,1)}
