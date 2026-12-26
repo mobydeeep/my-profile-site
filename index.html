@@ -334,7 +334,7 @@
     /* 자기 화면이 따로 있는 이야기: 카드를 누를 때 폴더째 불러온다 */
     (() => {
       const add = (tag, attrs) => new Promise((ok, no) => {const n = Object.assign(document.createElement(tag), attrs);n.onload = ok;n.onerror = () => {n.remove();no();};document.head.append(n);});
-      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612251800'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612260945']].forEach(([key, dir, css, name, wait, v]) => {
+      [['afterEighteen', 'diary18', 'diary.css', 'DIARY18', '일기장을 꺼내는 중', '202612251800'], ['outsideNow', 'outside', 'outside.css', 'OUTSIDE', '두 사람을 부르는 중', '202612261050']].forEach(([key, dir, css, name, wait, v]) => {
         const card = document.querySelector('[data-story="' + key + '"]'), btn = card?.querySelector('[data-open-story]');
         if (!card) return;
         const label = btn.innerHTML, url = f => dir + '/' + f + '?v=' + v;
