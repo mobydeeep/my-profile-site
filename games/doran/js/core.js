@@ -37,7 +37,7 @@ ${o.ground?`{float g_=smoothstep(.02,.14,diffuseColor.g-diffuseColor.r);vec3 d_=
 ${o.snow?`diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.93,1.),uSnow*smoothstep(.45,.85,vWN.y)*${o.ground?'.86':'.95'});`:''}`)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 totalEmissiveRadiance+=diffuseColor.rgb*vGlow*${o.off?'0.':'1.'}*(.25+uNight*1.5);`)
-    .replace('#include <opaque_fragment>',`${o.soft?`outgoingLight=mix(outgoingLight,diffuseColor.rgb*vec3(1.06,.98,.96)*(1.-uNight*.42),.34);`:''}
+    .replace('#include <opaque_fragment>',`${o.soft?`outgoingLight=mix(outgoingLight,diffuseColor.rgb*vec3(1.07,.99,.965)*(1.-uNight*.42),.42);`:''}
 outgoingLight+=diffuseColor.rgb*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6)*uRim*(1.-uNight*.5);
 #include <opaque_fragment>`);
   };

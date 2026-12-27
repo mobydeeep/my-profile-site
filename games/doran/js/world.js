@@ -14,8 +14,8 @@ function heightAt(x,z){ // 땅 높이
   const pd=dist(x,z,POND.x,POND.z)+Math.sin(Math.atan2(z-POND.z,x-POND.x)*3)*.5;h=lerp(-1.25,h,smooth(POND.r-1.3,POND.r+.5,pd));
   return h}
 const bridgeAt=(x,z)=>BRIDGES.find(b=>Math.abs(x-b.x)<3.7&&Math.abs(z-b.z)<.95);
-const groundY=(x,z)=>{const b=bridgeAt(x,z);return Math.max(heightAt(x,z),b?.02+.55*Math.cos((x-b.x)/3.7*Math.PI/2):-9)};
-const walkable=(x,z)=>bridgeAt(x,z)?true:heightAt(x,z)>-.36;
+const groundY=(x,z)=>{const b=bridgeAt(x,z);if(typeof pierAt==='function'&&pierAt(x,z))return Math.max(.13,heightAt(x,z));return Math.max(heightAt(x,z),b?.02+.55*Math.cos((x-b.x)/3.7*Math.PI/2):-9)};
+const walkable=(x,z)=>bridgeAt(x,z)||pierAt(x,z)?true:heightAt(x,z)>-.36;
 
 function makeTerrain(scene){
   const N=1024,H=new Uint8Array(256*256*4);
@@ -63,11 +63,11 @@ c*=uLight;c+=uNight*smoothstep(.06,.0,v)*.1;c=mix(c,uFog,smoothstep(34.,70.,vD))
   const wm=new THREE.Mesh(wg,W.water);wm.position.y=WATER_Y;wm.frustumCulled=false;wm.renderOrder=1;scene.add(wm);
 
   // 하늘
-  W.sky=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:{uT:U.uT,a:{value:new THREE.Color()},b:{value:new THREE.Color()},uNight:U.uNight,uCl:{value:.5},uBow:{value:0},uAsp:{value:2},uMet:{value:new THREE.Vector3(-1,0,0)},uUp:{value:0}},
+  W.sky=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:{uT:U.uT,a:{value:new THREE.Color()},b:{value:new THREE.Color()},uNight:U.uNight,uCl:{value:.5},uBow:{value:0},uAsp:{value:2},uMet:{value:new THREE.Vector3(-1,0,0)},uUp:{value:0},uTurn:{value:new THREE.Vector2()}},
     vertexShader:`varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader:`varying vec2 v;uniform vec3 a,b;uniform float uT,uNight,uCl,uBow,uAsp,uUp;uniform vec3 uMet;
+    fragmentShader:`varying vec2 v;uniform vec3 a,b;uniform float uT,uNight,uCl,uBow,uAsp,uUp;uniform vec3 uMet;uniform vec2 uTurn;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){float t=smoothstep(.25,1.,v.y);vec3 c=mix(b,a,t);vec2 p=vec2(v.x*uAsp,v.y);float k=n(p*vec2(1.6,4.)+vec2(uT*.02,0.))*.6+n(p*vec2(4.,9.)+vec2(uT*.03,0.))*.4;c=mix(c,mix(vec3(1.),b,.25+uNight*.7),smoothstep(.62-uCl*.3,.8-uCl*.2,k)*.75);
+void main(){float t=smoothstep(.25,1.,v.y+uTurn.y);vec3 c=mix(b,a,t);vec2 p=vec2(v.x*uAsp+uTurn.x,v.y+uTurn.y);float k=n(p*vec2(1.6,4.)+vec2(uT*.02,0.))*.6+n(p*vec2(4.,9.)+vec2(uT*.03,0.))*.4;c=mix(c,mix(vec3(1.),b,.25+uNight*.7),smoothstep(.62-uCl*.3,.8-uCl*.2,k)*.75);
 vec2 g=p*24.,i=floor(g);float s=h(i);if(s>.93)c+=uNight*(1.-uCl*.7)*smoothstep(.14,.0,length(fract(g)-.5))*(.6+.4*sin(uT*2.+s*90.));
 if(uUp>.5){vec2 g2=p*11.+3.,i2=floor(g2);float s2=h(i2+7.);if(s2>.82){vec2 o2=vec2(h(i2+1.),h(i2+2.))*.6+.2;float d2=length(fract(g2)-o2);c+=uNight*vec3(1.,.95,.8)*(smoothstep(.13,.0,d2)*.9+smoothstep(.4,.0,d2)*.14)*(.6+.4*sin(uT*1.5+s2*70.));}float mw=n(vec2(p.x*1.4+p.y*1.6,p.y*2.-p.x*.8)*2.);c+=uNight*vec3(.35,.3,.6)*smoothstep(.45,.9,mw)*.35*smoothstep(1.1,.0,abs(p.x*.6+p.y-.7));}
 if(uMet.x>=0.){vec2 q0=vec2(uMet.y,uMet.z)+vec2(-1.1,-.62)*uMet.x,dir=normalize(vec2(1.1,.62)),dp=p-q0;float al=dot(dp,dir),pe=length(dp-dir*al);c+=vec3(1.,.96,.8)*(smoothstep(.012,.0,pe)*smoothstep(.55,.0,al)*step(0.,al)+smoothstep(.05,.0,length(dp)))*sin(3.14*uMet.x);}
