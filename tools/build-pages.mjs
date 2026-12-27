@@ -55,6 +55,10 @@ async function loadWorks() {
     return file;
 }
 
+// a work with its own picture (item.image) shows it instead of the generated cover
+const localImage = (u) => u.startsWith(BASE) ? pathToFileURL(path.join(ROOT, decodeURIComponent(u.slice(BASE.length).split(/[?#]/)[0]))).href : u;
+const art = (it, local) => safeUrl(it.image) ? `<img src="${esc(local ? localImage(it.image) : it.image)}" alt="">` : Cover.svg(it);
+
 const FONTS = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/500.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/600.css">`;
@@ -102,7 +106,7 @@ a{color:inherit;text-decoration:none}
 .top .all{font-size:.85rem;font-weight:700;color:var(--gray)}
 main{max-width:980px;margin:0 auto;padding:26px 22px 70px}
 .cover{position:relative;aspect-ratio:1.91/1;border-radius:26px;overflow:hidden;box-shadow:0 30px 70px -30px rgba(11,29,58,.55)}
-.cover svg{position:absolute;inset:0;width:100%;height:100%}
+.cover svg,.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cover .lab{position:absolute;left:24px;bottom:18px;font-family:${WIDE};font-size:.7rem;letter-spacing:.35em;color:rgba(255,255,255,.8)}
 .cover .st{position:absolute;right:20px;top:18px;font-size:.75rem;font-weight:800;letter-spacing:.06em;padding:6px 12px;border-radius:999px;color:#fff;background:${'#e0566b'}}
 .cover .st.dev{background:var(--grad)}
@@ -128,7 +132,7 @@ footer{text-align:center;padding:0 0 40px;font-family:${WIDE};font-size:.7rem;le
   <a class="all" href="${home}">모든 작업물 →</a>
 </header>
 <main>
-  <div class="cover">${Cover.svg(it)}<span class="lab">${esc(Cover.label(it))}${cat ? ' · ' + esc(cat) : ''}</span>${STATUS[it.status] ? `<span class="st ${it.status}">${STATUS[it.status]}</span>` : ''}</div>
+  <div class="cover">${art(it)}<span class="lab">${esc(Cover.label(it))}${cat ? ' · ' + esc(cat) : ''}</span>${STATUS[it.status] ? `<span class="st ${it.status}">${STATUS[it.status]}</span>` : ''}</div>
   <div class="info">
     <div>
       <p class="kicker">${esc(Cover.label(it))}</p>
@@ -164,7 +168,7 @@ function ogHTML(it) {
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">${FONTS}<style>
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:1200px;height:630px;overflow:hidden}
 body{position:relative;font-family:${SANS};color:#fff}
-.art{position:absolute;inset:0}.art svg{width:100%;height:100%}
+.art{position:absolute;inset:0}.art svg,.art img{width:100%;height:100%;object-fit:cover;display:block}
 .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(2,8,23,.82) 0%,rgba(2,8,23,.55) 45%,rgba(2,8,23,0) 75%)}
 .brand{position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:16px;font-family:${WIDE};font-weight:600;font-size:24px;letter-spacing:.32em}
 .brand img{width:58px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 14px rgba(141,188,240,.6))}
@@ -178,7 +182,7 @@ p{margin-top:18px;font-size:25px;line-height:1.55;color:rgba(235,242,255,.85);di
 .st.dev{background:linear-gradient(100deg,#2f6fc4,#8dbcf0)}
 .go{position:absolute;right:60px;bottom:58px;font-family:${WIDE};font-size:16px;letter-spacing:.45em;color:rgba(220,236,255,.65)}
 </style></head><body>
-<div class="art">${Cover.svg(it)}</div><div class="veil"></div>
+<div class="art">${art(it, true)}</div><div class="veil"></div>
 <div class="brand"><img src="${tail}" alt=""><span>MOBY<b>DEEE</b>P</span></div>
 ${STATUS[it.status] && !it.story ? `<span class="st ${it.status}">${STATUS[it.status]}</span>` : ''}
 <div class="txt"><div class="lab">${esc(Cover.label(it))}</div><h1>${esc(it.name)}${it.en ? `<small>${esc(it.en)}</small>` : ''}</h1><p>${esc(desc)}</p></div>

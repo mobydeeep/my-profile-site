@@ -103,6 +103,24 @@
       "cta": "열어보기"
     },
     {
+      "id": "doran",
+      "cat": "game",
+      "status": "live",
+      "feature": true,
+      "icon": "🏡",
+      "name": "도란도란 마을",
+      "desc": "둘이서 천천히 가꾸는 작은 섬마을 힐링 게임. 나무를 패고 낚시하고 텃밭을 가꾸며 집을 짓고 방을 꾸밉니다. 초대 링크 하나로 같은 마을에서 만나 손잡고 걷고, 둘이 함께해야 풀리는 커플 미션과 텔레파시, 교환일기로 하루를 쌓아 갑니다.",
+      "tags": [
+        "Three.js",
+        "WebRTC",
+        "2인 플레이",
+        "모바일"
+      ],
+      "url": "https://mobydeeep.github.io/my-profile-site/games/doran/",
+      "cta": "마을로 가기",
+      "image": "https://mobydeeep.github.io/my-profile-site/games/doran/cover.jpg"
+    },
+    {
       "id": "night-flight",
       "cat": "game",
       "status": "dev",
