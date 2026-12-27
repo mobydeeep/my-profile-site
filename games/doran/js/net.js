@@ -33,7 +33,7 @@ const Net={db:null,room:null,uid:null,mode:'local',peers:[],objs:new Map(),harve
   taken(id,re){const n=Date.now();for(const u in this.harvest){const t=num(this.harvest[u]?.[id]);if(t&&n-t<re*1000&&t<n+60000)return true}return false},
   gift(to,item,n,from,msg){const id='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);return this.put('gifts/'+id,{to,item,n,from,msg,t:Date.now()})},
   bindRoom(){const r=this.room;r.onPeers(c=>{this.peers=c.peers;this.on.peers?.()},()=>{this.peers=[]});r.on('pick',m=>{if(!m.sameTab&&typeof m.data?.id==='string'){const k=(m.by||m.peer);(this.harvest[k]=this.harvest[k]||{});if(Object.isFrozen(this.harvest[k]))this.harvest[k]={...this.harvest[k]};this.harvest[k][m.data.id]=Date.now();this.on.harvest?.()}},()=>{});
-    r.on('hit',m=>{if(!m.sameTab)this.on.hit?.(m.data||{},m.peer)},()=>{});r.on('pop',m=>{if(!m.sameTab)this.on.pop?.(m.data||{})},()=>{});r.on('down',m=>{if(!m.sameTab)this.on.down?.(m.data||{})},()=>{})},
+    r.on('x',m=>{if(!m.sameTab)this.on.x?.(m.data||{},m.peer)},()=>{});r.on('hit',m=>{if(!m.sameTab)this.on.hit?.(m.data||{},m.peer)},()=>{});r.on('pop',m=>{if(!m.sameTab)this.on.pop?.(m.data||{})},()=>{});r.on('down',m=>{if(!m.sameTab)this.on.down?.(m.data||{})},()=>{})},
   emit(t,d){this.room?.emit(t,d).catch(()=>{})},pres(p){this.room?.presence(p).catch(()=>{})},
   others(){return this.peers.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence?.n)},me(){return this.peers.find(p=>p.sameTab)?.peer||''},
   host(){const m=this.me();return!this.others().some(p=>p.peer<m&&p.presence.on)}};

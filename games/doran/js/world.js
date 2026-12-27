@@ -142,7 +142,7 @@ function leafBall(b,x,y,z,r,c1,c2,sy=.86){b.add(sph(1,14,11),c1,x,y,z,{s:r,sy,to
 const TREEGEO={};
 function treeGeo(f,fruit){const key=f+(fruit?1:0);if(TREEGEO[key])return TREEGEO[key];const b=new Build();
   const T1='#8a5f3c',T2='#b98858';b.add(cyl(.17,.27,1.25,10),T1,0,.6,0,{top:T2});b.add(sph(.3,10,6),T1,0,.05,0,{sy:.35});b.add(cyl(.07,.1,.6,7),T2,.24,1.15,0,{rz:-.7});
-  const [a,c]=f==='blossom'?['#f08fb0','#ffd3e0']:['#3f9a52','#a8dc6a'];
+  const [a,c]=leafPal(f);
   leafBall(b,0,1.95,0,.98,a,c);leafBall(b,.62,1.6,.22,.6,a,c);leafBall(b,-.6,1.62,.2,.62,a,c);leafBall(b,.05,1.6,-.55,.64,a,c);leafBall(b,.02,1.5,.55,.55,a,c);
   if(fruit&&f!=='blossom'){const fc={apple:['#d9343a','#ff7a62'],orange:['#f08a1c','#ffc04a'],peach:['#ff8f8a','#ffd0b0']}[f];
     for(const p of[[.55,1.55,.75],[-.6,1.75,.72],[.02,2.2,.93]]){b.add(sph(.16,10,8),fc[0],...p,{top:fc[1]});b.add(sph(.07,6,4),'#5aa64a',p[0]+.05,p[1]+.17,p[2],{sy:.4,sx:1.5})}}
