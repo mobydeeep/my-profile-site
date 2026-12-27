@@ -1,9 +1,6 @@
-// 숨겨진 공간: 언덕 옆 동굴 → 속삭임 미로 → 두더지 왕국 (버섯 고리는 꼬마가 되는 비밀 장소)
-const Ring={p:null,m:null,at(){if(this.p)return this.p;let b=[-21,-22],bs=-1;for(let x=-34;x<=-8;x+=.5)for(let z=-29;z<=-14;z+=.5){if(coast(x,z)<5.4||heightAt(x,z)<-.05||heightAt(x,z)>.5||Math.abs(x-riverX(z))<4.5||dist(x,z,POND.x,POND.z)<7)continue;const n=Math.min(...solidN.map(q=>dist(q.x,q.z,x,z)));if(n<1.5)continue;const s=Math.min(pathD(x,z),12)+(hd=>hd<9?-9:0)(dist(x,z,HILL.x,HILL.z))+Math.min(n,2.4)*2+Math.min(dist(x,z,PLAZA.x,PLAZA.z)*.25,9)+Math.min(...Object.values(PROJ).map(p=>dist(p.x,p.z,x,z)),6)+Math.min(...PADS.map(p=>dist(...p,x,z)),5);if(s>bs){bs=s;b=[x,z]}}return this.p=b},
-  init(){const[x,z]=this.at(),b=new Build();for(let i=0;i<9;i++){const a=i/9*TAU,s=.8+.35*hash(i,5);b.add(cyl(.045,.06,.22,8),'#f4eeff',Math.cos(a)*1.15,.1*s,Math.sin(a)*1.15,{s});b.add(sph(.14,12,8),i%3?'#b9a0f0':'#7fe0d8',Math.cos(a)*1.15,.22*s,Math.sin(a)*1.15,{s,sy:.7,top:'#fff',glow:.55})}b.add(cyl(1,1,.02,26),'#8fc88a',0,.015,0);this.m=b.mesh(MAT.prop);this.m.receiveShadow=true;this.m.position.set(x,heightAt(x,z),z);SC.add(this.m)}};
-const inRing=(r=1.05)=>{const[x,z]=Ring.at();return!me.room&&dist(x,z,me.x,me.z)<r};
+// 숨겨진 공간: 관람차 언덕 뒤편 동굴(cave.js) → 속삭임 미로 → 두더지 왕국
 CHAT.sheep.push('버섯이 동그랗게 난 자리에서는 빙글빙글 돌면 안 된다고 했는데… 아이고, 내가 무슨 말을 하는 거람.');CHAT.owl.push('옛 기록에 따르면 이 섬 아래에 왕국이 있었다네. 문은 어두운 때에만 열린다더군. 부엉.');CHAT.bear.push('섬 지도에 없는 구멍이 있다는 소문이 있지. 난 무서워서 안 가 봤네만.');
-LETTERS.push('버섯이 둥글게 모인 곳에서 빙글 한 바퀴. 세상이 아주 커 보일 거야.','아래로, 아래로. 뒤를 돌아보지 말 것. 네 뒤의 그것은 네 짝에게만 보인다.');
+LETTERS.push('언덕 뒤편에서 빛나는 버섯을 만나면 그 앞에서 빙글 한 바퀴. 세상이 아주 커 보일 거야.','아래로, 아래로. 뒤를 돌아보지 말 것. 네 뒤의 그것은 네 짝에게만 보인다.');
 
 // ---------- 속삭임 미로 ----------
 const MZ={W:9,H:7,C:2.6,on:0,g:null,got:0,safe:0};const mzX=i=>(i-(MZ.W-1)/2)*MZ.C,mzZ=j=>(j-(MZ.H-1)/2)*MZ.C;
@@ -30,8 +27,8 @@ function mzFlash(){if(T<(MZ.fl||0)){UI.toast('손전등이 다시 켜지는 중�
 function ugMsg(d,peer,f){if(d.k==='mzf'&&me.room==='@maze'&&MZ.g&&dist(MZ.g.x,MZ.g.z,num(d.x),num(d.z))<6){mzReset();UI.toast(`${f?.name||'친구'} 님이 손전등으로 유령을 쫓아 줬어요`);floatIcon('heart',3)}if(d.k==='hole'&&nearCave(3.4)&&playing&&!UI.open)fallIn(true);if(d.k==='mzo'&&me.room==='@maze')mzClear(true)}
 function mzClear(q){const s=Math.round(T-MZ.t0);if(!q)tellX({k:'mzo'});MZ.g=null;const first=!D.px.ug;D.px.ug=1;D.px.mzb=Math.min(num(D.px.mzb,9999),s);touch();Snd.fx('build');travel('@ug',0,9.4);me.ry=Math.PI;later(1.1,()=>{if(first){reward(5,500,[['wisp',2],['gmush',4]]);UI.talk('두지','오오, 윗마을에서 온 손님이라니! 백 년 만이구먼. 그 무서운 미로를 지나온 걸 보니 보통 사이가 아니야. 두더지 왕국에 온 것을 환영하네!',[['우와!',null]])}else if(X().mzd!==today()){X().mzd=today();reward(2,200,[['wisp',1]]);UI.toast(`${s}초 만에 미로를 빠져나왔어요. 최고 기록 ${D.px.mzb}초`)}})}
 function fallIn(q){if(me.vh||me.pl)return;if(!q)tellX({k:'hole'});const go=r=>{Snd.tone(420,1.1,.2,'sine',70);Snd.fx('poof');burst(me.x,.6,me.z,'#c9b0ff',22,3);travel(r,...(r==='@maze'?cellP(mzMake().S):[0,9.4]))};if(D.px.ug&&!q)UI.talk('두더지 동굴','동굴 안쪽에서 노랫소리가 들려요. 어디로 갈까요?',[['그만둘래요',null],['미로에 다시 도전',()=>{UI.close();go('@maze')}],['두더지 왕국으로',()=>{UI.close();go('@ug')},'']]);else{go('@maze');later(1.4,()=>UI.talk('???',Others.size?'돌아왔구나… 아니, 처음 보는 얼굴이네. 조심해. 너를 쫓는 것은 네 눈에 보이지 않아. 네 짝에게 물어봐…':'빛구슬 세 개를 모아 위쪽 문으로 가. 심장 소리가 빨라지면… 바로 뒤에 있는 거야.',[['…누구세요?',null]]))}}
-let rgT=0;function ugTick(dt){if(!Ring.m)Ring.init();if(MZ.on&&me.room!=='@maze'){MZ.on=0;MZ.g=null;$('dark').hidden=true}if(me.room||UI.open)return;if(me.em==='spin'&&T-me.emT>1.5&&T-me.emT<2.3&&T>rgT&&inRing()){rgT=T+4;miniGo()}if(nearCave(6)&&caveOpen()&&X().rgh!==today()){X().rgh=today();UI.toast('동굴 안쪽에서 작은 노랫소리가 들려요');[4,5,7,5,4,2].forEach((n,i)=>later(i*.35,()=>playNote(n)))}}
-const ugTarget=()=>{};// 들어가는 곳은 cave.js의 언덕 옆 동굴입니다
+let rgT=0;function ugTick(dt){if(MZ.on&&me.room!=='@maze'){MZ.on=0;MZ.g=null;$('dark').hidden=true}if(me.room||UI.open)return;if(me.em==='spin'&&T-me.emT>1.5&&T-me.emT<2.3&&T>rgT&&nearCave(2.8)){rgT=T+4;miniGo()}if(nearCave(6)&&caveOpen()&&X().rgh!==today()){X().rgh=today();UI.toast('동굴 안쪽에서 작은 노랫소리가 들려요');[4,5,7,5,4,2].forEach((n,i)=>later(i*.35,()=>playNote(n)))}}
+const ugTarget=()=>{};// 들어가는 곳은 cave.js의 언덕 뒤편 동굴입니다
 const mzTarget=()=>me.room==='@maze'&&T>(MZ.fl||0)?{label:'손전등 비추기',run:mzFlash}:null;
 
 // ---------- 두더지 왕국 ----------
