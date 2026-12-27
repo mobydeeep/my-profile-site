@@ -11,7 +11,7 @@ const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2
 
 // ---------- 재질: 지평선이 둥글게 말리는 세계 + 눈 쌓임 + 밤 불빛 + 바람 ----------
 const U={uT:{value:0},uK:{value:.0042},uD0:{value:13},uSnow:{value:0},uNight:{value:0},uWind:{value:1},
-  uRim:{value:.22},uPv:{value:new THREE.Vector3(0,0,-13)},uDetail:{value:null},uFR:{value:.15}};
+  uRim:{value:.22},uPv:{value:new THREE.Vector3(0,0,-13)},uDetail:{value:null},uFR:{value:.15},uCn:{value:null},uCs:{value:0}};
 const CURVE=`float dz_=max(-mvPosition.z-uD0,-6.);mvPosition.xyz-=(viewMatrix*vec4(0.,1.,0.,0.)).xyz*dz_*dz_*uK;`;
 function patch(m,o={}){
   m.onBeforeCompile=s=>{
@@ -30,7 +30,7 @@ vWN=normalize(mat3(mm_)*objectNormal);vWP=(mm_*vec4(transformed,1.)).xz;`)
 mvPosition=instanceMatrix*mvPosition;
 #endif
 mvPosition=modelViewMatrix*mvPosition;${CURVE}vVP=mvPosition.xyz;gl_Position=projectionMatrix*mvPosition;`);
-    s.fragmentShader=`varying float vGlow;varying vec3 vWN;varying vec3 vVP;varying vec2 vWP;uniform float uSnow,uNight,uRim,uFR;uniform vec3 uPv;uniform sampler2D uDetail;
+    s.fragmentShader=`varying float vGlow;varying vec3 vWN;varying vec3 vVP;varying vec2 vWP;uniform float uSnow,uNight,uRim,uFR;uniform vec3 uPv;uniform sampler2D uDetail,uCn;uniform float uCs,uT;
 `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 ${o.fade?`{vec2 a_=vVP.xy/-vVP.z,b_=uPv.xy/-uPv.z;float r_=length((a_-b_)*vec2(1.,.85));if(-vVP.z<-uPv.z-1.1&&r_<uFR){vec2 q_=mod(floor(gl_FragCoord.xy),4.);float th_=mod(q_.x*2.+q_.y*5.+q_.x*q_.y,8.)/8.;if(th_>smoothstep(uFR*.5,uFR,r_)-.01)discard;}}`:''}
 ${o.ground?`{float g_=smoothstep(.02,.14,diffuseColor.g-diffuseColor.r);vec3 d_=texture2D(uDetail,vWP*.22).rgb;diffuseColor.rgb*=mix(vec3(.94+.12*d_.b),.80+d_*.42,g_);}`:''}
@@ -39,6 +39,7 @@ ${o.snow?`diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.93,1.),uSnow*smoothste
 totalEmissiveRadiance+=diffuseColor.rgb*vGlow*${o.off?'0.':'1.'}*(.25+uNight*1.5);`)
     .replace('#include <opaque_fragment>',`${o.soft?`outgoingLight=mix(outgoingLight,diffuseColor.rgb*vec3(1.07,.99,.965)*(1.-uNight*.42),.42);`:''}
 outgoingLight+=diffuseColor.rgb*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6)*uRim*(1.-uNight*.5);
+${o.off?'':'if(uCs>.001)outgoingLight*=1.-uCs*smoothstep(.5,.66,texture2D(uCn,vWP*.0115+vec2(uT*.0042,uT*.0014)).r);'}
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey=()=>JSON.stringify(o);return m;
@@ -117,11 +118,17 @@ const Snd={ctx:null,on:true,music:true,
   tick(env){const A=this.ctx;if(!A)return;const t=A.currentTime;this.rain.gain.setTargetAtTime(env.rain*.11*(env.inside?.35:1),t,.5);this.sea.gain.setTargetAtTime(env.sea*.12*(.7+.3*Math.sin(t*.7)),t,.4);
     if(!this.music||!this.on){this.next=t+.2;return}
     // 오르골 느낌의 느린 배경음악을 그때그때 만들어 냅니다
-    const night=env.time===3,beat=night?.5:.4,CH=night?[[57,60,64,67],[53,57,60,64],[60,64,67,71],[55,59,62,67]]:[[60,64,67,71],[57,60,64,67],[53,57,60,65],[55,59,62,65],[60,64,67,72],[52,55,59,62],[53,57,60,64],[55,60,62,67]];
+    const zk=MUSZ(env),night=env.time===3&&zk==='v',Q=night?MUS.n:env.rain>.5&&zk==='v'?MUS.r:MUS[zk],[beat,wave,dens,oct,CH]=Q;if(this.zk!==zk){this.zk=zk;this.step=0;this.next=t+.5}
     if(this.next<t-.5)this.next=t+.1;
     while(this.next<t+.25){const s=this.step++,c=CH[(s>>3)%CH.length],at=this.next-t,f=n=>440*2**((n-69)/12);
-      if(s%8===0){this.tone(f(c[0]-12),beat*7,.075,'sine',0,at,this.mus);c.forEach((n,i)=>this.tone(f(n),beat*6,.018,'triangle',0,at+i*.03,this.mus))}
-      if(s%8===4)this.tone(f(c[2]-12),beat*4,.05,'sine',0,at,this.mus);
-      const r=hash(s>>5,s%32,7);if(r>(night?.55:.4)||s%8===0){const n=c[(hash(s%16,s>>5)*4)|0]+12*(hash(s%16,3)>.75?2:1);this.tone(f(n),beat*3.2,.042,'sine',0,at,this.mus);this.tone(f(n)*3,beat*.9,.007,'sine',0,at,this.mus)}
-      this.next+=beat*(s%2?.94:1.06)}}
+      if(s%8===0){this.tone(f(c[0]-12),beat*7,.075,'sine',0,at,this.mus);c.forEach((n,i)=>this.tone(f(n),beat*6,.018,'triangle',0,at+i*(Q[5]||.03),this.mus))}
+      if(s%8===4)this.tone(f(c[2]-12),beat*4,.05,'sine',0,at,this.mus);if(Q[6]&&s%4===2)this.tone(f(c[1]),beat*.9,.02,'triangle',0,at,this.mus);
+      const r=hash(s>>5,s%32,7+zk.length*3+zk.charCodeAt(0));if(r>dens||s%8===0){const n=c[(hash(s%16,s>>5,zk.charCodeAt(0))*c.length)|0]+oct+12*(hash(s%16,3)>.75?1:0);this.tone(f(n),beat*3.2,wave==='sine'?.042:.026,wave,0,at,this.mus);this.tone(f(n)*3,beat*.9,.007,'sine',0,at,this.mus)}
+      this.next+=beat*(Q[7]?(s%2?.68:1.32):s%2?.94:1.06)}}
 };
+// 장소마다 다른 음악: [박자, 소리결, 쉬는 정도, 높이, 화음들, 화음 번짐, 받침음, 흔들림]
+const MUS={v:[.4,'sine',.4,12,[[60,64,67,71],[57,60,64,67],[53,57,60,65],[55,59,62,65],[60,64,67,72],[52,55,59,62],[53,57,60,64],[55,60,62,67]]],n:[.5,'sine',.55,12,[[57,60,64,67],[53,57,60,64],[60,64,67,71],[55,59,62,67]]],r:[.46,'sine',.5,12,[[62,65,69,72],[55,59,62,65],[60,64,67,71],[57,60,64,67]]],
+home:[.46,'sine',.45,12,[[60,64,67,72],[65,69,72,76],[62,65,69,74],[55,59,62,67]],.12],cafe:[.31,'triangle',.45,12,[[62,65,69,72],[55,59,65,69],[60,64,67,71],[57,61,64,67]],.02,1,1],museum:[.42,'triangle',.5,12,[[60,64,67,72],[57,60,64,69],[62,65,69,74],[55,59,62,67],[64,67,71,76],[53,57,60,65]],.16],
+is0:[.36,'triangle',.34,0,[[62,66,69,74],[63,67,70,75],[62,66,69,72],[60,63,67,70]],.05,1],is1:[.27,'sine',.28,12,[[60,64,67,72],[65,69,72,77],[67,71,74,79],[60,64,67,76]],.02,1],is2:[.52,'sine',.42,12,[[65,69,72,76],[67,71,74,77],[64,67,71,74],[69,72,76,79]],.2],is3:[.5,'sine',.5,0,[[57,61,64,68],[54,57,61,64],[62,66,69,73],[59,62,66,69]],.18],is4:[.48,'sine',.5,24,[[64,67,71,74],[60,64,67,71],[62,66,69,73],[59,62,66,71]],.1],is5:[.43,'triangle',.36,12,[[62,64,67,69],[57,60,62,67],[64,67,69,74],[60,62,67,69]],.09],
+ug:[.44,'sine',.42,0,[[57,60,64,67],[53,57,60,64],[55,58,62,65],[52,56,59,64]],.08,1],maze:[.62,'sine',.72,0,[[50,53,56,59],[49,52,55,58],[51,54,57,60]],.25],sea:[.33,'triangle',.4,12,[[60,64,67,72],[65,69,72,77],[67,71,74,79],[57,60,64,69]],.04,1,1]};
+const MUSZ=e=>{const z=e.zone||'';return z.startsWith('@is')?z.slice(1,4):z==='@maze'?'maze':z.startsWith('@ug')?'ug':z==='@cafe'?'cafe':z==='@museum'?'museum':z&&z[0]!=='@'?'home':e.boat?'sea':'v'};

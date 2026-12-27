@@ -13,7 +13,7 @@ function onX(d,peer){const f=Others.get(peer),n=f?.name||'친구',g=GM.on;if(typ
   if(d.k==='fw'){fireShow(num(d.s));if(!me.star&&!me.room)UI.toast(`${n} 님이 폭죽을 쏘아 올렸어요. 하늘을 보세요`);return}
   if(d.k==='inv'&&GAMES[d.g]&&playing&&!making){if(GM.on){tellX({k:'no'});return}UI.talk(n,`같이 ${GAMES[d.g].n} 할래요? ${GAMES[d.g].t}`,[['나중에요',()=>{UI.close();tellX({k:'no'})}],['좋아요!',()=>{UI.close();tellX({k:'yes',s:d.s});if(['cafe','cook','row'].includes(d.g)&&f&&f.r!==me.room)travel(f.r,f.x+.6,f.z+.2);gmStart(d.g,num(d.s),1,peer)},'']]);return}
   if(d.k==='yes'&&GM.wait&&GM.wait.s===d.s){const w=GM.wait;GM.wait=null;gmStart(w.k,w.s,0,peer);return}if(d.k==='no'){if(GM.wait){GM.wait=null;UI.toast(`${n} 님은 지금 어려운가 봐요`)}return}
-  if(g&&g.peer===peer){if(d.k==='quit'){gmStop();UI.toast(`${n} 님이 놀이를 그만뒀어요`);return}GMS[g.k].msg?.(g,d,f)}ugMsg?.(d,peer,f)}
+  if(g&&g.peer===peer){if(d.k==='quit'){gmStop();UI.toast(`${n} 님이 놀이를 그만뒀어요`);return}GMS[g.k].msg?.(g,d,f)}ugMsg?.(d,peer,f);eggMsg(d)}
 const quitB=()=>h('button',{cls:'btn s g',textContent:'그만하기',onclick:()=>{if(GM.on?.peer)tellX({k:'quit'});gmStop()}});
 const gmPanel=(title,render)=>{UI.panel('game',title,null,(t,b,foot,re)=>{const g=GM.on;if(!g)return;g.re=re;render(g,b,foot,re)});const x=document.querySelector('#layer .x');if(x)x.style.display='none';const s=$('shade');if(s)s.onclick=null};
 const FOODI=['carrot','tomato','mush','meat','corn','apple'],CUP=[['머그컵','#fff'],['유리잔','#cfeefc'],['종이컵','#e8b888']],BASE=[['커피','#7a4f34'],['딸기우유','#ffb3c8'],['말차','#9ac46a'],['코코아','#9a5f3c']],TOPP=[['하트 거품','heart'],['별사탕','star'],['휘핑크림','cloud'],['꽃잎','petal']];

@@ -5,11 +5,13 @@ function makeBeast(k){const g=new THREE.Group(),b=new Build();const legs=[];cons
   if(k==='pheasant'){b.add(sph(.22,14,10),'#d97a4a',0,.4,0,{sz:1.3,top:'#f0b060'});b.add(cyl(.07,.1,.24,10),'#3f8f86',0,.6,.2,{rx:.3,top:'#5fc0a8'});b.add(sph(.115,12,9),'#3f9f90',0,.76,.25);b.add(tor(.075,.02,12),'#fff',0,.58,.19,{rx:Math.PI/2+.3});b.add(cone(.035,.1,6),YL,0,.75,.38,{rx:Math.PI/2});for(const s of[-1,1]){b.add(sph(.05,8,6),'#e8473f',s*.08,.77,.3,{sz:.8});b.add(sph(.02,6,5),'#2d2230',s*.095,.79,.33);b.add(sph(.15,10,7),'#b85f3c',s*.18,.43,-.03,{sx:.35,sz:1.4});leg('#e8a040',s*.08,0,.2,.02)}for(let i=-1;i<2;i++)b.add(box(.06,.03,.6,.015),i?'#c98a4a':'#e8b060',i*.05,.55,-.5,{rx:.35,ry:i*.12})}
   if(k==='ram'){const r=rng(2);for(let i=0;i<26;i++){const y=1-i/13,a=i*2.4,q=Math.sqrt(Math.max(0,1-y*y));b.add(sph(.17,9,7),'#e6eefc',Math.cos(a)*q*.28,.5+y*.24,Math.sin(a)*q*.36,{top:'#fff'})}b.add(sph(.17,12,10),'#7d7490',0,.6,.42,{sy:1.1});b.add(sph(.14,9,7),'#fff',0,.77,.36,{sy:.7});for(const s of[-1,1]){b.add(sph(.03,7,5),'#fff',s*.08,.64,.565);b.add(sph(.018,6,5),'#2d2230',s*.08,.64,.59);b.add(sph(.07,8,6),'#7d7490',s*.2,.62,.38,{sy:.5,sx:1.3});for(const z of[-.2,.2])leg('#7d7490',s*.14,z,.22)}}
   g.add(b.mesh(MAT.actor));g.userData.legs=legs;return g}
-const SPOTS=[['boar',-24,-4],['boar',22,-15],['pheasant',-9,14],['pheasant',23,3],['pheasant',-1,-14],['ram',-15,-13],['ram',4,18],['ram',27,-3]];
+const SPOTS=[['boar',-24,-4],['boar',22,-15],['pheasant',-9,14],['pheasant',23,3],['pheasant',-1,-14],['ram',-26.5,-17],['ram',4,18],['ram',27,-3]];
 const beasts=SPOTS.map(([k,x,z],i)=>({k,hx:x,hz:z,x,z,ry:i,tx:x,tz:z,hp:BEAST[k].hp,down:0,flee:0,wait:i,mv:0,hits:{},hitT:0}));
+// 관람차, 풍차 같은 큰 건물과 가게 바로 옆에는 머물지 않습니다
+const crowded=(x,z)=>Object.values(PROJ).some(p=>dist(x,z,p.x,p.z)<p.r+2.6)||Object.keys(SITE).some(k=>{const s=siteAt(k);return s&&Math.abs(x-s.x)<SITE[k].w+.9&&Math.abs(z-s.z)<SITE[k].d+1.3});
 // 한 명의 휴대폰이 동물을 움직이고, 다른 한 명은 그대로 따라 봅니다
 function simBeasts(dt,now,players){for(const a of beasts){const B=BEAST[a.k];if(a.down){if(now>a.down){a.down=0;a.hp=B.hp;a.hits={};a.x=a.hx;a.z=a.hz;a.tx=a.hx;a.tz=a.hz}a.mv=0;continue}
   let near=null,nd=3.1;for(const p of players){const d=dist(a.x,a.z,p.x,p.z);if(d<nd&&(p.mv>.75||d<1.2)){nd=d;near=p}}
   if(near&&a.flee<=0){a.flee=1.5;const an=Math.atan2(a.x-near.x,a.z-near.z)+(Math.random()-.5);a.tx=a.x+Math.sin(an)*6;a.tz=a.z+Math.cos(an)*6}
-  a.flee-=dt;a.wait-=dt;if(a.wait<0&&a.flee<=0){a.wait=2.5+Math.random()*5;const an=Math.random()*TAU,r=Math.random()*4;a.tx=a.hx+Math.sin(an)*r;a.tz=a.hz+Math.cos(an)*r}
+  a.flee-=dt;a.wait-=dt;if(a.wait<0&&a.flee<=0){a.wait=2.5+Math.random()*5;const an=Math.random()*TAU,r=Math.random()*4;a.tx=a.hx+Math.sin(an)*r;a.tz=a.hz+Math.cos(an)*r;if(crowded(a.tx,a.tz)){a.tx=a.hx;a.tz=a.hz}}
   const d=dist(a.x,a.z,a.tx,a.tz),sp=a.flee>0?B.sp:1;if(d>.15){const nx=a.x+(a.tx-a.x)/d*sp*dt,nz=a.z+(a.tz-a.z)/d*sp*dt;a.ry=angLerp(a.ry,Math.atan2(a.tx-a.x,a.tz-a.z),dt*8);if(heightAt(nx,nz)>-.1&&!blockedAt(nx,nz,.4)){a.x=nx;a.z=nz;a.mv=a.flee>0?1:.4}else{a.tx=a.x;a.tz=a.z;a.flee=Math.min(a.flee,.2);a.mv=0}}else a.mv=0}}

@@ -1,5 +1,8 @@
 // 선착장과 작은 배, 앞바다 낚시, 풍차 방앗간, 등대
-const PIER={x:-2,z0:26.4,z1:33.6,w:.95};const pierAt=(x,z)=>Math.abs(x-PIER.x)<PIER.w&&z>PIER.z0&&z<PIER.z1;
+const PIER={x:-2,z0:26.4,z1:33.6,w:.95};
+// 선착장과 겹치던 별 조각, 조개, 꽃 자리를 옆 모래밭으로 옮깁니다(번호는 그대로)
+for(const n of NODES)if(Math.abs(n.x-PIER.x)<2.9&&n.z>23.6){const s=n.x<PIER.x?-1:1;for(let i=0;i<60;i++){const x=PIER.x+s*(3.6+i*.25)*(i%2?1:-1),z=n.z-(i%7)*.35;if(coast(x,z)<4.8&&heightAt(x,z)>-.15&&!(x<-3.2&&x>-5.6&&z>24)&&NODES.every(m=>m===n||dist(m.x,m.z,x,z)>1.7)&&Math.abs(x-riverX(z))>3.6){n.x=x;n.z=z;break}}}
+const pierAt=(x,z)=>Math.abs(x-PIER.x)<PIER.w&&z>PIER.z0&&z<PIER.z1;
 Object.assign(I,{flou:{n:'광어',c:'fish',p:62},octof:{n:'문어',c:'fish',p:96},rayf:{n:'나비가오리',c:'fish',p:118},lobst:{n:'바닷가재',c:'fish',p:132},tuna:{n:'참다랑어',c:'fish',p:155},swordf:{n:'황새치',c:'fish',p:190},sunf:{n:'개복치',c:'fish',p:210},oarf:{n:'산갈치',c:'fish',p:240},shark:{n:'아기상어',c:'fish',p:260},
 flour:{n:'곡물 가루',c:'mat',p:14},bread:{n:'갓 구운 빵',c:'food',p:72,r:{flour:3}},pcake:{n:'폭신 팬케이크',c:'food',p:96,r:{flour:2,berry:2}},hcook:{n:'하트 쿠키',c:'food',p:88,r:{flour:2,candy:1}}});FISH.push('flou','octof','rayf','lobst','tuna','swordf','sunf','oarf','shark');
 Object.assign(M,{
