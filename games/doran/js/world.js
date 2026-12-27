@@ -82,8 +82,8 @@ gl_FragColor=vec4(c,1.);
 const SLOT=240000, TIMES=['아침','한낮','노을','밤'], WEATHERS=['맑음','구름','비','눈','꽃바람'];
 const slotEnv=s=>{const f=n=>(hash(n,77)*4)|0;let t=f(s);if(t===f(s-1))t=(t+1)%4;const r=hash(s,991),w=r<.4?0:r<.55?1:r<.71?2:r<.83?3:4;return{t,w}};
 const W={force:null,light:[],env:{t:1,w:0},cur:null,
-  now(){const s=Math.floor(Date.now()/SLOT);return this.force||slotEnv(s)},
-  bow(){if(this.force)return this.force.bow?1:0;const s=Math.floor(Date.now()/SLOT);return slotEnv(s-1).w===2&&slotEnv(s).w===0&&slotEnv(s).t<3?1:0}};
+  now(){const s=Math.floor(Date.now()/SLOT);return this.force||this.ovr?.()||slotEnv(s)},
+  bow(){if(this.force)return this.force.bow?1:0;if(this.ovr?.())return 0;const s=Math.floor(Date.now()/SLOT);return slotEnv(s-1).w===2&&slotEnv(s).w===0&&slotEnv(s).t<3?1:0}};
 const PRE=[ // 해색, 해세기, 하늘빛, 땅빛, 세기, 하늘위, 하늘아래, 해방향
   {s:'#ffe2b8',si:2.5,h:'#d8ecff',g:'#c9b58c',hi:1.75,a:'#6fc0ee',b:'#ffe9cf',d:[-8,10,6],n:0},
   {s:'#fff3d6',si:2.9,h:'#d9f0ff',g:'#b9c98c',hi:1.8,a:'#3fa9ec',b:'#c9efff',d:[6,14,7],n:0},

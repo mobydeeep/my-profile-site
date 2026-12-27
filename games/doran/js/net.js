@@ -38,7 +38,7 @@ const Net={db:null,room:null,uid:null,mode:'local',peers:[],objs:new Map(),harve
   others(){return this.peers.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence?.n)},me(){return this.peers.find(p=>p.sameTab)?.peer||''},
   host(){const m=this.me();return!this.others().some(p=>p.peer<m&&p.presence.on)}};
 const cleanName=v=>(typeof v==='string'?v:'').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g,'').trim().slice(0,8)||'이웃';
-function cleanObj(id,d){if(!d||!(d.t==='house'||d.t==='crop'&&CROPS[d.k]||I[d.t]?.c==='furn'))return null;const o={id,t:d.t,x:clamp(num(d.x),-40,40),z:clamp(num(d.z),-34,34),r:(num(d.r)|0)&3,in:typeof d.in==='string'?d.in:''};
+function cleanObj(id,d){if(!d||!(d.t==='house'||d.t==='crop'&&CROPS[d.k]||I[d.t]?.c==='furn'||I[d.t]?.small))return null;const o={id,t:d.t,x:clamp(num(d.x),-40,40),z:clamp(num(d.z),-34,34),r:(num(d.r)|0)&3,in:typeof d.in==='string'?d.in:''};
   if(d.t==='crop'){Object.assign(o,{k:d.k,rdy:num(d.rdy),w:num(d.w),big:d.big?1:0});return o}if(d.t!=='house'){o.c=((num(d.c)|0)%TINTN+TINTN)%TINTN;o.off=d.off?1:0;if(I[d.t].use==='share'){o.inv=Object.fromEntries(Object.entries(obj(d.inv)).filter(([k,v])=>num(v)>0).map(([k,v])=>[k,Math.floor(v)]));o.iv=obj(d.iv)}extraObj(o,d)}
   if(d.t==='house')Object.assign(o,{lv:clamp(num(d.lv)|0,0,3),roof:num(d.roof)|0,wall:num(d.wall)|0,fl:num(d.fl)|0,wp:num(d.wp)|0,name:cleanName(d.name),put:d.put&&typeof d.put==='object'?Object.fromEntries(Object.entries(d.put).filter(([k,v])=>I[k]&&num(v)>0)):{},pu:obj(d.pu)});if(d.t==='house')extraHouse(o,d);return o}
 // 집 재료: 예전에 넣은 것(put) + 사람마다 넣은 것(pu, 단계별)
