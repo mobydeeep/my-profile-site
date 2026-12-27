@@ -1,5 +1,5 @@
 // 게임 진행
-const app=$('app'),R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,powerPreference:'high-performance'});
+const app=$('app'),R=(()=>{try{return new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){$('bar').hidden=true;$('loadT').textContent='이 브라우저에서는 3D 화면을 열 수 없어요. 크롬이나 사파리로 열어 주세요.';throw e}})();
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const SC=new THREE.Scene(),IN=new THREE.Scene(),CAM=new THREE.PerspectiveCamera(36,2,.5,160);let LT,ILT,roomG=null,roomId='';
 let D={name:'',look:cleanLook({h:0,hc:1,s:1,t:0,tc:3,a:0}),bag:{},coins:300,found:{},q:{},goal:0,opt:{snd:true,mus:true,z:1},tools:{axe:1,pick:1,net:1,rod:1,sling:1},held:'',store:{},ward:{},x:0,z:5.4};
