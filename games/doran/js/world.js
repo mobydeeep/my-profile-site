@@ -14,7 +14,7 @@ function heightAt(x,z){ // 땅 높이
   const pd=dist(x,z,POND.x,POND.z)+Math.sin(Math.atan2(z-POND.z,x-POND.x)*3)*.5;h=lerp(-1.25,h,smooth(POND.r-1.3,POND.r+.5,pd));
   return h}
 const bridgeAt=(x,z)=>BRIDGES.find(b=>Math.abs(x-b.x)<3.7&&Math.abs(z-b.z)<.95);
-// 겨울에는 강과 연못이 업니다 (fest.js에서 켭니다)
+// 눈이 내리는 동안에만 강과 연못이 업니다 (fest.js의 iceTick이 켜고 끕니다)
 let ICE=false;const ICE_Y=-.3,ICE_C=3.2,iceAt=(x,z)=>ICE&&heightAt(x,z)<ICE_Y&&(coast(x,z)>ICE_C&&Math.abs(x-riverX(z))<3||dist(x,z,POND.x,POND.z)<POND.r+.9);
 const groundY=(x,z)=>{const b=bridgeAt(x,z);if(typeof pierAt==='function'&&pierAt(x,z))return Math.max(.13,heightAt(x,z));return Math.max(heightAt(x,z),b?.02+.55*Math.cos((x-b.x)/3.7*Math.PI/2):iceAt(x,z)?ICE_Y:-9)};
 const walkable=(x,z)=>bridgeAt(x,z)||pierAt(x,z)?true:heightAt(x,z)>-.36||iceAt(x,z);
@@ -76,7 +76,8 @@ gl_FragColor=vec4(c,1.);
 
 // ---------- 날씨와 시간: 시계에서 뽑아내서 두 사람 화면이 항상 같아요 ----------
 const SLOT=240000, TIMES=['아침','한낮','노을','밤'], WEATHERS=['맑음','구름','비','눈','꽃바람'];
-const slotEnv=s=>{const f=n=>(hash(n,77)*4)|0;let t=f(s);if(t===f(s-1))t=(t+1)%4;const r=hash(s,991),w=r<.4?0:r<.55?1:r<.71?2:r<.83?3:4;return{t,w}};
+const WINT=[11,0,1].includes(new Date().getMonth());// 겨울에는 비의 대부분이 눈이 됩니다
+const slotEnv=s=>{const f=n=>(hash(n,77)*4)|0;let t=f(s);if(t===f(s-1))t=(t+1)%4;const r=hash(s,991),w=r<.4?0:r<.55?1:r<(WINT?.6:.71)?2:r<.83?3:4;return{t,w}};
 const W={force:null,light:[],env:{t:1,w:0},cur:null,
   now(){const s=Math.floor(Date.now()/SLOT);return this.force||this.ovr?.()||slotEnv(s)},
   bow(){if(this.force)return this.force.bow?1:0;if(this.ovr?.())return 0;const s=Math.floor(Date.now()/SLOT);return slotEnv(s-1).w===2&&slotEnv(s).w===0&&slotEnv(s).t<3?1:0}};
