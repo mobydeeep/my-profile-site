@@ -10,7 +10,7 @@ const HATN=['없음','곰 귀','토끼 귀','밀짚모자','개구리','꽃핀',
 const LSPEC={h:HAIRN.length,hc:HAIRC.length,s:SKIN.length,e:EYEN.length,ec:EYEC.length,m:MOUTHN.length,t:TOPN.length,tc:PAL.length,b:BOTN.length,bc:PAL.length,sh:SHOEN.length,shc:PAL.length,a:HATN.length,ac:PAL.length,g:FACEN.length,k:BACKN.length,kc:PAL.length};
 // 라라의 옷 가게에서 사야 하는 것: 부위, 번호, 도토리
 const LOCK={a:{4:260,10:320,11:900,12:640,14:380,15:300},k:{2:760,3:820,4:360,5:420,6:480,7:560},t:{8:300,9:520,10:260,11:240},g:{2:200,5:120,6:180}};
-const cleanLook=l=>{l=l&&typeof l==='object'?l:{};const o={};for(const k in LSPEC){const d=k==='bc'?9:k==='shc'?13:k==='ac'?0:k==='kc'?0:0;const n=LSPEC[k];o[k]=((num(l[k],d)|0)%n+n)%n}return o};
+const cleanLook=l=>{l=l&&typeof l==='object'?l:{};const o={};for(const k in LSPEC){const d=k==='bc'?9:k==='shc'?13:k==='ac'?0:k==='kc'?0:0;const n=LSPEC[k];o[k]=((num(l[k],d)|0)%n+n)%n}if(typeof l.pt==='string'&&/^[\w-]{2,24}$/.test(l.pt))o.pt=l.pt;return o};
 
 // ---------- 얼굴 그리기 ----------
 const FC=512,FS=FC/.86;const FTEX={};
@@ -121,9 +121,9 @@ const LEGY=.217,BODY0=-.022;
 function makeChar(look,sp){
   const g=new THREE.Group(),A=MAT.actor,P={dang:[]},NP=SPEC[sp],L=cleanLook(look);g.rotation.order='YXZ';/* 눕는 방향이 가구 방향을 따라가도록 */const mk=(f,x,y,z,par=g)=>{const b=new Build();f(b);if(!b.P.length)return null;const m=b.mesh(A);m.receiveShadow=false;m.position.set(x,y,z);par.add(m);return m};
   const body=P.body=new THREE.Group();g.add(body);const head=P.head=new THREE.Group();head.position.set(0,.562,0);head.scale.setScalar(1.085);
-  const skin=NP?NP.fur:SKIN[L.s],tc=NP?NP.top:PAL[L.tc],bc=PAL[L.bc],shc=PAL[L.shc],ac=PAL[L.ac],kc=PAL[L.kc],hc=HAIRC[L.hc],dk=shade(tc,.86),lt=shade(tc,1.08),T_=NP?0:L.t;
+  const skin=NP?NP.fur:SKIN[L.s],tc=NP?NP.top:PAL[L.tc],bc=PAL[L.bc],shc=PAL[L.shc],ac=PAL[L.ac],kc=PAL[L.kc],hc=HAIRC[L.hc],dk=shade(tc,.86),lt=shade(tc,1.08),PT=!NP&&L.pt&&ptTex(L.pt)?L.pt:'',T_=NP?0:PT?(L.t===1||L.t===8?1:0):L.t;
   const dangle=par=>(p,f,o={})=>{const q=new THREE.Group();q.position.set(...p);par.add(q);mk(f,0,0,0,q);P.dang.push({g:q,k:o.k||80,s:o.s||0,a:o.a||1,flap:o.flap||0,x:0,z:0,vx:0,vz:0})};
-  const dressy=!NP&&(T_===1||T_===8||T_===9),skirt=!NP&&!dressy&&(L.b===2||L.b===3),coat=T_===10;
+  const dressy=!NP&&(T_===1||T_===8||T_===9),skirt=!NP&&!dressy&&(L.b===2||L.b===3),coat=T_===10;if(PT){const q=ptWear(dressy?'dress':'shirt',PT);if(q)body.add(q)}
   mk(b=>{const T=(k,c,o)=>b.add(lathe(k,TORSO[k]),c,0,0,0,o);
     if(NP){T('shirt',dk,{top:lt});b.add(sph(1,16,10),shade(tc,.8),0,.24,0,{sx:.2,sy:.07,sz:.2});NP.body?.(b,tc)}
     else{

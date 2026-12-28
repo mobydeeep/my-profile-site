@@ -27,7 +27,7 @@ const wpTex=i=>i<6?paperTex(i):TX2['p'+i]||(TX2['p'+i]=canvasTex(128,128,g=>{con
 // ---------- 저장된 방 구조 읽기 ----------
 const cleanPlan=p=>{p=obj(p);const s=(v,re)=>typeof v==='string'&&v.length<=260&&re.test(v)?v:'';return{tl:s(p.tl,/^[0-9a-z.]*$/),v:s(p.v,/^[0-4]*$/),h:s(p.h,/^[0-4]*$/),fl:num(p.fl)|0,wp:num(p.wp)|0,nw:p.nw?1:0}};
 function extraHouse(o,d){o.f2=d.f2?1:0;if(d.p1)o.p1=cleanPlan(d.p1);if(d.p2)o.p2=cleanPlan(d.p2)}
-function extraObj(o,d){const i=I[d.t];if(i.wall)o.h=clamp(num(d.h,1.6),.2,2.9);if(i.small){o.y=clamp(num(d.y),0,2);if(typeof d.on==='string'&&d.on)o.on=d.on.slice(0,60)}if(typeof d.ph==='string'&&d.ph)o.ph=d.ph.slice(0,60);if(typeof d.tx==='string')o.tx=d.tx.slice(0,60)}
+function extraObj(o,d){const i=I[d.t];if(i.wall)o.h=clamp(num(d.h,1.6),.2,2.9);if(i.small){o.y=clamp(num(d.y),0,2);if(typeof d.on==='string'&&d.on)o.on=d.on.slice(0,60)}if(typeof d.ph==='string'&&d.ph)o.ph=d.ph.slice(0,60);if(typeof d.tx==='string')o.tx=d.tx.slice(0,60);cleanVo(o,d)}
 const planOf=(o,f)=>{const p=(f===2?o.p2:o.p1)||cleanPlan({});return f===2?p:{...p,fl:o.fl,wp:o.wp}};
 const mod=(v,n)=>((v|0)%n+n)%n;
 // 집을 키우면 칸 수가 달라지므로 가운데 맞춤으로 옮깁니다
@@ -87,7 +87,7 @@ const newId=()=>'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 function placeDone(){if(!PL||!PL.ok)return;const{k,obj:ob,house,sx:x,sz:z,r}=PL,ex=PL.wall?{h:+PL.hh.toFixed(3)}:PL.small?{y:PL.sy||0,on:PL.on||''}:{};let o;
   if(ob){const cur=Net.objs.get(ob.id);if(!cur){endPlace();UI.toast('이미 다른 사람이 치웠어요');return}o={...cur,x,z,r,...ex,...(house?{}:{c:PL.c})};if(!ex.on)delete o.on;
     if(I[k]?.surf){const n=((r-cur.r)%4+4)%4;for(const t of[...Net.objs.values()])if(t.on===cur.id){let dx=t.x-cur.x,dz=t.z-cur.z;for(let i=0;i<n;i++)[dx,dz]=[dz,-dx];Net.saveObj({...t,x:x+dx,z:z+dz,r:(t.r+n)&3})}}}
-  else{const id=newId();if(PL.seed){if(!D.bag[k]){endPlace();return}const g=I[k].g;o=cleanObj(id,{t:'crop',k:g,x,z,w:0,rdy:Date.now()+growMs(CROPS[g]),by:Net.uid});ev('plant')}else o=cleanObj(id,{t:k,x,z,r,c:PL.c,in:me.room,lv:0,roof:(Math.random()*6)|0,wall:0,name:D.name,put:{},...ex});if(!house)use1({[k]:1})}
+  else{const id=newId();if(PL.seed){if(!D.bag[k]){endPlace();return}const g=I[k].g;o=cleanObj(id,{t:'crop',k:g,x,z,w:0,rdy:Date.now()+growMs(CROPS[g]),by:Net.uid});ev('plant')}else o=cleanObj(id,{t:k,x,z,r,c:PL.c,in:me.room,lv:0,roof:(Math.random()*6)|0,wall:0,name:D.name,put:{},...ex,...(I[k]?.pat&&ptOf(D.px.ptl)?{pt:D.px.ptl}:{})});if(!house)use1({[k]:1})}
   const more=PL.seed&&D.bag[k]>0;Net.saveObj(o);if(!ob)smPlace(o);endPlace();if(more)setTimeout(()=>{if(PL||UI.open)return;startPlace(k);if(PL)plNear(x+1,z)},60);Snd.fx('build');burst(x,ex.h||(me.room?.3+(ex.y||0):heightAt(x,z)+.3),z,'#fff6d8',8,1.6);hud()}
 function placeCancel(){if(!PL)return;const{obj:ob,house,k}=PL;if(ob&&!house){const cur=Net.objs.get(ob.id);if(!cur)UI.toast('이미 다른 사람이 치웠어요');else if(cur.t==='sharebox'&&Object.keys(boxInv(cur)).length){UI.toast('안에 물건이 있어요. 먼저 비워 주세요',cur.t);endPlace();return}else{for(const t of[...Net.objs.values()])if(t.on===cur.id){Net.delObj(t.id);give(t.t,1)}Net.delObj(ob.id);give(k,1)}}endPlace();Snd.fx('close')}
 
