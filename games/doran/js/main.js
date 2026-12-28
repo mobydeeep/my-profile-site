@@ -44,7 +44,7 @@ function loadRoom(id){if(roomG){roomG.removeFromParent();roomG.traverse(m=>{if(!
 const roomOK=r=>!!r&&(r[0]==='@'?!!ZN[r]:!!rH(r)?.lv&&(rF(r)===1||!!rH(r).f2));
 const outPos=()=>{if(!me.room)return[me.x,me.z];if(ZN[me.room])return ZN[me.room].out;const o=rH(me.room);return o?[o.x,o.z+3]:[0,5.4]};
 const fade=f=>{$('fade').classList.add('on');me.busy=T+.5;setTimeout(()=>{f();setTimeout(()=>$('fade').classList.remove('on'),60)},230)};
-function setPlace(room,x,z){me.sit=null;me.lay=0;me.ride=null;if(room){me.vh='';me.pl=''}if(me.star){me.star=null;$('br').classList.remove('star');app.classList.remove('gaze')}me.vx=me.vz=0;fish=null;endFish();if(deco&&room!==me.room)decoOff();if(roomOK(room)){me.room=room;loadRoom(room);IN.add(MEG)}else{me.room='';roomId='';SC.add(MEG)}syncObjs();
+function setPlace(room,x,z){if(room!=='@sky')starStop(false);me.sit=null;me.lay=0;me.ride=null;if(room){me.vh='';me.pl=''}if(me.star){me.star=null;$('br').classList.remove('star');app.classList.remove('gaze')}me.vx=me.vz=0;fish=null;endFish();if(deco&&room!==me.room)decoOff();if(roomOK(room)){me.room=room;loadRoom(room);IN.add(MEG)}else{me.room='';roomId='';SC.add(MEG)}syncObjs();
   me.x=x;me.z=z;if(blk(x,z)){for(let r=.4;r<9;r+=.35){let ok=false;for(let a=0;a<12;a++){const X=x+Math.cos(a/12*TAU)*r,Z=z+Math.sin(a/12*TAU)*r;if(!blk(X,Z)){me.x=X;me.z=Z;ok=true;break}}if(ok)break}}camT.set(me.x,0,me.z);snapCam=true;me.y=gyAt(me.x,me.z)}
 const travel=(r,x,z)=>{Snd.fx('open');fade(()=>setPlace(r,x,z))};
 const enterRoom=id=>{const[,d]=HOUSE[Net.objs.get(id).lv].room;travel(id,0,d/2-.7);me.ry=Math.PI};

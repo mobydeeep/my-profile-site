@@ -19,7 +19,8 @@ function thxCheck(){const P=mate(),t=num(P?.x?.thx?.t);if(!t||num(X().thg)>=t)re
 
 // ---------- 바다기차: 날마다 다른 섬 하나. 마을 번호와 날짜로 정해져서 둘에게 똑같습니다 ----------
 const trSeed=()=>[...(DORAN.code||'')].reduce((a,c)=>(a*31+c.charCodeAt(0))%99991,7);
-const trPick=()=>{const n=Math.round((day0()-new Date(2026,11,1))/864e5),s=trSeed(),L=ISLE.length;let i=(hash(s,3)*L)|0;for(let d=1;d<=n;d++)i=(i+1+((hash(d,s,5)*(L-1))|0))%L;return i};
+// 12월 29일은 공룡 화산섬이 문을 연 날이라 어느 마을이든 그 섬으로 갑니다
+const trPick=()=>{const n=Math.round((day0()-new Date(2026,11,1))/864e5),s=trSeed(),L=ISLE.length;let i=(hash(s,3)*L)|0;for(let d=1;d<=n;d++)i=d===28?2:(i+1+((hash(d,s,5)*(L-1))|0))%L;return i};
 let trC={};const trDay=()=>{const d=today();if(trC.d!==d||trC.c!==DORAN.code)trC={d,c:DORAN.code,i:trPick()};return trC};
 openTrain=function(){const cur=isIdx(),{i}=trDay(),z=ISLE[i],up=z===isle();UI.panel('train','바다기차',null,(t,b,foot)=>{if(cur>=0)b.append(h('div',{cls:'row ok'},ico('house'),h('p',{textContent:'우리 마을'}),h('button',{cls:'btn s',textContent:'돌아가기',onclick:()=>{UI.close();trainGo('')}})));
   b.append(h('div',{cls:'love',style:'background:#e3f0fb'},icoS(z.k),h('div',{},h('p',{textContent:`오늘은 ${z.n}!`}),h('span',{cls:'sub',textContent:`${z.npc.map(n=>SPEC[n[0]].n).join(', ')} | ${IACT[i][0]} | 주운 재료 ${isleBits(i)}/8`}))));
