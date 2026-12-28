@@ -2,7 +2,7 @@
 // ---------- 물에 들어가기 ----------
 const SWH=-1.62,SWD=.52;// 들어갈 수 있는 바닥 높이, 헤엄을 시작하는 깊이
 const wetZone=r=>!r||r==='@visit'||r.startsWith('@is')&&r!=='@is3';
-const bedAt=(x,z,r=me.room)=>!wetZone(r)?9:r&&r!=='@visit'?ZN[r].gy(x,z):bridgeAt(x,z)||!r&&pierAt(x,z)?9:heightAt(x,z);
+const bedAt=(x,z,r=me.room)=>!wetZone(r)?9:r&&r!=='@visit'?ZN[r].gy(x,z):bridgeAt(x,z)||!r&&(pierAt(x,z)||iceAt(x,z))?9:heightAt(x,z);
 const depthAt=(x,z,r)=>WATER_Y-bedAt(x,z,r);
 const swimming=(o,r)=>!o.vh&&!o.pl&&!o.sit&&wetZone(r)&&depthAt(o.x,o.z,r)>SWD;
 // 물 위에서도 막히는 것: 배가 매인 자리, 섬 바깥 깊은 곳

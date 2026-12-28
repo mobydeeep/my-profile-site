@@ -14,8 +14,10 @@ function heightAt(x,z){ // 땅 높이
   const pd=dist(x,z,POND.x,POND.z)+Math.sin(Math.atan2(z-POND.z,x-POND.x)*3)*.5;h=lerp(-1.25,h,smooth(POND.r-1.3,POND.r+.5,pd));
   return h}
 const bridgeAt=(x,z)=>BRIDGES.find(b=>Math.abs(x-b.x)<3.7&&Math.abs(z-b.z)<.95);
-const groundY=(x,z)=>{const b=bridgeAt(x,z);if(typeof pierAt==='function'&&pierAt(x,z))return Math.max(.13,heightAt(x,z));return Math.max(heightAt(x,z),b?.02+.55*Math.cos((x-b.x)/3.7*Math.PI/2):-9)};
-const walkable=(x,z)=>bridgeAt(x,z)||pierAt(x,z)?true:heightAt(x,z)>-.36;
+// 겨울에는 강과 연못이 업니다 (fest.js에서 켭니다)
+let ICE=false;const ICE_Y=-.3,ICE_C=3.2,iceAt=(x,z)=>ICE&&heightAt(x,z)<ICE_Y&&(coast(x,z)>ICE_C&&Math.abs(x-riverX(z))<3||dist(x,z,POND.x,POND.z)<POND.r+.9);
+const groundY=(x,z)=>{const b=bridgeAt(x,z);if(typeof pierAt==='function'&&pierAt(x,z))return Math.max(.13,heightAt(x,z));return Math.max(heightAt(x,z),b?.02+.55*Math.cos((x-b.x)/3.7*Math.PI/2):iceAt(x,z)?ICE_Y:-9)};
+const walkable=(x,z)=>bridgeAt(x,z)||pierAt(x,z)?true:heightAt(x,z)>-.36||iceAt(x,z);
 
 function makeTerrain(scene){
   const N=1024,H=new Uint8Array(256*256*4);
