@@ -1,0 +1,6 @@
+// 도란도란 마을 알림. 화면 파일을 붙잡아 두지 않으므로 게임은 늘 새 버전으로 열립니다
+const TXT={on:m=>`${m}님이 마을에 왔어요. 만나러 가 볼까요?`,gift:m=>`${m}님이 선물을 보냈어요`,voice:m=>`${m}님이 목소리를 남겼어요`,diary:m=>`${m}님이 오늘의 일기를 썼어요`,call:m=>`${m}님이 같이 놀자고 불러요!`,test:()=>'알림이 잘 도착했어요'};
+self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+const meta=async()=>{try{const r=await(await caches.open('doran-bell')).match('meta');return r?await r.json():{}}catch(e){return{}}};
+self.addEventListener('push',e=>e.waitUntil((async()=>{let k='';try{const d=e.data.json();k=d.event==='subscription_expiring'?'old':String(d.message?.message||'').trim()}catch(_){}const m=await meta(),n=m.mate?m.mate+' ':'상대';const body=k==='old'?'마을에 한 번 들어오면 알림이 계속 와요':(TXT[k]||(()=>'마을에 새 소식이 있어요'))(n);await self.registration.showNotification('도란도란 마을',{body,icon:'icon.png',badge:'icon.png',tag:'doran-'+(k||'x'),renotify:true,data:{url:m.url||'./'}})})()));
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const L=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of L)if(c.url.includes('/games/doran/')||c.url.includes(self.registration.scope))return c.focus();return self.clients.openWindow(e.notification.data?.url||'./')})())});

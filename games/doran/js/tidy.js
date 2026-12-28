@@ -27,7 +27,8 @@ const FDFX={pie:'fast',juice:'swim',soup:'pick',skewer:'power',grill:'fish',cake
 const bfOn=k=>(me.bf?.[k]||0)>T,fdFx=k=>BFN[FDFX[k]||'fast'];
 function eat(k){use1({[k]:1});act('eat');me.busy=T+1.2;showEat(k);const w=[...Others.values()].find(f=>f.r===me.room&&dist(f.x,f.z,me.x,me.z)<4);setTimeout(()=>{const e=FDFX[k]||'fast',s=w?300:150;(me.bf=me.bf||{})[e]=T+s;if(e==='fast')me.fast=T+s;UI.toast(`${BFN[e][0]}${w?'. 함께 있어서 두 배로 오래가요':''}`,k);floatIcon('heart',4);Snd.fx('heart');bfDraw()},1200)}
 let bfT=0,bfK='';function bfDraw(){const e=$('bf');if(!e)return;const L=Object.entries(me.bf||{}).filter(([,t])=>t>T);const k=L.map(([q,t])=>q+Math.ceil((t-T)/10)).join();if(k===bfK)return;bfK=k;e.hidden=!L.length;e.replaceChildren(...L.slice(0,3).map(([q,t])=>{const s=Math.ceil(t-T);return h('span',{},ico(BFN[q][1]),`${BFS[q]} ${s>=60?Math.ceil(s/60)+'분':s+'초'}`)}))}
-function bfTick(dt){if(T>bfT){bfT=T+1;bfDraw();if(bfOn('love')&&!me.star)floatIcon('heart',1)}}
+// 새 건물이나 가구가 서 있던 자리에 놓이면 바로 옆 빈자리로 비켜 섭니다
+let stN=0;function bfTick(dt){if(T>bfT){bfT=T+1;if(playing&&!me.room&&!me.sit&&!me.vh&&!me.pl&&!PL&&!me.star&&!making&&me.mv===0&&blk(me.x,me.z)){if(++stN>1){stN=0;setPlace('',me.x,me.z)}}else stN=0;bfDraw();if(bfOn('love')&&!me.star)floatIcon('heart',1)}}
 
 // ---------- 잡은 것으로 만드는 요리와 가구: 가진 것 중 값싼 것부터 씁니다 ----------
 const ANYF={river:['carp','smelt','koi','gold','salmon','rain'],sea:['mack','squid','puff','flou','bream','crab','clown','octof','lobst','rayf','tuna'],big:['flou','rayf','tuna','swordf','sunf','shark','oarf'],shellf:['crab','squid','octof','lobst'],fly:['bf_w','dragon','bf_y','bf_b','moth'],bugs:['bf_w','ladybug','dragon','snail','bf_y','mantis','moth','bf_b','beetle'],glow:['firefly']};
