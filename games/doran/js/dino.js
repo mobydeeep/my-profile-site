@@ -24,7 +24,7 @@ trice:[['뿔이의 가게는 원래 무너진 동굴이었대요. 갇힌 친구�
 
 // ---------- 섬의 모습 ----------
 const DNV=[-8,-8.2],DNB=[10.4,-7.4],DNL=[-2.9,-5.5];
-Object.assign(ISLE[2],{r:16.4,s:2.1,pz:15.6,hills:[[-8,-7.8,6.4,1.6],[10.4,-8.4,5.6,1.1]],ponds:[[7.6,2.9,2.7]],deep:'#2f93b4',shal:'#a4ecd8',sky:['#58b0ee','#ffe6c6',.6],npc:[['tino',-3.8,1.6,.5],['trice',3,.9,-.45]],act:[3.3,-5.2],
+Object.assign(ISLE[2],{o:[1.6,6,.085],oc:'#6faa56',r:16.4,s:2.1,pz:15.6,hills:[[-8,-7.8,6.4,1.6],[10.4,-8.4,5.6,1.1]],ponds:[[7.6,2.9,2.7]],deep:'#2f93b4',shal:'#a4ecd8',sky:['#58b0ee','#ffe6c6',.6],npc:[['tino',-3.8,1.6,.5],['trice',3,.9,-.45]],act:[3.3,-5.2],
   col:(q,x,z,y,c)=>{const w=noise(x*.33+4,z*.33+7),v=noise(x*1.2+5,z*1.2+3);let k=mixC('#8fcb62','#6fb356',w);k=mixC(k,'#c4e07a',smooth(.58,.82,v)*.6);k=mixC(k,'#a98a6a',smooth(5.2,3.4,dist(x,z,...DNV)+w*1.4));k=mixC(k,'#7a6660',smooth(3.8,2.6,dist(x,z,...DNV)+w));k=mixC(k,'#8a6f60',smooth(2.2,1.4,dist(x,z,...DNL)+v*.4));const p=Math.min(segD(x,z,[0,13],[0,-1]),segD(x,z,[0,-1],[3.2,-4.4]),segD(x,z,[0,-1],[-3.4,.6]),segD(x,z,[0,2.4],[5,2.4]));k=mixC(k,'#e3c08c',smooth(1.05,.55,p+v*.2));if(c<4)k=mixC(k,'#f4dca4',smooth(4.2,2.8,c));return mixC(k,'#c9a878',smooth(.4,-2,c))},
   deco(b,C,q,g){const Y=(x,z)=>isH(q,x,z);
     // 화산

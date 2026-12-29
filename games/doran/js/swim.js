@@ -1,8 +1,8 @@
 // 얕은 물 걷기와 헤엄, 바다와 파도
 // ---------- 물에 들어가기 ----------
 const SWH=-1.62,SWD=.52;// 들어갈 수 있는 바닥 높이, 헤엄을 시작하는 깊이
-const wetZone=r=>!r||r==='@visit'||r.startsWith('@is')&&r!=='@is3';
-const bedAt=(x,z,r=me.room)=>!wetZone(r)?9:r&&r!=='@visit'?ZN[r].gy(x,z):bridgeAt(x,z)||!r&&(pierAt(x,z)||iceAt(x,z))?9:heightAt(x,z);
+const wetZone=r=>!r||r==='@visit'||r.startsWith('@is')&&r!=='@is3'||r.startsWith('@if');
+const bedAt=(x,z,r=me.room)=>!wetZone(r)?9:r&&r!=='@visit'?ZN[r].gy(x,z):bridgeAt(x,z)||pierAt(x,z)||!r&&iceAt(x,z)?9:heightAt(x,z);
 const depthAt=(x,z,r)=>WATER_Y-bedAt(x,z,r);
 // 다리 밑으로 헤엄쳐 지나가는 중(ub)이면 다리 위가 아니라 강바닥을 봅니다
 const depO=(o,r)=>o.ub?WATER_Y-heightAt(o.x,o.z):depthAt(o.x,o.z,r);

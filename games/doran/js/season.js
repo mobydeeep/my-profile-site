@@ -3,8 +3,8 @@ const SEASON=(d=>{const m=d.getMonth()+1;return m>2&&m<6?0:m>5&&m<9?1:m>8&&m<12?
 Object.assign(I,{
 sakura:{n:'벚꽃잎',c:'mat',p:14},seag:{n:'바다유리',c:'mat',p:14},maple:{n:'단풍잎',c:'mat',p:14},snowf:{n:'눈송이 결정',c:'mat',p:14},
 sand:{n:'사막의 장미',c:'mat',p:40},candy:{n:'별사탕',c:'mat',p:40},cloudp:{n:'구름 조각',c:'mat',p:40},coral:{n:'분홍 산호',c:'mat',p:40},icef:{n:'얼음 꽃',c:'mat',p:40},gmush:{n:'빛버섯',c:'mat',p:44},wisp:{n:'도깨비불',c:'mat',p:80},lavac:{n:'온천석',c:'mat',p:36},
-lunch:{n:'도시락',c:'food',p:30},hotpot:{n:'커플 전골',c:'food',p:120},latte:{n:'하트 라테',c:'food',p:70},
-bike:{n:'커플 자전거',c:'ride',r:{iron:8,wood:6,fur:2}},duckb:{n:'오리배',c:'ride',r:{wood:20,iron:4,feather:4}},fwk:{n:'폭죽',c:'toy',r:{wood:1,fl_r:1,fl_y:1}},
+lunch:{n:'도시락',c:'food',p:30},hotpot:{n:'짝꿍 전골',c:'food',p:120},latte:{n:'하트 라테',c:'food',p:70},
+bike:{n:'짝꿍 자전거',c:'ride',r:{iron:8,wood:6,fur:2}},duckb:{n:'오리배',c:'ride',r:{wood:20,iron:4,feather:4}},fwk:{n:'폭죽',c:'toy',r:{wood:1,fl_r:1,fl_y:1}},
 sp_tree:{n:'벚꽃 화분',c:'furn',r:{sakura:5,wood:3},d:[.4,.4],sea:0},sp_pic:{n:'꽃놀이 돗자리',c:'furn',r:{sakura:4,fur:2},d:[.95,.7],seat:.08,two:1,out:1,sea:0},sp_lamp:{n:'꽃등',c:'furn',r:{sakura:3,iron:1},d:[.22,.22],l:1.2,sea:0},
 su_para:{n:'바다 파라솔 의자',c:'furn',r:{seag:5,wood:4},d:[1,.75],seat:.3,two:1,out:1,sea:1},su_melon:{n:'수박 탁자',c:'furn',r:{seag:4,wood:3},d:[.55,.55],surf:.62,sea:1},su_tube:{n:'오리 튜브 의자',c:'furn',r:{seag:4,fur:1},d:[.5,.5],seat:.22,sea:1},
 au_tree:{n:'단풍 화분',c:'furn',r:{maple:5,wood:3},d:[.4,.4],sea:2},au_pile:{n:'낙엽 더미',c:'furn',r:{maple:6},d:[.65,.55],seat:.2,out:1,sea:2},au_scare:{n:'허수아비',c:'furn',r:{maple:3,wood:4},d:[.3,.25],out:1,sea:2},

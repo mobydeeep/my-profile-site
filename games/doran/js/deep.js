@@ -1,5 +1,5 @@
 // 두더지왕국 더 깊은 곳: 집 안, 숨은 도서관, 지하호수, 수정 노래방, 왕의 방, 둘이서만 할 수 있는 왕국 이야기
-Object.assign(I,{ug_crown:{n:'커플 왕관',c:'furn',small:.16,l:.3},ug_book:{n:'두더지왕국 이야기책',c:'furn',small:.18},stew:{n:'빛버섯 스튜',c:'food',p:84,r:{gmush:2,carrot:1,mush:1}}});
+Object.assign(I,{ug_crown:{n:'짝꿍 왕관',c:'furn',small:.16,l:.3},ug_book:{n:'두더지왕국 이야기책',c:'furn',small:.18},stew:{n:'빛버섯 스튜',c:'food',p:84,r:{gmush:2,carrot:1,mush:1}}});
 Object.assign(M,{ug_crown:b=>{b.add(box(.52,.1,.34,.05),'#b04a6a',0,.05,0,{top:'#e08aa4'});for(const s of[-1,1]){b.add(cyl(.11,.1,.07,20),'#ffc93c',s*.13,.15,0);for(let i=0;i<5;i++){const a=i/5*TAU;b.add(cone(.03,.09,8),'#ffd65a',s*.13+Math.sin(a)*.095,.22,Math.cos(a)*.095);b.add(sph(.014,6,5),s>0?'#ff6f86':'#8fd0f0',s*.13+Math.sin(a)*.095,.275,Math.cos(a)*.095,{glow:.8})}}b.add(heartGeo(),RD,0,.16,.1,{s:.1,glow:.4})},
 ug_book:b=>{b.add(box(.34,.07,.26,.02),'#5a4a8f',0,.05,0,{top:'#7a68b8'});b.add(box(.31,.05,.24,.01),'#fff6e4',.015,.055,.012);b.add(heartGeo(),YL,0,.092,0,{s:.12,rx:-Math.PI/2,sz:.2});b.add(box(.03,.01,.3,.004),RD,.08,.092,.02)},
 stew:b=>{b.add(sph(.34,18,12),'#6a5a8f',0,.2,0,{sy:.55,top:'#9a88c8'});b.add(cyl(.28,.28,.03,18),'#8fe0d0',0,.36,0,{glow:.4});for(const[x,z]of[[-.1,.06],[.12,-.05],[0,-.14]])M.gmush({add:(g,c,X_,Y,Z,o={})=>b.add(g,c,x+X_*.3,.36+Y*.3,z+Z*.3,{...o,s:(o.s??1)*.3})})}});
