@@ -11,20 +11,20 @@ const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2
 
 // ---------- 재질: 지평선이 둥글게 말리는 세계 + 눈 쌓임 + 밤 불빛 + 바람 ----------
 const U={uT:{value:0},uK:{value:.0042},uD0:{value:13},uSnow:{value:0},uNight:{value:0},uWind:{value:1},
-  uRim:{value:.22},uPv:{value:new THREE.Vector3(0,0,-13)},uDetail:{value:null},uFR:{value:.15},uCn:{value:null},uCs:{value:0}};
+  uRim:{value:.22},uPv:{value:new THREE.Vector3(0,0,-13)},uDetail:{value:null},uFR:{value:.15},uCn:{value:null},uCs:{value:0},uFo:{value:new THREE.Vector2()}};
 const CURVE=`float dz_=max(-mvPosition.z-uD0,-6.);mvPosition.xyz-=(viewMatrix*vec4(0.,1.,0.,0.)).xyz*dz_*dz_*uK;`;
 function patch(m,o={}){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U);
     s.vertexShader=`attribute float aGlow;attribute float aSway;varying float vGlow;varying vec3 vWN;varying vec3 vVP;varying vec2 vWP;
-uniform float uT,uK,uD0,uWind;
+uniform float uT,uK,uD0,uWind;uniform vec2 uFo;
 `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vGlow=aGlow;mat4 mm_=modelMatrix;
 #ifdef USE_INSTANCING
 mm_=modelMatrix*instanceMatrix;
 #endif
-float sw_=sin(uT*1.8+mm_[3].x*.7+mm_[3].z*.5+position.y*1.3)*aSway*uWind;transformed.x+=sw_;transformed.z+=sw_*.4;
-vWN=normalize(mat3(mm_)*objectNormal);vWP=(mm_*vec4(transformed,1.)).xz;`)
+float sw_=sin(uT*1.8+(mm_[3].x+uFo.x)*.7+(mm_[3].z+uFo.y)*.5+position.y*1.3)*aSway*uWind;transformed.x+=sw_;transformed.z+=sw_*.4;
+vWN=normalize(mat3(mm_)*objectNormal);vWP=(mm_*vec4(transformed,1.)).xz+uFo;`)
     .replace('#include <project_vertex>',`vec4 mvPosition=vec4(transformed,1.);
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;
@@ -132,4 +132,4 @@ home:[.46,'sine',.45,12,[[60,64,67,72],[65,69,72,76],[62,65,69,74],[55,59,62,67]
 is0:[.36,'triangle',.34,0,[[62,66,69,74],[63,67,70,75],[62,66,69,72],[60,63,67,70]],.05,1],is1:[.27,'sine',.28,12,[[60,64,67,72],[65,69,72,77],[67,71,74,79],[60,64,67,76]],.02,1],is2:[.3,'triangle',.42,0,[[62,65,69,74],[60,64,67,72],[58,62,65,70],[60,65,67,72],[62,65,69,72],[57,60,64,69]],.04,1],is3:[.5,'sine',.5,0,[[57,61,64,68],[54,57,61,64],[62,66,69,73],[59,62,66,69]],.18],is4:[.48,'sine',.5,24,[[64,67,71,74],[60,64,67,71],[62,66,69,73],[59,62,66,71]],.1],is5:[.43,'triangle',.36,12,[[62,64,67,69],[57,60,62,67],[64,67,69,74],[60,62,67,69]],.09],
 ug:[.44,'sine',.42,0,[[57,60,64,67],[53,57,60,64],[55,58,62,65],[52,56,59,64]],.08,1],maze:[.62,'sine',.72,0,[[50,53,56,59],[49,52,55,58],[51,54,57,60]],.25],farm:[.35,'triangle',.4,12,[[60,64,67,69],[65,69,72,74],[60,64,67,72],[55,59,62,67],[57,60,64,69],[65,69,72,77],[62,65,69,74],[55,59,62,65]],.05,1,1],
 sea:[.33,'triangle',.4,12,[[60,64,67,72],[65,69,72,77],[67,71,74,79],[57,60,64,69]],.04,1,1]};
-const MUSZ=e=>{const z=e.zone||'';return z==='@sea'?'sea':z.startsWith('@if')?FAR[+z[3]]?.mz||'v':z.startsWith('@is')?z.slice(1,4):z==='@maze'?'maze':z.startsWith('@ug')?'ug':z==='@cafe'?'cafe':z==='@farm'||z==='@green'?'farm':z.startsWith('@sky')?'sky':z==='@museum'?'museum':z&&z[0]!=='@'?'home':e.boat?'sea':'v'};
+const MUSZ=e=>{const z=e.zone||'';return z==='@sea'?'sea':z.startsWith('@if')?FAR[farI(z)]?.mz||'v':z.startsWith('@is')?z.slice(1,4):z==='@maze'?'maze':z.startsWith('@ug')?'ug':z==='@cafe'?'cafe':z==='@farm'||z==='@green'?'farm':z.startsWith('@sky')?'sky':z==='@museum'?'museum':z&&z[0]!=='@'?'home':e.boat?'sea':'v'};

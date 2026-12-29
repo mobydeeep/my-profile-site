@@ -55,7 +55,7 @@ for(const k in ISHOP){NSELL[k]=()=>ISHOP[k][1].map(q=>q[0]);NACT[k]=['가게 보
 function openIShop(k){const[n,L]=ISHOP[k];UI.panel('ishop',n,null,(t,b,foot)=>{for(const[q,c]of L)b.append(h('div',{cls:'row'},ico(q),h('p',{},I[q].n,h('br'),h('span',{cls:'sub',textContent:`도토리 ${c}개`})),h('button',{cls:'btn s',textContent:'사기',disabled:D.coins<c,onclick:()=>{if(D.coins<c)return;D.coins-=c;give(q,1);Snd.fx('coin');UI.redraw?.()}})));foot([h('p',{textContent:`가진 도토리 ${D.coins}개`})])})}
 
 // ---------- 지형과 바다 ----------
-MAT.gnd=lam({ground:1});
+MAT.gnd=lam({ground:1,snow:1});
 const At=(b,x,y,z,s=1,ry=0)=>{const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));return{add:(g,c,X,Y,Z,o={})=>b.add(g,c,X,Y,Z,{...o,m:o.m?m.clone().multiply(o.m):m})}};
 const isC=(q,x,z)=>{const a=Math.atan2(z,x);return q.r*(1+.06*Math.sin(a*3+q.s)+.045*Math.sin(a*5+q.s*2.3)+.02*Math.sin(a*9+q.s))-Math.hypot(x*(q.ax||1),z*(q.az||1.08))};
 const isPl=(q,x,z)=>Math.abs(x)<2.6&&z>q.pz-2.6&&z<q.pz+.75;// 승강장
