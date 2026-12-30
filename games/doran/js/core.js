@@ -1,5 +1,7 @@
 // 공통 도구: 난수, 셰이더, 도형 만들기, 소리
 const TAU=Math.PI*2, clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+// 맨 처음 생긴 마을의 이름
+const HOMEN='도란마을';
 const smooth=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)};
 const dist=(ax,az,bx,bz)=>Math.hypot(ax-bx,az-bz);
 const angLerp=(a,b,t)=>{let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return a+d*t};
@@ -132,4 +134,4 @@ home:[.46,'sine',.45,12,[[60,64,67,72],[65,69,72,76],[62,65,69,74],[55,59,62,67]
 is0:[.36,'triangle',.34,0,[[62,66,69,74],[63,67,70,75],[62,66,69,72],[60,63,67,70]],.05,1],is1:[.27,'sine',.28,12,[[60,64,67,72],[65,69,72,77],[67,71,74,79],[60,64,67,76]],.02,1],is2:[.3,'triangle',.42,0,[[62,65,69,74],[60,64,67,72],[58,62,65,70],[60,65,67,72],[62,65,69,72],[57,60,64,69]],.04,1],is3:[.5,'sine',.5,0,[[57,61,64,68],[54,57,61,64],[62,66,69,73],[59,62,66,69]],.18],is4:[.48,'sine',.5,24,[[64,67,71,74],[60,64,67,71],[62,66,69,73],[59,62,66,71]],.1],is5:[.43,'triangle',.36,12,[[62,64,67,69],[57,60,62,67],[64,67,69,74],[60,62,67,69]],.09],
 ug:[.44,'sine',.42,0,[[57,60,64,67],[53,57,60,64],[55,58,62,65],[52,56,59,64]],.08,1],maze:[.62,'sine',.72,0,[[50,53,56,59],[49,52,55,58],[51,54,57,60]],.25],farm:[.35,'triangle',.4,12,[[60,64,67,69],[65,69,72,74],[60,64,67,72],[55,59,62,67],[57,60,64,69],[65,69,72,77],[62,65,69,74],[55,59,62,65]],.05,1,1],
 sea:[.33,'triangle',.4,12,[[60,64,67,72],[65,69,72,77],[67,71,74,79],[57,60,64,69]],.04,1,1]};
-const MUSZ=e=>{const z=e.zone||'';return z==='@sea'?'sea':z.startsWith('@if')?FAR[farI(z)]?.mz||'v':z.startsWith('@is')?z.slice(1,4):z==='@maze'?'maze':z.startsWith('@ug')?'ug':z==='@cafe'?'cafe':z==='@farm'||z==='@green'?'farm':z.startsWith('@sky')?'sky':z==='@museum'?'museum':z&&z[0]!=='@'?'home':e.boat?'sea':'v'};
+const MUSZ=e=>{const z=e.zone||'';return z==='@sea'?'sea':z.startsWith('@if')?FAR[farI(z)]?.mz||'v':z.startsWith('@is')?z.slice(1,4):z==='@maze'?'maze':z.startsWith('@ug')?'ug':z==='@cafe'||z==='@shop'||z.startsWith('@b')&&/cafe|shop|kitchen/.test(bOf(z)?.th)?'cafe':z.startsWith('@b')?bOf(z)?.th==='stars'?'museum':'home':z==='@farm'||z==='@green'?'farm':z.startsWith('@sky')?'sky':z==='@museum'?'museum':z&&z[0]!=='@'?'home':e.boat?'sea':'v'};

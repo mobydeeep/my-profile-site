@@ -22,10 +22,8 @@ const trSeed=()=>[...(DORAN.code||'')].reduce((a,c)=>(a*31+c.charCodeAt(0))%9999
 // 12월 29일은 공룡 화산섬이 문을 연 날이라 어느 마을이든 그 섬으로 갑니다
 const trPick=()=>{const n=Math.round((day0()-new Date(2026,11,1))/864e5),s=trSeed(),L=ISLE.length;let i=(hash(s,3)*L)|0;for(let d=1;d<=n;d++)i=d===28?2:(i+1+((hash(d,s,5)*(L-1))|0))%L;return i};
 let trC={};const trDay=()=>{const d=today();if(trC.d!==d||trC.c!==DORAN.code)trC={d,c:DORAN.code,i:trPick()};return trC};
-openTrain=function(){const cur=isIdx(),{i}=trDay(),z=ISLE[i],up=z===isle();UI.panel('train','바다기차',null,(t,b,foot)=>{if(cur>=0)b.append(h('div',{cls:'row ok'},ico('house'),h('p',{textContent:'우리 마을'}),h('button',{cls:'btn s',textContent:'돌아가기',onclick:()=>{UI.close();trainGo('')}})));
-  b.append(h('div',{cls:'love',style:'background:#e3f0fb'},icoS(z.k),h('div',{},h('p',{textContent:`오늘은 ${z.n}!`}),h('span',{cls:'sub',textContent:`${z.npc.map(n=>SPEC[n[0]].n).join(', ')} | ${IACT[i][0]} | 주운 재료 ${isleBits(i)}/8`}))));
-  if(up)b.append(h('div',{cls:'row',style:'background:#fff1c9'},ico('starf'),h('p',{textContent:'오늘은 특급 열차예요! 내린 곳에서 재료를 두 배로 주워요.'})));
-  b.append(h('p',{cls:'sub',style:'margin:8px 6px',textContent:'바다를 건너 이야기 나라로 가는 기차예요. 어디로 갈지는 기차가 정하고 날마다 바뀌어요. 오늘 안에는 몇 번이든 다녀올 수 있어요. 손을 잡고 타면 함께 내려요.'}));foot([h('p',{cls:'sub',textContent:'내일은 어디로 갈까요?'}),h('button',{cls:'btn',textContent:cur===i?'여기예요':'출발!',disabled:cur===i,onclick:()=>{UI.close();trainGo('@is'+i)}})])})};
+// 당분간 선로를 고치는 중이라 기차가 다니지 않습니다(이야기 나라는 그대로 남겨 둡니다)
+openTrain=function(){if(isIdx()>=0){trainGo('');return}UI.talk('바다기차역','선로공사로 당분간 운행하지 않아요. 다른 섬에는 배나 열기구를 타고 갈 수 있어요.',[['알겠어요',null]])};
 
 // ---------- 마을 꾸미기: 도토리를 함께 모아 마을을 바꿉니다 ----------
 const FUND={flower:['꽃길',3000,'마을 길을 따라 꽃이 가득 피어요','fl_r'],bulb:['전구 광장',6000,'광장에 전구가 걸리고 밤이면 반짝여요','lantern'],fount:['무지개 분수',10000,'물줄기가 솟고, 하루 한 번 소원 동전을 던져요','starf'],carou:['둘만의 회전목마',18000,'나란히 목마를 타고 빙글빙글 돌아요','swan'],statue:['우리 동상',25000,'지금 모습 그대로 둘의 동상을 세워요','trophy']};
