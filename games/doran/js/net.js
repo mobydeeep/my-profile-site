@@ -14,10 +14,10 @@ const Net={db:null,room:null,uid:null,mode:'local',peers:[],objs:new Map(),harve
       un=this.db.doc('players/'+this.uid).onSnapshot(s=>{if(!s.metadata.fromCache)fin({ok:true,data:s.exists?s.data():null})},()=>fin({ok:false}))})},
   watch(){
     if(!this.db){for(const o of LS.get('objs')||[])this.objs.set(o.id,o);this.mine=LS.get('hv')||{};this.harvest={me:this.mine};this.diary=LS.get('diary')||[];for(const c of['world','photos','museum','caps'])this[c]=LS.get(c)||{};const du=LS.get('duo');if(du)MY=cleanDuo(du);duoReady=true;this.on.duo?.();this.on.objs?.();this.on.harvest?.();return}
-    this.db.collection('objects').onSnapshot(s=>{const m=new Map();for(const d of s.docs){const o=cleanObj(d.id,d.data());if(o)m.set(o.id,o)}this.objs=m;this.on.objs?.()},()=>this.on.lost?.());
+    this.db.collection('objects').onSnapshot(s=>{const m=new Map();for(const d of s.docs){const o=cleanObj(d.id,d.data());if(o)m.set(o.id,o)}if(Wld.on){Wld.priv=m;if(Wld.ok)Wld.mix();return}this.objs=m;this.on.objs?.()},()=>this.on.lost?.());
     this.db.collection('harvest').onSnapshot(s=>{for(const d of s.docs){const m=d.data()?.m;if(m&&typeof m==='object'){if(d.id===this.uid)this.mine={...m,...this.mine};this.harvest[d.id]=d.id===this.uid?this.mine:m}}this.harvest[this.uid]=this.mine;this.on.harvest?.()},()=>{});
-    this.db.collection('players').onSnapshot(s=>{this.folks={};for(const d of s.docs){const v=d.data();this.folks[d.id]={id:d.id,name:cleanName(v.name),look:cleanLook(v.look),t:num(v.t),coins:num(v.coins)}}this.on.folks?.()},()=>{});
-    for(const c of['world','photos','museum','caps'])this.db.collection(c).onSnapshot(s=>{const m={};for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')m[d.id]=v}this[c]=m;this.on.world?.(c)},()=>{});
+    this.db.collection('players').onSnapshot(s=>{this.folks={};for(const d of s.docs){const v=d.data();this.folks[d.id]={id:d.id,name:cleanName(v.name),look:cleanLook(v.look),t:num(v.t),coins:num(v.coins)}}this.fk=1;this.on.folks?.()},()=>{});
+    for(const c of['world','photos','museum','caps'])this.db.collection(c).onSnapshot(s=>{const m={};for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')m[d.id]=v}if(Wld.ok&&c==='museum')return;this[c]=m;if(Wld.ok&&c==='world')Wld.worldMix();this.on.world?.(c)},()=>{});
     this.db.collection('duo').onSnapshot(s=>{for(const d of s.docs){const v=cleanDuo(d.data()||{});if(d.id===this.uid){if(!duoReady&&!s.metadata?.fromCache)MY=v}else this.duo[d.id]=v}if(!s.metadata?.fromCache)duoReady=true;this.on.duo?.()},()=>{});
     this.db.collection('diary').onSnapshot(s=>{this.diary=s.docs.map(d=>d.data()).filter(x=>x&&typeof x.t==='string'&&num(x.d)&&typeof x.u==='string');this.on.diary?.()},()=>{});
     this.db.collection('gifts').where('to','==',this.uid).onSnapshot(s=>{this.gifts=s.docs.map(d=>({id:d.id,...d.data()})).filter(g=>I[g.item]&&num(g.n)>0);this.on.gifts?.()},()=>{})},
@@ -48,4 +48,6 @@ const putIn=(o,k,n)=>{const m={...obj(o.pu?.[Net.uid])};m[o.lv+k]=num(m[o.lv+k])
 const boxInv=o=>{const r={...o.inv};for(const m of Object.values(o.iv||{}))for(const q in obj(m)){const k=q.slice(2);r[k]=num(r[k])+(q[0]==='i'?1:-1)*Math.max(0,num(m[q]))}for(const k in r)if(!(r[k]>0)||!I[k])delete r[k];return r};
 const boxMove=(o,k,n)=>{const m={...obj(o.iv?.[Net.uid])},q=(n>0?'i_':'o_')+k;m[q]=num(m[q])+Math.abs(n);return{...o,iv:{...o.iv,[Net.uid]:m}}};
 
+// 내가 돌보는 집과 물건만(모두의 세상에서는 다른 이웃의 것을 뺍니다)
+const myObjs=()=>{const L=[...Net.objs.values()];return Wld.ok?L.filter(o=>Wld.can(o)):L};
 function extraObj(){}function extraHouse(){}

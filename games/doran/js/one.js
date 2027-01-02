@@ -7,7 +7,7 @@ const shoreC=(x,z)=>{if(!me.room||me.room==='@visit')return coast(x,z);const q=p
 // 기준점 옮기기: 우리 마을(SC)과 바다(OCG)를 지금 있는 곳에 맞춰 놓습니다
 function setOrg(r){const P=OUTR(r)?SCR:INR;if(IN.parent!==P)P.add(IN);if(!OUTR(r)){U.uFo.value.set(0,0);return}const[a,b]=orgOf(r),H=ocI('home');FO[0]=a;FO[1]=b;U.uFo.value.set(a,b);SC.position.set(H.x-a,0,H.z-b);OCG.position.set(-a,0,-b);MW.x=me.x+a;MW.z=me.z+b}
 // 배가 섬 앞바다를 드나들 때: 보이는 것은 그대로 두고 자리 번호만 바꿉니다
-function frameTo(r){if(r===me.room)return;if(farI(r)>=0)detNow(farI(r));const was=me.room,ox=FO[0],oz=FO[1];if(!was&&OC.m.home){OC.m.home.traverse(o=>{if(o.isMesh)o.geometry.dispose()});OC.m.home.removeFromParent();delete OC.m.home}if(fish){fish=null;endFish()}setOrg(r);const dx=ox-FO[0],dz=oz-FO[1],mv=o=>{o.x+=dx;o.z+=dz};me.room=roomId=r;mv(me);mv(camT);if(me.ux!=null){me.ux+=dx;me.uz+=dz}for(const c of IN.children)mv(c.position);for(const f of Others.values())if(f.r===was){f.r=r;mv(f);f.tx+=dx;f.tz+=dz}(r?IN:SC).add(MEG);MEG.position.set(me.x,me.y,me.z);target=null;btnK='';syncObjs();MW.x=me.x+FO[0];MW.z=me.z+FO[1];if(Net.peers?.length)readPeers()}
+function frameTo(r){if(r===me.room)return;if(farI(r)>=0)detNow(farI(r));const was=me.room,ox=FO[0],oz=FO[1];if(!was&&OC.m.home){OC.m.home.traverse(o=>{if(o.isMesh)o.geometry.dispose()});OC.m.home.removeFromParent();delete OC.m.home}if(fish){fish=null;endFish()}setOrg(r);const dx=ox-FO[0],dz=oz-FO[1],mv=o=>{o.x+=dx;o.z+=dz};me.room=roomId=r;mv(me);mv(camT);if(me.ux!=null){me.ux+=dx;me.uz+=dz}for(const c of IN.children)mv(c.position);for(const f of allP())if(f.r===was){f.r=r;mv(f);f.tx+=dx;f.tz+=dz}(r?IN:SC).add(MEG);MEG.position.set(me.x,me.y,me.z);target=null;btnK='';syncObjs();MW.x=me.x+FO[0];MW.z=me.z+FO[1];if(Net.peers?.length)readPeers();Wld.pt=1}
 // 이웃한 자리의 사람은 내 기준점으로 바꿔서 봅니다
 function toMine(q){const r=typeof q.r==='string'?q.r:'';if(!OUTR(r)||r==='@visit')return q;const[a,b]=orgOf(r),X=num(q.x)+a,Z=num(q.z)+b,w=[X,Z];if(r===me.room||!OUTR(me.room)||me.room==='@visit')return{...q,w};const x=X-FO[0],z=Z-FO[1];return Math.hypot(x-me.x,z-me.z)<175?{...q,r:me.room,x,z,w,o:1}:{...q,w}}
 // ---------- 가까운 섬은 자세하게: 조금씩 나눠 지어서 화면이 멈추지 않습니다 ----------
@@ -85,7 +85,7 @@ function mateBoat(f){if(!f)return oars();if(f.r===me.room){if(f.vh==='boat'){me.
 // 상대의 배에 옮겨 타기: 가까우면 폴짝, 멀리 있으면 그 배로 갑니다
 function boardMate(id){const f=Others.get(id);if(!f||f.vh!=='boat'||[...Others.values()].some(q=>q.pl===id)||me.hop||OC.mv>T)return false;const sit=()=>{me.pl=id;me.plv='boat';me.vh='';me.hb=0;Snd.fx('heart');floatIcon('heart',4)};me.hold='';if(me.sit){me.sit=null;me.lay=0;me.ride=null}if(f.r===me.room&&dist(f.x,f.z,me.x,me.z)<14){me.hb=T+3;hopTo(f.x,f.z,WATER_Y+.36,sit);return true}if(!f.w)return false;OC.mv=T+1.2;const[x,z]=f.w;fade(()=>{me.vh='';me.pl='';const[q,d]=ocNear(x,z),r=d<(q.r>30?14:10)?roomOf(q):'@sea',[a,b]=orgOf(r);placeRaw(r,x-a,z-b);sit()});return true}
 // 물 위로 바로 옮기기
-function placeRaw(r,x,z){setPlace(r,x,z);me.x=x;me.z=z;camT.set(x,0,z);snapCam=true;CV.snap=1;MW.x=x+FO[0];MW.z=z+FO[1];if(Net.peers?.length)readPeers()}
+function placeRaw(r,x,z){setPlace(r,x,z);me.x=x;me.z=z;camT.set(x,0,z);snapCam=true;CV.snap=1;MW.x=x+FO[0];MW.z=z+FO[1];if(Net.peers?.length)readPeers();Wld.pt=1}
 // 먼바다의 한 지점으로 (구름나라에서 돌아올 때)
 function oceanGo(x,z,ry){if(OC.mv>T)return;OC.mv=T+1.2;fish=null;endFish();me.hold='';Snd.fx('splash');fade(()=>{const[q,d]=ocNear(x,z),r=d<8?roomOf(q):'@sea',[a,b]=orgOf(r);me.pl='';me.vh='boat';placeRaw(r,x-a,z-b);me.vh='boat';me.ry=ry;Fp.yaw=ry;OC.yaw=wrapA(ry+Math.PI)})}
 // 세워 둔 배 그리기
