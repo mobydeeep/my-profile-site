@@ -33,12 +33,13 @@ king:[['두두 1세는 원래 빵집 아들이었대요. 왕이 된 이유는 �
 const LORE=[['첫 번째 굴','아주 오래전, 길을 잃은 두더지 한 마리가 땅속에서 반짝이는 버섯을 만났다. 버섯이 말했다. "나도 길을 잃었어." 둘은 그 자리에 굴을 팠다. 왕국의 시작이다.'],['빛버섯의 약속','빛버섯은 혼자 있으면 빛나지 않는다. 옆에 누가 있을 때만 켜진다. 그래서 왕국에서는 어두운 방을 보면 이렇게 말한다. "누가 가서 같이 있어 줘."'],['빵집 아들, 왕이 되다','왕을 뽑는 날, 모두가 힘자랑을 했다. 두두는 빵을 나눠 주며 한 명 한 명 이름을 불렀다. 그날 밤 왕관은 밀가루가 묻은 손에 건네졌다.'],['가운데에서 만난 두 삽','동쪽에서 파던 두두와 서쪽에서 파던 두리는 딱 가운데에서 이마를 부딪쳤다. 그 자리에 손바닥 문이 세워졌다. 두 손이 아니면 열리지 않도록.'],['유령들의 이사','미로에는 원래 아무도 없었다. 갈 곳 없는 유령들이 찾아왔을 때 왕은 미로를 통째로 내주었다. "놀라게 해도 좋다. 다만 길을 잃은 이는 데려다줘라."'],['쌍둥이 등불','지하호수의 등불은 두 개다. 하나를 먼저 켜면 다른 하나가 토라져 꺼진다. 같은 숨, 같은 순간에만 함께 켜진다.'],['여왕의 여행','두리 여왕은 별을 보고 싶었다. 왕은 가지 말라고 하지 않았다. 다만 문을 잠그고 백 년을 기다렸다. 나중에 왕은 말했다. "잠그지 말걸 그랬어."'],['아직 쓰지 않은 책','(빈 종이에 글씨가 천천히 떠오른다) 이 책은 두 사람이 함께 써 내려가는 책이다. 첫 줄은 오늘 날짜로 시작하면 좋겠다.']];
 
 // ---------- 둘이서만 하는 왕국 이야기 ----------
-const ugN=()=>num(Net.world.ugq?.n);
+// 이야기는 마을마다 따로 적히고, 팀으로 함께할 때는 덜 본 사람의 장에 맞춰 다시 합니다
+const ugOwn=()=>num(Net.world.ugq?.n),ugN=()=>{let n=ugOwn();if(Tm.k)for(const f of Others.values())if(f.tw&&f.ug!=null&&f.r?.startsWith('@ug')&&me.room?.startsWith('@ug'))n=Math.min(n,f.ug);return n};
 const UGQ=[['손바닥 문','왕국 북서쪽 문에 둘이 동시에 손을 얹기'],['동쪽 굴의 바위','동쪽 굴을 막은 바위를 둘이 함께 밀기'],['쌍둥이 등불','지하호수 양쪽 등불을 같은 순간에 켜기'],['별빛 나르기','손을 꼭 잡고 왕국의 등롱 네 개에 불 붙이기'],['수정의 노래','한 사람이 노래를 보고, 한 사람이 수정을 치기'],['둘의 대관식','왕의 방 두 왕좌에 나란히 앉기']];
 const UGR=[[2,200,[['wisp',1]]],[2,250,[['crystal',2]]],[3,300,[['pearl',1]]],[3,300,[['starf',3]]],[4,400,[['wisp',2],['crystal',2]]],[8,1000,[['ug_crown',1],['ug_book',1]]]];
-function ugNext(n){if(ugN()<n)Net.putDoc('world','ugq',{n,t:Date.now()});ugPay()}
+function ugNext(n){if(ugOwn()<n)Net.putDoc('world','ugq',{n,t:Date.now()});else if([...Others.values()].some(f=>f.tw&&f.r===me.room&&f.ug!=null&&f.ug<n)&&perDay('ugh',6)){reward(1,80);UI.toast('팀원의 이야기를 도와주었어요')}Tm.st=0;ugPay()}
 // 단계마다 둘 다 한 번씩 상을 받습니다
-function ugPay(){if(!duoReady||!playing)return;const n=Math.min(UGQ.length,ugN()),x=X(),h_=num(x.ugr);if(h_>=n)return;x.ugr=h_+1;const[p,c,L]=UGR[h_];reward(p,c,L);ev('ugq');Snd.fx('build');UI.toast(`왕국 이야기 ${h_+1}장 '${UGQ[h_][0]}'을(를) 함께 해냈어요!`);for(let i=0;i<4;i++)later(i*.2,()=>burst(me.x+(i-1.5),me.y+1.6,me.z,['#ffd05a','#ff8f86','#8fe0c8','#d0b0ff'][i],12,3))}
+function ugPay(){if(!duoReady||!playing)return;const n=Math.min(UGQ.length,ugOwn()),x=X(),h_=num(x.ugr);if(h_>=n)return;x.ugr=h_+1;const[p,c,L]=UGR[h_];reward(p,c,L);ev('ugq');Snd.fx('build');UI.toast(`왕국 이야기 ${h_+1}장 '${UGQ[h_][0]}'을(를) 함께 해냈어요!`);for(let i=0;i<4;i++)later(i*.2,()=>burst(me.x+(i-1.5),me.y+1.6,me.z,['#ffd05a','#ff8f86','#8fe0c8','#d0b0ff'][i],12,3))}
 const mateHere=()=>[...Others.values()].find(f=>f.r===me.room);
 // 두 사람이 1.6초 안에 함께 눌러야 하는 일
 const BT={};const BTF={hand:()=>ugNext(1),rock:()=>{Bld.n=(Bld.n||0)+1;Snd.fx('mine');burst(EAST[0],.8,EAST[1],'#a896a4',10,2);floatIcon('heart',2);if(Bld.n>=4)ugNext(2);else UI.toast(`바위가 움직여요! ${Bld.n}/4`)},lamp:()=>{Lk.on=T+60;Snd.fx('build');floatIcon('star',6);if(ugN()<3)ugNext(3);else if(X().lk!==today()){X().lk=today();reward(2,150,[['wisp',1]]);UI.toast('쌍둥이 등불이 함께 켜졌어요. 오늘의 상을 받았어요')}}};
